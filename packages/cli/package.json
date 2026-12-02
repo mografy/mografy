@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@mografy/core": "workspace:*",
+    "@mografy/motion": "workspace:*",
     "@mografy/render": "workspace:*",
     "@mografy/server": "workspace:*"
   },

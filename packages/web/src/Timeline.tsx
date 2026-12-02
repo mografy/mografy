@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { beatAt, beatTimes } from '@mografy/core/browser';
 import { FILM_COLOUR, shotColour } from '@mografy/runtime';
@@ -19,6 +20,8 @@ import { subtitleNumbers } from './Subtitles.js';
 import type { SnapTarget, TimelineState } from './timeline-edit.js';
 import { PanelHandle, usePanelWidth } from './PanelResize.js';
 import { basename } from './format.js';
+import { apiPath, projectHeaders, readApiResponse } from './api.js';
+import type { Clip } from '@mografy/core';
 
 /** Track colours, in the order shots use them; muted so the scene's own colours read true. */
 const ZOOM_MIN = 1, ZOOM_MAX = 12, SNAP_PX = 8;
@@ -71,6 +74,34 @@ function shotTracks(snapshot: Snapshot, duration: number, t: T, ends?: number[] 
 const Eye = ({ open }: { open: boolean }) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
   <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" />{open ? null : <path d="M4 4l16 16" />}</svg>;
 const Lock = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 018 0v2.5" /></svg>;
+
+/** Replace the timeline's motion clips (dropping the key when none are left). */
+const withClips = (s: TimelineState, change: (list: Clip[]) => Clip[]): TimelineState => {
+  const clips = change(s.edits.clips ?? []), edits = { ...s.edits };
+  if (clips.length) edits.clips = clips; else delete edits.clips;
+  return { ...s, edits };
+};
+/** How long each clip's .mografy plays, read from the file (pingpong plays twice). */
+function useClipLengths(clips: Clip[], dir: string | undefined) {
+  const [lengths, setLengths] = useState<Record<string, number>>({});
+  const files = [...new Set(clips.map(c => c.file))].join('\n');
+  useEffect(() => {
+    let live = true;
+    for (const file of files ? files.split('\n') : []) {
+      if (lengths[file] !== undefined) continue;
+      fetch(apiPath(`files/${file.split('/').map(encodeURIComponent).join('/')}`), { headers: projectHeaders(dir) })
+        .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+        .then((raw: { motion?: { timeline?: { duration?: number; loop?: string } }; timeline?: { duration?: number; loop?: string } }) => {
+          const tl = (raw.motion ?? raw).timeline, d = Number(tl?.duration) || 2;
+          if (live) setLengths(m => ({ ...m, [file]: tl?.loop === 'pingpong' ? d * 2 : d }));
+        })
+        .catch(() => { if (live) setLengths(m => ({ ...m, [file]: 2 })); });
+    }
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, dir]);
+  return lengths;
+}
 
 interface Drag { id: string; mode: 'move' | 'in' | 'out'; x0: number; before: TimelineState; layer: TimelineLayer }
 /** Dragging a layer's name up or down moves it in the stack. */
@@ -301,10 +332,61 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
   };
+  // ---------------------------------------------------------------- motion clips (.mografy placed on the film)
+  const clips = state?.edits.clips ?? [];
+  const clipLengths = useClipLengths(clips, snapshot.projectDir);
+  const [clipMenu, setClipMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const clipDrag = useRef<{ id: string; x0: number; start0: number; before: TimelineState } | null>(null);
+  const clipProps = (c: Clip) => ({
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.button !== 0 || !state) return; e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      clipDrag.current = { id: c.id, x0: e.clientX, start0: c.start, before: state };
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = clipDrag.current; if (!d) return;
+      const start = Math.max(0, Math.min(duration - frame, Math.round((d.start0 + (e.clientX - d.x0) * secondsPerPx()) / frame) * frame));
+      editor.preview(withClips(d.before, list => list.map(x => x.id === d.id ? { ...x, start: Number(start.toFixed(4)) } : x)));
+    },
+    onPointerUp: () => { const d = clipDrag.current; clipDrag.current = null; if (d) editor.endDrag(d.before); },
+    onPointerCancel: () => { const d = clipDrag.current; clipDrag.current = null; if (d) editor.endDrag(d.before); },
+    onContextMenu: (e: ReactMouseEvent) => { e.preventDefault(); setClipMenu({ id: c.id, x: e.clientX, y: e.clientY }); },
+  });
+  const dropClip = async (file: File) => {
+    if (!state) { editor.flash(t.clipLayersOnly, true); return; }
+    try {
+      const response = await fetch(apiPath(`clips?name=${encodeURIComponent(file.name)}`), { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...projectHeaders(snapshot.projectDir) }, body: file });
+      const { path } = await readApiResponse<{ path: string }>(response);
+      const name = file.name.replace(/\.mografy$/i, '').slice(0, 120) || 'Clip';
+      const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'clip';
+      let id = base, n = 2; while (clips.some(c => c.id === id)) id = `${base}-${n++}`;
+      editor.commit(s => withClips(s, list => [...list, { id, file: path, start: Number(view.t.toFixed(4)), x: .55, y: .05, w: .4, h: .4, name }]));
+      editor.flash(t.clipAdded(name));
+    } catch (error) { editor.flash(t.clipFailed(error instanceof Error ? error.message : String(error)), true); }
+  };
+  const hasFiles = (e: React.DragEvent) => [...e.dataTransfer.types].includes('Files');
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); },
+    onDrop: (e: React.DragEvent) => {
+      setDropping(false);
+      const files = [...e.dataTransfer.files].filter(f => /\.mografy$/i.test(f.name)); if (!files.length) return;
+      e.preventDefault(); void files.reduce((p, f) => p.then(() => dropClip(f)), Promise.resolve());
+    },
+  };
+  useEffect(() => {
+    if (!clipMenu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) setClipMenu(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [clipMenu]);
+  const menuClip = clipMenu ? clips.find(c => c.id === clipMenu.id) : undefined;
+
   const openMenu = (e: ReactMouseEvent, l: TimelineLayer) => { e.preventDefault(); editor.select(l.id); setMenu({ id: l.id, x: e.clientX, y: e.clientY }); };
   const menuLayer = menu ? state?.layers.find(l => l.id === menu.id) : undefined;
 
-  return <div className={`timeline ${settings.density}`} style={{ '--tl-rows': rows, '--names': `${namesPanel.width}px` } as CSSProperties}>
+  return <div className={`timeline ${settings.density} ${dropping ? 'clip-dropping' : ''}`} style={{ '--tl-rows': rows, '--names': `${namesPanel.width}px` } as CSSProperties} {...dropProps}>
     <div className="tl-tools">
       <span className="tl-count">{layered ? t.layers(state.layers.length) : t.shots(tracks.filter(x => x.kind === 'shot').length)}{project.audio ? ` · ${t.music}` : ''}{editor.saving ? <span className="tl-saving"> · {t.saving}</span> : null}</span>
       <div className="tl-tools-end">
@@ -338,6 +420,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
           <button onClick={() => onSeek(track.solids[0]!.start)} title={track.name}><i style={{ background: track.colour }} /><span>{track.name}</span></button>
         </li>)}
         {transitions.map(track => <li key={track.id} className="transition"><span><i />{track.name}</span></li>)}
+        {clips.length ? <li className="clips" title={t.clipDrop}><span><i />{t.clipsTrack}</span></li> : null}
         {project.audio ? <li className="music" title={project.audio.path}><span><i />{basename(project.audio.path)}</span></li> : null}
         {!layered && !tracks.length ? <li className="tl-empty">{t.noShots}</li> : null}
       </ul>
@@ -377,6 +460,15 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
                 </div>;
               })}
             </div>)}
+            {clips.length ? <div className="tl-row clip-lane">
+              {clips.map(c => {
+                const length = clipLengths[c.file] ?? 2, end = c.loop ? duration : Math.min(duration, c.start + length);
+                return <div key={c.id} className={`solid clip ${c.hidden ? 'is-hidden' : ''}`} data-clip={c.id} style={{ left: pct(c.start), width: pct(Math.max(frame, end - c.start)), '--c': '#e8823a' } as CSSProperties}
+                  title={`${c.name ?? c.id}: ${c.start.toFixed(2)}s · ${basename(c.file)} · ${t.clipDrag}`} {...clipProps(c)}>
+                  <span>{c.name ?? basename(c.file)}</span>
+                </div>;
+              })}
+            </div> : null}
             {project.audio ? <div className="tl-row music-lane">
               {audio ? <Waveform audio={audio} duration={duration} zoom={zoom} ready={view.sound !== 'loading' && view.sound !== 'none' && view.sound !== 'error'} /> : null}
               {view.sound === 'loading' || view.sound === 'error' ? <span className="music-label">{view.sound === 'loading' ? t.loadingMusic : (audio?.error || t.musicFailed)}</span> : null}
@@ -396,6 +488,13 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       {sequence ? null : <button role="menuitem" onClick={() => { act.hide(menuLayer); setMenu(null); }}>{menuLayer.hidden ? t.show : t.hide}<kbd>H</kbd></button>}
       <button role="menuitem" onClick={() => { act.lock(menuLayer); setMenu(null); }}>{menuLayer.locked ? t.unlock : t.lock}</button>
     </div> : null}
+    {menuClip && clipMenu ? <div className="layer-menu" role="menu" aria-label={menuClip.name ?? menuClip.id} style={{ left: Math.min(clipMenu.x, innerWidth - 276), top: Math.min(clipMenu.y, innerHeight - 160) }}>
+      <div className="menu-title">{menuClip.name ?? menuClip.id}</div>
+      <button role="menuitem" onClick={() => { onSeek(menuClip.start); setClipMenu(null); }}>{t.jump}</button>
+      <button role="menuitem" onClick={() => { editor.commit(s => withClips(s, list => list.map(x => x.id === menuClip.id ? { ...x, hidden: !x.hidden } : x))); setClipMenu(null); }}>{menuClip.hidden ? t.clipShow : t.clipHide}</button>
+      <button role="menuitem" onClick={() => { editor.commit(s => withClips(s, list => list.filter(x => x.id !== menuClip.id))); setClipMenu(null); }}>{t.clipRemove}</button>
+    </div> : null}
+    {dropping ? <div className="clip-drop-hint" aria-hidden="true">{state ? t.clipDrop : t.clipLayersOnly}</div> : null}
     {trMenu ? <div className="layer-menu" role="menu" aria-label={t.transitions} style={{ left: Math.min(trMenu.x, innerWidth - 276), top: Math.min(trMenu.y, innerHeight - 120) }}>
       <div className="menu-title">{snapshot.project?.review.transitions[trMenu.index]?.name ?? t.transitions}</div>
       <button role="menuitem" onClick={() => { onSeek(snapshot.project?.review.transitions[trMenu.index]?.start ?? 0); setTrMenu(null); }}>{t.jump}</button>

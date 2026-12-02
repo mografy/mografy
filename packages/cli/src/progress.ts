@@ -3,7 +3,7 @@ import type { ExportFormat, RenderStatus } from '@mografy/core';
 import type { RunningServer } from '@mografy/server';
 import { displayPath } from './paths.js';
 
-export const formatName = (format: ExportFormat) => isVideoFormat(format) ? (format === 'webm' ? 'WebM' : format === 'mov' ? 'MOV' : 'MP4') : format === 'lottie' ? 'Lottie' : 'SVGA';
+export const formatName = (format: ExportFormat) => isVideoFormat(format) ? (format === 'webm' ? 'WebM' : format === 'mov' ? 'MOV' : 'MP4') : format === 'lottie' ? 'Lottie' : format === 'mografy' ? 'Mografy Motion file' : 'SVGA';
 
 export function progressReporter(format: ExportFormat) {
   let lastStage = '', lastBucket = -1, captureComplete = false;

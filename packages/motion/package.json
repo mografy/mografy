@@ -1,0 +1,42 @@
+{
+  "name": "@mografy/motion",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Mografy Motion documents: the model, the timeline engine and the Canvas renderer shared by the Motion editor and the Mografy video player.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./model/*.ts": {
+      "types": "./dist/model/*.d.ts",
+      "import": "./dist/model/*.js"
+    },
+    "./render/*.ts": {
+      "types": "./dist/render/*.d.ts",
+      "import": "./dist/render/*.js"
+    },
+    "./convert/*.ts": {
+      "types": "./dist/convert/*.d.ts",
+      "import": "./dist/convert/*.js"
+    },
+    "./scene": {
+      "types": "./dist/scene.d.ts",
+      "import": "./dist/scene.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@mografy/runtime": "workspace:*"
+  }
+}

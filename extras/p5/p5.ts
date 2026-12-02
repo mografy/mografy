@@ -40,6 +40,9 @@ export async function prepareSketch<T = unknown>(ctx: SetupContext, o: SketchOpt
     libraries.delete(url);
     throw new Error(`p5.js failed to load from ${o.library ?? 'assets/p5.module.js'}. Copy extras/p5/p5.module.js into the project's assets/ (npx mografy add p5). (${String(error)})`);
   });
+  // p5's Friendly Error System reads the page's last <script> to check the sketch; a render page may have none
+  // ("Cannot read properties of undefined (reading 'src')"), and the checks only slow frames down.
+  (P5Class as unknown as { disableFriendlyErrors: boolean }).disableFriendlyErrors = true;
   const width = o.width ?? ctx.width, height = o.height ?? ctx.height, seed = ctx.seed >>> 0;
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-100000px;top:0;width:1px;height:1px;overflow:hidden;visibility:hidden';

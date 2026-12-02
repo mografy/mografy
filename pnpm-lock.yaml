@@ -26,6 +26,9 @@ importers:
       '@mografy/core':
         specifier: workspace:*
         version: link:../core
+      '@mografy/motion':
+        specifier: workspace:*
+        version: link:../motion
       '@mografy/render':
         specifier: workspace:*
         version: link:../render
@@ -39,11 +42,20 @@ importers:
         specifier: 4.6.5
         version: 4.6.5
 
+  packages/motion:
+    dependencies:
+      '@mografy/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+
   packages/render:
     dependencies:
       '@mografy/core':
         specifier: workspace:*
         version: link:../core
+      '@mografy/motion':
+        specifier: workspace:*
+        version: link:../motion
       '@mografy/runtime':
         specifier: workspace:*
         version: link:../runtime
@@ -119,13 +131,13 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
       '@vitejs/plugin-react':
         specifier: 6.1.2
-        version: 6.1.2(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.15))
+        version: 6.1.2(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
       vite:
         specifier: 8.3.4
-        version: 8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.15)
+        version: 8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
 
 packages:
 
@@ -570,6 +582,10 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
+  jiti@2.7.0:
+    resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
+    hasBin: true
+
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -989,10 +1005,10 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitejs/plugin-react@6.1.2(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.15))':
+  '@vitejs/plugin-react@6.1.2(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
-      vite: 8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.15)
+      vite: 8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
 
   csstype@3.2.3: {}
 
@@ -1032,6 +1048,9 @@ snapshots:
       picomatch: 4.0.7
 
   fsevents@2.3.3:
+    optional: true
+
+  jiti@2.7.0:
     optional: true
 
   lightningcss-android-arm64@1.33.0:
@@ -1179,7 +1198,7 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.15):
+  vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -1190,6 +1209,7 @@ snapshots:
       '@types/node': 26.6.5
       esbuild: 0.28.2
       fsevents: 2.3.3
+      jiti: 2.7.0
       tsx: 4.23.15
 
   ws@8.22.0: {}

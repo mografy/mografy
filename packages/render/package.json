@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@mografy/core": "workspace:*",
+    "@mografy/motion": "workspace:*",
     "@mografy/runtime": "workspace:*",
     "esbuild": "0.28.2",
     "protobufjs": "^8.8.0"

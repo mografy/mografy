@@ -12,6 +12,24 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Mografy Triangulum v0.1.5 — 2026-12-02
+
+### Added
+
+- **Export a film to Mografy Motion (`.mografy`)** — the export dialog has a new format, **Mografy Motion**, and the CLI has `npx mografy export <project> --format mografy` (short: `npx mografy pack <project>`). It writes one `.mografy` file to `renders/`: every layer the scene declares with `timeline([...])` becomes its own layer in Motion, drawn by the film's own compiled scene, so it looks exactly as it does in Mografy and can be moved, scaled, faded, hidden, reordered and keyframed there. Fonts and other assets are packed into the file, and the film's music becomes Motion's soundtrack. The export checks in Chromium that the layers put back together match the whole frame, and notes how each one blends (for example additive glows). A scene without declared layers becomes one layer. In Motion, any frame of a film layer can be turned into editable vector layers.
+- **Editable `.mografy` export** — `npx mografy pack <project> --editable` (or `export --format mografy --editable`; MCP `export` with `editable: true`) reads the film frame by frame and writes its shapes, text and groups as Mografy Motion layers with sparse keyframes, so the motion can be edited in Motion and still plays in Mografy. An 8-second character film came out at about 1,800 keyframes in a 0.9 MB file. Layers that draw pictures, use filters or are particles stay film layers, and the export note names them.
+- **Motion engine: squash-and-stretch groups, on-stage time and jitter** — a group can stretch about its pivot (`stretch`), a layer can be on stage for part of the film (`in`, `out`) without opacity keys, and a layer can carry jitter waves (`wiggle`, with an animatable strength) in place of dense keyframes. Player, review sheets and exports draw them.
+- **`glass` extra: Apple-style Liquid Glass** — `npx mografy add glass projects/<film>` copies `scenes/glass.ts` and a ten-second tour (`scenes/glass-demo.ts`). `glass(ctx, g, shapes, look)` turns pills, continuous-corner rectangles and circles into glass over whatever the frame already shows: tuned frame by frame against Apple's: the bezel bends and slightly smears the backdrop (real refraction through a curved rim, or a magnifying dome for lenses), with light frost, a milky glow inside the edge, a crisp hairline rim lit from one direction and an almost invisible shadow; shapes closer than `merge` melt into one drop, and optional spectral dispersion adds colour fringes. Presets `LOOKS.clear`, `regular`, `lens` and `dark`. One WebGL 2 pass from signed distance fields, no library, follows the camera, and draws the same pixels for the same time, so it exports to video at any size. Skill: `references/liquid-glass.md`.
+- **Mografy Motion and Mografy share one engine (`@mografy/motion`)** — a `.mografy` file is now a `mografy.json` with a `motion` field (older Motion files are converted on open, with a backup); `npx mografy dev|check|export <file>.mografy` opens a single file, and the build wraps it as a scene, so the player, review sheets and exports treat it like a code film.
+- **Motion: smoother playback** — while the editor plays, the canvas draws straight from the playhead clock instead of re-rendering the editor each frame, and only the timeline's playhead follows it (selection handles hide until playback stops). Exports stay in the browser as before.
+- **Motion: Mografy's motion vocabulary** — spring eases (Spring out, Spring pop, Camera spring), word or letter entrances (rise, sharpen, fade), elevation shadows (1–3) and a camera layer that frames the shot on export. The 酷炫貓 template was redone with them (without the camera) and compared frame by frame with the original.
+- **Motion clips in films** — `scenes/timeline.json` `clips` place `.mografy` files on a code film by start time and box. In the player, drop a `.mografy` on the timeline to add it at the playhead (saved to `clips/`), drag it to move it, right-click to hide or remove it. Needs a film with declared layers.
+
+### Fixed
+
+- **`npx mografy add <template>` with no folder says what happened** — when the template is already in `templates/`, it prints `Already in templates/, nothing to install` and the command that copies it into a film (`npx mografy add <id> projects/<id>`).
+- **`p5` extra: no more "Cannot read properties of undefined (reading 'src')"** — p5's friendly error system is turned off in `extras/p5/p5.ts`; it threw on pages without a `<script>` tag (harmless, but noisy).
+
 ## Mografy Triangulum v0.1.4 — 2026-11-24
 
 This is the bug-fix release for 0.1.3 (npm can't publish 0.1.3 twice, so it ships as 0.1.4).

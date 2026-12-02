@@ -7,7 +7,7 @@ import * as browser from '../src/browser.js';
 const layers = {
   file: 'scenes/timeline.json',
   layers: [{ id: 'S01-title', base: 'S01-title', name: 'Title', in: 0, out: 2, enter: 'fade', exit: 'pop', hidden: false, locked: false, colour: '#ff0000', source: 'scenes/main.ts', subtitles: ['Hi'], edited: ['name', 'in'] }],
-  edits: { layers: { 'S01-title': { name: '  Title  ', in: 0.5, hidden: true } }, added: [{ id: 'copy-1', base: 'S01-title' }], removed: ['x'], order: ['S01-title'], shots: [1, 2] },
+  edits: { layers: { 'S01-title': { name: '  Title  ', in: 0.5, hidden: true } }, added: [{ id: 'copy-1', base: 'S01-title' }], removed: ['x'], order: ['S01-title'], shots: [1, 2], clips: [{ id: 'logo', file: 'clips/logo.mografy', start: 1.5, x: 0.55, y: 0.05, w: 0.4, h: 0.4, loop: true, name: 'Logo' }] },
   sequence: true,
 };
 const meta = { width: 1920, height: 1080, duration: 6, fps: 60, background: '#101010', shots: [{ end: 2, stop: 1.9, title: 'S01 Open' }, { end: 6 }], tempo: { bpm: 120 }, loop: false, layers };

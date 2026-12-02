@@ -33,7 +33,7 @@ The reusable implementations live in [components.ts](__REPOSITORY__/packages/ser
 - New projects receive the component modules and scene entries. Import the needed function from the project's local `scenes/components.ts` or `scenes/social-components.ts`. Preserve required imports, including brand geometry. Do not import files outside the animation project; compilation allows project-local modules and `@mografy/runtime` only.
 - Copy the useful motion and composition into the selected project's own scene modules. Adapt layout, copy, palette, scale, and timing to its brief. Keep pure time evaluation and isolated Canvas state; retain the project's existing assets and visual identity.
 - Use these examples to choose a motif in the storyboard and connect it to a concrete scene function. For a longer sequence with transitions and a brand ending, read [intro.md](intro.md).
-- Optional extras (cinema, cjk, three, d3, p5, music, walkthrough, stage) are not installed with Mografy; they are copied into a project when a brief needs them. [extras.md](extras.md) lists what each one is for and which reference to read.
+- Optional extras (cinema, cjk, three, d3, p5, glass, music, walkthrough, stage) are not installed with Mografy; they are copied into a project when a brief needs them. [extras.md](extras.md) lists what each one is for and which reference to read.
 - Keep important subtitle params distinct from ordinary scene copy. The source entries may contain string params that are edited by an agent in source rather than shown in the subtitle inspector.
 
 ## Review

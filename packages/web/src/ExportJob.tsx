@@ -48,7 +48,7 @@ export function ExportJob({ job, preview, session, onClose, onRetry, onEdit, sta
           : ready && preview ? <ExportPreview {...preview} label={t.xjFramePreview} />
           : <div className={`export-result-mark ${ready ? 'complete' : ''}`} aria-hidden="true">{ready ? <CheckIcon size={48} weight="bold" /> : failed ? <WarningCircleIcon size={48} /> : <PauseIcon size={44} />}</div>}
       </div>
-      <div className="export-job-caption"><strong>{job.format === 'lottie' ? 'Lottie' : job.format.toUpperCase()}</strong>{preview ? <span>{preview.size.width} × {preview.size.height}</span> : null}</div>
+      <div className="export-job-caption"><strong>{job.format === 'lottie' ? 'Lottie' : job.format === 'mografy' ? 'Mografy Motion' : job.format.toUpperCase()}</strong>{preview ? <span>{preview.size.width} × {preview.size.height}</span> : null}</div>
     </div>
     <div className="export-job-content">
       <h3 ref={title} tabIndex={-1}><span role="status" aria-live="polite">{heading}</span>{ready ? <CheckIcon size={21} weight="bold" aria-hidden="true" /> : null}</h3>

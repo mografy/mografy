@@ -122,13 +122,16 @@ export async function runAdd(plan: AddPlan, workspaceRoot: string, target: (name
 }
 
 
-/** Download templates into the workspace's templates/ and say how to use them. */
+/** Download templates into the workspace's templates/ and say how to use them; ones already there are only named. */
 async function installTemplates(workspace: string, ids: string[]) {
-  console.log(`Installing ${ids.length === 1 ? 'a template' : `${ids.length} templates`} into ${displayPath(join(workspace, 'templates'))}/:`);
-  for (const id of ids) {
-    const { entry } = await installTemplate(workspace, id);
-    console.log(`  + ${id}  ${entry.name}, ${entry.aspect}, ${entry.duration} s`);
-  }
-  console.log(['', 'The player lists them under Templates. Start a film with them:', `  npx mografy add ${ids.join(' ')} projects/${basename(ids[0]!)}`,
-    guideLine('templates.md', [workspace])].join('\n'));
+  const results: { id: string; entry: { name: string; aspect: string; duration: number }; already: boolean }[] = [];
+  for (const id of ids) results.push({ id, ...await installTemplate(workspace, id) });
+  const fresh = results.filter(r => !r.already), had = results.filter(r => r.already);
+  const line = (r: typeof results[number]) => `  ${r.id}  ${r.entry.name}, ${r.entry.aspect}, ${r.entry.duration} s`;
+  const lines: string[] = [];
+  if (fresh.length) lines.push(`Installing ${fresh.length === 1 ? 'a template' : `${fresh.length} templates`} into ${displayPath(join(workspace, 'templates'))}/:`, ...fresh.map(r => `  +${line(r).slice(1)}`));
+  if (had.length) lines.push(...fresh.length ? [''] : [], `Already in ${displayPath(join(workspace, 'templates'))}/, nothing to install:`, ...had.map(line));
+  lines.push('', fresh.length ? 'The player lists them under Templates. Start a film with them:' : 'To make a film you can open in the player, give it a folder in projects/:',
+    `  npx mografy add ${ids.join(' ')} projects/${basename(ids[0]!)}`, guideLine('templates.md', [workspace]));
+  console.log(lines.join('\n'));
 }

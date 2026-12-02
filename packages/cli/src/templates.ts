@@ -164,9 +164,13 @@ export async function installTemplate(workspaceRoot: string, id: string) {
   const index = join(workspaceRoot, ...INSTALLED_TEMPLATES.split('/'));
   const installed = await readFile(index, 'utf8').then(text => (JSON.parse(text) as { templates?: Record<string, unknown>[] }).templates ?? [], () => []);
   const { id: _, agentHint: __, ...rest } = entry; void _; void __;
-  const next = [...installed.filter(t => t.id !== id), { id, ...rest }];
-  await writeFile(index, JSON.stringify({ version: 1, templates: next }, null, 2) + '\n');
-  return { entry, written };
+  // Already installed: every file was there and installed.json lists it, so nothing changes.
+  const already = !written.length && installed.some(t => t.id === id);
+  if (!already) {
+    const next = [...installed.filter(t => t.id !== id), { id, ...rest }];
+    await writeFile(index, JSON.stringify({ version: 1, templates: next }, null, 2) + '\n');
+  }
+  return { entry, written, already };
 }
 
 export interface TemplateResult { written: string[]; unchanged: string[]; kept: string[]; fonts: string[] }

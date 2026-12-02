@@ -20,6 +20,7 @@ export function batchRequest(dirs: string[], o: BatchOptions): QueueRequest {
   const render: Render = {};
   if (o.format === 'mp4' && o.encoder !== 'project') Object.assign(render, EXPORT_PRESETS[o.encoder].render);
   if (o.format === 'mov') Object.assign(render, EXPORT_PRESETS.master.render);
+  if (o.format === 'mografy') return { dirs, request: { format: o.format } };
   const raster = o.format === 'lottie' || o.format === 'svga';
   if (raster) Object.assign(render, { samples: 1, includeAudio: false });
   else if (!o.includeAudio) render.includeAudio = false;

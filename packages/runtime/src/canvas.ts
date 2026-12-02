@@ -5,6 +5,7 @@ import { hashNoise, seededRandom } from './math.js';
 import { createDrawing } from './draw.js';
 import type { DrawingApi } from './draw.js';
 import { FILM_FRAME, type FilmFrame } from './film.js';
+import { SOLO } from './timeline.js';
 import { COLOR_PROPS, colorSwap, swappedGradient, type ColorSwaps } from './colors.js';
 
 export interface SetupContext {
@@ -42,9 +43,15 @@ export interface SceneModule {
   setup?(ctx: SetupContext): void | Promise<void>;
   renderFrame(ctx: FrameContext, time: number, params: Readonly<ParameterValues>): void;
 }
+export interface SoloLayers { layers: readonly string[]; background?: boolean | undefined }
 export interface SceneRuntime {
   meta: SceneMeta; definitions: ParameterDefinitions; renderScale: number;
-  render(time: number, values?: ParameterValues): void;
+  /**
+   * `only`: draw just these timeline layers (ids from `meta.layers`), on a clear canvas unless `background` asks for
+   * the usual background fill. Mografy Motion draws the layers of a packed film this way; the player and exports
+   * never pass it.
+   */
+  render(time: number, values?: ParameterValues, only?: SoloLayers): void;
   /** Replace the project's colour swaps; the next render draws with them. */
   setColors(swaps: ColorSwaps | undefined): void;
   /** Costs counted during the last render, for `mografy check`. */
@@ -112,9 +119,10 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
     const width = meta.width * factor, height = meta.height * factor, swap = colorSwap(options.colors);
     return {
       meta: runtime.meta, definitions: runtime.definitions, renderScale: runtime.renderScale,
-      render(time, values) {
-        runtime.render(time, values);
-        ctx.reset(); ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, size.width, size.height);
+      render(time, values, only) {
+        runtime.render(time, values, only);
+        ctx.reset();
+        if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, size.width, size.height); }
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(source, (size.width - width) / 2, (size.height - height) / 2, width, height);
       },
@@ -216,20 +224,23 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   let disposed = false;
   return {
     meta, definitions, renderScale: scale,
-    render(time, values = options.params ?? {}) {
+    render(time, values = options.params ?? {}, only) {
       if (disposed) throw new Error('Runtime disposed');
       if (!Number.isFinite(time) || time < 0 || time > meta.duration) throw new Error(`Time outside scene: ${time}`);
       const resolved = resolveParams(definitions, values);
       // reset() also discards clip regions and unbalanced save stacks from the previous call.
-      ctx.reset(); ctx.setTransform(base); ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height);
+      ctx.reset(); ctx.setTransform(base);
+      if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); }
       drawing.reset(); filters = 0;
       // The scene's own globals: in an iframe they differ from this module's.
       const { Math: math, Date: date, performance: perf } = win;
       const saved = guard ? { random: math.random, now: date.now, perf: perf.now } : undefined;
       if (saved) { math.random = blocked('Math.random'); date.now = blocked('Date.now'); perf.now = blocked('performance.now'); }
+      const solo = win as unknown as Record<symbol, ReadonlySet<string> | undefined>;
+      if (only) solo[SOLO] = new Set(only.layers);
       let result: unknown;
       try { result = scene.renderFrame(frame, time, resolved); }
-      finally { if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
+      finally { delete solo[SOLO]; if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
       if (result instanceof Promise) throw new Error('renderFrame must be synchronous');
     },
     setColors(swaps) { swap.set(swaps); },

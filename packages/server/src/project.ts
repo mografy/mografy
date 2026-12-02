@@ -4,12 +4,12 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, validateSceneProject } from '@mografy/core';
+import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, validateSceneProject, manifestOf } from '@mografy/core';
 import type { ExportRequest, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
 import { buildScene, renderReview, SceneHost, TIMELINE_FILE } from '@mografy/render';
 import type { SharedBrowsers } from '@mografy/render';
 import type { Cell, SceneBuild } from '@mografy/render';
-import { atomicWrite, queueProjectWrite, readJson, saveAsset, sha256, sourcePath } from './files.js';
+import { atomicWrite, queueProjectWrite, readJson, saveAsset, saveClip, sha256, sourcePath } from './files.js';
 import { ProjectWatcher } from './project-watcher.js';
 import { ProjectFrames } from './project-frames.js';
 import { RenderJobs } from './render-jobs.js';
@@ -105,7 +105,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
     return { raw, project };
   }
   private async writeManifest(project: SceneProject) {
-    const raw = JSON.stringify(project, null, 2) + '\n';
+    const raw = JSON.stringify(manifestOf(project), null, 2) + '\n';
     await atomicWrite(this.manifestFile, raw);
     this.raw = raw; this.project = project;
   }
@@ -325,6 +325,10 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
   }
 
   /** Filename allocation and the write form one serialized project operation. */
+  /** A Motion animation dropped on the timeline: copied into clips/; the timeline edit that places it follows. */
+  saveClip(name: string, data: Buffer) {
+    return this.run(() => saveClip(this.dir, name, data));
+  }
   saveAsset(name: string, data: Buffer) {
     return this.run(() => saveAsset(this.dir, name, data));
   }

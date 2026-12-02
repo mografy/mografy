@@ -1,6 +1,6 @@
 # Mografy extras
 
-Optional helpers that are **not installed** with Mografy: `cinema`, `cjk`, `three`, `d3`, `p5`, `music`, `walkthrough` and `stage`. The agent copies one into a project only when the film needs it:
+Optional helpers that are **not installed** with Mografy: `cinema`, `cjk`, `three`, `d3`, `p5`, `glass`, `music`, `walkthrough` and `stage`. The agent copies one into a project only when the film needs it:
 
 ```sh
 npx mografy add             # list the extras

@@ -28,7 +28,7 @@ export { openBrowser };
 export async function main(argv = process.argv.slice(2)) {
   useProjectTools();
   const { flags, rest } = parse(argv);
-  const commands = new Set(['dev', 'init', 'check', 'review', 'export', 'render', 'stop', 'update', 'add', 'setup', 'mcp', 'help']);
+  const commands = new Set(['dev', 'init', 'check', 'review', 'export', 'render', 'pack', 'stop', 'update', 'add', 'setup', 'mcp', 'help']);
   const command = rest[0] && commands.has(rest[0]) ? rest.shift()! : 'dev';
   const explicit = rest[0] !== undefined;
   if (argv.includes('--help') || argv.includes('-h') || command === 'help') { console.log(helpText(Boolean(process.stdout.isTTY) && !process.env.NO_COLOR)); return; }
@@ -118,6 +118,8 @@ export async function main(argv = process.argv.slice(2)) {
     }
     case 'check': return checkProject(dir, flags.motion);
     case 'review': return reviewProject(dir, flags.video);
+    // `pack` is short for `export --format mografy`: the film as one file for Mografy Motion.
+    case 'pack': return exportProject(dir, { ...flags, format: 'mografy' });
     case 'export':
     case 'render': return exportProject(dir, flags);
     case 'stop': {

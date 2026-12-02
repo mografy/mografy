@@ -27,6 +27,22 @@ export const layerEditSchema = z.strictObject({
   enter: layerMotionSchema.optional(), exit: layerMotionSchema.optional(), hidden: z.boolean().optional(), colour: color.optional(), locked: z.boolean().optional(),
 });
 export type LayerEdit = z.infer<typeof layerEditSchema>;
+/**
+ * A Mografy Motion animation placed over the film (a .mografy file in the project). The box is in output
+ * fractions (0–1 of the frame's width and height); the animation fits inside it. It plays from `start`.
+ */
+export const clipSchema = z.strictObject({
+  id: layerId,
+  file: localPath.regex(/\.mografy$/, 'A clip is a .mografy file'),
+  start: seconds,
+  x: z.number().finite().min(-1).max(2), y: z.number().finite().min(-1).max(2),
+  w: z.number().finite().positive().max(3), h: z.number().finite().positive().max(3),
+  /** Keep playing it over and over until the film ends (otherwise it plays once and holds nothing). */
+  loop: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+});
+export type Clip = z.infer<typeof clipSchema>;
 /** What the timeline editor writes to the scene's timeline file. Animation stays in the scene; this holds only changes. */
 export const timelineEditsSchema = z.strictObject({
   layers: z.record(layerId, layerEditSchema).optional(),
@@ -35,6 +51,8 @@ export const timelineEditsSchema = z.strictObject({
   order: z.array(layerId).max(400).optional(),
   /** New shot ends for a scene without layers; the scene's own time is stretched to fit (shotWarp in @mografy/runtime). */
   shots: z.array(z.number().finite().positive().max(3600)).min(1).max(200).refine(e => e.every((v, i) => i === 0 || v > e[i - 1]!), 'Shot ends must increase').optional(),
+  /** Motion animations placed over the film. */
+  clips: z.array(clipSchema).max(32).optional(),
 });
 export type TimelineEdits = z.infer<typeof timelineEditsSchema>;
 export const timelineLayerSchema = z.strictObject({

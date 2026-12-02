@@ -49,7 +49,8 @@ export async function exportProject(dir: string, flags: Flags, browsers?: Shared
   if (flags.codec && format !== 'mp4') throw new Error('--codec is an MP4 option (WebM is always VP9, MOV always ProRes)');
   const sized = (flags.orientation === 'portrait' ? MP4_PORTRAIT_SIZES : EXPORT_SIZES.mp4)[flags.resolution === '1080p' ? 1 : 0]!;
   const size = flags.orientation || flags.resolution ? { width: sized.width, height: sized.height, fit: 'contain' as const } : undefined;
-  const request = { format, ...(size ? { size } : {}), ...(flags.output ? { output: exportOutput(flags.output) } : {}), ...(preset || flags.codec || flags.workers ? { render: { ...preset?.render, ...(flags.codec ? { codec: flags.codec } : {}), ...(flags.workers ? { workers: flags.workers } : {}) } } : {}) };
+  if (flags.editable && format !== 'mografy') throw new Error('--editable goes with --format mografy (or mografy pack --editable)');
+  const request = { format, ...(flags.editable ? { editable: true } : {}), ...(size ? { size } : {}), ...(flags.output ? { output: exportOutput(flags.output) } : {}), ...(preset || flags.codec || flags.workers ? { render: { ...preset?.render, ...(flags.codec ? { codec: flags.codec } : {}), ...(flags.workers ? { workers: flags.workers } : {}) } } : {}) };
   const connection = await openExportConnection(dir, browsers);
   try {
     const status = await connection.start(request);

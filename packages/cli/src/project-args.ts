@@ -2,6 +2,7 @@
 import { isAbsolute, resolve } from 'node:path';
 import { defaultProject, isProject as hasProject, libraryProject } from '@mografy/server';
 import { displayPath, fromHome, within, workspaceRoot } from './paths.js';
+import { isMotionFileArg, motionProject } from './motion-file.js';
 
 export { hasProject };
 
@@ -29,6 +30,11 @@ export async function implicitProject(command: string) {
  * installation's project.
  */
 export async function resolveProjectArg(arg: string) {
+  if (isMotionFileArg(arg)) {
+    const dir = await motionProject(resolve(arg));
+    console.log(`${arg} is a Mografy Motion file; opened as the film ${displayPath(dir)}.`);
+    return dir;
+  }
   const local = resolve(arg);
   if (isAbsolute(arg) || await hasProject(local)) return local;
   const installed = resolve(workspaceRoot, arg);

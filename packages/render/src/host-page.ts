@@ -152,6 +152,63 @@ const host = {
       canvasesPerFrame: repeat.length ? round(created / repeat.length) : 0,
     } satisfies FrameCost;
   },
+  /**
+   * For packing a film as Mografy Motion layers: can each timeline layer be drawn by itself and laid over the ones
+   * below to give the film's own picture? Per layer (bottom first), the blend that comes closest and how far off it
+   * is (share of pixels that differ visibly, worst sampled time). `stray`: something is drawn outside every layer.
+   */
+  layerCheck(times: number[]) {
+    const { canvas, runtime } = need();
+    const listed = (runtime.meta.layers?.layers ?? []).filter(l => !l.hidden);
+    // The order the scene really draws in (a scene that places layers itself with `each` need not follow the list).
+    const seen = new Map<string, number>(), before = new Map<string, number>();
+    const drawnKey = Symbol.for('mografy.drawn'), globals = window as unknown as Record<symbol, string[] | undefined>;
+    for (const t of times) {
+      const drawn: string[] = globals[drawnKey] = [];
+      try { runtime.render(t); } finally { delete globals[drawnKey]; }
+      const order = [...new Set(drawn)];
+      order.forEach((a, i) => { seen.set(a, (seen.get(a) ?? 0) + 1); for (const b of order.slice(i + 1)) before.set(`${a}\n${b}`, (before.get(`${a}\n${b}`) ?? 0) + 1); });
+    }
+    const listOrder = listed.map(l => l.id).reverse(), rank = new Map(listOrder.map((id, i) => [id, i]));
+    const ids = [...listOrder].sort((a, b) => {
+      const ab = before.get(`${a}\n${b}`) ?? 0, ba = before.get(`${b}\n${a}`) ?? 0;
+      return ab !== ba ? ba - ab : rank.get(a)! - rank.get(b)!;
+    });
+    const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d')!;
+    const make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true })!; };
+    const below = make(), solo = make(), trial = make();
+    const OPS = ['source-over', 'lighter', 'screen', 'multiply', 'overlay'] as const;
+    const result = ids.map(id => ({ id, blend: 'source-over' as typeof OPS[number], off: 0, scores: OPS.map(() => 0) }));
+    let stray = false;
+    const differing = (a: Uint8ClampedArray, b: Uint8ClampedArray) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i]! - b[i]!) > 10 || Math.abs(a[i + 1]! - b[i + 1]!) > 10 || Math.abs(a[i + 2]! - b[i + 2]!) > 10) n++; return n / (a.length / 4); };
+    for (const t of times) {
+      runtime.render(t, undefined, { layers: [] });
+      const none = ctx.getImageData(0, 0, w, h).data;
+      for (let i = 3; i < none.length; i += 4) if (none[i]! > 8) { stray = true; break; }
+      runtime.render(t, undefined, { layers: [], background: true });
+      below.globalCompositeOperation = 'copy'; below.drawImage(canvas, 0, 0);
+      ids.forEach((id, i) => {
+        runtime.render(t, undefined, { layers: [id] });
+        solo.globalCompositeOperation = 'copy'; solo.drawImage(canvas, 0, 0);
+        runtime.render(t, undefined, { layers: ids.slice(0, i + 1), background: true });
+        const truth = ctx.getImageData(0, 0, w, h).data;
+        OPS.forEach((op, k) => {
+          trial.globalCompositeOperation = 'copy'; trial.drawImage(below.canvas, 0, 0);
+          trial.globalCompositeOperation = op; trial.drawImage(solo.canvas, 0, 0);
+          const d = differing(trial.getImageData(0, 0, w, h).data, truth);
+          result[i]!.scores[k] = Math.max(result[i]!.scores[k]!, d);
+        });
+        below.globalCompositeOperation = 'copy'; below.drawImage(canvas, 0, 0);
+      });
+    }
+    for (const r of result) {
+      // Plain layering wins unless another blend is clearly closer.
+      let best = 0;
+      r.scores.forEach((s, k) => { if (s < r.scores[best]! - 0.002) best = k; });
+      r.blend = OPS[best]!; r.off = Math.round(r.scores[best]! * 10000) / 10000;
+    }
+    return { stray, layers: result.map(({ id, blend, off }) => ({ id, blend, off })) };
+  },
   async raw(t: number, token: string) { await upload(token, rawPixels(t).data); },
   async rawHash(t: number) { return digest(rawPixels(t).data); },
   async output(k: number, settings: OutputSettings, token: string, next?: number) {

@@ -140,6 +140,11 @@ export const zh = {
   xfVp9: 'VP9 影片',
   xfWeb: '網頁動畫',
   xfApp: 'App 動畫',
+  xfMotion: '.mografy 檔',
+  xsMotionTitle: '檔案內容',
+  xsMotionNote: '把整部影片打包成一個 Mografy Motion 可以開啟的檔案。在 Motion 裡它是一個影片圖層，由這部影片自己的程式繪製，所以畫面和這裡完全相同；字型和場景用到的圖片都包在檔案裡。',
+  xsMotionMusic: '音樂會一起帶過去，成為 Motion 的配樂軌。',
+  xsMotionOpen: '在 Motion（mografy.app/workspace）選「匯入」並選這個檔案。影片圖層可以移動、縮放、淡入淡出，也可以在上面疊 Motion 圖層；要改影片裡面的內容，請在這裡修改後重新匯出。',
   xfOutput: '輸出格式',
   xsSpeeds: { ultrafast: '最快', veryfast: '很快', fast: '快', medium: '中等', slow: '慢' } as Record<string, string>,
   layerList: '圖層', lpAll: (n: number) => `全部 ${n} 個圖層`, lpPick: '點一個圖層來調整，或直接在時間軸上拖曳。',
@@ -218,5 +223,6 @@ export const zh = {
   wsShowcaseEmpty: '沒有 Showcase 影片', welcomeHint: '點擊左側的元件或專案，就會在這裡打開', welcomeTitle: '還沒有專案', welcomeBody: '在工作區資料夾打開 Claude Code 或 Codex，描述你想做的動畫，新影片會放進 projects/。也可以先建立一個空白專案，或從範例、模板開始。', welcomeWorkspace: '工作區', welcomeNew: '新增空白專案', welcomeProjects: '你的影片', welcomeExamples: '參考影片，從官網 Showcase 下載', welcomeTemplates: (n: number) => n ? `你安裝的 ${n} 個模板` : '模板，從官網挑選後安裝', welcomeComponents: '或先看看內建元件', welcomeAsk: '問 Claude 或 Codex：',
   welcomePrompt: '用 Mografy 幫我做一支 15 秒的產品介紹動畫',
   welcomeTitleSome: '從左邊選一支影片開始', welcomeBodySome: '你的影片在 projects/，參考影片在 examples/。在左邊點一支就會打開；也可以新增空白專案，或請 Claude、Codex 做一支新的。',
+  clipsTrack: '動畫片段', clipDrop: '把 .mografy 拖進來，會在播放頭放一段動畫片段', clipAdded: (n: string) => `已加入動畫片段「${n}」`, clipRemove: '移除片段', clipShow: '顯示片段', clipHide: '隱藏片段', clipDrag: '拖曳可移動開始時間，右鍵可移除', clipFailed: (m: string) => `無法加入片段：${m}`, clipLayersOnly: '這支影片還沒有圖層，無法放片段。請 AI 先用 timeline() 宣告圖層。',
 };
 export type Dict = typeof zh;

@@ -55,6 +55,12 @@ export const EXTRAS: Record<string, Extra> = {
     reference: 'p5-sketch.md',
     next: "import { prepareSketch, sketch, trail } from './p5.js';",
   },
+  glass: {
+    summary: 'Liquid Glass: shapes that refract, split light, frost and melt together over the frame (WebGL 2, no library)',
+    files: [['glass/glass.ts', 'scenes/glass.ts'], ['glass/glass-demo.ts', 'scenes/glass-demo.ts']],
+    reference: 'liquid-glass.md',
+    next: "import { prepareGlass, glass, pill, circle, rect, LOOKS } from './glass.js';",
+  },
   music: {
     summary: 'Contextual score generator (Python 3 with numpy, ffmpeg for MP3)',
     files: [['music/score.py', 'music-src/score.py'], ['music/music-example.json', 'music-src/music.json']],

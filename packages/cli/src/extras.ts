@@ -1,4 +1,4 @@
-// `mografy add <helper>`: copy an optional helper (cinema, cjk, three, d3, p5, music, walkthrough, stage) into a project.
+// `mografy add <helper>`: copy an optional helper (cinema, cjk, three, d3, p5, glass, music, walkthrough, stage) into a project.
 // Extras are not part of the project template. They come from the checkout's or workspace's extras/ folder, else the
 // npm package's own extras/ (installed by init), else GitHub, so a project gets only the helpers it asks for.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

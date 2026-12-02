@@ -12,6 +12,20 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
+## Mografy Triangulum v0.1.5 — 2026-12-02
+
+### 新增
+
+- **把影片匯出成 Mografy Motion 檔（`.mografy`）**：匯出視窗多了 **Mografy Motion** 格式，指令是 `npx mografy export <project> --format mografy`（簡寫 `npx mografy pack <project>`）。它會在 `renders/` 產生一個 `.mografy` 檔：場景用 `timeline([...])` 宣告的每個圖層，都會變成 Motion 裡的一個圖層，由影片自己的場景程式繪製，所以畫面和 Mografy 裡一模一樣，而且可以在 Motion 移動、縮放、淡入淡出、隱藏、調整順序和加關鍵影格。字型和素材都包進檔案，影片的音樂會變成 Motion 的配樂。匯出時會在 Chromium 檢查各圖層疊回去是否等於完整畫面，並記下每個圖層的混合方式（例如發光的加亮）。沒有宣告圖層的場景會變成一個圖層。在 Motion 裡，影片圖層的任何一格都能轉成可編輯的向量圖層。
+- **可編輯的 `.mografy` 匯出**：`npx mografy pack <專案> --editable`（或 `export --format mografy --editable`；MCP 的 `export` 加 `editable: true`）會逐格讀取影片，把形狀、文字和群組寫成 Mografy Motion 圖層與精簡的關鍵影格，可以在 Motion 裡修改動態，也照樣能在 Mografy 播放。一支 8 秒的角色動畫約 1,800 個關鍵影格、檔案 0.9 MB。會畫圖片、用濾鏡或是粒子的圖層仍然保留為影片圖層，匯出完成的說明會列出是哪幾層。
+- **Motion 引擎：群組壓扁拉長、出場時間與抖動**：群組可以繞著軸心壓扁拉長（`stretch`），圖層可以只在影片的一段時間出現（`in`、`out`），不必用不透明度關鍵影格，也可以用抖動波形（`wiggle`，強度可以做動畫）取代密集的關鍵影格。播放器、檢視表與匯出都會照著畫。
+- **`glass` extra：Apple 風格的 Liquid Glass（液態玻璃）**：`npx mografy add glass projects/<影片>` 會複製 `scenes/glass.ts` 和十秒導覽 `scenes/glass-demo.ts`。`glass(ctx, g, shapes, look)` 把膠囊、連續曲率圓角矩形和圓形變成玻璃，蓋在畫面已經畫好的內容上：逐格對照 Apple 的玻璃調校：邊緣曲面真的折射並微微抹開背景（鏡片用會放大的圓頂），加上輕微毛玻璃、邊緣內側的乳白光暈、依同一個光源方向打亮的細邊線，以及幾乎看不見的陰影；距離小於 `merge` 的形狀會融成一滴，也可以選擇開啟光譜色散。預設外觀 `LOOKS.clear`、`regular`、`lens`、`dark`。用 signed distance field 一次 WebGL 2 繪製，不需要外部函式庫，會跟著鏡頭移動，同一個時間永遠畫出同樣的像素，所以任何尺寸都能匯出影片。Skill：`references/liquid-glass.md`。
+
+### 修正
+
+- **`npx mografy add <template>` 不指定資料夾時會說明結果**：模板已經在 `templates/` 時，會顯示 `Already in templates/, nothing to install`，並列出把它複製進影片的指令（`npx mografy add <id> projects/<id>`）。
+- **`p5` extra 不再出現「Cannot read properties of undefined (reading 'src')」**：`extras/p5/p5.ts` 關閉了 p5 的友善錯誤系統；它在沒有 `<script>` 標籤的頁面會丟出這個錯誤（不影響畫面，但很吵）。
+
 ## Mografy Triangulum v0.1.4 — 2026-11-24
 
 這是 0.1.3 的修復版（npm 不能重發同一個版號，所以版號是 0.1.4）。

@@ -19,7 +19,7 @@ To update, run `npx mografy@latest init` inside it.
 
 You don't install FFmpeg or Chromium: Chrome or Edge renders checks and exports, and FFmpeg downloads into the
 workspace the first time you export a video (a Chromium shell too, only without Chrome or Edge), or ahead of time with
-`npx mografy setup`. Extras (cinema, cjk, three, d3, p5, music, walkthrough, stage) come with Mografy, and `npx mografy add <extra> projects/<film>` copies one into a film offline; showcase films download when `npx mografy add` needs them.
+`npx mografy setup`. Extras (cinema, cjk, three, d3, p5, glass, music, walkthrough, stage) come with Mografy, and `npx mografy add <extra> projects/<film>` copies one into a film offline; showcase films download when `npx mografy add` needs them.
 
 Optional, for every folder: `npm install -g mografy` and `npx skills add mografy/mografy -g`.
 

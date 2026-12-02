@@ -22,7 +22,7 @@ Every tool takes `project`: an absolute folder, or a folder name from `list_proj
 | `render_frame` | (none; `npx mografy review` writes sheets) | Look at one moment as a PNG; `kind: "output"` is the exported frame, `"raw"` the scene at exactly that time |
 | `review` | `npx mografy review` | Write the stop-frame and transition sheets to `renders/` and return them as images |
 | `open_player` | `npx mografy dev` | Show the project in the player, or switch the open player to it |
-| `export` | `npx mografy export` | Write a file to `renders/` (only when the user asks for one); `format`, `preset`, `codec`, `orientation`, `output` |
+| `export` | `npx mografy export` | Write a file to `renders/` (only when the user asks for one); `format`, `preset`, `codec`, `orientation`, `output`; `editable: true` with `format: "mografy"` for editable Motion layers |
 | `read_guide` | (this Skill) | Read `SKILL.md` or a reference, when the Skill is not installed for the host |
 
 ## How to work with them

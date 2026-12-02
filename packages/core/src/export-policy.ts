@@ -54,7 +54,9 @@ export function exportWorkers(settings: Pick<RenderSettings, 'workers' | 'canvas
   const perSegment = SEGMENT_MEMORY_1080P * Math.max(0.25, memory.pixels / (1920 * 1080));
   return Math.max(1, Math.min(byCores, Math.floor((memory.total * EXPORT_MEMORY_SHARE - EXPORT_BASE_MEMORY) / perSegment)));
 }
-export const EXPORT_MAX_FPS = { mp4: 60, webm: 60, mov: 60, lottie: 30, svga: 30 } as const;
+export const EXPORT_MAX_FPS = { mp4: 60, webm: 60, mov: 60, lottie: 30, svga: 30, mografy: 240 } as const;
+/** A Mografy Motion file (.mografy): the film itself packed for Motion, not rendered frames, so sizes and rates do not apply. */
+export const isPackFormat = (format: ExportFormat): format is 'mografy' => format === 'mografy';
 export const SVGA_FRAME_RATES = [1, 2, 3, 5, 6, 10, 12, 15, 20, 30] as const;
 export function validateExportFrameRate(format: ExportFormat, fps: number) {
   if (!Number.isInteger(fps) || fps < 1 || fps > EXPORT_MAX_FPS[format])
@@ -68,5 +70,6 @@ export const EXPORT_SIZES = {
   webm: [{ width: 1280, height: 720, name: '720p' }, { width: 1920, height: 1080, name: '1080p' }],
   mp4: [{ width: 1280, height: 720, name: '720p' }, { width: 1920, height: 1080, name: '1080p' }],
   mov: [{ width: 1280, height: 720, name: '720p' }, { width: 1920, height: 1080, name: '1080p' }],
+  mografy: [],
 } as const;
 export const MP4_PORTRAIT_SIZES = EXPORT_SIZES.mp4.map(size => ({ ...size, width: size.height, height: size.width }));

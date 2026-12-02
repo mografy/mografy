@@ -39,6 +39,8 @@ export function helpText(color: boolean) {
       row('mografy review <project>', 'Create visual-review sheets in renders/'),
       row('mografy export <project>', 'Export MP4, WebM, Lottie or SVGA'),
       row('mografy export <project> <project>...', 'Batch export: each project in turn, same options'),
+      row('mografy export <project> --format mografy', 'One .mografy file for Mografy Motion: each timeline layer becomes a Motion layer, with fonts and music (short: mografy pack)'),
+      row('mografy export <project> --format mografy --editable', 'The same file with the film turned into editable Motion layers and keyframes; pictures, filters and particles stay film layers'),
       row('mografy export --all [folder]', 'Batch export every project in the folder (default: projects folder)'),
     ]),
     section('Add', [
@@ -47,7 +49,7 @@ export function helpText(color: boolean) {
       row('mografy add showcase/ <film>', 'Download a showcase film into showcase/'),
       row('mografy add projects/ <film>', 'Copy a film into projects/ to build on'),
       row('mografy add templates/ <template...>', 'Install Mografy Templates into templates/'),
-      row('mografy add <helper...> [project]', 'Add helpers to a project: cinema, cjk, three, d3, p5, music, walkthrough, stage'),
+      row('mografy add <helper...> [project]', 'Add helpers to a project: cinema, cjk, three, d3, p5, glass, music, walkthrough, stage'),
       row('mografy add <template...> <project>', 'Copy templates into a project, or start one: hooks, captions, screens, end cards'),
       row('', '--force replaces helper and template files you changed'),
     ]),
@@ -59,7 +61,7 @@ export function helpText(color: boolean) {
       row('mografy mcp', 'Local MCP server on stdio: check, frames, review, export for MCP clients'),
     ]),
     section('Export options', [
-      row('--format <mp4|webm|mov|lottie|svga>', 'Output format (default: mp4); mov is ProRes'),
+      row('--format <mp4|webm|mov|lottie|svga|mografy>', 'Output format (default: mp4); mov is ProRes, mografy opens in Mografy Motion'),
       row('--preset <share|high|fast|master>', 'share: H.264, plays everywhere · high: H.265 10-bit · fast: hardware H.265 · master: ProRes MOV'),
       row('-o, --output <file>', 'File name, or a path inside renders/'),
       row('--orientation <landscape|portrait>', 'MP4/WebM/MOV at 16:9 or 9:16, fitting the whole scene'),

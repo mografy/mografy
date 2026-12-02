@@ -178,3 +178,10 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 .sound.error { color: var(--error); }
 .audio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
 .audio-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+/* Motion clips: .mografy files placed on the film, dropped onto the timeline. */
+.tl-names .clips i { background: #e8823a; }
+.clip-lane .solid.clip { cursor: grab; }
+.clip-lane .solid.clip:active { cursor: grabbing; }
+.clip-lane .solid.clip.is-hidden { opacity: .4; }
+.timeline.clip-dropping { outline: 2px dashed #e8823a; outline-offset: -4px; }
+.clip-drop-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 999px; background: var(--panel, #1d1f22); color: var(--text, #fff); font-size: 12.5px; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 5; }

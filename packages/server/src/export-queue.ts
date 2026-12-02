@@ -21,6 +21,8 @@ interface Entry { job: QueueJob; request: Request }
 export function jobRequest(request: Request, meta: { width: number; height: number }, render: SceneProject['render']): ExportRequest {
   const { shortSide, ...rest } = request;
   const out: ExportRequest = { ...rest, render: { ...rest.render } };
+  // A Mografy Motion file is the film itself: no output size or frame rate to settle.
+  if (request.format === 'mografy') return { format: request.format, ...(request.editable ? { editable: true } : {}) };
   const portrait = meta.height > meta.width;
   if (!out.size && isVideoFormat(request.format) && shortSide) {
     const scale = shortSide / Math.min(meta.width, meta.height), even = (v: number) => Math.max(2, Math.round(v * scale / 2) * 2);

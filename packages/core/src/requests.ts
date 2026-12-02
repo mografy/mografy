@@ -35,6 +35,8 @@ export const queueRequestSchema = z.strictObject({
     /** Video only: scale each film so its shorter side has this many pixels, keeping its own aspect ratio (landscape and portrait films can share one batch). */
     shortSide: z.union([z.literal(720), z.literal(1080), z.literal(1440), z.literal(2160)]).optional(),
     render: renderOverridesSchema.optional(),
+    /** `mografy` format only: editable Motion layers with keyframes instead of film layers. */
+    editable: z.boolean().optional(),
   }).default({ format: 'mp4' }),
 });
 export type QueueRequest = z.input<typeof queueRequestSchema>;

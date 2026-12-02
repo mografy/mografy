@@ -23,7 +23,9 @@ export async function checkProject(dir: string, motion = false) {
       console.log(`✓ ${meta.shots.length} shot${meta.shots.length === 1 ? '' : 's'}`);
     }
     // Built-in components are single loops with no storyboard; every film carries its S01… shots and tagged layers.
-    const labels = component ? [] : shotLabelIssues(meta);
+    // A Mografy Motion animation is one piece made in Motion: no storyboard shots or style.md to ask for.
+    const motion = !!snapshot.project?.motion;
+    const labels = component || motion ? [] : shotLabelIssues(meta);
     if (labels.length) console.log(labels.map(issue => `! ${issue}`).join('\n'));
     if (meta.tempo) {
       const issues = tempoIssues(meta, snapshot.project?.audio);
@@ -34,7 +36,7 @@ export async function checkProject(dir: string, motion = false) {
       const { summary, warnings } = frameCostReport(snapshot.cost);
       console.log(`${warnings.length ? '!' : '✓'} ${summary}${warnings.map(w => `\n! ${w}`).join('')}`);
     }
-    if (!hasStyle) console.log('! No style.md: write the film\'s idea, design system and motion decisions to style.md (see the Skill\'s taste.md), so later changes keep this look.');
+    if (!hasStyle && !motion) console.log('! No style.md: write the film\'s idea, design system and motion decisions to style.md (see the Skill\'s taste.md), so later changes keep this look.');
   };
   // A running player already owns this project: ask it, so the check uses its queue and Chromium
   // and the player shows the same result, instead of starting a second Chromium beside it.

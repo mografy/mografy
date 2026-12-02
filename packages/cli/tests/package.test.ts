@@ -35,7 +35,7 @@ test('the npm package holds only what runs: no sources, sourcemaps or dev tools,
     const files = execFileSync('tar', ['tzf', join(out, 'mografy-0.0.0-test.tgz')], { encoding: 'utf8' }).split('\n').filter(Boolean).map(f => f.replace(/^package\//, ''));
     for (const required of ['bin/mografy.js', 'package.json', 'examples/catalog.json',
       'lib/node_modules/@mografy/cli/dist/index.js', 'lib/node_modules/@mografy/cli/bin/locate.mjs', 'lib/node_modules/@mografy/server/template/mografy.json',
-      'lib/node_modules/@mografy/render/dist/host-page.js', 'lib/node_modules/@mografy/runtime/dist/scene.js', 'lib/node_modules/@mografy/web/dist/index.html'])
+      'lib/node_modules/@mografy/render/dist/host-page.js', 'lib/node_modules/@mografy/runtime/dist/scene.js', 'lib/node_modules/@mografy/motion/dist/scene.js', 'lib/node_modules/@mografy/motion/dist/convert/editable.js', 'lib/node_modules/@mografy/web/dist/index.html'])
       assert.ok(files.includes(required), `missing ${required}`);
     assert.deepEqual(files.filter(f => /\.map$|\.tsbuildinfo$|\/src\/|\/tests?\//.test(f)), []);
     // Templates and reference films ship only in bundle/ (never where the player lists films), and no Skill.

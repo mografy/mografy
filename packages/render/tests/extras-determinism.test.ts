@@ -1,4 +1,4 @@
-// The extras that wrap an outside library (d3, p5) must draw the same pixels for the same time however the frames
+// The extras that wrap an outside library or their own WebGL pass (d3, p5, glass) must draw the same pixels for the same time however the frames
 // are visited: in order, backwards, jumping around, and on a fresh page. That is what motion blur samples, scrubbing,
 // page recycling and parallel export segments rely on. Each demo is copied into a project exactly as `mografy add`
 // lays it out (EXTRAS file map), then rendered at quarter scale.
@@ -30,7 +30,7 @@ async function projectWith(name: string) {
   return { dir, project: validateSceneProject(json) };
 }
 
-for (const name of ['d3', 'p5']) {
+for (const name of ['d3', 'p5', 'glass']) {
   test(`${name} demo: same pixels for the same time in any order and on a fresh page`, { timeout: 180_000 }, async () => {
     const { dir, project } = await projectWith(name);
     const host = await SceneHost.start(dir);

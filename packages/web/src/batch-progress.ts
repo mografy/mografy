@@ -9,6 +9,7 @@ export const FORMATS: { id: BatchFormat; name: string; spec: string }[] = [
   { id: 'mov', name: 'MOV', spec: 'ProRes' },
   { id: 'lottie', name: 'Lottie', spec: 'Web' },
   { id: 'svga', name: 'SVGA', spec: 'App' },
+  { id: 'mografy', name: 'Motion', spec: '.mografy' },
 ];
 export const formatName = (format: ExportFormat) => FORMATS.find(f => f.id === format)?.name ?? format.toUpperCase();
 export const isActive = (job: QueueJob) => job.state === 'queued' || job.state === 'running';

@@ -31,7 +31,7 @@ const version = arg('--version') ?? app.version;
 
 /** Workspace packages in the order they depend on each other, and what each ships besides dist/. */
 const PACKAGES = {
-  core: [], runtime: [], render: [], web: [], server: ['template', 'thumbnails'], cli: ['bin'],
+  core: [], runtime: [], motion: [], render: [], web: [], server: ['template', 'thumbnails'], cli: ['bin'],
 };
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const keep = path => !/\.(map|tsbuildinfo)$/.test(path) && !path.split(/[\\/]/).includes('.DS_Store');

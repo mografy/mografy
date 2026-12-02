@@ -61,7 +61,7 @@ export const renderSettingsSchema = z.strictObject({
   includeAudio: z.boolean().default(true),
 });
 export type RenderSettings = z.infer<typeof renderSettingsSchema>;
-export const exportFormatSchema = z.enum(['mp4', 'webm', 'mov', 'lottie', 'svga']);
+export const exportFormatSchema = z.enum(['mp4', 'webm', 'mov', 'lottie', 'svga', 'mografy']);
 export type ExportFormat = z.infer<typeof exportFormatSchema>;
 /** Output viewport only; the scene keeps its logical dimensions. */
 export const exportSizeSchema = z.strictObject({
@@ -81,7 +81,10 @@ export const exportRequestSchema = z.strictObject({
   output: localPath.optional(),
   size: exportSizeSchema.optional(),
   render: renderOverridesSchema.optional(),
+  /** `mografy` format only: film layers become editable Motion layers with keyframes where the drawing can be followed. */
+  editable: z.boolean().optional(),
 }).superRefine((request, ctx) => {
+  if (request.editable && request.format !== 'mografy') ctx.addIssue({ code: 'custom', path: ['editable'], message: 'editable goes with the mografy format.' });
   if (request.size && isVideoFormat(request.format) && (request.size.width % 2 || request.size.height % 2))
     ctx.addIssue({ code: 'custom', path: ['size'], message: 'Video needs even pixel dimensions.' });
   if (request.render?.fps === undefined) return;

@@ -3,9 +3,9 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { createReadStream } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { exportRequestSchema, isVideoFormat, WEBM_DEFAULTS, outputFrameCount, validateExportFrameRate, validateSceneProject } from '@mografy/core';
+import { exportRequestSchema, isPackFormat, isVideoFormat, WEBM_DEFAULTS, outputFrameCount, validateExportFrameRate, validateSceneProject } from '@mografy/core';
 import type { ExportRequest, RenderStatus, SceneInfo, SceneProject } from '@mografy/core';
-import { renderAnimation, renderVideo, slug, validateAnimationSize } from '@mografy/render';
+import { editablePack, layerCheckTimes, packFilm, renderAnimation, renderVideo, slug, validateAnimationSize } from '@mografy/render';
 import type { SceneBuild, SceneHost } from '@mografy/render';
 import { ApiError, describe } from './errors.js';
 
@@ -32,17 +32,20 @@ export class RenderJobs {
     } catch (error) { throw new ApiError(400, 'INVALID_EXPORT', describe(error)); }
     const { format } = request, settings = snapshot.render;
     const width = request.size?.width ?? Math.round(scene.meta.width * settings.scale), height = request.size?.height ?? Math.round(scene.meta.height * settings.scale);
-    const total = outputFrameCount(scene.meta.duration, settings.fps);
+    const pack = isPackFormat(format);
+    const total = pack ? 1 : outputFrameCount(scene.meta.duration, settings.fps);
     if (isVideoFormat(format) && (width % 2 || height % 2)) throw new ApiError(400, 'INVALID_EXPORT', 'Video needs even pixel dimensions. Adjust the resolution.');
-    if (!isVideoFormat(format)) {
+    if (!isVideoFormat(format) && !pack) {
       try { validateAnimationSize(width, height, total); } catch (error) { throw new ApiError(400, 'INVALID_EXPORT', describe(error)); }
     }
     const ext = format === 'lottie' ? '.lottie.json' : `.${format}`;
     const orientation = isVideoFormat(format) && height > width ? '-portrait' : '';
-    const file = resolve(this.dir, request.output ?? join('renders', `${slug(project.name)}${orientation}${ext}`));
+    // A .mografy file keeps the film's own name (Motion shows the file name), only without characters a path cannot hold.
+    const packName = project.name.normalize('NFC').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || slug(project.name);
+    const file = resolve(this.dir, request.output ?? join('renders', pack ? `${packName}${ext}` : `${slug(project.name)}${orientation}${ext}`));
     const local = relative(this.dir, file);
     if (local.split(/[\\/]/)[0] !== 'renders' || !file.endsWith(format === 'lottie' ? '.json' : ext)) throw new ApiError(400, 'INVALID_PATH', `Output must be a ${format === 'lottie' ? '.json' : ext} file inside renders/`);
-    const status: RenderStatus = { id: Math.random().toString(36).slice(2, 10), format, state: 'running', stage: 'capture', done: 0, total, version: scene.version, output: file, startedAt: now() };
+    const status: RenderStatus = { id: Math.random().toString(36).slice(2, 10), format, state: 'running', stage: pack ? 'package' : 'capture', done: 0, total, version: scene.version, output: file, startedAt: now() };
     this.status = status;
     const controller = new AbortController(); this.controller = controller;
     let last = 0;
@@ -52,7 +55,19 @@ export class RenderJobs {
       if (!this.closed && (Date.now() - last > 250 || done === total)) { last = Date.now(); this.publish(); }
     };
     this.task = (async () => {
-      if (isVideoFormat(format)) {
+      if (pack) {
+        // The film as it is (project settings, not this export's render overrides), packed for Mografy Motion.
+        // Each timeline layer becomes a Motion layer when it can be drawn by itself; Chromium checks that against the film.
+        const layered = scene.meta.layers && !scene.meta.layers.sequence && scene.meta.layers.layers.filter(l => !l.hidden).length > 1;
+        const check = layered ? await this.host.layerCheck(build, project, layerCheckTimes(scene.meta)).catch(() => undefined) : undefined;
+        let result = await packFilm({ projectDir: this.dir, project, meta: scene.meta, build, check });
+        // Editable: the packed film is played frame by frame and what it draws becomes Motion layers with keyframes.
+        if (request.editable && !controller.signal.aborted) result = await editablePack(result, (film, fps) => this.host.captureFilm(film, fps));
+        if (controller.signal.aborted) throw new Error('Render cancelled');
+        if (result.notes.length) status.note = result.notes.join(' ');
+        await this.write(file, result.data, controller.signal);
+        Object.assign(status, { done: 1, total: 1 });
+      } else if (isVideoFormat(format)) {
         // Beside the project, so the finished video is on the same volume as renders/.
         await mkdir(projectPaths(this.dir).tmp, { recursive: true });
         const temp = await mkdtemp(join(projectPaths(this.dir).tmp, 'export-'));

@@ -142,6 +142,11 @@ export const en: Dict = {
   xfVp9: 'VP9 video',
   xfWeb: 'Web animation',
   xfApp: 'App animation',
+  xfMotion: '.mografy file',
+  xsMotionTitle: 'What goes into the file',
+  xsMotionNote: 'The whole film as one file that Mografy Motion opens. It becomes a single film layer there, drawn by this film\'s own code, so it looks exactly as it does here; its fonts and the pictures the scene uses travel inside the file.',
+  xsMotionMusic: 'The music goes along as Motion\'s soundtrack.',
+  xsMotionOpen: 'In Motion (mografy.app/workspace) choose Import and pick the file. Move, scale or fade the film layer and add Motion layers over it; to change what is inside the film, change it here and export again.',
   xfOutput: 'Output format',
   xsSpeeds: { ultrafast: 'Ultrafast', veryfast: 'Very fast', fast: 'Fast', medium: 'Medium', slow: 'Slow' } as Record<string, string>,
   layerList: 'Layers', lpAll: (n: number) => `All ${n} layers`, lpPick: 'Click a layer to adjust it, or drag it on the timeline.',
@@ -220,4 +225,5 @@ export const en: Dict = {
   wsShowcaseEmpty: 'No showcase films', welcomeHint: 'Click a component or project on the left to open it here', welcomeTitle: 'No projects yet', welcomeBody: 'Open Claude Code or Codex in the workspace folder and describe the animation you want; new films go into projects/. You can also start a blank project, or begin from an example or a template.', welcomeWorkspace: 'Workspace', welcomeNew: 'New blank project', welcomeProjects: 'Your films', welcomeExamples: 'Reference films, downloaded from the website showcase', welcomeTemplates: (n: number) => n ? `${n} templates you installed` : 'Templates, installed from the website', welcomeComponents: 'Or look at the built-in components', welcomeAsk: 'Ask Claude or Codex:',
   welcomePrompt: 'Use Mografy to make a 15-second product intro animation',
   welcomeTitleSome: 'Pick a film on the left', welcomeBodySome: 'Your films are in projects/ and reference films in examples/. Click one on the left to open it, start a blank project, or ask Claude or Codex for a new one.',
+  clipsTrack: 'Motion clips', clipDrop: 'Drop a .mografy here to place a motion clip at the playhead', clipAdded: (n: string) => `Added the motion clip “${n}”`, clipRemove: 'Remove clip', clipShow: 'Show clip', clipHide: 'Hide clip', clipDrag: 'drag to move its start, right-click to remove', clipFailed: (m: string) => `The clip was not added: ${m}`, clipLayersOnly: 'This film has no layers yet, so it cannot hold clips. Ask AI to declare layers with timeline() first.',
 };

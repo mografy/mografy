@@ -12,6 +12,9 @@ import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, R
 import type { Cell, HostApi, LoadSpec, SheetSpec } from './host-page.js';
 import type { SceneBuild } from './build.js';
 import { handleHostRequest } from './host-server.js';
+import { captureInPage } from '@mografy/motion/convert/capture.ts';
+import { makeRecorder } from '@mografy/motion/convert/record.ts';
+import type { FilmCapture } from '@mografy/motion/convert/editable.ts';
 import type { FrameWaiter } from './host-server.js';
 
 export { projectFile } from './host-server.js';
@@ -51,7 +54,7 @@ type OutputSettings = Pick<RenderSettings, 'fps' | 'samples' | 'mixing' | 'glow'
  */
 // The trial allows 60 s: headless WebGL is SwiftShader, which compiles each Three.js pipeline on its first draw, so a
 // lit 3D film's first frame alone can take ~20 s (lunar-pop-club-3d: 19 s at t = 0, 0.7 s once warm).
-export const hostTimeouts = { load: 30_000, trial: 60_000, frame: 120_000 };
+export const hostTimeouts = { load: 30_000, trial: 60_000, frame: 120_000, capture: 900_000 };
 const seconds = (ms: number) => `${Math.round(ms / 100) / 10}s`;
 
 export class SceneTimeoutError extends Error {
@@ -304,6 +307,29 @@ export class SceneHost {
       await this.trial(page, `Trial render did not finish within ${seconds(hostTimeouts.trial)}. renderFrame may contain a loop that never ends, or one frame is far too slow to preview.`);
       return page.scene;
     });
+  }
+
+  /** For packing a film as Mografy Motion layers: how each timeline layer lays over the ones below (see host-page layerCheck). */
+  layerCheck(build: SceneBuild, project: SceneProject, times: number[]) {
+    return this.withPage(build, project, { params: project.params, renderScale: 0.25 }, page => bounded(page.page.evaluate(t => window.mografyHost.layerCheck(t), times), hostTimeouts.frame,
+      `Checking the film's layers did not finish within ${seconds(hostTimeouts.frame)}.`, () => page.close()).catch(e => { throw cleanError(e); }));
+  }
+
+  /**
+   * Plays a packed film (see pack.ts) frame by frame through the drawing recorder, one timeline layer at a time: what
+   * the converter to editable Motion layers reads. The film runs from its packed code, as it does in Mografy Motion.
+   */
+  async captureFilm(film: object, fps: number): Promise<FilmCapture> {
+    const context = await this.context('cpu');
+    const { page, errors } = await watchedPage(context);
+    try {
+      // A blank page, not the host page: the packed film brings its own fonts and pictures as data, which the host
+      // page's content policy would turn away.
+      return await bounded(page.evaluate(captureInPage, { film, fps, recorder: makeRecorder.toString() }), hostTimeouts.capture,
+        `Reading the film frame by frame did not finish within ${seconds(hostTimeouts.capture)}.`, () => context.close()) as FilmCapture;
+    } catch (error) {
+      throw pageFailure(error, errors);
+    } finally { await context.close().catch(() => {}); }
   }
 
   /** Load the scene and measure what its frames cost to draw (see FrameCost). */

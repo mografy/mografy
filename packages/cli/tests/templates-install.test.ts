@@ -35,6 +35,13 @@ test('templates install into the workspace templates/ and the player lists them'
     const listed = await readTemplates(join(ws, 'templates'));
     assert.deepEqual(listed.map(t => t.id), ['hook-impact']);
     assert.ok(listed[0]!.summary.length > 0);
+    // Adding it again changes nothing and says so, with the command that makes a film of it.
+    const logs: string[] = [], log = console.log;
+    console.log = (...args: unknown[]) => { logs.push(args.join(' ')); };
+    try { await runAdd(await planAdd(['hook-impact']), ws, noProject, false, isProject); } finally { console.log = log; }
+    assert.match(logs.join('\n'), /Already in .*templates\/, nothing to install/);
+    assert.match(logs.join('\n'), /npx mografy add hook-impact projects\/hook-impact/);
+    assert.doesNotMatch(logs.join('\n'), /Installing/);
     // Using it in a film reads the installed copy: no template file is downloaded again.
     const before = requests.filter(r => r.startsWith('templates/hook-impact')).length;
     const film = join(ws, 'projects', 'my-film');

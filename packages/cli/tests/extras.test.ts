@@ -33,7 +33,7 @@ test('every extra lists files that exist in the checkout', async () => {
 });
 
 test('each helper module ships with its demo, so "copy the demo" works in a workspace too', () => {
-  for (const name of ['cinema', 'cjk', 'three', 'd3', 'p5', 'walkthrough'])
+  for (const name of ['cinema', 'cjk', 'three', 'd3', 'p5', 'glass', 'walkthrough'])
     assert.ok(EXTRAS[name]!.files.some(([, to]) => to === `scenes/${name}-demo.ts`), name);
 });
 

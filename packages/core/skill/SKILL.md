@@ -66,6 +66,7 @@ Find the job, read its references, start where it says. When a request fits more
 | Real 3D: a product that turns, depth, an orbiting camera | [three-d.md](references/three-d.md) | `npx mografy add three <project>` |
 | Charts, maps, rankings, networks from data; 數據圖表、資料視覺化 | [data-viz.md](references/data-viz.md) | `npx mografy add d3 <project>` |
 | Generative art, flow fields, noise; a p5.js sketch the user brings; 生成藝術 | [p5-sketch.md](references/p5-sketch.md) | `npx mografy add p5 <project>` |
+| Liquid Glass, glass buttons, bars, cards, lenses, glassmorphism; 液態玻璃、玻璃質感、毛玻璃 | [liquid-glass.md](references/liquid-glass.md) | `npx mografy add glass <project>` |
 | Logo sting or short intro; borrowing a built-in motif | [intro.md](references/intro.md), [built-in-components.md](references/built-in-components.md) | The component's source file |
 | Paper theatre, 紙劇場, 紙偶, 定格, a narrated concept explainer (心理學、效應), a character puppet story | [examples.md](references/examples.md) (Paper theatre series) | `npx mografy add paper-theatre-shadow projects/<name>` for an explainer, `paper-theatre-moon-rabbit-opera` or `paper-theatre-sea-moon` for a character film: study it, then build your own |
 | Music wanted and no track supplied | [music.md](references/music.md) | `npx mografy add music <project>` |

@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 import { BracketsCurlyIcon } from '@phosphor-icons/react/dist/csr/BracketsCurly';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
-import { EXPORT_MAX_FPS, isVideoFormat, EXPORT_SIZES, MP4_PORTRAIT_SIZES, mp4Preset, outputFrameCount, SVGA_FRAME_RATES } from '@mografy/core/browser';
+import { CubeFocusIcon } from '@phosphor-icons/react/dist/csr/CubeFocus';
+import { EXPORT_MAX_FPS, isPackFormat, isVideoFormat, EXPORT_SIZES, MP4_PORTRAIT_SIZES, mp4Preset, outputFrameCount, SVGA_FRAME_RATES } from '@mografy/core/browser';
 import type { ExportSize, RenderSettings, Snapshot } from '@mografy/core';
 import { AspectRatioToggle } from './AspectRatioToggle.js';
 import { ExportPreview } from './ExportPreview.js';
@@ -17,8 +18,9 @@ const FORMATS = [
   { id: 'mov', name: 'MOV', description: 'xfProres', Icon: FilmStripIcon },
   { id: 'lottie', name: 'Lottie', description: 'xfWeb', Icon: BracketsCurlyIcon },
   { id: 'svga', name: 'SVGA', description: 'xfApp', Icon: StackIcon },
+  { id: 'mografy', name: 'Mografy Motion', description: 'xfMotion', Icon: CubeFocusIcon },
 ] as const;
-const formatTitle = { mp4: 'MP4', webm: 'WebM', mov: 'MOV', lottie: 'Lottie', svga: 'SVGA' };
+const formatTitle = { mp4: 'MP4', webm: 'WebM', mov: 'MOV', lottie: 'Lottie', svga: 'SVGA', mografy: 'Mografy Motion' };
 /** MP4 encoder presets; what each is for is in the dictionary. */
 const MP4_PRESETS = ['share', 'high', 'fast'] as const;
 const choiceOptions = (values: readonly number[], suffix = '') => values.map(v => ({ value: String(v), label: `${v}${suffix}` }));
@@ -36,12 +38,30 @@ export function ExportSettings({ snapshot, draft, busy, error, clearError, onSub
   const presets = isVideoFormat(format) && height > width ? MP4_PORTRAIT_SIZES : EXPORT_SIZES[format];
   const resolutions = presets.map(size => ({ value: `${size.width}x${size.height}`, label: `${size.width} × ${size.height} — ${t.xsSizeNames[size.name] ?? size.name}` }));
   const patch = (settings: Partial<RenderSettings>) => { draft.patch(settings); clearError(); };
+  const formats = <nav className="export-formats" aria-label={t.xfOutput}>
+    {FORMATS.map(({ id, name, description, Icon }) => <button key={id} type="button" aria-pressed={format === id} className={format === id ? 'selected' : ''}
+      disabled={busy} onClick={() => { draft.setFormat(id); clearError(); }}><Icon size={22} weight="regular" /><span><strong>{name}</strong><small>{t[description]}</small></span></button>)}
+  </nav>;
+  // A Mografy Motion file is the film itself, not rendered frames: nothing to choose, only what it carries.
+  if (isPackFormat(format)) return <form onSubmit={e => { e.preventDefault(); onSubmit(); }}>
+      <div className="export-body">
+        {formats}
+        <div className="export-settings">
+          <h3>{t.xsSettings(formatTitle[format])}</h3>
+          <span className="xs-label">{t.xsMotionTitle}</span>
+          <div className="xs-card">
+            <p className="export-note">{t.xsMotionNote}</p>
+            <p className="export-note">{project.audio ? t.xsMotionMusic : t.xsNoAudio}</p>
+            <p className="export-note">{t.xsMotionOpen}</p>
+          </div>
+          {error ? <p className="error-text" role="alert">{error}</p> : null}
+        </div>
+      </div>
+      <footer className="export-footer"><span>{formatTitle[format]}<small>{meta.width} × {meta.height} · {meta.duration.toFixed(meta.duration % 1 ? 2 : 0)} s · .mografy</small></span><div><button type="button" disabled={busy} onClick={onClose}>{t.cancel}</button><button type="submit" className="export-primary" disabled={busy}>{busy ? t.xjStarting : t.xsExport(formatTitle[format])}</button></div></footer>
+    </form>;
   return <form onSubmit={e => { e.preventDefault(); onSubmit(); }}>
       <div className="export-body">
-        <nav className="export-formats" aria-label={t.xfOutput}>
-          {FORMATS.map(({ id, name, description, Icon }) => <button key={id} type="button" aria-pressed={format === id} className={format === id ? 'selected' : ''}
-            disabled={busy} onClick={() => { draft.setFormat(id); clearError(); }}><Icon size={22} weight="regular" /><span><strong>{name}</strong><small>{t[description]}</small></span></button>)}
-        </nav>
+        {formats}
         <div className="export-settings">
           <h3>{t.xsSettings(formatTitle[format])}</h3>
           {!raster ? <ExportPreview snapshot={snapshot} size={size} settings={settings} label={t.pvFrame(formatTitle[format])} /> : null}

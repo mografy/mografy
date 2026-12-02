@@ -2,7 +2,7 @@
 // They accept and reject exactly what sceneMetaSchema, parameterDefinitionsSchema and exportSizeSchema do (a core test runs
 // both on shared fixtures), so the player and export pages validate scenes without shipping zod (~450 KB minified).
 import type { ExportSize } from './export-settings.js';
-import type { LayerEdit, LayersMeta, ParameterDefinition, ParameterDefinitions, SceneMeta, TimelineEdits, TimelineLayer } from './scene-meta.js';
+import type { Clip, LayerEdit, LayersMeta, ParameterDefinition, ParameterDefinitions, SceneMeta, TimelineEdits, TimelineLayer } from './scene-meta.js';
 
 type Path = (string | number)[];
 class ValidationError extends Error {
@@ -97,6 +97,11 @@ const timelineEdits = object<TimelineEdits>({
   removed: opt(array(layerId, { max: 400 })),
   order: opt(array(layerId, { max: 400 })),
   shots: opt(refine(array(number({ gt: 0, max: 3600 }), { min: 1, max: 200 }), increasing, 'shot ends must increase')),
+  clips: opt(array(object<Clip>({
+    id: layerId, file: refine(localPath, p => p.endsWith('.mografy'), 'a clip is a .mografy file'), start: seconds,
+    x: number({ min: -1, max: 2 }), y: number({ min: -1, max: 2 }), w: number({ gt: 0, max: 3 }), h: number({ gt: 0, max: 3 }),
+    loop: opt(boolean), hidden: opt(boolean), name: opt(string({ trim: true, min: 1, max: 120 })),
+  }), { max: 32 })),
 });
 const timelineLayer = object<TimelineLayer>({
   id: layerId, base: layerId, name: string({ max: 120 }), in: seconds, out: seconds, enter: motion, exit: motion, hidden: boolean, locked: boolean,

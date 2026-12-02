@@ -37,6 +37,12 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
       const path = await project.saveAsset(name, await rawBody(request, 200 * 1024 * 1024)).catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
       return json(response, 200, { path });
     }
+    case 'POST /clips': {
+      // A .mografy file for the timeline's clip track. Returns the project-relative path.
+      const name = url.searchParams.get('name') ?? '';
+      const path = await project.saveClip(name, await rawBody(request, 50 * 1024 * 1024)).catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
+      return json(response, 200, { path });
+    }
     case 'PUT /timeline': {
       const { edits, clientId } = await body(request, timelineRequestSchema);
       return json(response, 200, await project.updateTimeline(edits, clientId));

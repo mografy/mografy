@@ -123,6 +123,21 @@ export function cleanEdits(input: unknown): TimelineEdits {
     const list = [...new Set((raw[key] as unknown[]).filter((v): v is string => typeof v === 'string' && id.test(v)))];
     if (list.length) out[key] = list;
   }
+  if (Array.isArray(raw.clips)) {
+    const clips = raw.clips.flatMap(c => {
+      if (!c || typeof c !== 'object') return [];
+      const v = c as Record<string, unknown>;
+      if (!id.test(String(v.id)) || typeof v.file !== 'string' || !/^[^/\\][^:]*\.mografy$/.test(v.file) || v.file.includes('..')) return [];
+      const [start, x, y, w, h] = [num(v.start), num(v.x), num(v.y), num(v.w), num(v.h)];
+      if (start === undefined || x === undefined || y === undefined || !w || !h || w <= 0 || h <= 0) return [];
+      const clip: NonNullable<TimelineEdits['clips']>[number] = { id: String(v.id), file: v.file, start: Math.max(0, start), x, y, w, h };
+      if (v.loop === true) clip.loop = true;
+      if (v.hidden === true) clip.hidden = true;
+      if (typeof v.name === 'string' && v.name.trim()) clip.name = v.name.slice(0, 120);
+      return [clip];
+    }).slice(0, 32);
+    if (clips.length) out.clips = clips;
+  }
   return out;
 }
 
@@ -147,6 +162,16 @@ function apply(look: LayerLook, motion: Motion, p: number) {
  * Declare the film's layers, top to bottom, and apply the editor's changes:
  * `const tl = timeline([...], edits)` with `import edits from './timeline.json'`, then `meta.layers = tl.meta`.
  */
+/**
+ * Solo: while the runtime draws a frame with `only` (see SceneRuntime.render), layers outside that set are skipped,
+ * so one layer can be drawn by itself on a clear canvas (Mografy Motion shows each layer of a packed film that way).
+ * A global key, because a scene bundle carries its own copy of this module.
+ */
+export const SOLO = Symbol.for('mografy.solo');
+/** While a list sits under this global key, every layer that gets drawn adds its id to it: the order the scene really draws in. */
+export const DRAWN = Symbol.for('mografy.drawn');
+const soloShows = (id: string) => { const only = (globalThis as unknown as Record<symbol, ReadonlySet<string> | undefined>)[SOLO]; return !only || only.has(id); };
+
 export function timeline(declarations: readonly LayerDeclaration[], edits: unknown = {}, options: { file?: string; size?: readonly [number, number] } = {}): Timeline {
   const clean = cleanEdits(edits), declared = new Map<string, LayerDeclaration>();
   for (const d of declarations) {
@@ -191,7 +216,7 @@ export function timeline(declarations: readonly LayerDeclaration[], edits: unkno
   const byId = new Map(list.map(l => [l.id, l]));
   const look = (layerId: string, time: number): LayerLook | null => {
     const l = byId.get(layerId);
-    if (!l || l.hidden || time < l.in || time >= l.out) return null;
+    if (!l || l.hidden || time < l.in || time >= l.out || !soloShows(l.id)) return null;
     const result: LayerLook = { opacity: 1, y: 0, scale: 1, blur: 0, reveal: 1, local: time - l.in, progress: clamp((time - l.in) / (l.out - l.in)) };
     const ph = layerPhases(l);
     if (ph.enter > 0 && time < l.in + ph.enter) apply(result, l.enter, (time - l.in) / ph.enter);
@@ -200,7 +225,8 @@ export function timeline(declarations: readonly LayerDeclaration[], edits: unkno
   };
   const ownTime = (layerId: string, time: number) => {
     const l = byId.get(layerId), d = l && declared.get(l.base);
-    if (!l || !d || l.hidden || time < l.in || time >= l.out) return null;
+    if (!l || !d || l.hidden || time < l.in || time >= l.out || !soloShows(l.id)) return null;
+    (globalThis as unknown as Record<symbol, string[] | undefined>)[DRAWN]?.push(l.id);
     return d.in + (time - l.in) * (d.out - d.in) / (l.out - l.in);
   };
   const size = options.size ?? [1920, 1080];

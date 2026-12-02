@@ -104,6 +104,9 @@ function exportRequest(args: Args): ExportRequest {
   const codec = oneOf(args, 'codec', ['h265', 'h264'] as const);
   if ((orientation || resolution) && !isVideoFormat(format)) throw new Error('orientation and resolution are MP4, WebM and MOV options');
   if (codec && format !== 'mp4') throw new Error('codec is an MP4 option');
+  if (args.editable !== undefined && typeof args.editable !== 'boolean') throw new Error('editable must be true or false');
+  const editable = args.editable === true;
+  if (editable && format !== 'mografy') throw new Error('editable is a mografy format option');
   const sized = (orientation === 'portrait' ? MP4_PORTRAIT_SIZES : EXPORT_SIZES.mp4)[resolution === '1080p' ? 1 : 0]!;
   let output = str(args, 'output')?.replaceAll('\\', '/');
   if (output) {
@@ -114,6 +117,7 @@ function exportRequest(args: Args): ExportRequest {
     format,
     ...(orientation || resolution ? { size: { width: sized.width, height: sized.height, fit: 'contain' as const } } : {}),
     ...(output ? { output } : {}),
+    ...(editable ? { editable: true } : {}),
     ...(presetSettings || codec ? { render: { ...presetSettings?.render, ...(codec ? { codec } : {}) } } : {}),
   };
 }
@@ -271,6 +275,7 @@ export function tools(hosts: Hosts): Tool[] {
           orientation: { type: 'string', enum: ['landscape', 'portrait'], description: 'Video at 16:9 or 9:16, fitting the whole scene.' },
           resolution: { type: 'string', enum: ['720p', '1080p'] },
           codec: { type: 'string', enum: ['h265', 'h264'], description: 'MP4 codec.' },
+          editable: { type: 'boolean', description: 'With format mografy: turn the film into editable Motion layers with keyframes (shapes, text, groups). Layers that draw pictures, filters or particles stay film layers. Takes longer: the film is read frame by frame.' },
         },
       },
       annotations: { destructiveHint: true },

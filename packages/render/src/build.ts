@@ -6,8 +6,8 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, stop } from 'esbuild';
 import type { BuildOptions, Plugin } from 'esbuild';
-import { checkSceneSource, extraForImport } from '@mografy/core';
-import type { SceneProject } from '@mografy/core';
+import { checkSceneSource, clipSchema, extraForImport } from '@mografy/core';
+import type { Clip, SceneProject } from '@mografy/core';
 
 export interface SceneBuild {
   /** Covers the compiled code (scene + imported modules) and every asset file. */
@@ -34,6 +34,10 @@ export function missingExtraHint(error: string, root: string, cwd = process.cwd(
 }
 
 const runtimeHelpers = fileURLToPath(import.meta.resolve('@mografy/runtime/scene'));
+/** A Mografy Motion animation (mografy.json `motion`) is drawn by @mografy/motion's scene; its files are Mografy's code. */
+const motionEntry = fileURLToPath(import.meta.resolve('@mografy/motion/scene'));
+const motionDir = dirname(dirname(motionEntry));
+const isMotion = (file: string) => !relative(motionDir, file).startsWith('..') && !isAbsolute(relative(motionDir, file));
 /** The helper entry imports its siblings (math, motion, layers); they are Mografy's code, not the project's. */
 const runtimeDir = dirname(runtimeHelpers);
 const isRuntime = (file: string) => dirname(file) === runtimeDir;
@@ -76,6 +80,24 @@ async function assetDigest(file: string, path: string) {
   return digest;
 }
 
+/** The clips in the timeline file, checked; a broken file has none (the scene itself reports its problems). */
+async function timelineClips(file: string, overrides: Map<string, string>, root: string): Promise<Clip[]> {
+  try {
+    const raw = JSON.parse(overrides.get(file) ?? await readFile(file, 'utf8')) as { clips?: unknown };
+    const out: Clip[] = [];
+    const list = Array.isArray(raw.clips) ? raw.clips.flatMap(c => { const r = clipSchema.safeParse(c); return r.success && !r.data.file.includes('..') ? [r.data] : []; }) : [];
+    for (const c of list.slice(0, 32)) {
+      const abs = resolve(root, c.file);
+      if (overrides.has(abs) || await stat(abs).then(x => x.isFile(), () => false)) out.push(c);
+      else throw new SceneBuildError(`Missing clip: ${c.file}`);
+    }
+    return out;
+  } catch (error) {
+    if (error instanceof SceneBuildError) throw error;
+    return [];
+  }
+}
+
 /** Shots an older project kept in mografy.json (the former Present mode's guess), used when the scene marks none. */
 function legacyShots(project: SceneProject): unknown[] {
   const shots = (project.slides as { shots?: unknown } | undefined)?.shots;
@@ -99,6 +121,8 @@ export async function buildScene(projectDir: string, project: SceneProject, over
       b.onLoad({ filter: /.*/, namespace: 'mografy-entry' }, () => ({ contents: wrapper, loader: 'js', resolveDir: root }));
       b.onResolve({ filter: /.*/ }, args => {
         if (args.kind === 'entry-point') return undefined;
+        if (args.path === '@mografy/motion/scene') return { path: motionEntry };
+        if (args.importer && isMotion(args.importer) && args.path.startsWith('.')) return undefined;
         if (args.path === '@mografy/runtime' || args.path === '@mografy/runtime/math') return { path: runtimeHelpers };
         if (args.path.startsWith('.') || isAbsolute(args.path)) {
           if (args.namespace !== 'mografy-entry' && isRuntime(args.importer)) return undefined;
@@ -113,13 +137,19 @@ export async function buildScene(projectDir: string, project: SceneProject, over
         return { errors: [{ text: `Scenes can only import project files and @mografy/runtime: ${args.path}` }] };
       });
       b.onLoad({ filter: SOURCE }, async args => {
-        if (isRuntime(args.path)) return undefined;
+        if (isRuntime(args.path) || isMotion(args.path)) return undefined;
         if (!inside(args.path)) return { errors: [{ text: `Outside project: ${args.path}` }] };
         const text = overrideFiles.get(args.path) ?? await readFile(args.path, 'utf8');
         const local = relative(root, args.path).split('\\').join('/');
         sources.push(local);
         for (const issue of checkSceneSource(text)) problems.push(`${local}:${issue.line} ${issue.message}`);
         return { contents: text, loader: /\.[cm]?tsx?$/.test(args.path) ? 'ts' : 'js', resolveDir: dirname(args.path) };
+      });
+      // Motion animations placed on the timeline (clips): a .mografy file is JSON.
+      b.onLoad({ filter: /\.mografy$/ }, async args => {
+        if (!inside(args.path)) return { errors: [{ text: `Outside project: ${args.path}` }] };
+        sources.push(relative(root, args.path).split('\\').join('/'));
+        return { contents: overrideFiles.get(args.path) ?? await readFile(args.path, 'utf8'), loader: 'json' };
       });
       // Data files a scene imports, such as the timeline editor's scenes/timeline.json; submitted text wins over disk.
       b.onLoad({ filter: /\.json$/ }, async args => {
@@ -129,13 +159,28 @@ export async function buildScene(projectDir: string, project: SceneProject, over
       });
     },
   };
+  const motion = project.motion;
   const entry = resolve(root, project.scene);
-  if (!overrideFiles.has(entry)) await readFile(entry).catch(() => { throw new SceneBuildError(`Scene entry not found: ${project.scene}`); });
+  if (!motion && !overrideFiles.has(entry)) await readFile(entry).catch(() => { throw new SceneBuildError(`Scene entry not found: ${project.scene}`); });
   // Every scene is wrapped: one that declares no layers gets one layer per shot (shotSequence), so the timeline can
   // edit any film without touching its code. The editor's file is imported when it exists, so edits compile with it.
   const timelineFile = resolve(root, TIMELINE_FILE);
   const hasTimeline = overrideFiles.has(timelineFile) || await readFile(timelineFile).then(() => true, () => false);
-  const wrapper = [
+  // Clips: Motion animations the timeline placed over the film. They are imported as data and drawn on top.
+  const clips = motion || !hasTimeline ? [] : await timelineClips(timelineFile, overrideFiles, root);
+  const clipLines = clips.length ? [
+    `import { motionClip } from '@mografy/motion/scene';`,
+    ...clips.map((c, i) => `import clip${i} from ${JSON.stringify(resolve(root, c.file))};`),
+    `const clips = [${clips.map((c, i) => `motionClip(clip${i}, ${JSON.stringify({ start: c.start, x: c.x, y: c.y, w: c.w, h: c.h, loop: c.loop, hidden: c.hidden })})`).join(', ')}];`,
+    'export async function setup(ctx) { if (scene.setup) await scene.setup(ctx); for (const c of clips) await c.setup(ctx); }',
+    'const drawClips = (ctx, time) => { const native = ctx.canvas.canvas.getContext(\'2d\'); for (const c of clips) c.draw(native, time); };',
+  ] : ['const drawClips = () => {};'];
+  const wrapper = motion ? [
+    // The document is mografy.json itself: Motion's renderer draws it, Google fonts of text layers load in setup.
+    `import { motionScene, readMotion } from '@mografy/motion/scene';`,
+    `const scene = motionScene(readMotion(${JSON.stringify({ version: 1, name: project.name, motion })}), { fonts: true });`,
+    'export const meta = scene.meta, params = scene.params, setup = scene.setup, renderFrame = scene.renderFrame;',
+  ].join('\n') : [
     `import * as scene from ${JSON.stringify(entry)};`,
     hasTimeline ? `import edits from ${JSON.stringify(timelineFile)};` : 'const edits = {};',
     `import { shotSequence, drawShot } from '@mografy/runtime';`,
@@ -143,11 +188,13 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     `const shots = scene.meta.layers ? [] : scene.meta.shots ?? ${JSON.stringify(legacyShots(project))};`,
     `const seq = shotSequence(shots, scene.meta.duration, edits, { file: ${JSON.stringify(TIMELINE_FILE)} });`,
     'export const meta = seq ? { ...scene.meta, duration: seq.duration, shots: seq.shots, layers: seq.layers } : scene.meta;',
+    ...clipLines,
     'export function renderFrame(ctx, time, params) {',
-    '  if (!seq) return scene.renderFrame(ctx, time, params);',
+    '  if (!seq) { scene.renderFrame(ctx, time, params); drawClips(ctx, time); return; }',
     '  const f = seq.at(time);',
-    '  if (!f) { ctx.canvas.fillStyle = scene.meta.background; ctx.canvas.fillRect(0, 0, ctx.width, ctx.height); return; }',
+    '  if (!f) { ctx.canvas.fillStyle = scene.meta.background; ctx.canvas.fillRect(0, 0, ctx.width, ctx.height); drawClips(ctx, time); return; }',
     '  drawShot(ctx, scene.meta.background, f.look, () => scene.renderFrame(ctx, f.sceneTime, params));',
+    '  drawClips(ctx, time);',
     '}',
   ].join('\n');
   let code: string;

@@ -25,6 +25,7 @@ export function createExportDraft(meta: SceneMeta, render: RenderSettings): Expo
       webm: { size: sizeOf(meta.height > meta.width ? MP4_PORTRAIT_SIZES[0]! : EXPORT_SIZES.webm[0]), settings: { ...render, ...WEBM_DEFAULTS, fps: Math.min(render.fps, EXPORT_MAX_FPS.webm) }, quality: 'standard' },
       lottie: { size: sizeOf(EXPORT_SIZES.lottie[0]), settings: { ...raster }, quality: 'standard' },
       svga: { size: sizeOf(EXPORT_SIZES.svga[0]), settings: { ...raster }, quality: 'standard' },
+      mografy: { size: sizeOf(meta), settings: { ...render }, quality: 'standard' },
     },
   };
 }

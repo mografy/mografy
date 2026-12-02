@@ -103,3 +103,11 @@ test('the runtime motions and edit fields match the scene contract in @mografy/c
   const kept = cleanEdits({ layers: { a: full, 'bad id!': full }, added: [{ id: 'b', base: 'a' }], removed: ['c'], order: ['b', 'a'] });
   assert.equal(timelineEditsSchema.safeParse(kept).success, true);
 });
+
+test('motion clips placed on the film survive cleaning; broken ones are dropped', () => {
+  const clip = { id: 'logo', file: 'clips/logo.mografy', start: 1, x: .55, y: .05, w: .4, h: .4 };
+  assert.deepEqual(cleanEdits({ clips: [clip] }), { clips: [clip] });
+  assert.deepEqual(cleanEdits({ clips: [{ ...clip, file: 'clips/logo.json' }, { ...clip, id: 'bad id!' }, { ...clip, w: 0 }] }), {});
+  assert.doesNotThrow(() => timelineEditsSchema.parse({ clips: [clip] }));
+  assert.throws(() => timelineEditsSchema.parse({ clips: [{ ...clip, start: -1 }] }));
+});

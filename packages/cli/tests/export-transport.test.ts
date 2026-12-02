@@ -60,6 +60,12 @@ test('CLI MP4 is H.265 by default and --codec h264 selects H.264 for one export'
   assert.equal(webm.code, 1); assert.match(webm.stderr, /--codec is an MP4 option/);
 });
 
+test('--editable goes only with the mografy format', { timeout: 20_000 }, async t => {
+  const dir = await fixture(t);
+  const wrong = await run(dir, 'mp4', ['--editable']);
+  assert.equal(wrong.code, 1); assert.match(wrong.stderr, /--editable goes with --format mografy/);
+});
+
 test('CLI closes its owned project when export startup rejects', { timeout: 20_000 }, async t => {
   const dir = await fixture(t, 60);
   const result = await run(dir, 'lottie');
