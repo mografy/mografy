@@ -228,7 +228,7 @@ export const zh = {
   segment: '分段', segmentPrefix: '分段', segmentProject: '專案', segmentEnter: '進入', segmentEnterKey: '雙擊', segmentDissolve: '解散分段', segmentDelete: '刪除分段…',
   segmentCreate: '建立分段…', segmentCreateTitle: '建立分段', segmentFromPicked: '用選取的圖層', segmentByShot: '依鏡頭自動分',
   segmentPickedHelp: (n: number) => n ? `把選取的 ${n} 個項目放進一個新分段。` : '先在時間軸選圖層（⌘ 或 ⇧ 點選可多選），再回到這裡。',
-  segmentByShotHelp: '每個鏡頭一個分段。圖層歸到它開始的那個鏡頭；影片和音樂不會被分進去。沒有圖層的鏡頭會略過。',
+  segmentByShotHelp: '每個鏡頭一個分段，一段接一段，長度就是鏡頭的長度。圖層名稱開頭有鏡頭編號（S03…）就歸到那個鏡頭，否則歸到它開始的鏡頭；全片都在的背景、影片和音樂不會被分進去。沒有圖層的鏡頭會略過。',
   segmentNoShots: '這支影片沒有標記鏡頭（beats([...])），無法依鏡頭分。',
   segmentLayerCount: (n: number) => `${n} 個圖層`, segmentName: '名稱', segmentCreateButton: '建立', segmentCancel: '取消',
   segmentCreated: (n: string) => `已建立分段「${n}」，⇧⌘G 解散`, segmentDissolved: (n: string) => `已解散「${n}」，圖層都還在`, segmentDeleted: (n: string) => `已刪除分段「${n}」和裡面的圖層，⌘Z 可以復原`,

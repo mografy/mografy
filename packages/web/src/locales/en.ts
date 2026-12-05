@@ -230,7 +230,7 @@ export const en: Dict = {
   segment: 'Segment', segmentPrefix: 'Segment', segmentProject: 'Project', segmentEnter: 'Enter', segmentEnterKey: 'Double-click', segmentDissolve: 'Dissolve segment', segmentDelete: 'Delete segment…',
   segmentCreate: 'New segment…', segmentCreateTitle: 'New segment', segmentFromPicked: 'From selected layers', segmentByShot: 'One per shot',
   segmentPickedHelp: (n: number) => n ? `Put the ${n} selected items into a new segment.` : 'Select layers on the timeline first (⌘ or ⇧ click to pick several), then come back here.',
-  segmentByShotHelp: 'One segment per shot. A layer goes to the shot it starts in; video and music are left out. Shots without layers are skipped.',
+  segmentByShotHelp: 'One segment per shot, one after another, each as long as its shot. A layer goes to the shot its name starts with (S03 …), else to the shot it starts in; layers drawn the whole film, video and music are left out. Shots without layers are skipped.',
   segmentNoShots: 'This film marks no shots (beats([...])), so it cannot be split by shot.',
   segmentLayerCount: (n: number) => `${n} ${n === 1 ? 'layer' : 'layers'}`, segmentName: 'Name', segmentCreateButton: 'Create', segmentCancel: 'Cancel',
   segmentCreated: (n: string) => `Made the segment “${n}”. ⇧⌘G dissolves it`, segmentDissolved: (n: string) => `Dissolved “${n}”; its layers are still there`, segmentDeleted: (n: string) => `Deleted the segment “${n}” and its layers. ⌘Z brings them back`,
