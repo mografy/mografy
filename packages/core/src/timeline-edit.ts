@@ -109,6 +109,8 @@ interface Draft {
   segments: Segment[]; video: VideoClip[]; tracks: Track[];
   /** Scene layers taken out (`removed`), editor copies (`added`), and every layer deleted by these ops. */
   removed: string[]; added: NonNullable<TimelineEdits['added']>; deleted: Set<string>;
+  /** Layer ids of parts (built-in components the editor placed); the ops never change `parts`. */
+  parts: Set<string>;
   layers: NonNullable<TimelineEdits['layers']>; order: string[] | undefined }
 
 /**
@@ -122,7 +124,7 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   const media = normalizeTimeline(edits);
   const draft: Draft = {
     segments: media.segments ?? [], video: media.video ?? [], tracks: media.tracks ?? [],
-    removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
+    removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), parts: new Set((media.parts ?? []).map(p => p.id)), layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
   };
   const changes: string[] = [];
   ops.forEach((raw, index) => {
@@ -204,6 +206,8 @@ function normalizeSegments(draft: Draft, context: TimelineContext) {
   }
   for (const s of draft.segments.filter(x => !x.layers.length)) dropSegment(draft, s);
 }
+/** The first part layer a segment holds, if any. */
+const partHeld = (draft: Draft, s: Segment) => s.layers.find(l => draft.parts.has(l));
 function dropSegment(draft: Draft, s: Segment) {
   for (const child of draft.segments.filter(x => x.parent === s.id)) { if (s.parent) child.parent = s.parent; else delete child.parent; }
   draft.segments = draft.segments.filter(x => x !== s);
@@ -303,11 +307,15 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
     }
     case 'segment_dissolve': {
       const s = segment(op.id);
+      const part = partHeld(draft, s);
+      if (part && containerOfLayer(draft.segments, part) === s) fail(`segment ${s.id} holds the component part ${part}; a part keeps its own segment. Ask the person to change or delete the part in the editor`);
       dropSegment(draft, s);
       return [`- segment ${s.id} "${s.name}" dissolved; its ${s.layers.length} layers stay`];
     }
     case 'segment_delete': {
       const s = segment(op.id);
+      const part = partHeld(draft, s);
+      if (part) fail(`segment ${s.id} holds the component part ${part}; parts are added and deleted only in the editor. Ask the person to delete the part there, or delete a segment without it`);
       if (op.confirm !== true) fail(`segment_delete removes segment ${s.id} and its ${s.layers.length} layers (${s.layers.join(', ')}); ask the person, then send confirm: true`);
       const locked = s.layers.filter(l => draft.layers[l]?.locked ?? context.layers.find(x => x.id === l)?.locked);
       if (locked.length) fail(`layers ${locked.join(', ')} are locked`);

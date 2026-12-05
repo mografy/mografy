@@ -170,3 +170,21 @@ test('track_set under: v1 lists the layers drawn under the video', () => {
   fails(/under is for v1/, file, { op: 'track_set', id: 'v2', under: ['bg'] });
   fails(/no layer nope/, file, { op: 'track_set', id: 'v1', under: ['nope'] });
 });
+
+test('parts pass through untouched; their segments can be renamed but not dissolved or deleted', () => {
+  const withPart: TimelineContext = { ...context, layers: [...context.layers, { id: 'like-burst-1', in: 2, out: 4 }] };
+  const part = { id: 'like-burst-1', component: 'like-burst', name: 'Like burst', in: 2, out: 4 };
+  const file = { parts: [part], segments: [{ id: 'seg1', name: 'Like burst', layers: ['like-burst-1'], in: 2, out: 4 }] };
+  const run = (...ops: unknown[]) => applyTimelineOps(file, ops, withPart);
+  const fail = (pattern: RegExp, ...ops: unknown[]) => assert.throws(() => run(...ops), (e: unknown) => e instanceof TimelineOpError && pattern.test(e.message));
+  // Unrelated ops keep parts exactly as they were.
+  const moved = run({ op: 'video_add', file: 'talk.mp4', start: 0, to: 2 }, { op: 'segment_create', layers: ['logo', 'cta'] }, { op: 'track_add', kind: 'anim' }).edits;
+  assert.deepEqual(moved.parts, [part]);
+  assert.deepEqual(run({ op: 'segment_rename', id: 'seg1', name: 'Hearts' }).edits.parts, [part]);
+  fail(/component part like-burst-1.*in the editor/, { op: 'segment_dissolve', id: 'seg1' });
+  fail(/component part like-burst-1.*in the editor/, { op: 'segment_delete', id: 'seg1', confirm: true });
+  // A segment around the part's segment may be dissolved (the part keeps its own), but not deleted.
+  const outer = run({ op: 'segment_create', name: 'Mid', layers: ['seg1', 'card'] }).edits;
+  assert.equal(applyTimelineOps(outer, [{ op: 'segment_dissolve', id: 'seg2' }], withPart).edits.segments!.length, 1);
+  assert.throws(() => applyTimelineOps(outer, [{ op: 'segment_delete', id: 'seg2', confirm: true }], withPart), /component part/);
+});
