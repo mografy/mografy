@@ -174,7 +174,7 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   lines.push('', `Layers (${context.layers.length}, track ${animTrack})`);
   context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}`));
   const parts = media.parts ?? [];
-  lines.push('', `Parts (${parts.length}; built-in components placed in the editor, read-only: the person changes or deletes them in the editor)`);
+  lines.push('', `Parts (${parts.length}; built-in components placed in the editor; only part_delete changes them)`);
   parts.forEach((p, i) => lines.push(`${i + 1}. ${p.id} ${p.component} "${p.name}" ${sec(p.in)}–${sec(p.out)}`));
   lines.push('', `Segments (${segments.length})`);
   const tree = (parent: string | undefined, indent: string) => {
@@ -374,7 +374,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'timeline_read', title: 'Read the timeline',
-      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, segments (分段, grouped layers) as a tree, component parts (read-only), video clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, segments (分段, grouped layers) as a tree, component parts, video clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -389,7 +389,7 @@ export function tools(hosts: Hosts): Tool[] {
       name: 'timeline_edit', title: 'Edit the timeline',
       description: [
         'Edit segments (分段), video clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing. The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read.',
-        'Ops: segment_create {layers: [layer or segment ids from one level], name?} or {by_shots: true} (one segment per shot; nesting at most 3) · segment_rename {id, name} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first; a segment holding a component part is left to the editor) ·',
+        'Ops: segment_create {layers: [layer or segment ids from one level], name?} or {by_shots: true} (one segment per shot; nesting at most 3) · segment_rename {id, name} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first; not a segment holding a component part) · part_delete {id, confirm: true} (removes a component part and its own segment: ask first; a part\'s own segment cannot be dissolved) ·',
         'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
         'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br), under? (v1 only: layer ids drawn under the video, [] for none)}.',
         'You cannot see or hear video: ask the person which part to cut before splitting, trimming or deleting.',

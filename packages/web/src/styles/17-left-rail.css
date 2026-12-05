@@ -43,3 +43,4 @@
 .projects .rail-actions { padding: 0 6px; }
 @media (max-width: 960px) { .left-rail { display: none; } }
 .seg-dialog:focus { outline: none; }
+.layer-menu .menu-note { margin: 0; padding: 0 10px 6px; max-width: 240px; color: var(--faint); font-size: 11.5px; line-height: 1.4; }

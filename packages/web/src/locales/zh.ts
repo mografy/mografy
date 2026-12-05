@@ -233,6 +233,7 @@ export const zh = {
   segmentLayerCount: (n: number) => `${n} 個圖層`, segmentName: '名稱', segmentCreateButton: '建立', segmentCancel: '取消',
   segmentCreated: (n: string) => `已建立分段「${n}」，⇧⌘G 解散`, segmentDissolved: (n: string) => `已解散「${n}」，圖層都還在`, segmentDeleted: (n: string) => `已刪除分段「${n}」和裡面的圖層，⌘Z 可以復原`,
   segmentTooDeep: '分段最多只能套 3 層。', segmentEmpty: '先選至少一個圖層或分段。', segmentLocked: '分段裡有鎖定的圖層，無法移動或修剪。',
+  partDelete: '刪除元件…', partDeleteBody: '這個元件和它的分段都會刪掉。可以用 ⌘Z 復原。', partDeleted: (n: string) => `已刪除元件「${n}」，⌘Z 可以復原`, partNoDissolve: '元件無法解散：這個分段就是元件本身。可以改名或刪除元件。',
   segmentDeleteTitle: (n: string) => `刪除「${n}」？`, segmentDeleteBody: (n: number) => `分段和裡面的 ${n} 個圖層都會刪掉。可以用 ⌘Z 復原。`, segmentDeleteButton: '刪除',
   segmentHint: '雙擊進入，右鍵更多選項', segmentShotName: (i: number, title?: string) => title || `鏡頭 ${i + 1}`,
   stReduceMotion: '減少介面動畫',

@@ -277,6 +277,20 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   await readFile(join(dir, 'scenes/parts/like-burst.ts'), 'utf8');
   for (let i = 0; i < 100 && !(await f.api('snapshot')).data.scene?.meta.layers?.layers?.some((l: { id: string }) => l.id === placed.parts![0]!.id); i++) await page.waitForTimeout(100);
   assert.ok((await f.api('snapshot')).data.scene.meta.layers.layers.some((l: { id: string }) => l.id === placed.parts![0]!.id), 'the component is a layer of the film');
+  // The component's own segment: Dissolve is disabled, Delete deletes the component (one ⌘Z brings it back).
+  const own = placed.segments!.find(x => x.layers.includes(placed.parts![0]!.id))!;
+  const row = page.locator(`.tl-names li.segment[data-segment="${own.id}"]`);
+  await row.scrollIntoViewIfNeeded();
+  await row.click({ button: 'right' });
+  assert.equal(await page.getByRole('menuitem', { name: /Dissolve/ }).isDisabled(), true);
+  await page.getByRole('menuitem', { name: 'Delete component…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  const deleted = await until(t => !t.parts?.length);
+  assert.equal(deleted.parts, undefined);
+  assert.equal(deleted.segments?.some(x => x.id === own.id) ?? false, false);
+  await page.locator('.tl-ruler, .ruler').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal((await until(t => !!t.parts?.length)).parts?.length, 1, 'undo brings the component back');
   // 分段: the segment is listed; a click selects it in the timeline.
   await page.locator('[data-rail="segments"]').click();
   await page.locator('.rail-seg').first().click();

@@ -235,6 +235,7 @@ export const en: Dict = {
   segmentLayerCount: (n: number) => `${n} ${n === 1 ? 'layer' : 'layers'}`, segmentName: 'Name', segmentCreateButton: 'Create', segmentCancel: 'Cancel',
   segmentCreated: (n: string) => `Made the segment “${n}”. ⇧⌘G dissolves it`, segmentDissolved: (n: string) => `Dissolved “${n}”; its layers are still there`, segmentDeleted: (n: string) => `Deleted the segment “${n}” and its layers. ⌘Z brings them back`,
   segmentTooDeep: 'Segments nest at most 3 deep.', segmentEmpty: 'Select at least one layer or segment first.', segmentLocked: 'A layer in this segment is locked, so it cannot move or be trimmed.',
+  partDelete: 'Delete component…', partDeleteBody: 'The component and its segment will be deleted. ⌘Z undoes it.', partDeleted: (n: string) => `Deleted the component “${n}”. ⌘Z undoes it`, partNoDissolve: 'A component cannot be dissolved: this segment is the component itself. Rename it or delete the component.',
   segmentDeleteTitle: (n: string) => `Delete “${n}”?`, segmentDeleteBody: (n: number) => `The segment and the ${n} ${n === 1 ? 'layer' : 'layers'} in it will be deleted. ⌘Z brings them back.`, segmentDeleteButton: 'Delete',
   segmentHint: 'Double-click to enter, right-click for more', segmentShotName: (i: number, title?: string) => title || `Shot ${i + 1}`,
   stReduceMotion: 'Reduce interface motion',

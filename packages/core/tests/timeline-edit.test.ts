@@ -181,10 +181,33 @@ test('parts pass through untouched; their segments can be renamed but not dissol
   const moved = run({ op: 'video_add', file: 'talk.mp4', start: 0, to: 2 }, { op: 'segment_create', layers: ['logo', 'cta'] }, { op: 'track_add', kind: 'anim' }).edits;
   assert.deepEqual(moved.parts, [part]);
   assert.deepEqual(run({ op: 'segment_rename', id: 'seg1', name: 'Hearts' }).edits.parts, [part]);
-  fail(/component part like-burst-1.*in the editor/, { op: 'segment_dissolve', id: 'seg1' });
-  fail(/component part like-burst-1.*in the editor/, { op: 'segment_delete', id: 'seg1', confirm: true });
+  fail(/component part like-burst-1's own segment.*part_delete/, { op: 'segment_dissolve', id: 'seg1' });
+  fail(/component part like-burst-1.*part_delete/, { op: 'segment_delete', id: 'seg1', confirm: true });
   // A segment around the part's segment may be dissolved (the part keeps its own), but not deleted.
   const outer = run({ op: 'segment_create', name: 'Mid', layers: ['seg1', 'card'] }).edits;
   assert.equal(applyTimelineOps(outer, [{ op: 'segment_dissolve', id: 'seg2' }], withPart).edits.segments!.length, 1);
   assert.throws(() => applyTimelineOps(outer, [{ op: 'segment_delete', id: 'seg2', confirm: true }], withPart), /component part/);
+});
+
+test('part_delete removes a component: its entry, its own segment and its edits, after a confirmation', () => {
+  const withPart: TimelineContext = { ...context, layers: [...context.layers, { id: 'like-burst-1', in: 2, out: 4 }] };
+  const part = { id: 'like-burst-1', component: 'like-burst', name: 'Like burst', in: 2, out: 4 };
+  const other = { ...part, id: 'like-burst-2', in: 0, out: 1 };
+  const file = { parts: [part, other], layers: { 'like-burst-1': { in: 2.5 } }, order: ['like-burst-1', 'logo'], segments: [{ id: 'seg1', name: 'Like burst', layers: ['like-burst-1'], in: 2, out: 4 }] };
+  assert.throws(() => applyTimelineOps(file, [{ op: 'part_delete', id: 'like-burst-1' }], withPart), /ask the person.*confirm: true/);
+  assert.throws(() => applyTimelineOps(file, [{ op: 'part_delete', id: 'nope', confirm: true }], withPart), /no part nope/);
+  const { edits, changes } = applyTimelineOps(file, [{ op: 'part_delete', id: 'like-burst-1', confirm: true }], withPart);
+  assert.deepEqual(edits.parts, [other]);
+  assert.equal(edits.segments, undefined, 'its own segment goes');
+  assert.equal(edits.layers, undefined);
+  assert.deepEqual(edits.order, ['logo']);
+  assert.equal(edits.removed, undefined, 'a part is not a scene layer: nothing joins removed');
+  assert.match(changes.join(), /part like-burst-1/);
+  // Inside an outer segment: the outer one keeps its other layers; the last part leaves no `parts` key.
+  const outer = applyTimelineOps({ parts: [part], segments: file.segments }, [{ op: 'segment_create', name: 'Mid', layers: ['seg1', 'card'] }], withPart).edits;
+  const after = applyTimelineOps(outer, [{ op: 'part_delete', id: 'like-burst-1', confirm: true }], withPart).edits;
+  assert.equal(after.parts, undefined);
+  assert.deepEqual(after.segments?.map(x => [x.name, x.layers, x.parent]), [['Mid', ['card'], undefined]]);
+  // A locked part, or a locked animation track, stops it.
+  assert.throws(() => applyTimelineOps({ ...file, layers: { 'like-burst-1': { locked: true } } }, [{ op: 'part_delete', id: 'like-burst-1', confirm: true }], withPart), /locked/);
 });

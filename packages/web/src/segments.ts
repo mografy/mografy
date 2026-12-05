@@ -7,6 +7,7 @@ import type { Segment, TimelineLayer } from '@mografy/core';
 import { clean, MIN_LENGTH, removeLayer, setLayer } from './timeline-edit.js';
 import type { TimelineState } from './timeline-edit.js';
 import { runOps } from './timeline-ops.js';
+import { deletePart } from './parts.js';
 
 type Declared = (l: TimelineLayer) => Partial<Pick<TimelineLayer, 'in' | 'out'>>;
 export const segmentsOf = (s: TimelineState): Segment[] => s.edits.segments ?? [];
@@ -74,8 +75,10 @@ export function deleteSegment(s: TimelineState, id: string): TimelineState {
   const target = segmentsOf(s).find(x => x.id === id);
   if (!target) return s;
   // The layers go the editor's way (a copy leaves `added`, a declared layer joins `removed`); the segments with them.
+  // A component part inside goes whole (core's part_delete: its entry and its own segment).
+  const parts = new Set((s.edits.parts ?? []).map(p => p.id));
   let next = s;
-  for (const l of target.layers) next = removeLayer(next, l);
+  for (const l of target.layers) next = parts.has(l) ? deletePart(next, l) : removeLayer(next, l);
   return follow(next);
 }
 

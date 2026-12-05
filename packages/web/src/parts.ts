@@ -3,6 +3,7 @@
 // component moves, trims and opens like any segment. See PART_DIR in @mografy/core and the scene wrapper in render.
 import { apiPath, projectHeaders, readApiResponse } from './api.js';
 import { clean } from './timeline-edit.js';
+import { runOps } from './timeline-ops.js';
 import type { TimelineState } from './timeline-edit.js';
 import type { TimelineEditor } from './useTimeline.js';
 
@@ -30,4 +31,17 @@ export async function placeComponent(editor: TimelineEditor, projectDir: string 
   let placed = '';
   editor.commit(s => { const r = withPart(s, component, name, at, duration); placed = r.id; return r.state; });
   return placed;
+}
+
+/** Delete part `id` with core's part_delete: its entry, its own segment and its edits go, and its layer leaves the list. */
+export function deletePart(s: TimelineState, id: string): TimelineState {
+  const r = runOps(s, [{ op: 'part_delete', id, confirm: true }]);
+  return r.error ? s : { ...r.state, layers: r.state.layers.filter(l => l.id !== id) };
+}
+
+/** The part whose own segment `segmentId` is (the innermost segment holding it): that segment cannot be dissolved. */
+export function partOfSegment(s: TimelineState, segmentId: string) {
+  const segments = s.edits.segments ?? [], target = segments.find(x => x.id === segmentId);
+  if (!target) return undefined;
+  return (s.edits.parts ?? []).find(p => target.layers.includes(p.id) && !segments.some(x => x.parent === target.id && x.layers.includes(p.id)));
 }

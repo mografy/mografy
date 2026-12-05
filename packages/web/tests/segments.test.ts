@@ -98,3 +98,27 @@ test('a component placed from the left rail is a part and a segment holding its 
   const second = withPart(first.state, 'like-burst', 'Like burst', 0, 6);
   assert.deepEqual([second.id, second.state.edits.segments?.at(-1)?.id], ['like-burst-2', 'seg2']);
 });
+
+test('deleting a component\'s segment deletes the component in one step; its own segment cannot be dissolved', async () => {
+  const { withPart, deletePart, partOfSegment } = await import('../src/parts.ts');
+  const placed = withPart(state(), 'like-burst', 'Like burst', 1, 6);
+  // The part's layer as the rebuilt scene lists it.
+  const s: TimelineState = { ...placed.state, layers: [...placed.state.layers, layer(placed.id, 1, 5)] };
+  assert.equal(partOfSegment(s, 'seg1')?.id, placed.id);
+  assert.equal(dissolveSegment(s, 'seg1'), s, 'core refuses: the state is unchanged');
+  const gone = deleteSegment(s, 'seg1');
+  assert.equal(gone.edits.parts, undefined);
+  assert.equal(gone.edits.segments, undefined);
+  assert.equal(gone.edits.removed, undefined, 'a part is not a scene layer');
+  assert.equal(gone.layers.some(l => l.id === placed.id), false);
+  assert.deepEqual(gone.edits.clips, EDITS.clips);
+  assert.deepEqual(deletePart(s, placed.id).edits, gone.edits);
+  // Grouped with a scene layer: the outer segment may be dissolved; the part keeps its own.
+  const outer = createSegment(s, { layers: ['title'], segments: ['seg1'] }, null, 'Mid');
+  assert.equal(partOfSegment(outer.state, outer.id!), undefined);
+  assert.deepEqual(dissolveSegment(outer.state, outer.id!).edits.segments?.map(x => x.id), ['seg1']);
+  // Deleting the outer one takes the part and the scene layer.
+  const both = deleteSegment(outer.state, outer.id!);
+  assert.equal(both.edits.parts, undefined);
+  assert.deepEqual(both.edits.removed, ['title']);
+});

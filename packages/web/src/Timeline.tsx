@@ -29,7 +29,7 @@ import { setOpMedia } from './timeline-ops.js';
 import { ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
 import { SEGMENT_EVENT } from './LeftRail.js';
 import type { SegmentRequest } from './LeftRail.js';
-import { COMPONENT_DRAG, placeComponent } from './parts.js';
+import { COMPONENT_DRAG, partOfSegment, placeComponent } from './parts.js';
 import type { AssetVideo } from './VideoTrack.js';
 import type { Track as EditTrack, TrackKind, TrackLayout, VideoClip } from '@mografy/core';
 import { canHaveLayout, DEFAULT_VIDEO_TRACK, TRACK_LAYOUTS } from '@mografy/core/browser';
@@ -282,13 +282,15 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     byShot: (list: ShotSegment[]) => state ? segAct.done(createShotSegments(state, list, liveScope), list.find(x => x.layers.length)?.name) : false,
     dissolve: (id: string) => {
       const x = allSegments.find(v => v.id === id); if (!x) return;
+      if (state && partOfSegment(state, id)) { editor.flash(t.partNoDissolve, true); return; }
       editor.commit(s => dissolveSegment(s, id)); setPicked({ layers: [], segments: [] });
       editor.flash(t.segmentDissolved(x.name));
     },
     remove: (id: string) => {
       const x = allSegments.find(v => v.id === id); if (!x) return;
+      const part = state ? partOfSegment(state, id) : undefined;
       editor.commit(s => deleteSegment(s, id)); setPicked({ layers: [], segments: [] }); editor.select(null);
-      editor.flash(t.segmentDeleted(x.name), false, true);
+      editor.flash(part ? t.partDeleted(part.name) : t.segmentDeleted(x.name), false, true);
     },
     rename: (id: string, name: string) => editor.commit(s => renameSegment(s, id, name)),
     enter: (id: string) => { setScope(id); setPicked({ layers: [], segments: [] }); editor.select(null); setSegMenu(null); },
@@ -523,6 +525,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const segDragProps = (x: Segment, mode: SegDrag['mode']) => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startSegDrag(e, x, mode), onPointerMove: moveSegDrag, onPointerUp: endSegDrag, onPointerCancel: endSegDrag });
   const openSegMenu = (e: ReactMouseEvent, x: Segment) => { e.preventDefault(); e.stopPropagation(); segAct.pick(x.id, false); setSegMenu({ id: x.id, x: e.clientX, y: e.clientY }); };
   const menuSeg = segMenu ? allSegments.find(x => x.id === segMenu.id) : undefined;
+  // A component's own segment is the component: it cannot be dissolved, and deleting it deletes the component.
+  const menuPart = menuSeg && state ? partOfSegment(state, menuSeg.id) : undefined;
   const deleting = confirmDelete ? allSegments.find(x => x.id === confirmDelete) : undefined;
 
   const rowHeight = () => (names.current?.querySelector('li.layer') as HTMLElement | null)?.getBoundingClientRect().height ?? 40;
@@ -992,9 +996,10 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <div className="menu-title">{menuSeg.name}</div>
       <button role="menuitem" onClick={() => segAct.enter(menuSeg.id)}>{t.segmentEnter}<kbd>{t.segmentEnterKey}</kbd></button>
       <button role="menuitem" onClick={() => { setRenamingSeg(menuSeg.id); setSegMenu(null); }}>{t.rename}</button>
-      <button role="menuitem" onClick={() => { segAct.dissolve(menuSeg.id); setSegMenu(null); }}>{t.segmentDissolve}<kbd>⇧⌘G</kbd></button>
+      <button role="menuitem" disabled={!!menuPart} title={menuPart ? t.partNoDissolve : undefined} onClick={() => { segAct.dissolve(menuSeg.id); setSegMenu(null); }}>{t.segmentDissolve}<kbd>⇧⌘G</kbd></button>
+      {menuPart ? <p className="menu-note">{t.partNoDissolve}</p> : null}
       <hr />
-      <button role="menuitem" className="danger" onClick={() => { setConfirmDelete(menuSeg.id); setSegMenu(null); }}>{t.segmentDelete}</button>
+      <button role="menuitem" className="danger" onClick={() => { setConfirmDelete(menuSeg.id); setSegMenu(null); }}>{menuPart ? t.partDelete : t.segmentDelete}</button>
     </div> : null}
     {menuClipV && vMenu ? <div className="layer-menu" role="menu" aria-label={basename(menuClipV.file)} style={{ left: Math.min(vMenu.x, innerWidth - 276), top: Math.min(vMenu.y, innerHeight - 220) }}>
       <div className="menu-title">{basename(menuClipV.file)}</div>
@@ -1014,7 +1019,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setConfirmDelete(null); } }}>
       <div className="keys-card seg-card">
         <header><h2>{t.segmentDeleteTitle(deleting.name)}</h2></header>
-        <p>{t.segmentDeleteBody(deleting.layers.length)}</p>
+        <p>{state && partOfSegment(state, deleting.id) ? t.partDeleteBody : t.segmentDeleteBody(deleting.layers.length)}</p>
         <footer><button className="text-button" autoFocus onClick={() => setConfirmDelete(null)}>{t.segmentCancel}</button><button className="seg-danger" onClick={() => { segAct.remove(deleting.id); setConfirmDelete(null); }}>{t.segmentDeleteButton}</button></footer>
       </div>
     </div> : null}

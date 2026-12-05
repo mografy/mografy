@@ -4,7 +4,7 @@
 import type { TimelineEdits } from './scene-meta.js';
 import {
   DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TRACK_KINDS, canHaveLayout, TRACK_LAYOUTS, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
-  type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
+  type Part, type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
 } from './timeline-schema.js';
 
 const trackOf = (clip: Pick<VideoClip, 'track'>) => clip.track || DEFAULT_VIDEO_TRACK;
@@ -28,6 +28,7 @@ export type TimelineOp =
   | { op: 'segment_rename'; id: string; name: string }
   | { op: 'segment_dissolve'; id: string }
   | { op: 'segment_delete'; id: string; confirm?: boolean }
+  | { op: 'part_delete'; id: string; confirm?: boolean }
   | { op: 'video_add'; file: string; start: number; from?: number; to?: number; volume?: number; track?: string }
   | { op: 'video_split'; id: string; at: number }
   | { op: 'video_move'; id: string; start: number }
@@ -47,6 +48,7 @@ const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
   segment_rename: { id: ['id', true], name: ['name', true] },
   segment_dissolve: { id: ['id', true] },
   segment_delete: { id: ['id', true], confirm: ['bool', false] },
+  part_delete: { id: ['id', true], confirm: ['bool', false] },
   video_add: { file: ['file', true], start: ['time', true], from: ['time', false], to: ['time', false], volume: ['volume', false], track: ['id', false] },
   video_split: { id: ['id', true], at: ['time', true] },
   video_move: { id: ['id', true], start: ['time', true] },
@@ -109,8 +111,8 @@ interface Draft {
   segments: Segment[]; video: VideoClip[]; tracks: Track[];
   /** Scene layers taken out (`removed`), editor copies (`added`), and every layer deleted by these ops. */
   removed: string[]; added: NonNullable<TimelineEdits['added']>; deleted: Set<string>;
-  /** Layer ids of parts (built-in components the editor placed); the ops never change `parts`. */
-  parts: Set<string>;
+  /** Layer ids of parts (built-in components the editor placed), and the parts themselves: only part_delete changes them. */
+  parts: Set<string>; partList: Part[];
   layers: NonNullable<TimelineEdits['layers']>; order: string[] | undefined }
 
 /**
@@ -124,7 +126,7 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   const media = normalizeTimeline(edits);
   const draft: Draft = {
     segments: media.segments ?? [], video: media.video ?? [], tracks: media.tracks ?? [],
-    removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), parts: new Set((media.parts ?? []).map(p => p.id)), layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
+    removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), parts: new Set((media.parts ?? []).map(p => p.id)), partList: [...media.parts ?? []], layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
   };
   const changes: string[] = [];
   ops.forEach((raw, index) => {
@@ -140,6 +142,7 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   };
   set('segments', draft.segments); set('video', draft.video); set('tracks', draft.tracks); set('removed', draft.removed); set('order', draft.order); set('added', draft.added);
   if (Object.keys(draft.layers).length) out.layers = draft.layers; else delete out.layers;
+  if (draft.partList.length) out.parts = draft.partList; else delete out.parts;
   const issues = timelineIssues(out);
   if (issues.length) throw new TimelineOpError(-1, `the result would be invalid: ${issues.join('; ')}`);
   return { edits: out, changes };
@@ -308,14 +311,14 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
     case 'segment_dissolve': {
       const s = segment(op.id);
       const part = partHeld(draft, s);
-      if (part && containerOfLayer(draft.segments, part) === s) fail(`segment ${s.id} holds the component part ${part}; a part keeps its own segment. Ask the person to change or delete the part in the editor`);
+      if (part && containerOfLayer(draft.segments, part) === s) fail(`segment ${s.id} is the component part ${part}'s own segment and cannot be dissolved; delete the part with part_delete (ask first), or leave it`);
       dropSegment(draft, s);
       return [`- segment ${s.id} "${s.name}" dissolved; its ${s.layers.length} layers stay`];
     }
     case 'segment_delete': {
       const s = segment(op.id);
       const part = partHeld(draft, s);
-      if (part) fail(`segment ${s.id} holds the component part ${part}; parts are added and deleted only in the editor. Ask the person to delete the part there, or delete a segment without it`);
+      if (part) fail(`segment ${s.id} holds the component part ${part}; delete the part with part_delete (ask first), or delete a segment without it`);
       if (op.confirm !== true) fail(`segment_delete removes segment ${s.id} and its ${s.layers.length} layers (${s.layers.join(', ')}); ask the person, then send confirm: true`);
       const locked = s.layers.filter(l => draft.layers[l]?.locked ?? context.layers.find(x => x.id === l)?.locked);
       if (locked.length) fail(`layers ${locked.join(', ')} are locked`);
@@ -330,6 +333,19 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
         draft.order = draft.order?.filter(x => x !== l);
       }
       return [`- segment ${s.id} "${s.name}" and its layers ${s.layers.join(', ')}`];
+    }
+    case 'part_delete': {
+      const p = draft.partList.find(x => x.id === op.id) ?? fail(`no part ${op.id}; timeline_read lists the parts`);
+      if (op.confirm !== true) fail(`part_delete removes the component ${p.id} ("${p.name}") and its own segment; ask the person, then send confirm: true`);
+      if (draft.layers[p.id]?.locked ?? context.layers.find(l => l.id === p.id)?.locked) fail(`the part ${p.id} is locked`);
+      if (draft.tracks.some(t => t.kind === 'anim' && t.locked)) fail('the animation track is locked');
+      // The part's own segment is left empty and goes in normalizeSegments; segments around it keep their other layers.
+      draft.partList = draft.partList.filter(x => x !== p); draft.parts.delete(p.id);
+      draft.segments = draft.segments.map(x => x.layers.includes(p.id) ? { ...x, layers: x.layers.filter(l => l !== p.id) } : x);
+      delete draft.layers[p.id];
+      draft.order = draft.order?.filter(x => x !== p.id);
+      draft.deleted.add(p.id);
+      return [`- part ${p.id} "${p.name}" (${p.component}) and its segment`];
     }
     case 'video_add': {
       const file = mediaFile(op.file);
