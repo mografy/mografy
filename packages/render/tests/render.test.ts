@@ -25,6 +25,8 @@ test('build: imports limited to the project and @mografy/runtime', async () => {
   const ok = await buildScene(dir, p);
   assert.match(ok.version, /^[\da-f]{16}$/); assert.ok(ok.sources.includes('scenes/main.ts')); assert.ok(ok.sources.includes('scenes/social-components.ts'));
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import fs from 'node:fs'; export const meta = fs;" }), /can only import/);
+  // The runtime reads the timeline schema from @mografy/core/timeline; a scene itself still cannot import core.
+  await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import { normalizeTimeline } from '@mografy/core/timeline'; export const meta = normalizeTimeline;" }), /can only import/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import x from '../../secret.ts'; export const meta = x;" }), /inside the project folder/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': 'export function renderFrame() { return Math.random(); }' }), /scenes\/main.ts:1 Math.random/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': 'export const = ;' }), /did not compile[\s\S]*main.ts:1/);
@@ -140,6 +142,39 @@ test('host: output frames are identical across separate browser contexts', async
     await page.close();
   }
   assert.equal(hashes[0], hashes[1]);
+});
+
+test('host: segments group layers for editing only; a frame with them is byte for byte the frame without', async () => {
+  const p = await project();
+  const scene = `import { timeline } from '@mografy/runtime';
+import edits from './timeline.json';
+const TL = timeline([
+  { id: 'title', name: 'Title', in: 0, out: 2, enter: 'fade' },
+  { id: 'card', name: 'Card', in: .5, out: 2, enter: 'pop' },
+  { id: 'bg', name: 'Background', in: 0, out: 2 },
+], edits, { size: [96, 64] });
+export const meta = { width: 96, height: 64, duration: 2, fps: 30, background: '#101418', layers: TL.meta };
+export const params = {}; export function setup() {}
+export function renderFrame(ctx, t) {
+  TL.draw(ctx.canvas, t, {
+    bg: c => { c.fillStyle = '#20303a'; c.fillRect(0, 0, 96, 64); },
+    card: (c, own) => { c.fillStyle = '#e8823a'; c.fillRect(20 + own * 10, 20, 40, 24); },
+    title: c => { c.fillStyle = '#ffffff'; c.fillRect(8, 6, 60, 8); },
+  });
+}`;
+  const plain = { layers: { card: { in: .4 } }, order: ['card', 'title', 'bg'] };
+  const grouped = { ...plain, segments: [{ id: 'seg-1', name: '分段 1', layers: ['card', 'title'], in: 0, out: 2 }, { id: 'seg-2', name: '分段 2', layers: ['card'], in: .4, out: 2, parent: 'seg-1' }] };
+  const frames = async (edits: object) => {
+    const build = await buildScene(dir, p, { 'scenes/main.ts': scene, 'scenes/timeline.json': JSON.stringify(edits) });
+    const page = await host.open(build, p, { renderScale: 1 });
+    try { return { meta: page.scene.meta, out: await Promise.all([0, 12, 27, 45].map(async f => createHash('sha256').update(await page.output(f, p.render)).digest('hex'))) }; }
+    finally { await page.close(); }
+  };
+  const a = await frames(plain), b = await frames(grouped);
+  assert.deepEqual(b.out, a.out);
+  // The runtime keeps the segments for the editor.
+  assert.deepEqual(b.meta.layers?.edits.segments, grouped.segments);
+  assert.equal(a.meta.layers?.edits.segments, undefined);
 });
 
 test('host: pipelined export frames match the single-frame output path byte for byte', async () => {

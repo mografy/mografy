@@ -2,6 +2,7 @@
 // open the export dialog and change the format. Run with `pnpm test:browser` (each case owns its server and browser).
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createProject } from '@mografy/server';
 import { browserFixture } from '../helpers/browser-fixture.js';
@@ -73,6 +74,49 @@ test('timeline shows the scene\'s shots and declared layers', { timeout: 90_000 
   const meta = (await f.api('snapshot')).data.scene.meta;
   assert.deepEqual(meta.shots.map((s: { title: string }) => s.title), ['S01 Open', 'S02 Card', 'S03 End']);
   assert.match(await page.locator('.timeline').innerText(), /2 layers/);
+});
+
+test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧⌘G dissolves; off, the timeline is as before', { timeout: 120_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'segmented');
+  // The same film, importing the editor's timeline file so edits can be saved.
+  await createProject(dir, 'Segmented film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
+  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  const before = (await f.stage()).version;
+  await page.reload();
+  await page.getByRole('button', { name: /Segmented film/ }).first().click();
+  await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
+  const names = page.locator('.tl-names li.layer .tl-name');
+  await names.first().waitFor();
+  const edits = async () => (await f.api('snapshot')).data.scene.meta.layers.edits;
+  await names.nth(0).click();
+  await names.nth(1).click({ modifiers: ['Shift'] });
+  await page.keyboard.press('ControlOrMeta+g');
+  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.segment').length === 1);
+  for (let i = 0; i < 50 && !(await edits()).segments; i++) await page.waitForTimeout(100);
+  assert.deepEqual((await edits()).segments, [{ id: 'seg-1', name: 'Segment 1', layers: ['S01-title', 'S02-card'], in: 0, out: 4.5 }]);
+  assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'grouped layers fold into the segment');
+  await page.locator('.solid.segment-clip').dblclick();
+  await page.locator('.tl-crumbs').waitFor();
+  assert.match(await page.locator('.tl-crumbs').innerText(), /Project\s*›\s*Segment 1/);
+  assert.equal(await page.locator('.tl-names li.layer').count(), 2);
+  await page.keyboard.press('Escape');
+  await page.locator('.tl-crumbs').waitFor({ state: 'detached' });
+  await page.locator('.tl-names li.segment .tl-name').click();
+  await page.keyboard.press('ControlOrMeta+Shift+g');
+  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer').length === 2);
+  for (let i = 0; i < 50 && (await edits()).segments; i++) await page.waitForTimeout(100);
+  assert.deepEqual(await edits(), {}, 'dissolving leaves the timeline file as it was');
+  // With the setting off there is no segment button, and ⌘G does nothing.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, segments: false })); });
+  await page.reload();
+  await names.first().waitFor();
+  assert.equal(await page.getByRole('button', { name: 'New segment…' }).count(), 0);
+  await names.nth(0).click(); await names.nth(1).click({ modifiers: ['Shift'] });
+  await page.keyboard.press('ControlOrMeta+g');
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator('.tl-names li.segment').count(), 0);
+  assert.deepEqual(await edits(), {});
 });
 
 test('export dialog opens and changes format', { timeout: 90_000 }, async () => {
