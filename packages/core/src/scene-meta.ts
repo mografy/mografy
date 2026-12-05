@@ -47,7 +47,7 @@ export const clipSchema = z.strictObject({
 export type Clip = z.infer<typeof clipSchema>;
 /** A segment (分段): an editing group of layers; it never changes a frame. See timeline-schema.ts. */
 export const segmentSchema = z.strictObject({
-  id: layerId, name: z.string().trim().min(1).max(120), layers: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers), in: seconds, out: seconds, parent: layerId.optional(),
+  id: layerId, name: z.string().trim().min(1).max(120), layers: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers), in: seconds, out: seconds, parent: layerId.optional(), fixed: z.boolean().optional(),
 }) satisfies z.ZodType<Segment>;
 /** A source video placed on the timeline: `from`–`to` of `file` plays from `start`. */
 export const videoClipSchema = z.strictObject({

@@ -3,7 +3,7 @@
 // or none does. Zod-free, like timeline-schema.ts, so the player can import it from @mografy/core/browser.
 import type { TimelineEdits } from './scene-meta.js';
 import {
-  DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TRACK_KINDS, canHaveLayout, TRACK_LAYOUTS, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
+  DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TRACK_KINDS, canHaveLayout, TRACK_LAYOUTS, layersByShot, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
   type Part, type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
 } from './timeline-schema.js';
 
@@ -24,7 +24,7 @@ export type MediaKind = 'video' | 'audio' | 'image' | 'other';
 
 /** One edit; `op` names it. */
 export type TimelineOp =
-  | { op: 'segment_create'; name?: string; layers?: string[]; by_shots?: true; fill?: true; in?: number; out?: number }
+  | { op: 'segment_create'; name?: string; layers?: string[]; by_shots?: true; fill?: true; in?: number; out?: number; fixed?: true }
   | { op: 'segment_rename'; id: string; name: string }
   | { op: 'segment_dissolve'; id: string }
   | { op: 'segment_delete'; id: string; confirm?: boolean }
@@ -44,7 +44,7 @@ export type TimelineOpName = TimelineOp['op'];
 type Field = 'id' | 'ids' | 'idList' | 'name' | 'time' | 'volume' | 'index' | 'bool' | 'true' | 'file' | 'edge' | 'kind' | 'layout';
 /** Each op's fields: type, and whether it is required. */
 const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
-  segment_create: { name: ['name', false], layers: ['ids', false], by_shots: ['true', false], fill: ['true', false], in: ['time', false], out: ['time', false] },
+  segment_create: { name: ['name', false], layers: ['ids', false], by_shots: ['true', false], fill: ['true', false], in: ['time', false], out: ['time', false], fixed: ['true', false] },
   segment_rename: { id: ['id', true], name: ['name', true] },
   segment_dissolve: { id: ['id', true] },
   segment_delete: { id: ['id', true], confirm: ['bool', false] },
@@ -204,8 +204,9 @@ function normalizeSegments(draft: Draft, context: TimelineContext) {
   const known = new Set(context.layers.map(l => l.id).filter(l => !draft.removed.includes(l) && !draft.deleted.has(l)));
   for (const s of draft.segments) {
     s.layers = s.layers.filter(l => known.has(l));
-    // A segment covers its layers; a wider span it was given (a shot, a trim past its layers) stays.
-    if (s.layers.length) { const sp = span(context, s.layers); s.in = Math.min(s.in, sp.in); s.out = Math.max(s.out, sp.out); }
+    // A segment covers its layers; a wider span it was given (a shot, a trim past its layers) stays. A fixed one (a
+    // shot) keeps its own span, even where its layers reach past it.
+    if (s.layers.length && !s.fixed) { const sp = span(context, s.layers); s.in = Math.min(s.in, sp.in); s.out = Math.max(s.out, sp.out); }
   }
   for (const s of draft.segments.filter(x => !x.layers.length)) dropSegment(draft, s);
 }
@@ -281,15 +282,14 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
         if (op.layers) fail('give layers or by_shots, not both');
         const shots = context.shots ?? fail('the scene has no shots (meta.shots)');
         const made: string[] = [];
-        let start = 0;
+        const free = context.layers.filter(l => !draft.removed.includes(l.id) && !draft.deleted.has(l.id) && !containerOfLayer(draft.segments, l.id));
+        const under = draft.tracks.find(t => t.id === DEFAULT_VIDEO_TRACK)?.under ?? [];
+        const byShot = layersByShot(free, shots, under);
         shots.forEach((shot, i) => {
-          const free = context.layers.filter(l => !draft.removed.includes(l.id) && !draft.deleted.has(l.id) && !containerOfLayer(draft.segments, l.id)
-            && l.in >= start - EPS && (l.in < shot.end - EPS || (i === shots.length - 1)));
-          start = shot.end;
-          if (!free.length) return;
-          const s = createSegment(draft, context, free.map(l => l.id), shot.title?.trim() || `S${String(i + 1).padStart(2, '0')}`, fail);
-          // fill: the segment spans its whole shot, even where its layers start later or end sooner.
-          if (op.fill) { s.in = r4(Math.min(s.in, i ? shots[i - 1]!.end : 0)); s.out = r4(Math.max(s.out, shot.end)); }
+          if (!byShot[i]!.length) return;
+          const s = createSegment(draft, context, byShot[i]!, shot.title?.trim() || `S${String(i + 1).padStart(2, '0')}`, fail);
+          // One segment after another: each spans exactly its shot, however far its layers reach (fill is the default).
+          s.in = i ? shots[i - 1]!.end : 0; s.out = shot.end; s.fixed = true;
           made.push(`+ segment ${s.id} "${s.name}" (${s.layers.length} layers, ${fmt(s.in)}–${fmt(s.out)})`);
         });
         if (!made.length) fail('every layer is already in a segment');
@@ -297,10 +297,14 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       }
       if (!op.layers) fail('give layers (layer or segment ids) or by_shots: true');
       if (op.fill) fail('fill goes with by_shots; give in and out for a span of your own');
+      if (op.fixed && (op.in === undefined || op.out === undefined || !(op.out > op.in))) fail('fixed needs in and out, with out after in');
       const s = createSegment(draft, context, op.layers!, op.name, fail);
-      // in and out widen the segment past its layers (never narrow it).
-      if (op.in !== undefined) s.in = r4(Math.min(s.in, op.in));
-      if (op.out !== undefined) s.out = r4(Math.max(s.out, op.out));
+      if (op.fixed) { s.in = r4(op.in!); s.out = r4(op.out!); s.fixed = true; }
+      else {
+        // in and out widen the segment past its layers (never narrow it).
+        if (op.in !== undefined) s.in = r4(Math.min(s.in, op.in));
+        if (op.out !== undefined) s.out = r4(Math.max(s.out, op.out));
+      }
       return [`+ segment ${s.id} "${s.name}" (${s.layers.length} layers, ${fmt(s.in)}–${fmt(s.out)}${s.parent ? `, inside ${s.parent}` : ''})`];
     }
     case 'segment_rename': {

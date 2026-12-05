@@ -34,9 +34,18 @@ test('segments nest from one level only, at most three deep', () => {
   fails(/no layer or segment/, {}, { op: 'segment_create', layers: ['ghost'] });
 });
 
-test('segments by shot put a layer that spans shots in the shot it starts in', () => {
+test('segments by shot put a layer that spans shots in the shot it starts in; a whole-film layer stays out', () => {
   const { edits } = apply({}, { op: 'segment_create', by_shots: true });
-  assert.deepEqual(edits.segments!.map(s => [s.name, s.layers]), [['S01 Open', ['bg', 'title', 'card']], ['S02 Close', ['logo', 'cta']]]);
+  assert.deepEqual(edits.segments!.map(s => [s.name, s.layers]), [['S01 Open', ['title', 'card']], ['S02 Close', ['logo', 'cta']]]);
+});
+
+test('segments by shot follow the shot ID in a layer name or id, and leave the layers under v1 out', () => {
+  const named: TimelineContext = { ...context, layers: [
+    { id: 'fond', in: 0, out: 9 }, { id: 's02-flash', in: 3.9, out: 4.5 }, { id: 'tag', name: 'S02 Tag', in: 3.95, out: 6 }, { id: 'title', in: 0.5, out: 3 },
+  ] };
+  const file = applyTimelineOps({}, [{ op: 'track_add', kind: 'video' }, { op: 'track_set', id: 'v1', under: ['fond'] }], named).edits;
+  const { edits } = applyTimelineOps(file, [{ op: 'segment_create', by_shots: true }], named);
+  assert.deepEqual(edits.segments!.map(s => [s.name, s.layers, s.in, s.out]), [['S01 Open', ['title'], 0, 4], ['S02 Close', ['s02-flash', 'tag'], 4, 10]]);
 });
 
 test('segment_delete needs confirm and removes its layers', () => {
@@ -153,11 +162,16 @@ test('video_move moves a clip in time, but not onto another clip on its track', 
   fails(/no video clip/, file, { op: 'video_move', id: 'c9', start: 4 });
 });
 
-test('segments by shot with fill span their whole shot; a segment keeps a span wider than its layers', () => {
+test('segments by shot come one after another: each spans exactly its shot and stays so; a segment keeps a span wider than its layers', () => {
   const { edits } = apply({}, { op: 'segment_create', by_shots: true, fill: true });
-  assert.deepEqual(edits.segments!.map(s => [s.name, s.in, s.out]), [['S01 Open', 0, 10], ['S02 Close', 4, 10]]);
+  assert.deepEqual(edits.segments!.map(s => [s.name, s.in, s.out, s.fixed]), [['S01 Open', 0, 4, true], ['S02 Close', 4, 10, true]]);
   const plain = apply({}, { op: 'segment_create', by_shots: true }).edits;
-  assert.deepEqual(plain.segments!.map(s => [s.in, s.out]), [[0, 10], [6, 10]]);
+  assert.deepEqual(plain.segments!.map(s => [s.in, s.out]), [[0, 4], [4, 10]], 'card runs to 6, S01 still ends at 4');
+  // Later ops do not stretch a fixed segment to its layers.
+  assert.deepEqual(apply(plain, { op: 'segment_rename', id: 'seg1', name: 'Open' }).edits.segments!.map(s => [s.in, s.out]), [[0, 4], [4, 10]]);
+  const exact = apply({}, { op: 'segment_create', layers: ['card'], in: 2, out: 4, fixed: true }).edits.segments![0]!;
+  assert.deepEqual([exact.in, exact.out, exact.fixed], [2, 4, true]);
+  fails(/fixed needs in and out/, {}, { op: 'segment_create', layers: ['card'], in: 2, fixed: true });
   const wide = apply({}, { op: 'segment_create', layers: ['title'], in: 0, out: 5 }).edits;
   assert.deepEqual([wide.segments![0]!.in, wide.segments![0]!.out], [0, 5]);
   fails(/fill goes with by_shots/, {}, { op: 'segment_create', layers: ['title'], fill: true });

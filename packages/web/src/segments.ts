@@ -4,6 +4,7 @@
 // never changes a frame. It lists every layer inside it, including those of the segments nested in it.
 import { SEGMENT_MAX_DEPTH } from '@mografy/core/browser';
 import type { Segment, TimelineLayer } from '@mografy/core';
+import { layersByShot } from '@mografy/core/browser';
 import { clean, MIN_LENGTH, removeLayer, setLayer } from './timeline-edit.js';
 import type { TimelineState } from './timeline-edit.js';
 import { runOps } from './timeline-ops.js';
@@ -113,32 +114,33 @@ export function trimSegment(s: TimelineState, id: string, edge: 'in' | 'out', t:
   if (!target || lockedIn(s, id).length) return s;
   const ids = new Set(target.layers), members = s.layers.filter(l => ids.has(l.id)), inner = new Set(descendants(s, id).map(x => x.id));
   let next = s;
+  // A fixed segment (a shot) trims only what lies inside it: layers reaching past its old edge keep their times there.
+  const inside = (l: TimelineLayer) => !target.fixed || (edge === 'in' ? l.in >= target.in - 1e-6 : l.out <= target.out + 1e-6);
   if (edge === 'in') {
     const at = Math.max(0, Math.floor(Math.min(t, target.out - MIN_LENGTH, ...members.map(l => l.out - MIN_LENGTH)) * 1e4) / 1e4);
-    for (const l of members) if (l.in < at) next = setLayer(next, l.id, { in: at }, declared?.(l));
+    for (const l of members) if (l.in < at && inside(l)) next = setLayer(next, l.id, { in: at }, declared?.(l));
     return follow(respan(next, x => x.id === id ? { ...x, in: at } : inner.has(x.id) && x.in < at ? { ...x, in: at } : x));
   }
   const at = Math.min(duration, Math.ceil(Math.max(t, target.in + MIN_LENGTH, ...members.map(l => l.in + MIN_LENGTH)) * 1e4) / 1e4);
-  for (const l of members) if (l.out > at) next = setLayer(next, l.id, { out: at }, declared?.(l));
+  for (const l of members) if (l.out > at && inside(l)) next = setLayer(next, l.id, { out: at }, declared?.(l));
   return follow(respan(next, x => x.id === id ? { ...x, out: at } : inner.has(x.id) && x.out > at ? { ...x, out: at } : x));
 }
 
 export interface ShotSegment { name: string; start: number; end: number; layers: string[] }
 /**
- * One segment per shot of the beat table, for the "by shot" mode of the create dialog. A layer goes to the shot it
- * starts in, even when it runs into the next. Shots without layers are listed too (with none).
+ * One segment per shot of the beat table, for the "by shot" mode of the create dialog, one after another. A layer goes
+ * to the shot its name names (`S03 …`), else to the shot it starts in (core's layersByShot); layers drawn the whole
+ * film and those under the main video stay out. Shots without layers are listed too (with none).
  */
-export function segmentsByShot(layers: readonly TimelineLayer[], shots: readonly { end: number; title?: string | undefined }[], name: (i: number, title?: string) => string): ShotSegment[] {
-  return shots.map((shot, i) => {
-    const start = i ? shots[i - 1]!.end : 0, last = i === shots.length - 1;
-    return { name: name(i, shot.title), start, end: shot.end, layers: layers.filter(l => l.in >= start - 1e-6 && (l.in < shot.end - 1e-6 || last)).map(l => l.id) };
-  });
+export function segmentsByShot(layers: readonly TimelineLayer[], shots: readonly { end: number; title?: string | undefined }[], name: (i: number, title?: string) => string, under: readonly string[] = []): ShotSegment[] {
+  const byShot = layersByShot(layers, shots, under);
+  return shots.map((shot, i) => ({ name: name(i, shot.title), start: i ? shots[i - 1]!.end : 0, end: shot.end, layers: byShot[i]! }));
 }
-/** Create the shot segments at the top level of `scope` in one go, each spanning its whole shot, skipping shots without layers. */
+/** Create the shot segments at the top level of `scope` in one go, each spanning exactly its shot (fixed), skipping shots without layers. */
 export function createShotSegments(s: TimelineState, list: readonly ShotSegment[], scope: string | null): SegmentResult {
   const taken = new Set(scopeView(s, scope).segments.flatMap(x => x.layers));
   const ops = list.map(item => ({ item, layers: item.layers.filter(id => !taken.has(id)) })).filter(x => x.layers.length)
-    .map(({ item, layers }) => ({ op: 'segment_create', name: item.name, layers, in: item.start, out: item.end }));
+    .map(({ item, layers }) => ({ op: 'segment_create', name: item.name, layers, in: item.start, out: item.end, fixed: true }));
   if (!ops.length) return { state: s, error: 'empty' };
   const r = runOps(s, ops);
   if (r.error) return { state: s, error: /nest at most/.test(r.error) ? 'depth' : 'invalid', message: r.error };

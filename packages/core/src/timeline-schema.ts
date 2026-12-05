@@ -28,6 +28,8 @@ export interface Segment {
   out: number;
   /** The segment this one sits inside. */
   parent?: string | undefined;
+  /** Its in and out were set on purpose (a shot's start and end): they stay as they are when its layers reach past them. */
+  fixed?: boolean | undefined;
 }
 export interface VideoClip {
   id: string;
@@ -185,6 +187,7 @@ export function normalizeTimeline(input: unknown): TimelineMedia {
       const layers = Array.isArray(value.layers) ? [...new Set(value.layers.filter((l): l is string => typeof l === 'string' && ID.test(l)))].slice(0, TIMELINE_LIMITS.segmentLayers) : [];
       const s: Segment = { id: value.id, name: name(value.name) ?? value.id, layers, in: start, out: end };
       if (typeof value.parent === 'string' && ID.test(value.parent) && value.parent !== value.id) s.parent = value.parent;
+      if (value.fixed === true) s.fixed = true;
       return [s];
     }).slice(0, TIMELINE_LIMITS.segments);
     const ids = new Set(list.map(s => s.id));
@@ -295,3 +298,25 @@ export function videoRect(layout: TrackLayout | undefined, width: number, height
 }
 /** A corner picture-in-picture is this share of the film's width and height, this share of its short side from the edges. */
 export const PIP_SCALE = 1 / 3, PIP_MARGIN = 0.04;
+
+/** The shot ID a title or layer name starts with (`S03 Pricing`, `s03-flash` → `S03`). */
+const shotId = (text: string | undefined) => /^s(\d{1,3})(?![\d])/i.exec(text?.trim() ?? '')?.[1]?.padStart(2, '0');
+/**
+ * Which layers each shot's segment takes, for segments made by shot: index i lists the ids for shots[i]. A layer goes to
+ * the shot its name or id names (`S03 …`, `s03-…`), else to the shot it starts in. Layers drawn the whole film (from
+ * the start to the last shot's end) and the layers under the main video (`under`) stay out of every segment.
+ */
+export function layersByShot(layers: readonly { id: string; name?: string | undefined; in: number; out: number }[], shots: readonly { end: number; title?: string | undefined }[], under: readonly string[] = []): string[][] {
+  const out: string[][] = shots.map(() => []);
+  if (!shots.length) return out;
+  const end = shots.at(-1)!.end, eps = 1e-6;
+  const ids = shots.map((s, i) => shotId(s.title) ?? String(i + 1).padStart(2, '0'));
+  for (const l of layers) {
+    if (under.includes(l.id) || (l.in <= eps && l.out >= end - eps)) continue;
+    const named = shotId(l.name) ?? shotId(l.id);
+    let i = named ? ids.indexOf(named) : -1;
+    if (i < 0) { i = shots.findIndex(s => l.in < s.end - eps); if (i < 0) i = shots.length - 1; }
+    out[i]!.push(l.id);
+  }
+  return out;
+}

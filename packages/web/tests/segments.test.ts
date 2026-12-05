@@ -79,12 +79,19 @@ test('rename, delete and the segment survives other layer edits', () => {
   assert.deepEqual(gone.edits.removed, ['title', 'card']);
 });
 
-test('by shot: one segment per shot, a layer goes to the shot it starts in', () => {
+test('by shot: one segment per shot, one after another; a layer goes to the shot it starts in; the whole-film layer stays out', () => {
   const shots = [{ end: 2, title: 'S01 Open' }, { end: 4 }, { end: 6 }];
   const list = segmentsByShot(state().layers, shots, (i, title) => title ?? `S0${i + 1}`);
-  assert.deepEqual(list.map(x => [x.name, x.layers]), [['S01 Open', ['title', 'bg']], ['S02', ['card']], ['S03', ['logo']]]);
+  assert.deepEqual(list.map(x => [x.name, x.layers]), [['S01 Open', ['title']], ['S02', ['card']], ['S03', ['logo']]]);
   const made = createShotSegments(state(), list, null);
-  assert.deepEqual(childSegments(made.state, null).map(x => [x.name, x.in, x.out]), [['S01 Open', 0, 6], ['S02', 2, 5], ['S03', 4, 6]]);
+  assert.deepEqual(childSegments(made.state, null).map(x => [x.name, x.in, x.out]), [['S01 Open', 0, 2], ['S02', 2, 4], ['S03', 4, 6]]);
+  // Trimming a shot segment trims what lies inside it; a layer reaching past its edge keeps its time (card runs to 5).
+  const s02 = childSegments(made.state, null).find(x => x.name === 'S02')!;
+  const trimmed = trimSegment(made.state, s02.id, 'out', 3.5, 6);
+  assert.equal(trimmed.layers.find(l => l.id === 'card')!.out, 5);
+  assert.deepEqual([childSegments(trimmed, null).find(x => x.id === s02.id)!.out], [3.5]);
+  // Layers under the main video stay out too.
+  assert.deepEqual(segmentsByShot(state().layers, shots, (i, title) => title ?? `S0${i + 1}`, ['title']).map(x => x.layers), [[], ['card'], ['logo']]);
 });
 
 test('a component placed from the left rail is a part and a segment holding its layer, kept inside the film', async () => {

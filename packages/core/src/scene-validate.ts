@@ -105,7 +105,7 @@ const timelineEdits = refine(object<TimelineEdits>({
     loop: opt(boolean), hidden: opt(boolean), name: opt(string({ trim: true, min: 1, max: 120 })),
   }), { max: 32 })),
   segments: opt(array(object<Segment>({
-    id: layerId, name: string({ trim: true, min: 1, max: 120 }), layers: array(layerId, { max: TIMELINE_LIMITS.segmentLayers }), in: seconds, out: seconds, parent: opt(layerId),
+    id: layerId, name: string({ trim: true, min: 1, max: 120 }), layers: array(layerId, { max: TIMELINE_LIMITS.segmentLayers }), in: seconds, out: seconds, parent: opt(layerId), fixed: opt(boolean),
   }), { max: TIMELINE_LIMITS.segments })),
   video: opt(array(object<VideoClip>({
     id: layerId, file: refine(string(), isAssetPath, 'a video is a file in assets/'), from: seconds, to: seconds, start: seconds,

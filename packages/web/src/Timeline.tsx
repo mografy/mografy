@@ -1041,7 +1041,7 @@ function SegmentDialog({ state, scope, picked, shots, onClose, onPicked, onBySho
   const t = useT();
   const [mode, setMode] = useState<'picked' | 'shots'>(picked ? 'picked' : shots.length ? 'shots' : 'picked');
   const [name, setName] = useState(() => nextSegmentName(state, t.segmentPrefix));
-  const initial = useMemo(() => segmentsByShot(scopeView(state, scope).layers, shots, t.segmentShotName), [state, scope, shots, t]);
+  const initial = useMemo(() => segmentsByShot(scopeView(state, scope).layers, shots, t.segmentShotName, state.edits.tracks?.find(x => x.id === DEFAULT_VIDEO_TRACK)?.under), [state, scope, shots, t]);
   const [names, setNames] = useState(() => initial.map(x => x.name));
   const list = initial.map((x, i) => ({ ...x, name: names[i]?.trim() || x.name }));
   const close = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
