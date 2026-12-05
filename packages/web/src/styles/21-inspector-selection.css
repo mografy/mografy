@@ -123,3 +123,10 @@
 /* "Show the whole film" stays out of the way until the header is hovered; Esc or a click on empty timeline does the same. */
 .insp-head .insp-clear { opacity: 0; font-size: 11.5px; transition: opacity .12s ease; }
 .insp-head:hover .insp-clear, .insp-head .insp-clear:focus-visible { opacity: 1; }
+/* As in the design: a grey waveform, a beat grid that barely shows, the panel's small kind label. */
+.music-lane { color: rgba(154, 161, 166, .45); }
+.beat { background: transparent; }
+.beat.bar { background: rgba(255, 255, 255, .03); }
+.insp-kind { font-size: 11.5px; }
+.insp-title { font-size: 18px; line-height: 1.3; }
+.tl-names li, .tl-row, .shot-markers, .shot-rows .shot-row { border-bottom-color: color-mix(in srgb, var(--line) 35%, transparent); }
