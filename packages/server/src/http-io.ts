@@ -1,5 +1,6 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, statSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { extname } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ApiError, describe } from './errors.js';
@@ -16,13 +17,22 @@ export function json(response: ServerResponse, status: number, value: unknown) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
   response.end(JSON.stringify(value));
 }
+// When the packages are rebuilt while a server runs, the browser loads the new editor from disk but this process
+// still checks requests with the schemas it started with, so new fields fail ("Unrecognized key"). Say so.
+const STARTED = Date.now();
+const BUILDS = (() => { try { return [fileURLToPath(import.meta.resolve('@mografy/core')), fileURLToPath(import.meta.url)]; } catch { return []; } })();
+/** A note to add to a validation error when Mografy was rebuilt after this server started; empty otherwise. */
+export function staleNote() {
+  const newer = BUILDS.some(file => { try { return statSync(file).mtimeMs > STARTED + 1000; } catch { return false; } });
+  return newer ? ' Mografy was updated after this server started, so it does not know the editor\'s newer fields yet. Stop the server and start it again, then retry.' : '';
+}
 export async function body<T>(request: IncomingMessage, schema: { parse(input: unknown): T }, code = 'INVALID', limit = 2 * 1024 * 1024): Promise<T> {
   if (!request.headers['content-type']?.startsWith('application/json')) throw new ApiError(415, 'CONTENT_TYPE', 'Use application/json');
   const chunks: Buffer[] = []; let size = 0;
   for await (const chunk of request) { size += (chunk as Buffer).length; if (size > limit) throw new ApiError(413, 'TOO_LARGE', 'Request too large'); chunks.push(chunk as Buffer); }
   let value: unknown;
   try { value = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw new ApiError(400, 'INVALID_JSON', 'Invalid JSON'); }
-  try { return schema.parse(value); } catch (error) { throw new ApiError(400, code, describe(error)); }
+  try { return schema.parse(value); } catch (error) { throw new ApiError(400, code, describe(error) + staleNote()); }
 }
 export async function rawBody(request: IncomingMessage, limit: number) {
   const chunks: Buffer[] = []; let size = 0;

@@ -129,6 +129,13 @@ test('timeline_read and timeline_edit group layers and place video clips in scen
     const bad = await call('timeline_edit', { ops: [{ op: 'shot_set', index: 0, end: 9 }] });
     assert.equal(bad.isError, true);
     assert.match(bad.content[0].text, /must end between/);
+    // An audio clip goes through the same write; the folded rows and segment colours stay.
+    await writeFile(join(dir, 'assets/hit.wav'), 'not really a sound');
+    const sound = await call('timeline_edit', { ops: [{ op: 'audio_add', file: 'hit.wav', start: 0.5, to: 1, volume: 0.5 }] });
+    assert.ok(!sound.isError, sound.content[0].text);
+    const withSound = JSON.parse(await onDisk());
+    assert.deepEqual(withSound.audio, [{ id: 'au1', file: 'assets/hit.wav', from: 0, to: 1, start: 0.5, volume: 0.5, track: 'a1' }]);
+    assert.deepEqual(withSound.shy, ['seg1', 'dot-1']);
   } finally {
     await close();
     await rm(root, { recursive: true, force: true });
