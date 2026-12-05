@@ -220,7 +220,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
   ].join('\n') : [
     `import * as scene from ${JSON.stringify(entry)};`,
     hasTimeline ? `import edits from ${JSON.stringify(timelineFile)};` : 'const edits = {};',
-    `import { shotSequence, drawShot, shotEnds } from '@mografy/runtime';`,
+    `import { shotSequence, drawShot, shotEnds, drawCaptions } from '@mografy/runtime';`,
     `export * from ${JSON.stringify(entry)};`,
     `const shots = scene.meta.layers ? [] : scene.meta.shots ?? ${JSON.stringify(legacyShots(project))};`,
     `const seq = shotSequence(shots, scene.meta.duration, edits, { file: ${JSON.stringify(TIMELINE_FILE)} });`,
@@ -230,12 +230,14 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     'export const meta = withParts(seq ? { ...scene.meta, duration: seq.duration, shots: seq.shots, layers: seq.layers } : scene.meta.shots ? { ...scene.meta, shots: shotEnds(scene.meta.shots, edits.shots) } : scene.meta);',
     ...(clips.length || parts.length ? ['export async function setup(ctx) { if (scene.setup) await scene.setup(ctx); await setupParts(ctx); await setupClips(ctx); }'] : []),
     'export function renderFrame(ctx, time, params) {',
-    '  if (!seq) { scene.renderFrame(ctx, time, params); drawParts(ctx, time); drawClips(ctx, time); return; }',
+    '  if (!seq) { scene.renderFrame(ctx, time, params); drawParts(ctx, time); drawClips(ctx, time); drawCaptions(ctx, edits.captions, edits.captionStyle, time); return; }',
     '  const f = seq.at(time);',
-    '  if (!f) { ctx.canvas.fillStyle = scene.meta.background; ctx.canvas.fillRect(0, 0, ctx.width, ctx.height); drawParts(ctx, time); drawClips(ctx, time); return; }',
+    '  if (!f) { ctx.canvas.fillStyle = scene.meta.background; ctx.canvas.fillRect(0, 0, ctx.width, ctx.height); drawParts(ctx, time); drawClips(ctx, time); drawCaptions(ctx, edits.captions, edits.captionStyle, time); return; }',
     '  drawShot(ctx, scene.meta.background, f.look, () => scene.renderFrame(ctx, f.sceneTime, params));',
     '  drawParts(ctx, time);',
     '  drawClips(ctx, time);',
+    // Subtitles from the editor's subtitle row go over everything, in the film's one caption style.
+    '  drawCaptions(ctx, edits.captions, edits.captionStyle, time);',
     '}',
   ].join('\n');
   let code: string;

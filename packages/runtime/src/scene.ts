@@ -5,3 +5,4 @@ export * from './motion.js';
 export * from './layers.js';
 export * from './film.js';
 export * from './timeline.js';
+export * from './captions.js';

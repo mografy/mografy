@@ -34,7 +34,6 @@ export function TopBar({ session, view, showProjects, onToggleProjects, onExport
     <span className="brand-lockup"><Logo /></span>
     <span className="project" title={welcome ? undefined : snapshot?.projectDir}>{welcome ? t.welcomeWorkspace : snapshot?.project?.name ?? t.opening}</span>
     <div className="topbar-end">
-      {meta ? <span className="meta">{meta.width} × {meta.height} · {meta.fps} fps{snapshot?.project?.audio ? ` · ${snapshot.project.audio.bpm} BPM` : meta.tempo ? ` · ${meta.tempo.bpm} BPM` : ''}</span> : null}
       <span className={`conn ${session.connection}`} role="status" title={snapshot?.scene ? `${short(view.version)} · ${new Date(snapshot.scene.publishedAt).toLocaleTimeString()}` : undefined}><i />{connection}</span>
       {snapshot?.render && snapshot.render.state !== 'running' ? <button className="last-export" aria-label={t.apLastExport} title={basename(snapshot.render.output)} onClick={() => onExport(true)}><FilmStripIcon size={17} /><span>{snapshot.render.state === 'done' ? t.lastExport : snapshot.render.state === 'failed' ? t.exportFailed : t.exportCancelled}</span></button> : null}
       <button className="export-primary topbar-export" disabled={!snapshot?.scene || welcome} aria-label={snapshot?.render?.state === 'running' ? t.apActiveExport : t.export} onClick={() => onExport(snapshot?.render?.state === 'running')}><ExportIcon size={17} />{snapshot?.render?.state === 'running' ? snapshot.render.cancelling ? t.cancelling : t.exporting : t.export}</button>

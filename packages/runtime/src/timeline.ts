@@ -145,7 +145,7 @@ export function cleanEdits(input: unknown): TimelineEdits {
     const ends = raw.shots.slice(0, 200).map(Number);
     if (ends.length && ends.every((e, i) => Number.isFinite(e) && e > 0 && e <= 3600 && (i === 0 || e > ends[i - 1]!))) out.shots = ends;
   }
-  // Segments, video, audio, tracks and shy ids are kept for the editor: none changes a frame (see normalizeTimeline).
+  // Segments, video, audio, tracks, shy ids and subtitles are kept for the editor: none changes a frame (see normalizeTimeline).
   const media = normalizeTimeline(raw);
   if (media.shy?.length) out.shy = media.shy;
   if (media.segments?.length) out.segments = media.segments;
@@ -153,6 +153,8 @@ export function cleanEdits(input: unknown): TimelineEdits {
   if (media.audio?.length) out.audio = media.audio;
   if (media.tracks?.length) out.tracks = media.tracks;
   if (media.parts?.length) out.parts = media.parts;
+  if (media.captions?.length) out.captions = media.captions;
+  if (media.captionStyle) out.captionStyle = media.captionStyle;
   return out;
 }
 

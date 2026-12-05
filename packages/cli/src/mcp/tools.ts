@@ -6,7 +6,7 @@ import { join, relative, sep } from 'node:path';
 import {
   EXPORT_PRESETS, EXPORT_SIZES, aspectRatioSchema, MP4_PORTRAIT_SIZES, exportFormatSchema, exportPresetSchema, frameCostReport, isVideoFormat,
   sharedSkillFiles, shotIssues, shotLabelIssues, smoothnessReport, tempoIssues,
-  applyTimelineOps, clipEnd, mediaKind, normalizeTimeline, sortTracks, TIMELINE_OPS,
+  applyTimelineOps, captionStyleOf, clipEnd, mediaKind, normalizeTimeline, sortTracks, TIMELINE_OPS,
 } from '@mografy/core';
 import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
 import { videoDuration } from '@mografy/render';
@@ -181,6 +181,9 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   const parts = media.parts ?? [];
   lines.push('', `Parts (${parts.length}; built-in components placed in the editor; only part_delete changes them)`);
   parts.forEach((p, i) => lines.push(`${i + 1}. ${p.id} ${p.component} "${p.name}" ${sec(p.in)}–${sec(p.out)}`));
+  const captions = media.captions ?? [], style = captionStyleOf(media.captionStyle);
+  lines.push('', `Subtitles (${captions.length}; the editor's subtitle row, drawn over the film in one style: ${style.position}, size ${style.size}, ${style.background ? 'on a band' : 'outlined'}, at most ${style.lines} line${style.lines === 1 ? '' : 's'})`);
+  captions.forEach((c, i) => lines.push(`${i + 1}. ${c.id} ${sec(c.in)}–${sec(c.out)} ${JSON.stringify(c.text)}`));
   lines.push('', `Segments (${segments.length})`);
   const tree = (parent: string | undefined, indent: string) => {
     for (const s of segments.filter(x => x.parent === parent)) {
@@ -393,8 +396,9 @@ export function tools(hosts: Hosts): Tool[] {
     {
       name: 'timeline_edit', title: 'Edit the timeline',
       description: [
-        'Edit segments (分段), shot markers, shy marks, video clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing. The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read.',
+        'Edit segments (分段), shot markers, shy marks, subtitles (字幕), video clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing. The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read.',
         'Ops: segment_create {layers: [layer ids in no segment; a segment is not merged again], name?} or {by_shots: true} (one segment per shot, one after another, each spanning exactly its shot; a layer goes to the shot whose ID its name starts with, else the one it starts in; layers drawn the whole film or under v1 stay out; nesting at most 3) · segment_rename {id, name} · segment_colour {id, colour (#rrggbb label colour; default: its shot\'s)} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first; not a segment holding a component part) · part_delete {id, confirm: true} (removes a component part and its own segment: ask first; a part\'s own segment cannot be dissolved) · shy_set {ids: [layer, segment or track ids], shy} (從清單收起: folds rows out of the editor\'s list when the person turns on hiding; they still draw) · shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; no layer moves; the last shot ends with the film) ·',
+        'caption_add {text, in, out} (a subtitle on the editor\'s subtitle row, over the whole film) · caption_set {id, text?, in?, out?} · caption_split {id, at, text? (the second half\'s text; default the same)} · caption_delete {id} · caption_style {position?: bottom|top, size?: s|m|l, background?: true (a dark band) | false (outlined), lines?: 1|2} (one style for every subtitle) ·',
         'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
         'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br), under? (v1 only: layer ids drawn under the video, [] for none)}.',
         'You cannot see or hear video: ask the person which part to cut before splitting, trimming or deleting.',

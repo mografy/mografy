@@ -2,8 +2,8 @@
 import { z } from 'zod';
 import { color, localPath } from './schema-parts.js';
 import { aspectSize } from './aspect.js';
-import { TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, isComponentId, timelineIssues } from './timeline-schema.js';
-import type { AudioClip, Part, Segment, Track, VideoClip } from './timeline-schema.js';
+import { CAPTION_POSITIONS, CAPTION_SIZES, CAPTION_TEXT_MAX, TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, isComponentId, timelineIssues } from './timeline-schema.js';
+import type { AudioClip, Caption, CaptionStyle, Part, Segment, Track, VideoClip } from './timeline-schema.js';
 
 const shotSchema = z.strictObject({
   /** When the shot ends (the next one starts). */
@@ -63,6 +63,13 @@ export const audioClipSchema = z.strictObject({
 export const partSchema = z.strictObject({
   id: layerId, component: z.string().refine(isComponentId, 'A component id'), name: z.string().trim().min(1).max(120), in: seconds, out: seconds,
 }) satisfies z.ZodType<Part>;
+/** A subtitle on the editor's subtitle row (see timeline-schema.ts). */
+export const captionSchema = z.strictObject({
+  id: layerId, text: z.string().trim().min(1).max(CAPTION_TEXT_MAX), in: seconds, out: seconds,
+}) satisfies z.ZodType<Caption>;
+export const captionStyleSchema = z.strictObject({
+  position: z.enum(CAPTION_POSITIONS), size: z.enum(CAPTION_SIZES), background: z.boolean(), lines: z.union([z.literal(1), z.literal(2)]),
+}) satisfies z.ZodType<CaptionStyle>;
 export const trackSchema = z.strictObject({
   id: layerId, kind: z.enum(TRACK_KINDS), name: z.string().trim().min(1).max(120), order: z.number().finite(),
   hidden: z.boolean().optional(), muted: z.boolean().optional(), locked: z.boolean().optional(), layout: z.enum(TRACK_LAYOUTS).optional(),
@@ -93,6 +100,9 @@ export const timelineEditsSchema = z.strictObject({
   tracks: z.array(trackSchema).max(TIMELINE_LIMITS.tracks).optional(),
   /** Built-in components placed on the film, each drawn as one layer. */
   parts: z.array(partSchema).max(TIMELINE_LIMITS.parts).optional(),
+  /** Subtitles on the editor's subtitle row, drawn over the whole film, and their one film-wide style. */
+  captions: z.array(captionSchema).max(TIMELINE_LIMITS.captions).optional(),
+  captionStyle: captionStyleSchema.optional(),
 }).superRefine((edits, ctx) => { for (const message of timelineIssues(edits)) ctx.addIssue({ code: 'custom', message }); });
 export type TimelineEdits = z.infer<typeof timelineEditsSchema>;
 export const timelineLayerSchema = z.strictObject({

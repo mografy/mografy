@@ -91,11 +91,35 @@ export interface Part {
   out: number;
 }
 export const PART_DIR = 'scenes/parts';
+/**
+ * A subtitle placed on the editor's subtitle row: `text` shows from `in` to `out`, drawn over the whole film (the
+ * scene, components and clips) in the film-wide caption style. A line break in `text` starts a new line.
+ */
+export interface Caption {
+  id: string;
+  text: string;
+  in: number;
+  out: number;
+}
+export const CAPTION_POSITIONS = ['bottom', 'top'] as const;
+export const CAPTION_SIZES = ['s', 'm', 'l'] as const;
+/** One look for every subtitle of the film: where it sits, how big, on a dark band or not, and how many lines at most. */
+export interface CaptionStyle {
+  position: typeof CAPTION_POSITIONS[number];
+  size: typeof CAPTION_SIZES[number];
+  background: boolean;
+  lines: 1 | 2;
+}
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = { position: 'bottom', size: 'm', background: true, lines: 2 };
+export const CAPTION_TEXT_MAX = 500;
 const COMPONENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const isComponentId = (v: unknown): v is string => typeof v === 'string' && COMPONENT_ID.test(v);
 /** The segment, video, track and part part of the timeline file. */
 export interface TimelineMedia {
   parts?: Part[] | undefined;
+  /** Subtitles on the editor's subtitle row, and their one film-wide style. */
+  captions?: Caption[] | undefined;
+  captionStyle?: CaptionStyle | undefined;
   /**
    * Shy (害羞) layers, segments and tracks, by id: the editor can leave them out of its list to keep it short. They
    * still draw and play exactly as before; nothing reads this list but the editor.
@@ -110,7 +134,7 @@ export interface TimelineMedia {
 
 const ID = /^[\w-]{1,64}$/;
 const MAX_SECONDS = 3600;
-export const TIMELINE_LIMITS = { segments: 200, video: 200, audio: 200, tracks: 32, segmentLayers: 400, parts: 64, shy: 640 } as const;
+export const TIMELINE_LIMITS = { segments: 200, video: 200, audio: 200, tracks: 32, segmentLayers: 400, parts: 64, shy: 640, captions: 2000 } as const;
 const HEX = /^#[\da-f]{6}$/i;
 export const isHexColour = (v: unknown): v is string => typeof v === 'string' && HEX.test(v);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -149,6 +173,8 @@ export function timelineIssues(media: TimelineMedia): string[] {
     const seen = new Set<string>();
     for (const x of list ?? []) { if (seen.has(x.id)) issues.push(`two ${what} are called "${x.id}"`); seen.add(x.id); }
   };
+  unique(media.captions, 'subtitles');
+  for (const c of media.captions ?? []) if (!(c.out > c.in)) issues.push(`subtitle "${c.id}" ends at ${c.out}, before it starts (${c.in})`);
   unique(media.segments, 'segments'); unique(media.video, 'video clips'); unique(media.audio, 'audio clips'); unique(media.tracks, 'tracks'); unique(media.parts, 'parts');
   for (const p of media.parts ?? []) {
     if (!(p.out > p.in)) issues.push(`part "${p.id}" ends at ${p.out}, before it starts (${p.in})`);
@@ -213,6 +239,18 @@ export function normalizeTimeline(input: unknown): TimelineMedia {
     }).slice(0, TIMELINE_LIMITS.parts);
     if (parts.length) out.parts = parts;
   }
+  if (Array.isArray(raw.captions)) {
+    const seen = new Set<string>();
+    const captions = raw.captions.flatMap(value => {
+      if (!isRecord(value) || typeof value.id !== 'string' || !ID.test(value.id) || seen.has(value.id) || typeof value.text !== 'string') return [];
+      const text = value.text.trim().slice(0, CAPTION_TEXT_MAX), start = secs(value.in), end = secs(value.out);
+      if (!text || start === undefined || end === undefined || !(end > start)) return [];
+      seen.add(value.id);
+      return [{ id: value.id, text, in: start, out: end }];
+    }).slice(0, TIMELINE_LIMITS.captions).sort((a, b) => a.in - b.in);
+    if (captions.length) out.captions = captions;
+  }
+  if (isRecord(raw.captionStyle)) out.captionStyle = captionStyleOf(raw.captionStyle);
   if (Array.isArray(raw.segments)) {
     const seen = new Set<string>();
     let list: Segment[] = raw.segments.flatMap(value => {
@@ -290,6 +328,17 @@ export function normalizeTimeline(input: unknown): TimelineMedia {
     if (out.audio) out.audio = out.audio.filter(v => (kind.get(v.track) ?? 'audio') === 'audio');
   }
   return out;
+}
+
+/** A caption style with every field, from a partial or unknown one: what is missing or wrong takes the default. */
+export function captionStyleOf(raw: unknown): CaptionStyle {
+  const v = isRecord(raw) ? raw : {}, d = DEFAULT_CAPTION_STYLE;
+  return {
+    position: (CAPTION_POSITIONS as readonly unknown[]).includes(v.position) ? v.position as CaptionStyle['position'] : d.position,
+    size: (CAPTION_SIZES as readonly unknown[]).includes(v.size) ? v.size as CaptionStyle['size'] : d.size,
+    background: typeof v.background === 'boolean' ? v.background : d.background,
+    lines: v.lines === 1 || v.lines === 2 ? v.lines : d.lines,
+  };
 }
 
 // ---------------------------------------------------------------- video clips on the timeline

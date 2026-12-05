@@ -15,7 +15,8 @@ import type { ScenePlayer, PlayerView } from './player.js';
 import { usePlayerView } from './usePlayerView.js';
 import { useT } from './i18n.js';
 import type { TimelineEditor } from './useTimeline.js';
-import { phases } from './timeline-edit.js';
+import { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
+import { StackPlusIcon } from '@phosphor-icons/react/dist/csr/StackPlus';
 import { useSettings } from './settings.js';
 import type { Settings } from './settings.js';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -78,7 +79,6 @@ export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, to
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
   useEffect(() => { writeLocal('mografy.timeline.rows', String(rows)); }, [rows]);
-  const selected = editor.state?.layers.find(l => l.id === editor.selected);
   const view = usePlayerView(player, 'frames');
   const meta = snapshot?.scene?.meta, fps = view.fps, duration = view.duration;
   const { zoom, fullscreen, idle } = viewport;
@@ -114,7 +114,11 @@ export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, to
             <output className="tc" aria-label={t.currentTime}>{clockText(view.t, fps, settings.timeFormat)}</output>
             <span className="tc-total">/ {clockText(duration, fps, settings.timeFormat)}</span>
           </div>
-          <span className="sel-summary">{selected ? `${selected.name} · ${t.in} ${selected.in.toFixed(1)}s · ${t.out} ${selected.out.toFixed(1)}s · ${t.hold} ${phases(selected).hold.toFixed(1)}s` : ''}</span>
+          {/* Beside the timecode: add a subtitle at the playhead, merge the picked layers into a segment. */}
+          {snapshot?.project && editor.state ? <div className="tc-tools">
+            <button className="tl-icon" aria-label={t.captionAdd} title={`${t.captionAdd}  T`} onClick={() => editor.request('caption')}><TextTIcon size={17} /></button>
+            {settings.segmentGroups ? <button className="tl-icon" aria-label={t.segmentCreate} title={`${t.segmentCreate}  ⌘G`} onClick={() => editor.request('group')}><StackPlusIcon size={17} /></button> : null}
+          </div> : null}
           <div className="toggles">
             {view.sound !== 'none' ? <button className={`sound ${view.sound}`} onClick={() => { if (view.sound === 'locked') void player?.enableSound(); else if (view.sound === 'on' || view.sound === 'muted') player?.setMuted(view.sound === 'on'); }} aria-label={t.pbSoundLabel[view.sound]} title={t.pbSoundLabel[view.sound]}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{view.sound === 'on' ? <path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</svg>

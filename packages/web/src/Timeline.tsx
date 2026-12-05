@@ -21,11 +21,12 @@ import type { SnapTarget, TimelineState } from './timeline-edit.js';
 import { PanelHandle, usePanelWidth } from './PanelResize.js';
 import { basename } from './format.js';
 import { apiPath, projectHeaders, readApiResponse } from './api.js';
-import type { Clip, Segment } from '@mografy/core';
+import type { Caption, Clip, Segment } from '@mografy/core';
 import { createSegment, createShotSegments, deleteSegment, dissolveSegment, lockedIn, moveSegment, nextSegmentName, renameSegment, scopeView, segmentPath, segmentsByShot, segmentsOf, segmentColour, setShotEnd, setShy, shyOf, trimSegment } from './segments.js';
 import type { SegmentResult, ShotSegment } from './segments.js';
 import { addClip, clipsOf, moveClip, rippleDelete, setClipVolume, splitClip, trimClip } from './video-edit.js';
 import { setOpMedia } from './timeline-ops.js';
+import { addCaption, captionsOf, deleteCaption, pasteCaptions, setCaption, splitCaption } from './captions.js';
 import { ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
 import { SEGMENT_EVENT } from './LeftRail.js';
 import type { SegmentRequest } from './LeftRail.js';
@@ -309,6 +310,11 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     trimTo: (l: TimelineLayer, edge: 'in' | 'out') => { if (animLocked) { editor.flash(t.trackLocked); return; } if (l.locked) { editor.flash(t.toastLocked); return; } editor.commit(s => sequence ? trimSequence(s, l.id, edge, view.t) : trimLayer(s, l.id, edge, view.t, duration, declared(l))); },
     motion: (l: TimelineLayer, which: 'enter' | 'exit', motion: TimelineLayer['enter']) => editor.commit(s => setLayer(s, l.id, { [which]: motion }, declared(l))),
   };
+  // The transport's merge button: like ⌘G with something picked, else the New segment dialog (by shot, or picked).
+  useEffect(() => {
+    if (editor.ask?.what !== 'group' || !seg) return;
+    if (pickedLayers.length + pickedSegments.length || editor.selected || editor.segment) segAct.group(); else setSegDialog(true);
+  }, [editor.ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const segAct = {
     done: (result: SegmentResult, name?: string) => {
       if (result.error) { editor.flash(result.error === 'depth' ? t.segmentTooDeep : result.error === 'nest' ? t.segmentNoNest : result.error === 'empty' ? t.segmentEmpty : result.message ?? t.segmentEmpty, true); return false; }
@@ -460,7 +466,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.key === 'Escape') {
       if (menu || trMenu || segMenu || vMenu || trackMenu || addMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); setVMenu(null); setTrackMenu(null); setAddMenu(null); }
       else if (crumbs.length) { setScope(crumbs.at(-2)?.id ?? null); setPicked({ layers: [], segments: [] }); editor.select(null); }
-      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); }
+      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); }
       return;
     }
     if (vid && selClip && !mod && !e.altKey && (e.code === 'KeyS' || e.code === 'Delete' || e.code === 'Backspace')) {
@@ -474,6 +480,9 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       else segAct.group();
       return;
     }
+    if (!mod && !e.altKey && e.code === 'KeyT') { e.preventDefault(); capAct.add(); return; }
+    if (editor.caption && !mod && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); capAct.remove(editor.caption); return; }
+    if (editor.caption && !mod && e.code === 'Enter') { if (target?.closest('button')) return; e.preventDefault(); setCapEdit({ id: editor.caption, at: 0 }); return; }
     const l = selected; if (!l) return;
     if (mod && e.code === 'KeyD') { e.preventDefault(); act.duplicate(l); return; }
     if (mod || e.altKey) return;
@@ -655,11 +664,126 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     return () => document.removeEventListener('pointerdown', close);
   }, [trMenu]);
 
+  // ---------------------------------------------------------------- the subtitle row (captions in the timeline file)
+  const captions = captionsOf(state);
+  // The subtitle being typed in: an existing one, or a new one at `at` that is saved once it has text.
+  const [capEdit, setCapEdit] = useState<{ id: string | null; at: number; caret?: number } | null>(null);
+  useEffect(() => { setCapEdit(null); }, [snapshot.projectDir]);
+  const capDrag = useRef<{ id: string; mode: 'move' | 'in' | 'out'; x0: number; c: Caption; before: TimelineState; moved: boolean } | null>(null);
+  // The scene's own subtitles (parameters with the subtitle role), shown as hollow boxes where their layers play.
+  const sceneSubs = useMemo(() => Object.entries(snapshot.scene?.params ?? {}).filter(([, d]) => d.type === 'string' && d.role === 'subtitle').flatMap(([id, d]) => {
+    const l = state?.layers.find(x => x.base === x.id && x.subtitles.includes(id)) ?? state?.layers.find(x => x.subtitles.includes(id));
+    return l ? [{ id, layer: l.id, in: l.in, out: l.out, text: String(snapshot.project?.params?.[id] ?? d.default) }] : [];
+  }), [snapshot.scene?.params, snapshot.project?.params, state?.layers]);
+  /** The shot a time falls in, for a pasted list of lines. */
+  const shotSpan = (time: number) => { const m = markers.find(x => time >= x.start - 1e-6 && time < x.end - 1e-6) ?? markers.at(-1); return m ? { in: m.start, out: m.end } : { in: 0, out: duration }; };
+  const capAct = {
+    /** T or the transport's button: a new subtitle at the playhead, typed in at once. */
+    add: () => {
+      if (!state) { editor.flash(t.clipLayersOnly, true); return; }
+      const at = Math.round(view.t * 1e4) / 1e4, inside = captions.find(c => at >= c.in && at < c.out);
+      if (inside) { editor.selectCaption(inside.id); setCapEdit({ id: inside.id, at: inside.in }); return; }
+      if (captions.some(c => c.in > at && c.in - at < frame) || duration - at < frame) { editor.flash(t.captionNoRoom, true); return; }
+      editor.selectCaption(null); setCapEdit({ id: null, at });
+    },
+    remove: (id: string) => { const r = state ? deleteCaption(state, id) : null; if (!r || r.error) return; editor.commit(() => r.state); editor.selectCaption(null); editor.flash(t.captionDeleted, false, true); },
+    /** Save what was typed: a new subtitle is added, an emptied one removed. */
+    save: (text: string) => {
+      const e = capEdit; setCapEdit(null); if (!e || !state) return;
+      const v = text.trim();
+      if (e.id === null) { if (!v) return; const r = addCaption(state, e.at, duration, v); if (r.error) { editor.flash(r.error, true); return; } editor.commit(() => r.state); if (r.id) editor.selectCaption(r.id); return; }
+      const c = captions.find(x => x.id === e.id); if (!c || c.text === v) return;
+      if (!v) { capAct.remove(c.id); return; }
+      const r = setCaption(state, c.id, { text: v }); if (!r.error) editor.commit(() => r.state);
+    },
+    /** Enter: the text after the caret becomes the next subtitle, which is typed in next. */
+    split: (text: string, caret: number) => {
+      const e = capEdit; if (!e || !state) return;
+      let s = state, id = e.id;
+      if (id === null) { const r = addCaption(s, e.at, duration, text); if (r.error || !r.id) { capAct.save(text); return; } s = r.state; id = r.id; }
+      const r = splitCaption(s, id, text, caret);
+      if (r.error || !r.id) { capAct.save(text); return; }
+      editor.commit(() => r.state); editor.selectCaption(r.id); setCapEdit({ id: r.id, at: 0, caret: 0 });
+    },
+    /** Several lines pasted: one subtitle per line across the shot being typed in. */
+    paste: (lines: string[]) => {
+      const e = capEdit; if (!e || !state) return;
+      const r = pasteCaptions(state, lines, shotSpan(e.id === null ? e.at : captions.find(c => c.id === e.id)?.in ?? e.at));
+      setCapEdit(null);
+      if (r.error) { editor.flash(r.error, true); return; }
+      editor.commit(() => r.state); editor.flash(t.captionPasted(lines.filter(x => x.trim()).length));
+    },
+  };
+  // The transport's subtitle button.
+  useEffect(() => { if (editor.ask?.what === 'caption') capAct.add(); }, [editor.ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  const capProps = (c: Caption, mode: 'move' | 'in' | 'out') => ({
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.button !== 0 || !state || capEdit?.id === c.id) return;
+      e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId);
+      capDrag.current = { id: c.id, mode, x0: e.clientX, c, before: state, moved: false };
+      editor.selectCaption(c.id); setCapEdit(null);
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = capDrag.current; if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      e.stopPropagation();
+      if (!d.moved && Math.abs(e.clientX - d.x0) < 3) return;
+      d.moved = true;
+      const sp = secondsPerPx(), dt = (e.clientX - d.x0) * sp, r = (v: number) => Math.round(v * 1e4) / 1e4, len = d.c.out - d.c.in;
+      const targets = e.metaKey || e.ctrlKey || !settings.snapping ? [] : [{ t: view.t, kind: 'playhead' as const }, ...markers.map(m => ({ t: m.start, kind: 'edge' as const })), ...captions.filter(x => x.id !== d.id).flatMap(x => [{ t: x.in, kind: 'edge' as const }, { t: x.out, kind: 'edge' as const }])];
+      const edge = d.mode === 'out' ? d.c.out + dt : d.c.in + dt;
+      const hit = snap(d.mode === 'move' ? [edge, edge + len] : [edge], targets, SNAP_PX * sp), v = edge + (hit?.shift ?? 0);
+      const change = d.mode === 'move' ? { in: r(Math.min(Math.max(0, v), duration - len)), out: r(Math.min(Math.max(0, v), duration - len) + len) }
+        : d.mode === 'in' ? { in: r(Math.min(Math.max(0, v), d.c.out - frame)) } : { out: r(Math.max(Math.min(duration, v), d.c.in + frame)) };
+      setGuide(hit?.target ?? null);
+      const next = setCaption(d.before, d.id, change); if (!next.error) editor.preview(next.state);
+    },
+    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = capDrag.current; capDrag.current = null; setGuide(null); if (!d) return;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+      if (d.moved) editor.endDrag(d.before);
+      else if (view.t < c.in || view.t >= c.out) onSeek(c.in);
+    },
+    onPointerCancel: () => { const d = capDrag.current; capDrag.current = null; setGuide(null); if (d?.moved) editor.endDrag(d.before); },
+  });
+  const capInput = (initial: string, caret?: number) => <input className="cap-input" autoFocus defaultValue={initial} aria-label={t.captionText} maxLength={500}
+    ref={el => { if (el && caret !== undefined && document.activeElement === el && el.dataset.placed !== '1') { el.dataset.placed = '1'; el.setSelectionRange(caret, caret); } }}
+    onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
+    onKeyDown={e => {
+      e.stopPropagation();
+      const el = e.currentTarget;
+      if (e.key === 'Escape') { e.preventDefault(); setCapEdit(null); }
+      else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+        e.preventDefault();
+        const caret = el.selectionStart ?? el.value.length;
+        if (caret > 0 && caret < el.value.length && el.value.slice(0, caret).trim() && el.value.slice(caret).trim()) capAct.split(el.value, caret); else capAct.save(el.value);
+      }
+    }}
+    onPaste={e => { const text = e.clipboardData.getData('text'); if (/\r?\n/.test(text.trim())) { e.preventDefault(); capAct.paste(text.split(/\r?\n/)); } }}
+    onBlur={e => { if (capEdit) capAct.save(e.currentTarget.value); }} />;
+  const captionRow = (): Row[] => state ? [{
+    name: <li key="captions" className="captions" title={t.captionRowHint}><span>{t.captionRow}</span></li>,
+    lane: <div key="captions" className="tl-row caption-lane" onDoubleClick={e => { if ((e.target as HTMLElement).closest('.solid')) return; const time = at(e.clientX); onSeek(time); if (!captions.some(c => time >= c.in && time < c.out)) setCapEdit({ id: null, at: Math.round(time * 1e4) / 1e4 }); }}>
+      {sceneSubs.map(x => <div key={`s-${x.id}`} className="solid cap scene" style={{ left: pct(x.in), width: pct(x.out - x.in) }} title={`${t.captionScene} · ${x.text}`}
+        onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); editor.select(x.layer); onSeek(x.in); }}><span>{x.text}</span></div>)}
+      {captions.map(c => {
+        const editing = capEdit?.id === c.id;
+        return <div key={c.id} className={`solid cap ${editor.caption === c.id ? 'current' : ''} ${editing ? 'editing' : ''}`} data-caption={c.id} style={{ left: pct(c.in), width: pct(c.out - c.in) }}
+          title={`${c.text} · ${c.in.toFixed(2)}–${c.out.toFixed(2)}s · ${t.captionHint}`} {...capProps(c, 'move')}
+          onDoubleClick={e => { e.stopPropagation(); editor.selectCaption(c.id); setCapEdit({ id: c.id, at: c.in }); }}
+          onContextMenu={e => { e.preventDefault(); capAct.remove(c.id); }}>
+          {editing ? capInput(c.text, capEdit.caret) : <span>{c.text}</span>}
+          {editing ? null : <><b className="handle in" {...capProps(c, 'in')} /><b className="handle out" {...capProps(c, 'out')} /></>}
+        </div>;
+      })}
+      {capEdit && capEdit.id === null ? <div className="solid cap current editing" style={{ left: pct(capEdit.at), width: pct(Math.max(frame, Math.min(capEdit.at + 2, duration, captions.find(c => c.in > capEdit.at)?.in ?? Infinity) - capEdit.at)) }}>{capInput('')}</div> : null}
+    </div>,
+  }] : [];
+
   const scrub = {
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); }
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
@@ -669,6 +793,13 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const clipLengths = useClipLengths(clips, snapshot.projectDir);
   const [clipMenu, setClipMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [dropping, setDropping] = useState(false);
+  // A drag that ends anywhere (dropped elsewhere, or Esc) puts the empty video row away again.
+  useEffect(() => {
+    if (!dropping) return;
+    const end = () => { setDropping(false); dragDepth.current = 0; };
+    window.addEventListener('dragend', end); window.addEventListener('drop', end);
+    return () => { window.removeEventListener('dragend', end); window.removeEventListener('drop', end); };
+  }, [dropping]);
   const clipDrag = useRef<{ id: string; x0: number; start0: number; before: TimelineState } | null>(null);
   const clipProps = (c: Clip) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
@@ -697,12 +828,16 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       editor.flash(t.clipAdded(name));
     } catch (error) { editor.flash(t.clipFailed(error instanceof Error ? error.message : String(error)), true); }
   };
-  const hasFiles = (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; return types.includes('Files') || types.includes(COMPONENT_DRAG); };
+  const hasFiles = (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; return types.includes('Files') || types.includes(COMPONENT_DRAG) || types.includes(VIDEO_DRAG); };
+  const dragDepth = useRef(0);
   const dropProps = {
     onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); },
-    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); },
+    // Enter and leave come in pairs for every element crossed (rows appear while dragging, and Chromium often gives no
+    // relatedTarget or position), so the drag has left the timeline when the count is back to zero.
+    onDragEnter: (e: React.DragEvent) => { if (!hasFiles(e)) return; dragDepth.current++; setDropping(true); },
+    onDragLeave: (e: React.DragEvent) => { if (!hasFiles(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDropping(false); },
     onDrop: (e: React.DragEvent) => {
-      setDropping(false);
+      setDropping(false); dragDepth.current = 0;
       // A built-in component from the left rail: it becomes a segment holding the component's layer, starting where it was dropped.
       const component = e.dataTransfer.getData(COMPONENT_DRAG);
       if (component) {
@@ -849,7 +984,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       name: <li key={key} className={`segment ${on ? 'current' : ''} ${open ? 'open' : ''}`} data-segment={one?.id} data-segments={row.map(x => x.id).join(' ')} data-track={vid ? mainAnim?.id : undefined} onContextMenu={e => { if (one) openSegMenu(e, one); else e.preventDefault(); }}>
         {one ? <button className={`tl-caret ${open ? 'open' : ''}`} aria-expanded={open} aria-label={one.name} onClick={() => toggleComp(one.id)}><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button> : null}
         <button className="tl-name" onClick={e => { const add = e.metaKey || e.ctrlKey || e.shiftKey, ids = row.map(x => x.id); if (!add) { editor.select(null); if (one && e.detail === 1) toggleComp(one.id); } setPicked(p => add ? { ...p, segments: [...new Set([...p.segments, ...ids])] } : { layers: [], segments: ids }); }} onDoubleClick={() => { if (one) segAct.enter(one.id); }}
-          title={`${row.map(x => x.name).join(' · ')} · ${t.segmentHint}`}><b className="tl-seg-icon" aria-hidden="true" /><span>{one ? one.name : t.segmentRow}</span><em className="tl-sub">{one ? one.layers.length : row.length}</em></button>
+          title={`${row.map(x => x.name).join(' · ')} · ${t.segmentHint}`}><b className="tl-seg-icon" aria-hidden="true" /><span>{one ? one.name : t.segmentRow}</span></button>
         <button className={`tl-shy ${folded ? 'on' : ''}`} aria-label={folded ? t.shyOff : t.shyOn} aria-pressed={folded} title={folded ? t.shyOff : t.shyOn}
           onClick={e => { e.stopPropagation(); if (state) editor.commit(s => setShy(s, row.map(x => x.id), !folded)); }}><Shy on={folded} /></button>
       </li>,
@@ -989,16 +1124,16 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     return [nest(segmentRow([x]), depth), ...kids.flatMap(c => compRows(c, depth + 1)), ...state.layers.filter(l => x.layers.includes(l.id) && !inKids.has(l.id)).flatMap(layerRows).map(r => nest(r, depth + 1))];
   };
   const segRows = [...scoped.segments].filter(x => !hides(x.id)).sort((a, b) => a.in - b.in || a.out - b.out).flatMap(x => compRows(x));
+  if (!liveScope) rowList.push(...captionRow());
   if (liveScope) rowList.push(...segRows, ...shown.flatMap(layerRows));
   else if (vid && state) {
     const over = shown.filter(l => !underRun.has(l.id)), under = shown.filter(l => underRun.has(l.id));
     for (const tr of trackList) {
       if (tr === mainAnim) {
-        rowList.push({ name: trackHead(tr), lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, 'track-head-row')} /> });
         rowList.push(...segRows, ...over.flatMap(layerRows), ...shotRows(), ...motionClipRow());
       } else if (hides(tr.id)) continue;
       else if (tr.kind === 'anim') rowList.push({ name: trackHead(tr), lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, 'track-lane')} style={{ height: heightOf(tr) }}>{emptyLane}</div> });
-      else if (tr.kind === 'video') { rowList.push(videoRow(tr)); if (tr.id === DEFAULT_VIDEO_TRACK) rowList.push(...under.flatMap(layerRows)); }
+      else if (tr.kind === 'video') { if (dropping || videoClips.some(c => (c.track || DEFAULT_VIDEO_TRACK) === tr.id) || trackList.filter(x => x.kind === 'video').length > 1) rowList.push(videoRow(tr)); if (tr.id === DEFAULT_VIDEO_TRACK) rowList.push(...under.flatMap(layerRows)); }
       else rowList.push(audioRow(tr));
     }
   } else {
@@ -1056,13 +1191,12 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         <button onClick={() => { setScope(null); setPicked({ layers: [], segments: [] }); }}>{t.segmentProject}</button>
         {crumbs.map((x, i) => <span key={x.id}><i aria-hidden="true">›</i>{i === crumbs.length - 1 ? <b aria-current="location">{x.name}</b> : <button onClick={() => { setScope(x.id); setPicked({ layers: [], segments: [] }); }}>{x.name}</button>}</span>)}
         <kbd>{t.segmentEscUp}</kbd>
-      </nav> : <span className="tl-count">{layered ? t.layers(state.layers.length) : t.shots(markers.length)}{project.audio ? ` · ${t.music}` : ''}{editor.saving ? <span className="tl-saving"> · {t.saving}</span> : null}</span>}
+      </nav> : <span className="tl-count">{editor.saving ? <span className="tl-saving">{t.saving}</span> : null}</span>}
       <div className="tl-tools-end">
         {/* Icon tools, grouped: tracks and segments, then the list's fold switch. Media lives in the left rail; without the rail it stays here. */}
         {vid && !liveScope && !settings.rail ? <span className="tl-media-wrap"><button className={`tl-icon tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen} aria-label={t.videoMedia} title={t.videoMedia}><FilmStripIcon size={17} /></button>
           {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
         {vid && !liveScope ? <button className={`tl-icon tl-add-track ${addMenu ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={!!addMenu} aria-label={t.trackAdd} title={t.trackAdd} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAddMenu(addMenu ? null : { x: r.left, y: r.bottom + 4 }); }}><PlusIcon size={17} /></button> : null}
-        {seg ? <button className="tl-icon tl-seg-new" onClick={() => setSegDialog(true)} aria-label={t.segmentCreate} title={`${t.segmentCreate}  ⌘G`}><StackPlusIcon size={17} /></button> : null}
         {layered ? <><span className="tl-sep" aria-hidden="true" /><button className={`tl-icon tl-shy-toggle ${hideShy ? 'on' : ''}`} aria-pressed={hideShy} aria-label={t.shyHide} onClick={() => setHideShy(!hideShy)} title={`${t.shyHide}: ${t.shyHideHint}`}><Shy on={hideShy} size={17} /></button></> : null}
         <span className="tl-sep" aria-hidden="true" />
         <button className="tl-icon" onClick={() => setKeysOpen(true)} aria-label={t.shortcuts} title={`${t.shortcuts} (?)`}><KeyboardIcon size={17} /></button>

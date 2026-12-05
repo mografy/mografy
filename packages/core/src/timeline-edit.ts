@@ -3,8 +3,8 @@
 // or none does. Zod-free, like timeline-schema.ts, so the player can import it from @mografy/core/browser.
 import type { TimelineEdits } from './scene-meta.js';
 import {
-  DEFAULT_AUDIO_TRACK, DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TIMELINE_LIMITS, TRACK_KINDS, canHaveLayout, isHexColour, TRACK_LAYOUTS, layersByShot, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
-  type AudioClip, type Part, type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
+  CAPTION_POSITIONS, CAPTION_SIZES, CAPTION_TEXT_MAX, captionStyleOf, DEFAULT_AUDIO_TRACK, DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TIMELINE_LIMITS, TRACK_KINDS, canHaveLayout, isHexColour, TRACK_LAYOUTS, layersByShot, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
+  type AudioClip, type Caption, type CaptionStyle, type Part, type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
 } from './timeline-schema.js';
 
 type ClipKind = 'video' | 'audio';
@@ -54,10 +54,15 @@ export type TimelineOp =
   | { op: 'track_add'; kind: TrackKind; name?: string }
   | { op: 'track_delete'; id: string; confirm?: boolean }
   | { op: 'track_reorder'; id: string; index: number }
+  | { op: 'caption_add'; text: string; in: number; out: number }
+  | { op: 'caption_set'; id: string; text?: string; in?: number; out?: number }
+  | { op: 'caption_split'; id: string; at: number; text?: string }
+  | { op: 'caption_delete'; id: string }
+  | { op: 'caption_style'; position?: CaptionStyle['position']; size?: CaptionStyle['size']; background?: boolean; lines?: 1 | 2 }
   | { op: 'track_set'; id: string; hidden?: boolean; muted?: boolean; locked?: boolean; layout?: TrackLayout; under?: string[] };
 export type TimelineOpName = TimelineOp['op'];
 
-type Field = 'id' | 'ids' | 'idList' | 'name' | 'time' | 'volume' | 'index' | 'shot' | 'bool' | 'true' | 'file' | 'edge' | 'kind' | 'layout' | 'colour';
+type Field = 'id' | 'ids' | 'idList' | 'name' | 'text' | 'position' | 'size' | 'lines' | 'time' | 'volume' | 'index' | 'shot' | 'bool' | 'true' | 'file' | 'edge' | 'kind' | 'layout' | 'colour';
 /** Each op's fields: type, and whether it is required. */
 const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
   segment_create: { name: ['name', false], layers: ['ids', false], by_shots: ['true', false], fill: ['true', false], in: ['time', false], out: ['time', false], fixed: ['true', false] },
@@ -83,6 +88,11 @@ const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
   track_add: { kind: ['kind', true], name: ['name', false] },
   track_delete: { id: ['id', true], confirm: ['bool', false] },
   track_reorder: { id: ['id', true], index: ['index', true] },
+  caption_add: { text: ['text', true], in: ['time', true], out: ['time', true] },
+  caption_set: { id: ['id', true], text: ['text', false], in: ['time', false], out: ['time', false] },
+  caption_split: { id: ['id', true], at: ['time', true], text: ['text', false] },
+  caption_delete: { id: ['id', true] },
+  caption_style: { position: ['position', false], size: ['size', false], background: ['bool', false], lines: ['lines', false] },
   track_set: { id: ['id', true], hidden: ['bool', false], muted: ['bool', false], locked: ['bool', false], layout: ['layout', false], under: ['idList', false] },
 };
 export const TIMELINE_OPS = Object.keys(OPS) as TimelineOpName[];
@@ -93,6 +103,10 @@ const FIELD_CHECKS: Record<Field, [(v: unknown) => boolean, string]> = {
   idList: [v => Array.isArray(v) && v.length <= 400 && v.every(x => typeof x === 'string' && ID.test(x)), 'a list of ids (may be empty)'],
   ids: [v => Array.isArray(v) && v.length > 0 && v.length <= 400 && v.every(x => typeof x === 'string' && ID.test(x)), 'a non-empty list of ids'],
   name: [v => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= 120, 'a name of 1–120 characters'],
+  text: [v => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= CAPTION_TEXT_MAX, `text of 1–${CAPTION_TEXT_MAX} characters`],
+  position: [v => (CAPTION_POSITIONS as readonly unknown[]).includes(v), CAPTION_POSITIONS.map(k => `"${k}"`).join(', ')],
+  size: [v => (CAPTION_SIZES as readonly unknown[]).includes(v), CAPTION_SIZES.map(k => `"${k}"`).join(', ')],
+  lines: [v => v === 1 || v === 2, '1 or 2'],
   time: [v => finite(v) && v >= 0 && v <= 3600, 'seconds from 0 to 3600'],
   volume: [v => finite(v) && v >= 0 && v <= 1, 'a number from 0 to 1'],
   index: [v => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100, 'a whole number from 0'],
@@ -120,6 +134,7 @@ export function parseTimelineOp(raw: unknown): TimelineOp | string {
   }
   const op = { ...value } as Record<string, unknown>;
   if (typeof op.name === 'string') op.name = op.name.trim();
+  if (typeof op.text === 'string') op.text = op.text.trim();
   return op as TimelineOp;
 }
 
@@ -141,7 +156,8 @@ interface Draft {
   /** Layer ids of parts (built-in components the editor placed), and the parts themselves: only part_delete changes them. */
   parts: Set<string>; partList: Part[];
   layers: NonNullable<TimelineEdits['layers']>; order: string[] | undefined;
-  shy: string[]; shots: number[] | undefined }
+  shy: string[]; shots: number[] | undefined;
+  captions: Caption[]; captionStyle: CaptionStyle | undefined }
 
 /**
  * Apply `ops` in order to a timeline file's contents (its parsed JSON; segments, video and tracks are read with
@@ -156,6 +172,7 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
     segments: media.segments ?? [], video: media.video ?? [], audio: media.audio ?? [], tracks: media.tracks ?? [],
     removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), parts: new Set((media.parts ?? []).map(p => p.id)), partList: [...media.parts ?? []], layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
     shy: [...media.shy ?? []], shots: Array.isArray(edits.shots) ? [...edits.shots] : undefined,
+    captions: media.captions ?? [], captionStyle: media.captionStyle,
   };
   const changes: string[] = [];
   ops.forEach((raw, index) => {
@@ -177,6 +194,9 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   draft.shy = draft.shy.filter(id => !draft.deleted.has(id) && !(media.segments ?? []).some(x => x.id === id && !segmentIds.has(id)));
   if (draft.shy.length) out.shy = draft.shy; else delete out.shy;
   if (draft.shots?.length) out.shots = draft.shots; else delete out.shots;
+  draft.captions.sort((a, b) => a.in - b.in);
+  if (draft.captions.length) out.captions = draft.captions; else delete out.captions;
+  if (draft.captionStyle) out.captionStyle = draft.captionStyle; else delete out.captionStyle;
   const issues = timelineIssues(out);
   if (issues.length) throw new TimelineOpError(-1, `the result would be invalid: ${issues.join('; ')}`);
   return { edits: out, changes };
@@ -592,6 +612,38 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       renumber(draft.tracks, t.kind === 'audio' ? [...rest, ...group] : [...group, ...rest]);
       return [`~ track ${t.id} → position ${t.order}${t.order !== op.index ? ` (audio tracks stay at the bottom, ${DEFAULT_VIDEO_TRACK} below the other video tracks)` : ''}`];
     }
+    case 'caption_add': {
+      if (op.out <= op.in) fail(`out (${fmt(op.out)}) must be after in (${fmt(op.in)})`);
+      const c: Caption = { id: nextId('t', draft.captions.map(x => x.id)), text: op.text, in: r4(op.in), out: r4(op.out) };
+      draft.captions.push(c);
+      return [`+ subtitle ${c.id} "${short(c.text)}" ${fmt(c.in)}–${fmt(c.out)}`];
+    }
+    case 'caption_set': {
+      const c = caption(draft, op.id, fail), before = `${fmt(c.in)}–${fmt(c.out)}`;
+      const start = op.in ?? c.in, end = op.out ?? c.out;
+      if (end <= start) fail(`out (${fmt(end)}) must be after in (${fmt(start)})`);
+      if (op.text !== undefined) c.text = op.text;
+      c.in = r4(start); c.out = r4(end);
+      return [`~ subtitle ${c.id} "${short(c.text)}" ${before} → ${fmt(c.in)}–${fmt(c.out)}`];
+    }
+    case 'caption_split': {
+      const c = caption(draft, op.id, fail);
+      if (op.at <= c.in + MIN_CLIP - EPS || op.at >= c.out - MIN_CLIP + EPS) fail(`${fmt(op.at)} is not inside subtitle ${c.id} (${fmt(c.in)}–${fmt(c.out)})`);
+      const second: Caption = { id: nextId('t', draft.captions.map(x => x.id)), text: op.text ?? c.text, in: r4(op.at), out: c.out };
+      c.out = r4(op.at);
+      draft.captions.splice(draft.captions.indexOf(c) + 1, 0, second);
+      return [`✂ subtitle ${c.id} split at ${fmt(op.at)}: + ${second.id} "${short(second.text)}"`];
+    }
+    case 'caption_delete': {
+      const c = caption(draft, op.id, fail);
+      draft.captions = draft.captions.filter(x => x !== c);
+      return [`- subtitle ${c.id} "${short(c.text)}"`];
+    }
+    case 'caption_style': {
+      const next = captionStyleOf({ ...draft.captionStyle, ...Object.fromEntries(Object.entries(op).filter(([k, v]) => k !== 'op' && v !== undefined)) });
+      draft.captionStyle = next;
+      return [`~ subtitle style: ${next.position}, size ${next.size}, ${next.background ? 'on a band' : 'no band'}, at most ${next.lines} line${next.lines > 1 ? 's' : ''}`];
+    }
     case 'track_set': {
       const t = track(op.id), said: string[] = [];
       if (op.layout !== undefined) {
@@ -617,6 +669,11 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
 }
 
 /** The media kind of a file in assets/, from its extension. */
+const short = (text: string) => text.length > 24 ? `${text.slice(0, 23)}…` : text.replace(/\n/g, ' ');
+function caption(draft: Draft, id: string, fail: (m: string) => never): Caption {
+  return draft.captions.find(x => x.id === id) ?? fail(`no subtitle ${id}; timeline_read lists them`);
+}
+
 export function mediaKind(file: string): MediaKind {
   const ext = file.toLowerCase().split('.').pop() ?? '';
   if (['mp4', 'mov', 'webm', 'm4v', 'mkv', 'avi'].includes(ext)) return 'video';

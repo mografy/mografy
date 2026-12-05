@@ -137,6 +137,8 @@ export function clean(edits: TimelineEdits): TimelineEdits {
   if (edits.audio?.length) out.audio = edits.audio;
   if (edits.tracks?.length) out.tracks = edits.tracks;
   if (edits.parts?.length) out.parts = edits.parts;
+  if (edits.captions?.length) out.captions = edits.captions;
+  if (edits.captionStyle) out.captionStyle = edits.captionStyle;
   return out;
 }
 

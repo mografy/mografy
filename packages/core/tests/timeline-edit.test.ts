@@ -301,7 +301,7 @@ test('audio clips: add on a new track above the music, split, trim, move between
   assert.equal(apply(file, { op: 'track_delete', id: 'a2', confirm: true }).edits.audio!.length, 1);
 });
 
-test('every timeline write path accepts the newest fields: shy, shots, segment colours, audio clips, tracks', () => {
+test('every timeline write path accepts the newest fields: shy, shots, segment colours, audio clips, tracks, subtitles', () => {
   // What the editor sends (PUT /timeline: { edits }), what the server checks before writing, and what the scene's
   // meta.layers.edits carries back to the browser must all accept the same file.
   const edits: TimelineEdits = {
@@ -310,6 +310,7 @@ test('every timeline write path accepts the newest fields: shy, shots, segment c
     video: [{ id: 'c1', file: 'assets/talk.mp4', from: 0, to: 2, start: 0, volume: 1, track: 'v1' }],
     audio: [{ id: 'au1', file: 'assets/hit.wav', from: 0, to: 1, start: 1, volume: 0.5, track: 'a2' }],
     tracks: [{ id: 'm1', kind: 'anim', name: 'Animation', order: 0 }, { id: 'v1', kind: 'video', name: 'Video 1', order: 1 }, { id: 'a2', kind: 'audio', name: 'Audio 2', order: 2 }, { id: 'a1', kind: 'audio', name: 'Audio 1', order: 3 }],
+    captions: [{ id: 't1', text: '你好', in: 1, out: 2 }], captionStyle: { position: 'bottom', size: 'l', background: false, lines: 2 },
   };
   assert.deepEqual(timelineEditsSchema.parse(edits), edits);
   assert.deepEqual(timelineRequestSchema.parse({ edits, clientId: 'abc' }).edits, edits);
@@ -321,4 +322,21 @@ test('every timeline write path accepts the newest fields: shy, shots, segment c
   const meta = { width: 64, height: 64, duration: 6, fps: 30, background: '#000000', layers: { file: 'scenes/timeline.json', layers: [layer], edits } };
   assert.deepEqual(sceneMetaSchema.parse(meta).layers!.edits, edits);
   assert.deepEqual(parseSceneMeta(meta).layers!.edits, edits);
+});
+
+test('subtitle ops add, split, retime, style and delete subtitles on the subtitle row', () => {
+  let file: unknown = apply({}, { op: 'caption_add', text: '  第二則 ', in: 4, out: 6 }, { op: 'caption_add', text: '第一則', in: 1, out: 3 }).edits;
+  let edits = file as TimelineEdits;
+  assert.deepEqual(edits.captions, [{ id: 't2', text: '第一則', in: 1, out: 3 }, { id: 't1', text: '第二則', in: 4, out: 6 }]);
+  file = apply(file, { op: 'caption_split', id: 't1', at: 5, text: '後半' }, { op: 'caption_set', id: 't2', out: 2.5 }).edits;
+  edits = file as TimelineEdits;
+  assert.deepEqual(edits.captions?.map(c => [c.id, c.text, c.in, c.out]), [['t2', '第一則', 1, 2.5], ['t1', '第二則', 4, 5], ['t3', '後半', 5, 6]]);
+  file = apply(file, { op: 'caption_style', position: 'top', lines: 1 }).edits;
+  assert.deepEqual((file as TimelineEdits).captionStyle, { position: 'top', size: 'm', background: true, lines: 1 });
+  assert.doesNotThrow(() => timelineEditsSchema.parse(file));
+  file = apply(file, { op: 'caption_delete', id: 't2' }, { op: 'caption_delete', id: 't1' }, { op: 'caption_delete', id: 't3' }).edits;
+  assert.equal((file as TimelineEdits).captions, undefined);
+  assert.throws(() => apply({}, { op: 'caption_add', text: '  ', in: 0, out: 1 }), TimelineOpError);
+  assert.throws(() => apply({}, { op: 'caption_split', id: 'nope', at: 1 }), TimelineOpError);
+  assert.throws(() => apply({}, { op: 'caption_style', size: 'xl' }), TimelineOpError);
 });
