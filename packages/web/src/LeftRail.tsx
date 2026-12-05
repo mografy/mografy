@@ -50,20 +50,22 @@ export function LeftRail({ settings, onSettings, snapshot, session, editor, onSe
   onSeek(t: number): void; time: () => number; sound: string; current: string | undefined; welcome: boolean; refreshKey: string;
 }) {
   const t = useT();
-  const open = settings.railOpen, tab = settings.railTab;
+  // The 分段 tab is there only while segments are on (Settings).
+  const tabs = RAIL_TABS.filter(k => k !== 'segments' || settings.segmentGroups);
+  const open = settings.railOpen, tab = tabs.includes(settings.railTab) ? settings.railTab : 'projects';
   const set = (patch: Partial<Settings>) => onSettings({ ...settings, ...patch });
   const pick = (k: RailTab) => set(open && tab === k ? { railOpen: false } : { railTab: k, railOpen: true });
   useKeydown(e => {
     if (ignoreKey(e) || e.shiftKey) return;
-    // ⌥1–⌥5 open a tab (plain digits already set a layer's motion, and 1 zooms the player).
+    // ⌥1–⌥5 open a tab, counting the shown ones (plain digits already set a layer's motion, and 1 zooms the player).
     const n = /^Digit[1-5]$/.test(e.code) && e.altKey && !e.metaKey && !e.ctrlKey ? Number(e.code.slice(5)) - 1 : -1;
-    if (n >= 0) { e.preventDefault(); pick(RAIL_TABS[n]!); return; }
+    if (n >= 0 && tabs[n]) { e.preventDefault(); pick(tabs[n]); return; }
     if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyB' || e.altKey) return;
     e.preventDefault(); set({ railOpen: !open });
   });
   return <div className={`left-rail ${open ? 'open' : ''}`}>
     <nav className="rail-icons" aria-label={t.railToggle}>
-      {RAIL_TABS.map((k, i) => <button key={k} type="button" className={open && tab === k ? 'on' : ''} aria-pressed={open && tab === k} aria-label={t.railTabs[k]} aria-keyshortcuts={`Alt+${i + 1}`} onClick={() => pick(k)} data-rail={k}>
+      {tabs.map((k, i) => <button key={k} type="button" className={open && tab === k ? 'on' : ''} aria-pressed={open && tab === k} aria-label={t.railTabs[k]} aria-keyshortcuts={`Alt+${i + 1}`} onClick={() => pick(k)} data-rail={k}>
         {ICONS[k]}<span className="rail-tip" role="tooltip">{t.railTabs[k]}<kbd>⌥{i + 1}</kbd></span>
       </button>)}
       <button type="button" className="rail-fold" aria-label={open ? t.railClose : t.railOpen} aria-keyshortcuts="Meta+B" onClick={() => set({ railOpen: !open })}>

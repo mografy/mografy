@@ -66,6 +66,8 @@ A scene that declares no layers still gets editable layers: the build splits it 
 
 A segment (分段) groups layers into one block on the timeline, like a precomp in After Effects: on the main timeline it is one striped row in its shot's colour and its layers are not shown there; double-click (or 進入) opens it in a tab above the timeline (主時間軸 | segment ×, Esc goes up a level), where only its layers show. It only groups for editing and never changes a frame; dissolving it leaves its layers exactly as they were. Segments live in `scenes/timeline.json` `segments` (`{ id, name, layers, in, out, parent?, fixed?, colour? }`; `in`/`out` follow the span of its layers unless `fixed`; `colour` is its label colour, default the colour of the shot it starts in) and nest at most three deep.
 
+The editor shows segments only when 設定 → 分段 is on; it is off by default, so the timeline is the shot markers and one row per layer, and segments in the file are kept but not drawn. A part then shows as a plain layer row, deleted from its menu (刪除元件). Do not tell the user to press ⌘G or open a segment unless they turned the setting on.
+
 - Shots are markers above the ruler, not rows. Dragging the edge between two markers moves that shot's end (`timeline_edit` `shot_set {index, end}`): it writes every shot end to `shots` in `scenes/timeline.json`, which moves `meta.shots` (markers, stop frames, review); no layer moves. In a film without layers the edge moves the two shot layers instead.
 - Rows can be folded out of the editor's list (從清單收起; `shy` in `scenes/timeline.json`, ids of layers, segments or tracks, `timeline_edit` `shy_set`). A folded row draws and plays exactly as before; the editor only hides it from the list while its 隱藏收起的圖層 switch is on.
 

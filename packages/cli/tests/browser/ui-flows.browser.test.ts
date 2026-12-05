@@ -37,6 +37,11 @@ let fixture: BrowserFixture | undefined;
 beforeEach(async () => { fixture = undefined; fixture = await browserFixture(); });
 afterEach(async () => { await fixture?.close(); });
 
+/** Change the player's saved settings; they apply at the next reload. */
+async function setting(page: BrowserFixture['page'], patch: Record<string, unknown>) {
+  await page.evaluate(p => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, ...p })); }, patch);
+}
+
 async function openLayered(f: BrowserFixture) {
   const dir = join(process.env.MOGRAFY_HOME!, 'layered');
   await createProject(dir, 'Layered film', SCENE);
@@ -84,6 +89,7 @@ test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧�
   await createProject(dir, 'Segmented film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
   await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
   const before = (await f.stage()).version;
+  await setting(page, { segmentGroups: true });
   await page.reload();
   await page.getByRole('button', { name: /Segmented film/ }).first().click();
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
@@ -110,10 +116,11 @@ test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧�
   for (let i = 0; i < 50 && (await edits()).segments; i++) await page.waitForTimeout(100);
   assert.deepEqual(await edits(), {}, 'dissolving leaves the timeline file as it was');
   // With the setting off there is no segment button, and ⌘G does nothing.
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, segments: false })); });
+  await setting(page, { segmentGroups: false });
   await page.reload();
   await names.first().waitFor();
   assert.equal(await page.getByRole('button', { name: 'New segment…' }).count(), 0);
+  assert.equal(await page.locator('[data-rail="segments"]').count(), 0, 'no 分段 tab in the rail');
   await names.nth(0).click(); await names.nth(1).click({ modifiers: ['Shift'] });
   await page.keyboard.press('ControlOrMeta+g');
   await page.waitForTimeout(600);
@@ -127,6 +134,7 @@ test('segments v2: shot markers move shot times, a segment opens in a tab and dr
   await createProject(dir, 'Precomp film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
   await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
   let before = (await f.stage()).version;
+  await setting(page, { segmentGroups: true });
   await page.reload();
   await page.getByRole('button', { name: /Precomp film/ }).first().click();
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
@@ -307,10 +315,12 @@ test('tracks: add, reorder, hide, mute, lock, delete with a confirmation when th
 test('left rail: ⌘B and the icons open and close the panel, media drags onto a track, a component becomes a segment, a video starts a project; off, the old sidebar', { timeout: 180_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'with-rail');
-  await createProject(dir, 'Rail film', SCENE);
+  // The scene imports its timeline file, as a real film does, so the editor reads parts and segments back after a reload.
+  await createProject(dir, 'Rail film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
   await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
   await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'mp4', '-y', join(dir, 'assets/clip.mp4')]);
   const before = (await f.stage()).version;
+  await setting(page, { segmentGroups: true });
   await page.reload();
   // The rail opens on 專案 by default, with the original project list inside it.
   assert.equal(await page.locator('.left-rail [data-rail="projects"]').getAttribute('aria-pressed'), 'true');
@@ -365,8 +375,19 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   await page.locator('[data-rail="segments"]').click();
   await page.locator('.rail-seg').first().click();
   await page.locator('.tl-names li.segment.current').first().waitFor({ timeout: 5000 });
+  // Segments off (the default): the component is a plain layer row, deleted from its menu.
+  await setting(page, { segmentGroups: false });
+  await page.reload();
+  const partId = (await file()).parts![0]!.id;
+  const partRow = page.locator('.tl-names li.layer', { hasText: /like/i }).first();
+  await partRow.waitFor();
+  assert.equal(await page.locator('.tl-names li.segment').count(), 0);
+  await partRow.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete component' }).click();
+  assert.equal((await until(t => !t.parts?.length)).parts, undefined, `${partId} deleted from the layer menu`);
   // 專案: 從影片開始 makes a new project with the video on v1 and opens it.
-  await page.locator('[data-rail="projects"]').click();
+  // With segments off the 分段 tab is gone, so the rail fell back to 專案, already open.
+  assert.equal(await page.locator('[data-rail="projects"]').getAttribute('aria-pressed'), 'true');
   await page.locator('.rail-projects input[type=file]').setInputFiles(join(dir, 'assets/clip.mp4'));
   for (let i = 0; i < 200 && (await f.api('snapshot')).data.projectDir === dir; i++) await page.waitForTimeout(100);
   const made = (await f.api('snapshot')).data.projectDir as string;

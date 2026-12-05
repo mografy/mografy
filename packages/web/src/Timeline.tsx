@@ -29,7 +29,7 @@ import { setOpMedia } from './timeline-ops.js';
 import { ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
 import { SEGMENT_EVENT } from './LeftRail.js';
 import type { SegmentRequest } from './LeftRail.js';
-import { COMPONENT_DRAG, partOfSegment, placeComponent } from './parts.js';
+import { COMPONENT_DRAG, deletePart, partOfSegment, placeComponent } from './parts.js';
 import type { AssetVideo } from './VideoTrack.js';
 import type { Track as EditTrack, TrackKind, TrackLayout, VideoClip } from '@mografy/core';
 import { canHaveLayout, DEFAULT_VIDEO_TRACK, TRACK_LAYOUTS } from '@mografy/core/browser';
@@ -171,8 +171,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     return () => observer.disconnect();
   }, []);
   const state = editor.state, layered = !!state;
-  // ---------------------------------------------------------------- segments (分段), behind settings.segments
-  const seg = settings.segments && layered;
+  // ---------------------------------------------------------------- segments (分段), behind settings.segmentGroups (off by default)
+  const seg = settings.segmentGroups && layered;
   const scope = editor.scope, setScope = editor.show;
   const [picked, setPicked] = useState<{ layers: string[]; segments: string[] }>({ layers: [], segments: [] });
   const [segMenu, setSegMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -1115,6 +1115,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       {sequence ? null : <button role="menuitem" onClick={() => { act.hide(menuLayer); setMenu(null); }}>{menuLayer.hidden ? t.show : t.hide}<kbd>H</kbd></button>}
       <button role="menuitem" onClick={() => { act.lock(menuLayer); setMenu(null); }}>{menuLayer.locked ? t.unlock : t.lock}</button>
       {vid ? <><hr /><button role="menuitem" onClick={() => { trackAct.under(menuLayer, !underSet.has(menuLayer.id)); setMenu(null); }}>{underSet.has(menuLayer.id) ? t.trackMoveOver : t.trackMoveUnder}</button></> : null}
+      {state?.edits.parts?.some(p => p.id === menuLayer.id) ? <><hr /><button role="menuitem" className="danger" onClick={() => { const name = menuLayer.name; editor.commit(s => deletePart(s, menuLayer.id)); editor.select(null); setMenu(null); editor.flash(t.partDeleted(name), false, true); }}>{t.partDeleteNow}</button></> : null}
     </div> : null}
     {addMenu ? <div className="layer-menu add-track-menu" role="menu" aria-label={t.trackAdd} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 140) }}>
       <button role="menuitem" onClick={() => trackAct.add('video')}><span><i className="track-kind video" aria-hidden="true" />{t.trackAddVideo}</span></button>

@@ -20,8 +20,9 @@ export interface Settings {
   beats: boolean;
   /** Calm the interface: no panel slides, fades or springs. */
   reduceMotion: boolean;
-  /** Segments (分段) in the timeline: group layers with ⌘G, enter, move and trim them as one. Off: the timeline works as before. */
-  segments: boolean;
+  /** Segments (分段) in the timeline: group layers with ⌘G, enter, move and trim them as one. Off (the default): one row per layer under
+   * the shot markers, segments already in the file are kept but not drawn. Stored as `segmentGroups`, so the old `segments: true` does not turn it on. */
+  segmentGroups: boolean;
   /** The video track: import videos, place clips, cut, trim and set their volume; the player plays them under the film. */
   video: boolean;
   /** The left icon rail (media, segments, music, components, projects). Off: the projects panel as before. */
@@ -32,7 +33,7 @@ export interface Settings {
 }
 export const RAIL_TABS = ['media', 'segments', 'music', 'components', 'projects'] as const;
 export type RailTab = typeof RAIL_TABS[number];
-export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, segments: true, video: true, rail: true, railTab: 'projects', railOpen: true };
+export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, segmentGroups: false, video: true, rail: true, railTab: 'projects', railOpen: true };
 export const TEXT_SCALES = [0.9, 1, 1.1, 1.25] as const;
 const KEY = 'mografy.settings';
 
@@ -47,8 +48,8 @@ export function loadSettings(lang: Lang): Settings {
       density: saved.density === 'compact' ? 'compact' : 'standard',
       textScale: TEXT_SCALES.includes(saved.textScale as typeof TEXT_SCALES[number]) ? saved.textScale! : 1,
       timeFormat: saved.timeFormat === 'seconds' || saved.timeFormat === 'frames' ? saved.timeFormat : 'timecode',
-      loop: saved.loop !== false, beats: saved.beats !== false, reduceMotion: saved.reduceMotion === true, segments: saved.segments !== false, video: saved.video !== false,
-      rail: saved.rail !== false, railTab: (RAIL_TABS as readonly unknown[]).includes(saved.railTab) ? saved.railTab! : 'projects', railOpen: saved.railOpen !== false,
+      loop: saved.loop !== false, beats: saved.beats !== false, reduceMotion: saved.reduceMotion === true, segmentGroups: saved.segmentGroups === true, video: saved.video !== false,
+      rail: saved.rail !== false, railTab: (RAIL_TABS as readonly unknown[]).includes(saved.railTab) && (saved.railTab !== 'segments' || saved.segmentGroups === true) ? saved.railTab! : 'projects', railOpen: saved.railOpen !== false,
     };
   } catch { return base; }
 }
