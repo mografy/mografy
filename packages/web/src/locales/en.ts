@@ -209,7 +209,7 @@ export const en: Dict = {
   videoSplit: 'Cut', videoDelete: 'Delete (ripple)', videoVolume: 'Volume', videoJump: 'Jump here',
   videoAdded: (n: string) => `Added the clip “${n}”`, videoSplitDone: 'Cut in two at the playhead', videoSplitNone: 'The playhead is not inside the selected clip', videoDeleted: 'Deleted the clip; the later clips moved up. ⌘Z brings it back',
   videoClipHint: 'drag to move, drag an edge to trim, S cuts, Delete deletes, right-click for volume', videoLength: (s: string) => `${s} s`,
-  trackAnim: 'Animation', trackVideo: (n: number) => `Video ${n}`, trackAudio: (n: number) => `Audio ${n}`, trackAdd: 'Add track', trackAddVideo: 'Video track', trackAddAudio: 'Audio track', trackAddAnim: 'Animation track',
+  trackAnim: 'Animation', trackAudioOnly: 'Audio', trackVideo: (n: number) => `Video ${n}`, trackAudio: (n: number) => `Audio ${n}`, trackAdd: 'Add track', trackAddVideo: 'Video track', trackAddAudio: 'Audio track', trackAddAnim: 'Animation track',
   trackAdded: (n: string) => `Added the track “${n}”`, trackDeleted: (n: string) => `Deleted the track “${n}”. ⌘Z brings it back`, trackDelete: 'Delete track…', trackLocked: 'This track is locked. Unlock it to edit.',
   trackHide: 'Hide track', trackShow: 'Show track', trackMute: 'Mute track', trackUnmute: 'Unmute track', trackLock: 'Lock track', trackUnlock: 'Unlock track',
   trackHeight: 'Height', trackHeights: { s: 'Small', m: 'Medium', l: 'Large' }, trackLayout: 'Position', trackLayouts: { full: 'Full frame', tl: 'Top left', tr: 'Top right', bl: 'Bottom left', br: 'Bottom right' },
@@ -251,7 +251,7 @@ export const en: Dict = {
   captionOn: 'On', captionOffLabel: 'Off', captionLineCount: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
   inspFilm: 'Film', inspStart: 'Start', inspOff: 'Off', inspNone: 'None', inspShowFilm: 'Show the film', inspBack: (n: string) => `Back to “${n}”`,
   inspTransitionNote: 'The scene draws its transitions; drag one on the shots band to move it, drag its ends to change its length.',
-  shotMarkers: 'Shots', shotMarkerHint: 'Click to jump to this shot; drag its right edge to change its time', shotMarkerDrag: (n: string) => `Drag to change where "${n}" ends`,
+  shotMarkers: 'Shots', shotRowsToggle: 'Show one row per shot', shotMarkerHint: 'Click to jump to this shot; drag its right edge to change its time', shotMarkerDrag: (n: string) => `Drag to change where "${n}" ends`,
   shotMoved: (n: string, end: number) => `"${n}" now ends at ${end.toFixed(2)}s. ⌘Z undoes it`,
   // Fold out of the list (the field is called shy): every name is here, so a rename changes only these lines.
   shyOn: 'Fold out of the list: "Hide folded layers" tucks this row away; it still draws', shyOff: 'Put back in the list', shyHide: 'Hide folded layers', shyHideHint: 'Tuck folded rows out of the list; the picture stays the same',

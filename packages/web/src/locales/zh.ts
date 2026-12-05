@@ -207,7 +207,7 @@ export const zh = {
   videoSplit: '切割', videoDelete: '刪除（波紋）', videoVolume: '音量', videoJump: '跳到這裡',
   videoAdded: (n: string) => `已新增片段「${n}」`, videoSplitDone: '已在播放頭切成兩段', videoSplitNone: '播放頭不在選取的片段裡', videoDeleted: '已刪除片段，後面的片段往前補上，⌘Z 可以復原',
   videoClipHint: '拖曳移動，拖邊緣修剪，S 切割，Delete 刪除，右鍵調音量', videoLength: (s: string) => `${s} 秒`,
-  trackAnim: '動畫', trackVideo: (n: number) => `影片 ${n}`, trackAudio: (n: number) => `音訊 ${n}`, trackAdd: '新增軌道', trackAddVideo: '影片軌道', trackAddAudio: '音訊軌道', trackAddAnim: '動畫軌道',
+  trackAnim: '動畫', trackAudioOnly: '音訊', trackVideo: (n: number) => `影片 ${n}`, trackAudio: (n: number) => `音訊 ${n}`, trackAdd: '新增軌道', trackAddVideo: '影片軌道', trackAddAudio: '音訊軌道', trackAddAnim: '動畫軌道',
   trackAdded: (n: string) => `已新增軌道「${n}」`, trackDeleted: (n: string) => `已刪除軌道「${n}」。可以用 ⌘Z 復原`, trackDelete: '刪除軌道…', trackLocked: '這條軌道已鎖定，解鎖後才能編輯。',
   trackHide: '隱藏軌道', trackShow: '顯示軌道', trackMute: '靜音軌道', trackUnmute: '取消靜音', trackLock: '鎖定軌道', trackUnlock: '解鎖軌道',
   trackHeight: '高度', trackHeights: { s: '小', m: '中', l: '大' }, trackLayout: '位置', trackLayouts: { full: '全畫面', tl: '左上', tr: '右上', bl: '左下', br: '右下' },
@@ -249,7 +249,7 @@ export const zh = {
   captionOn: '開', captionOffLabel: '關', captionLineCount: (n: number) => `${n} 行`,
   inspFilm: '影片', inspStart: '開始', inspOff: '關', inspNone: '沒有', inspShowFilm: '看整部影片', inspBack: (n: string) => `回到「${n}」`,
   inspTransitionNote: '轉場是場景程式畫的；在鏡頭列上拖曳可以移動、拉兩端改長度。',
-  shotMarkers: '鏡頭', shotMarkerHint: '點一下跳到這個鏡頭；拖右邊界改鏡頭時間', shotMarkerDrag: (n: string) => `拖動改「${n}」的結束時間`,
+  shotMarkers: '鏡頭', shotRowsToggle: '展開鏡頭', shotMarkerHint: '點一下跳到這個鏡頭；拖右邊界改鏡頭時間', shotMarkerDrag: (n: string) => `拖動改「${n}」的結束時間`,
   shotMoved: (n: string, end: number) => `「${n}」改到 ${end.toFixed(2)} 秒結束，⌘Z 可以復原`,
   // 從清單收起（內部欄位叫 shy）：名稱都在這幾行，改名只改這裡。
   shyOn: '從清單收起：打開「隱藏收起的圖層」時這列會收起，畫面照常', shyOff: '放回清單', shyHide: '隱藏收起的圖層', shyHideHint: '把設為收起的列從清單藏起來，畫面照常顯示',

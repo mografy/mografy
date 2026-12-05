@@ -461,7 +461,12 @@ test('subtitle row: T adds at the playhead, Enter splits, the panel edits the fi
   await waitFor(async () => (await edits()).captions?.length === 1, 'Delete removes the picked subtitle');
   // A shot picked on the band shows its times, its transitions and its subtitles, with a way to add one at its start.
   await page.locator('.shot-marker').nth(1).click();
-  assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], 'Shot · S02');
+  assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], 'Shot');
+  assert.match(await page.locator('.inspector .insp-title').innerText(), /^S02\b/);
+  // The shots row opens into one row per shot.
+  await page.getByRole('button', { name: 'Show one row per shot' }).click();
+  assert.equal(await page.locator('.shot-rows .shot-row').count(), await page.locator('.shot-marker').count());
+  await page.getByRole('button', { name: 'Show one row per shot' }).click();
   assert.deepEqual(await page.locator('.inspector .insp-list .insp-cap').allInnerTexts(), ['world']);
   await page.locator('.inspector').getByRole('button', { name: '＋ Add subtitle' }).click();
   await page.locator('.cap-input').waitFor();

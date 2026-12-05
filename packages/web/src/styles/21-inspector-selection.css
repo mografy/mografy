@@ -88,3 +88,38 @@
 .tl-names .tl-corner .tl-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; }
 .tl-names .tl-corner .tl-zoom { display: flex; align-items: center; }
 .insp-list .insp-cap { align-self: center; }
+
+/* The shots row sits under the ruler as the first row of the list, as in the design: solid chips, transitions as pills on the cuts. */
+.timeline { --marker: 38px; --shot-row: 24px; }
+.track-area:has(> .shot-markers) .playhead b { top: 4px; }
+.track-area:has(> .tl-pos):has(> .shot-markers) .playhead b { top: calc(var(--pos) + 4px); }
+.shot-markers { border-bottom: 1px solid var(--line); }
+.shot-marker { top: 6px; bottom: 6px; padding: 0 7px; border-radius: 4px; background: color-mix(in srgb, var(--c) 72%, var(--canvas)); }
+.shot-marker + .shot-marker { margin-left: 0; }
+.shot-marker span { font-size: 11.5px; font-weight: 500; line-height: 26px; color: #fff; }
+.shot-marker:hover { background: color-mix(in srgb, var(--c) 86%, var(--canvas)); }
+.shot-marker.current { background: color-mix(in srgb, var(--c) 72%, var(--canvas)); }
+.shot-marker.current span { color: #fff; }
+.shot-marker.on, .shot-marker.on.current { background: var(--signal); }
+.shot-marker.on span { color: #06201d; }
+.shot-tr { top: 13px; bottom: 13px; }
+.tl-names li.tl-marker-gap { height: var(--marker); }
+.tl-names li.tl-marker-gap > span { font-size: 12.5px; color: var(--muted); padding: 0 12px 0 6px; gap: 4px; }
+.tl-names li.tl-marker-gap .tl-caret { width: 18px; height: 18px; padding: 0; flex: none; justify-content: center; color: var(--faint); }
+.tl-names li.tl-marker-gap .tl-caret.open svg { transform: rotate(90deg); }
+.tl-names li.tl-shot-row { height: var(--shot-row); }
+.tl-names li.tl-shot-row > span { padding-left: 34px; font-size: 11.5px; color: var(--faint); }
+.tl-names li.tl-shot-row.on > span { color: var(--text); }
+.shot-rows .shot-row { position: relative; height: var(--shot-row); border-bottom: 1px solid var(--line); }
+.shot-rows .shot-row b { position: absolute; top: 4px; bottom: 4px; border-radius: 3px; background: color-mix(in srgb, var(--c) 72%, var(--canvas)); cursor: pointer; }
+.shot-rows .shot-row b.on { background: var(--signal); }
+.tl-names li.tl-marker-gap .tl-caret svg { display: block; transition: transform .12s ease; }
+/* Track switches appear on hover or focus; one that is on (muted, locked, hidden) stays as a marker. */
+.tl-names li.track-head .tl-lock, .tl-names li.track-head .tl-eye, .tl-names li.track-head .tl-mute, .tl-names li.track-head .tl-shy { opacity: 0; transition: opacity .12s ease; }
+.tl-names li.track-head:hover :is(.tl-lock, .tl-eye, .tl-mute, .tl-shy), .tl-names li.track-head:focus-within :is(.tl-lock, .tl-eye, .tl-mute, .tl-shy), .tl-names li.track-head :is(.tl-lock, .tl-eye, .tl-mute, .tl-shy).on { opacity: 1; }
+.tl-names li.track-head { background: none; }
+.tl-names li.track-head .track-name { font-weight: 500; color: var(--muted); }
+.tl-names li.track-head .track-kind { display: none; }
+/* "Show the whole film" stays out of the way until the header is hovered; Esc or a click on empty timeline does the same. */
+.insp-head .insp-clear { opacity: 0; font-size: 11.5px; transition: opacity .12s ease; }
+.insp-head:hover .insp-clear, .insp-head .insp-clear:focus-visible { opacity: 1; }

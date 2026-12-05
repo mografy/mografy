@@ -144,6 +144,10 @@ const textWidth = (text: string) => {
 };
 export const fitLabel = (full: string, id: string, room: number) => textWidth(full) <= room ? full : id && textWidth(id) <= room ? id : '';
 
+// The names column was 280 px by default before the design's 200; a width the viewer dragged is kept, the old default is not.
+const NAMES_KEY = 'mografy.timeline.names2';
+if (readLocal(NAMES_KEY) === null) { const old = readLocal('mografy.timeline.names'); if (old !== null && old !== '280') writeLocal(NAMES_KEY, old); }
+
 export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions, rows }: { rows: number; view: PlayerView; snapshot: Snapshot; audio: AudioTrack | undefined; onSeek(t: number): void; editor: TimelineEditor; onTransitions(list: Transition[]): Promise<void> }) {
   const t = useT(), settings = useSettings();
   const project = snapshot.project!, duration = view.duration || snapshot.scene?.meta.duration || 1;
@@ -153,7 +157,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const [renaming, setRenaming] = useState<string | null>(null);
   const [keysOpen, setKeysOpen] = useState(false);
   // The layer-name column, as wide as the viewer drags it.
-  const namesPanel = usePanelWidth('mografy.timeline.names', 280, 160, 560);
+  const namesPanel = usePanelWidth(NAMES_KEY, 200, 140, 560);
+  const [shotsOpen, setShotsOpen] = useState(false);
   const drag = useRef<Drag | null>(null);
   const [reorder, setReorder] = useState<Reorder | null>(null);
   const names = useRef<HTMLUListElement>(null);
@@ -1064,11 +1069,13 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     {view.sound === 'loading' || view.sound === 'error' ? <span className="music-label">{view.sound === 'loading' ? t.loadingMusic : (audio?.error || t.musicFailed)}</span> : null}
   </>;
   /** A track's header: drag to reorder, its switches, a bottom edge to resize, right-click for more. */
-  const trackHead = (tr: EditTrack, extra?: React.ReactNode) => {
+  const trackHead = (tr: EditTrack, extra?: React.ReactNode, hint?: string) => {
     const index = trackList.indexOf(tr), dragging = trackDrag?.moved;
+    // A lone audio track reads "Audio", as in the design; a second one brings the numbers back.
+    const shown = tr.kind === 'audio' && tr.name === trackNames.audio(1) && trackList.filter(x => x.kind === 'audio').length === 1 ? t.trackAudioOnly : tr.name;
     return <li key={`h-${tr.id}`} data-track={tr.id} className={`track-head ${tr.kind} ${tr.hidden ? 'is-hidden' : ''} ${tr.locked ? 'is-locked' : ''} ${dragging && trackDrag.id === tr.id ? 'lifting' : ''} ${dragging && trackDrag.to === index && trackDrag.id !== tr.id ? 'track-drop' : ''} ${videoDrop === tr.id ? 'drop' : ''}`}
       style={tr.kind === 'anim' && tr === mainAnim ? undefined : { height: heightOf(tr) }} onContextMenu={e => { e.preventDefault(); setTrackMenu({ id: tr.id, x: e.clientX, y: e.clientY }); }}>
-      <button className="track-name" title={`${tr.name} · ${t.trackDragHint}`} {...trackDragProps(tr)}><i className={`track-kind ${tr.kind}`} aria-hidden="true" /><span>{tr.name}</span>{extra}</button>
+      <button className="track-name" title={`${tr.name}${hint ? ` · ${hint}` : ''} · ${t.trackDragHint}`} {...trackDragProps(tr)}><i className={`track-kind ${tr.kind}`} aria-hidden="true" /><span>{shown}</span>{extra}</button>
       {tr.kind !== 'anim' ? shyButton(tr.id) : null}
       {tr.kind !== 'audio' ? <button className={`tl-eye ${tr.hidden ? 'on' : ''}`} aria-label={tr.hidden ? t.trackShow : t.trackHide} aria-pressed={!!tr.hidden} title={tr.hidden ? t.trackShow : t.trackHide} onClick={() => trackAct.toggle(tr, 'hidden')}><Eye open={!tr.hidden} /></button> : null}
       {tr.kind !== 'anim' ? <button className={`tl-mute ${tr.muted ? 'on' : ''}`} aria-label={tr.muted ? t.trackUnmute : t.trackMute} aria-pressed={!!tr.muted} title={tr.muted ? t.trackUnmute : t.trackMute} onClick={() => trackAct.toggle(tr, 'muted')}>{tr.muted ? <SpeakerSlashIcon size={14} /> : <SpeakerHighIcon size={14} />}</button> : null}
@@ -1102,7 +1109,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const audioRow = (tr: EditTrack): Row => {
     const music = tr === mainAudio && project.audio;
     return {
-      name: trackHead(tr, music ? <em className="tl-sub" title={project.audio!.path}>{basename(project.audio!.path)}</em> : null),
+      // The file's name is in the tooltip; the switches show on hover (or while on), so the row reads as the design's: a name and a waveform.
+      name: trackHead(tr, null, music ? basename(project.audio!.path) : undefined),
       lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, music ? 'music-lane' : 'track-lane')} style={{ height: heightOf(tr) }}>{music ? musicLane() : emptyLane}</div>,
     };
   };
@@ -1193,7 +1201,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     <div className="tl-body">
       <ul className="tl-names" ref={names} aria-label={t.timeline} title={t.namesMenuHint} onContextMenu={e => { if (e.defaultPrevented || (e.target as HTMLElement).closest('li.layer, li.segment, li.track-head, li.clips')) return; e.preventDefault(); setAddMenu({ x: e.clientX, y: e.clientY }); }}>
         {scopeSeg ? <li className="tl-pos-gap"><span>{t.segmentWhere}</span></li> : null}
-        {markers.length || cutList.length ? <li className="tl-marker-gap"><span>{t.shotMarkers}</span></li> : null}
         <li className="tl-ruler-gap">
       <div className="tl-tools-end tl-corner">
             {editor.saving ? <span className="tl-saving" title={t.saving} aria-label={t.saving} /> : null}
@@ -1202,12 +1209,20 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
               {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
           </div>
         </li>
+        {/* The shots are the first row of the list, as in the design; open it for one row per shot. */}
+        {markers.length || cutList.length ? <li className="tl-marker-gap"><span>{markers.length ? <button className={`tl-caret ${shotsOpen ? 'open' : ''}`} aria-expanded={shotsOpen} aria-label={t.shotRowsToggle} title={t.shotRowsToggle} onClick={() => setShotsOpen(v => !v)}><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button> : null}{t.shotMarkers}</span></li> : null}
+        {shotsOpen ? markers.map(m => <li key={`sr-${m.i}`} className={`tl-shot-row ${editor.shot === m.i ? 'on' : ''}`}><span title={m.title}>{m.title}</span></li>) : null}
         {rowList.map(r => r.name)}
         {!layered && !markers.length ? <li className="tl-empty">{t.noShots}</li> : null}
       </ul>
       <div className="tl-scroll" ref={scroller}>
         <div className="track-area" ref={area} style={{ width: `${zoom * 100}%` }} role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Number(view.t.toFixed(3))} aria-valuetext={`${view.t.toFixed(2)} s`} {...scrub}>
           {scopeSeg ? <div className="tl-pos" aria-label={t.segmentWhere}><b style={{ left: pct(scopeSeg.in), width: pct(Math.max(frame, scopeSeg.out - scopeSeg.in)), '--c': segColour(scopeSeg) } as CSSProperties} /></div> : null}
+          <div className="ruler">
+            {frames <= 600 * zoom ? <div className="frame-ticks" style={{ backgroundSize: `${100 / frames}% 100%` }} /> : null}
+            {ticks(duration, zoom).map(x => <span key={x} style={{ left: pct(x) }}>{x}s</span>)}
+            {/* Slide stops and review marks belong to Present mode, not the video timeline. */}
+          </div>
           {markers.length || cutList.length ? <div className="shot-markers" role="group" aria-label={t.shotMarkers}>
             {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''} ${editor.shot === m.i ? 'on' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
               title={`${m.title}: ${m.start.toFixed(2)}–${m.end.toFixed(2)}s · ${t.shotMarkerHint}`}
@@ -1222,11 +1237,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
               <b className="handle in" {...spanProps(i, 'in')} /><b className="handle out" {...spanProps(i, 'out')} />
             </div>)}
           </div> : null}
-          <div className="ruler">
-            {frames <= 600 * zoom ? <div className="frame-ticks" style={{ backgroundSize: `${100 / frames}% 100%` }} /> : null}
-            {ticks(duration, zoom).map(x => <span key={x} style={{ left: pct(x) }}>{x}s</span>)}
-            {/* Slide stops and review marks belong to Present mode, not the video timeline. */}
-          </div>
+          {shotsOpen ? <div className="shot-rows">{markers.map(m => <div key={m.i} className="shot-row"><b className={editor.shot === m.i ? 'on' : ''} style={{ left: pct(m.start), width: pct(Math.max(0, Math.min(duration, m.end) - m.start)), '--c': m.colour } as CSSProperties}
+            onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); editor.selectShot(m.i); onSeek(m.start); }} /></div>)}</div> : null}
           <div className="tl-rows">
             {settings.beats ? beats.map(b => <i key={b.t} className={b.bar ? 'beat bar' : 'beat'} style={{ left: pct(b.t) }} />) : null}
             {rowList.map(r => r.lane)}

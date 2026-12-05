@@ -64,10 +64,10 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const shotPick = editor.shot !== null ? shots[editor.shot] : undefined;
   // The transition on the cut at `end` (a shot's end), if any.
   const trAt = (end: number) => trs.find(x => end >= x.start - 1e-6 && end <= x.end + 1e-6);
-  const trLabel = (x: (typeof trs)[number] | undefined) => x ? `${transitionName(x.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || x.name || t.transitions, t.trNames)}  ${(x.end - x.start).toFixed(1)}s` : t.inspTrNone;
+  const trLabel = (x: (typeof trs)[number] | undefined) => x ? `${transitionName(x.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || x.name || t.transitions, t.trNames)} ${(x.end - x.start).toFixed(2)}s` : t.inspTrNone;
   if (shotPick && editor.shot !== null) {
     const i = editor.shot, start = i ? shots[i - 1]!.end : 0, mine = caps.filter(c => c.in >= start - 1e-6 && c.in < shotPick.end - 1e-6);
-    kind = `${t.inspShot} · ${shotId(shots, i)}`; title = shotPick.title?.replace(/^S\d+\s*/, '') || shotId(shots, i);
+    kind = t.inspShot; title = [shotId(shots, i), shotPick.title?.replace(/^S\d+\s*/, '')].filter(Boolean).join(' ');
     body = <div className="insp-props">
       <dl className="insp-rows">
         <div><dt>{t.inspStart}</dt><dd>{start.toFixed(2)}s</dd></div>
@@ -80,7 +80,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         </dl>
       </div>
       {state ? <div className="insp-group"><h3>{t.captionStyleTitle}</h3>
-        {mine.length ? <ul className="insp-list">{mine.map(c => <li key={c.id}><button className="insp-quiet insp-cap" onClick={() => { editor.selectCaption(c.id); onSeek(c.in); }}>{c.text}</button><span>{c.in.toFixed(1)}s</span></li>)}</ul> : null}
+        {mine.length ? <ul className="insp-list">{mine.map(c => <li key={c.id}><button className="insp-quiet insp-cap" onClick={() => { editor.selectCaption(c.id); onSeek(c.in); }}>{c.text}</button><span>{c.in.toFixed(2)}s</span></li>)}</ul> : null}
         <button className="insp-quiet" onClick={() => editor.request('caption', start)}>＋ {t.captionAdd}</button>
       </div> : null}
     </div>;
