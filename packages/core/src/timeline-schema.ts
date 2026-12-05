@@ -13,7 +13,7 @@
 export const SEGMENT_MAX_DEPTH = 3;
 export const TRACK_KINDS = ['video', 'audio', 'anim'] as const;
 export type TrackKind = typeof TRACK_KINDS[number];
-/** Picture-in-picture corners (or full frame) for the second video track. */
+/** Where an overlay video track (any video track but v1) sits over v1: the full frame or a picture-in-picture corner. */
 export const TRACK_LAYOUTS = ['full', 'tl', 'tr', 'bl', 'br'] as const;
 export type TrackLayout = typeof TRACK_LAYOUTS[number];
 export const DEFAULT_VIDEO_TRACK = 'v1';
@@ -51,7 +51,7 @@ export interface Track {
   hidden?: boolean | undefined;
   muted?: boolean | undefined;
   locked?: boolean | undefined;
-  /** Only for the second video track: where it sits over the first. */
+  /** Only for a video track other than v1 (the base, always the lowest video track): where it sits over v1. */
   layout?: TrackLayout | undefined;
 }
 /** The segment, video and track part of the timeline file. */
@@ -92,7 +92,7 @@ export function segmentDepths(segments: readonly Pick<Segment, 'id' | 'parent'>[
  * Problems with a timeline file's segments, video and tracks, as messages; empty when it is valid. The zod schema
  * and the browser validator both reject a file this reports on: segments nested deeper than SEGMENT_MAX_DEPTH, a
  * parent that does not exist or loops, repeated ids, an out before its in, a video `to` before its `from`, a clip on
- * a track that is not a video track, or a layout on a track other than the second video track.
+ * a track that is not a video track, or a layout on v1 or on a track that is not a video track.
  */
 export function timelineIssues(media: TimelineMedia): string[] {
   const issues: string[] = [];
@@ -117,11 +117,13 @@ export function timelineIssues(media: TimelineMedia): string[] {
       const k = kind.get(v.track);
       if (k !== undefined && k !== 'video') issues.push(`video clip "${v.id}" is on "${v.track}", which is not a video track`);
     }
-    const second = sortTracks(tracks).filter(t => t.kind === 'video')[1]?.id;
-    for (const t of tracks) if (t.layout !== undefined && t.id !== second) issues.push(`track "${t.id}" has a layout; only the second video track can have one`);
+    for (const t of tracks) if (t.layout !== undefined && !canHaveLayout(t)) issues.push(`track "${t.id}" has a layout; only a video track other than ${DEFAULT_VIDEO_TRACK} (an overlay) can have one`);
   }
   return issues;
 }
+
+/** v1 is the base video; every other video track is an overlay drawn above it and may have a layout. */
+export const canHaveLayout = (track: Pick<Track, 'id' | 'kind'>) => track.kind === 'video' && track.id !== DEFAULT_VIDEO_TRACK;
 
 /** Tracks top to bottom: by `order`, then id; audio tracks always last (the music sits at the bottom). */
 export function sortTracks<T extends Pick<Track, 'id' | 'kind' | 'order'>>(tracks: readonly T[]): T[] {
@@ -133,7 +135,7 @@ export function sortTracks<T extends Pick<Track, 'id' | 'kind' | 'order'>>(track
  * and track "v1", a track's name and order), drop entries that cannot be repaired, and return nothing for fields
  * the file does not have, so an older file loads exactly as before. Repairs: an out before its in drops the entry,
  * segments whose parent is missing become top level, segments nested past SEGMENT_MAX_DEPTH are dropped (their
- * layers are left alone), a layout outside the second video track is removed. The result passes `timelineIssues`.
+ * layers are left alone), a layout on v1 or on a track that is not a video track is removed. The result passes `timelineIssues`.
  */
 export function normalizeTimeline(input: unknown): TimelineMedia {
   const raw = isRecord(input) ? input : {}, out: TimelineMedia = {};
@@ -183,8 +185,7 @@ export function normalizeTimeline(input: unknown): TimelineMedia {
       if ((TRACK_LAYOUTS as readonly unknown[]).includes(value.layout)) t.layout = value.layout as TrackLayout;
       return [t];
     }).slice(0, TIMELINE_LIMITS.tracks);
-    const second = sortTracks(tracks).filter(t => t.kind === 'video')[1]?.id;
-    for (const t of tracks) if (t.layout !== undefined && t.id !== second) delete t.layout;
+    for (const t of tracks) if (t.layout !== undefined && !canHaveLayout(t)) delete t.layout;
     out.tracks = tracks;
     // A clip on an animation or audio track moves back to the first video track.
     const kind = new Map(tracks.map(t => [t.id, t.kind]));

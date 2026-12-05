@@ -24,11 +24,13 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 | `video_trim {id, edge: "in" \| "out", to}` | Move the clip's start or end to timeline second `to`; the start cannot go before the file's beginning |
 | `video_delete {id, ripple?}` | Remove a clip; by default later clips on its track move up to close the gap (`ripple: false` leaves a gap) |
 | `video_volume {id, volume}` | 0 (silent) to 1 |
-| `track_add {kind, name?}` | Add a video, audio or animation track |
+| `track_add {kind, name?}` | Add a video, audio or animation track; a new video track goes directly above `v1` |
 | `track_delete {id, confirm?}` | Remove a track; one that holds clips needs `confirm: true` after the person agrees |
-| `track_reorder {id, index}` | Move a track (0 = top, drawn in front); audio tracks always stay at the bottom |
-| `track_set {id, hidden?, muted?, locked?, layout?}` | Hide, mute or lock a track; `layout` places the second video track over the first (`full`, `tl`, `tr`, `bl`, `br`) |
+| `track_reorder {id, index}` | Move a track (0 = top, drawn in front); audio tracks always stay at the bottom, and `v1` below the other video tracks |
+| `track_set {id, hidden?, muted?, locked?, layout?}` | Hide, mute or lock a track; `layout` places an overlay video track over `v1`: the full frame or a picture-in-picture corner (`full`, `tl`, `tr`, `bl`, `br`) |
 
 Clips on one track never overlap, times are never negative, and a clip is at least one frame long. A locked track rejects every edit: unlock it (`track_set {locked: false}`) only when the person says so. The ops in one call run in order and all must pass, or nothing changes. To cut out a middle part, split at both cut points, read the new clip ids with `timeline_read`, then delete the middle clip (ripple closes the gap).
+
+`v1` is the base video and always the lowest video track; every other video track is an overlay drawn above it, and only overlays take a `layout`.
 
 Music for the whole film stays `audio` in `mografy.json` ([music.md](music.md)); video clips go on video tracks.

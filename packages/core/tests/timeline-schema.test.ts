@@ -39,7 +39,7 @@ test('normalizeTimeline fills defaults and repairs what it can', () => {
     { id: 'clip', file: 'assets/talk.mp4', from: 2, to: 8, start: 1, volume: 1, track: 'v1' },
     { id: 'loud', file: 'assets/b.mp4', from: 0, to: 4, start: 0, volume: 1, track: 'pip' },
   ]);
-  // The layout stays only on the second video track; the music track sorts to the bottom whatever its order.
+  // A layout stays only on an overlay video track (not v1); the music track sorts to the bottom whatever its order.
   assert.deepEqual(media.tracks?.map(t => [t.id, t.layout]), [['music', undefined], ['v1', undefined], ['pip', 'br']]);
   assert.deepEqual(sortTracks(media.tracks!).map(t => t.id), ['v1', 'pip', 'music']);
   assert.deepEqual(timelineIssues(media), []);
@@ -67,6 +67,9 @@ test('parent loops, repeated ids, bad clips and stray layouts are reported', () 
   assert.match(timelineIssues({ segments: loop }).join(), /inside itself/);
   assert.equal(normalizeTimeline({ segments: loop }).segments?.filter(s => s.parent).length, 1);
   assert.match(timelineIssues({ video: [{ id: 'v', file: 'assets/a.mp4', from: 3, to: 2, start: 0, volume: 1, track: 'v1' }] }).join(), /before it starts/);
-  assert.match(timelineIssues({ tracks: [{ id: 'v1', kind: 'video', name: 'V1', order: 0, layout: 'tl' }] }).join(), /only the second video track/);
+  assert.match(timelineIssues({ tracks: [{ id: 'v1', kind: 'video', name: 'V1', order: 0, layout: 'tl' }] }).join(), /only a video track other than v1/);
+  assert.match(timelineIssues({ tracks: [{ id: 'm1', kind: 'anim', name: 'M1', order: 0, layout: 'tl' }] }).join(), /only a video track other than v1/);
+  // Every overlay video track may have a layout, not only the second one.
+  assert.deepEqual(timelineIssues({ tracks: [{ id: 'v3', kind: 'video', name: 'V3', order: 0, layout: 'tl' }, { id: 'v2', kind: 'video', name: 'V2', order: 1, layout: 'full' }, { id: 'v1', kind: 'video', name: 'V1', order: 2 }] }), []);
   assert.throws(() => timelineEditsSchema.parse({ video: [{ id: 'v', file: 'clips/a.mp4', from: 0, to: 2, start: 0, volume: 1, track: 'v1' }] }), /assets/);
 });

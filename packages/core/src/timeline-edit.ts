@@ -3,7 +3,7 @@
 // or none does. Zod-free, like timeline-schema.ts, so the player can import it from @mografy/core/browser.
 import type { TimelineEdits } from './scene-meta.js';
 import {
-  DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TRACK_KINDS, TRACK_LAYOUTS, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
+  DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TRACK_KINDS, canHaveLayout, TRACK_LAYOUTS, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
   type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
 } from './timeline-schema.js';
 
@@ -205,19 +205,35 @@ function dropSegment(draft: Draft, s: Segment) {
 
 const KIND_PREFIX: Record<TrackKind, string> = { video: 'v', audio: 'a', anim: 'm' };
 const KIND_NAME: Record<TrackKind, string> = { video: 'Video', audio: 'Audio', anim: 'Animation' };
-/** Renumber tracks 0… in this order, with audio tracks moved to the bottom. */
+/**
+ * Renumber tracks 0… in this order, with audio tracks moved to the bottom and v1 (the base video) moved below every
+ * other video track, since those are overlays drawn above it.
+ */
 function renumber(tracks: Track[], sorted = sortTracks(tracks)) {
-  const list = [...sorted.filter(t => t.kind !== 'audio'), ...sorted.filter(t => t.kind === 'audio')];
-  list.forEach((t, i) => { t.order = i; });
-  tracks.splice(0, tracks.length, ...list);
+  const list = sorted.filter(t => t.kind !== 'audio');
+  const base = list.findIndex(t => t.id === DEFAULT_VIDEO_TRACK && t.kind === 'video');
+  const lastOverlay = list.reduce((last, t, i) => t.kind === 'video' && t.id !== DEFAULT_VIDEO_TRACK ? i : last, -1);
+  if (base >= 0 && lastOverlay > base) list.splice(lastOverlay, 0, ...list.splice(base, 1));
+  const all = [...list, ...sorted.filter(t => t.kind === 'audio')];
+  all.forEach((t, i) => { t.order = i; });
+  tracks.splice(0, tracks.length, ...all);
+}
+/** Add a track: an overlay video track goes directly above v1, anything else below the other tracks of its group. */
+function insertTrack(draft: Draft, track: Track) {
+  const sorted = sortTracks(draft.tracks);
+  const base = sorted.findIndex(t => t.id === DEFAULT_VIDEO_TRACK && t.kind === 'video');
+  const at = track.kind === 'video' && track.id !== DEFAULT_VIDEO_TRACK && base >= 0 ? base
+    : track.kind === 'audio' ? sorted.length : sorted.filter(t => t.kind !== 'audio').length;
+  sorted.splice(at, 0, track);
+  draft.tracks.push(track);
+  renumber(draft.tracks, sorted);
 }
 function ensureTrack(draft: Draft, trackId: string, kind: TrackKind, changes: string[]): Track {
   let track = draft.tracks.find(t => t.id === trackId);
   if (!track) {
     const n = Number(trackId.slice(KIND_PREFIX[kind].length)) || draft.tracks.filter(t => t.kind === kind).length + 1;
-    track = { id: trackId, kind, name: `${KIND_NAME[kind]} ${n}`, order: kind === 'audio' ? 1000 : 999 };
-    draft.tracks.push(track);
-    renumber(draft.tracks);
+    track = { id: trackId, kind, name: `${KIND_NAME[kind]} ${n}`, order: 0 };
+    insertTrack(draft, track);
     changes.push(`+ track ${trackId} (${kind})`);
   }
   return track;
@@ -348,10 +364,9 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       return [`~ ${c.id} volume ${before} → ${c.volume}`];
     }
     case 'track_add': {
-      const t: Track = { id: nextId(KIND_PREFIX[op.kind], draft.tracks.map(x => x.id)), kind: op.kind, name: '', order: op.kind === 'audio' ? 1000 : 999 };
+      const t: Track = { id: nextId(KIND_PREFIX[op.kind], draft.tracks.map(x => x.id)), kind: op.kind, name: '', order: 0 };
       t.name = op.name ?? `${KIND_NAME[op.kind]} ${t.id.slice(1)}`;
-      draft.tracks.push(t);
-      renumber(draft.tracks);
+      insertTrack(draft, t);
       return [`+ track ${t.id} "${t.name}" (${t.kind}, order ${t.order})`];
     }
     case 'track_delete': {
@@ -374,20 +389,19 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       group.splice(target, 0, t);
       const rest = sorted.filter(x => !group.includes(x));
       renumber(draft.tracks, t.kind === 'audio' ? [...rest, ...group] : [...group, ...rest]);
-      return [`~ track ${t.id} → position ${t.order}${t.order !== op.index ? ' (audio tracks stay at the bottom)' : ''}`];
+      return [`~ track ${t.id} → position ${t.order}${t.order !== op.index ? ` (audio tracks stay at the bottom, ${DEFAULT_VIDEO_TRACK} below the other video tracks)` : ''}`];
     }
     case 'track_set': {
       const t = track(op.id), said: string[] = [];
       if (op.layout !== undefined) {
-        if (t.kind !== 'video') fail('layout is for video tracks');
-        if (sortTracks(draft.tracks).filter(x => x.kind === 'video')[1] !== t) fail(`only the second video track (from the top) has a layout; ${t.id} is not it`);
+        if (!canHaveLayout(t)) fail(`layout is for overlay video tracks (any video track but ${DEFAULT_VIDEO_TRACK}, the base); ${t.id} is ${t.kind === 'video' ? 'the base' : `an ${t.kind} track`}`);
       }
       for (const key of ['hidden', 'muted', 'locked'] as const) {
         if (op[key] === undefined) continue;
         if (op[key]) t[key] = true; else delete t[key];
         said.push(`${key} ${op[key]}`);
       }
-      if (op.layout !== undefined) { if (op.layout === 'full') delete t.layout; else t.layout = op.layout; said.push(`layout ${op.layout}`); }
+      if (op.layout !== undefined) { t.layout = op.layout; said.push(`layout ${op.layout}`); }
       if (!said.length) fail('track_set changes nothing: give hidden, muted, locked or layout');
       return [`~ track ${t.id}: ${said.join(', ')}`];
     }

@@ -91,13 +91,20 @@ test('a locked track rejects edits until it is unlocked; a failed batch changes 
   assert.equal(unlocked.video![0]!.volume, 0.5);
 });
 
-test('tracks: audio stays at the bottom, deleting a full track needs confirm, layout only on the second video track', () => {
+test('tracks: audio stays at the bottom, v1 is the base under every overlay video track, deleting a full track needs confirm', () => {
   let file = apply({}, { op: 'track_add', kind: 'video' }, { op: 'track_add', kind: 'audio' }, { op: 'track_add', kind: 'video' }, { op: 'track_add', kind: 'anim' }).edits;
-  assert.deepEqual(file.tracks!.map(t => [t.id, t.order]), [['v1', 0], ['v2', 1], ['m1', 2], ['a1', 3]]);
+  // v2 goes directly above v1; the animation track below the other non-audio tracks; audio at the bottom.
+  assert.deepEqual(file.tracks!.map(t => [t.id, t.order]), [['v2', 0], ['v1', 1], ['m1', 2], ['a1', 3]]);
   file = apply(file, { op: 'track_reorder', id: 'a1', index: 0 }, { op: 'track_reorder', id: 'm1', index: 0 }).edits;
-  assert.deepEqual(file.tracks!.map(t => t.id), ['m1', 'v1', 'v2', 'a1']);
-  fails(/second video track/, file, { op: 'track_set', id: 'v1', layout: 'tr' });
-  assert.equal(apply(file, { op: 'track_set', id: 'v2', layout: 'tr' }).edits.tracks!.find(t => t.id === 'v2')!.layout, 'tr');
+  assert.deepEqual(file.tracks!.map(t => t.id), ['m1', 'v2', 'v1', 'a1']);
+  // v1 cannot rise above an overlay; a new overlay goes directly above v1.
+  assert.deepEqual(apply(file, { op: 'track_reorder', id: 'v1', index: 0 }).edits.tracks!.map(t => t.id), ['m1', 'v2', 'v1', 'a1']);
+  assert.deepEqual(apply(file, { op: 'track_add', kind: 'video' }).edits.tracks!.map(t => t.id), ['m1', 'v2', 'v3', 'v1', 'a1']);
+  // Layouts belong to overlay video tracks only.
+  fails(/overlay video tracks.*v1 is the base/, file, { op: 'track_set', id: 'v1', layout: 'tr' });
+  fails(/an anim track/, file, { op: 'track_set', id: 'm1', layout: 'tr' });
+  const pip = apply(file, { op: 'track_add', kind: 'video' }, { op: 'track_set', id: 'v2', layout: 'tr' }, { op: 'track_set', id: 'v3', layout: 'full' }).edits;
+  assert.deepEqual(pip.tracks!.filter(t => t.layout).map(t => [t.id, t.layout]), [['v2', 'tr'], ['v3', 'full']]);
   file = apply(file, { op: 'video_add', file: 'talk.mp4', start: 0, to: 2, track: 'v2' }).edits;
   fails(/confirm: true/, file, { op: 'track_delete', id: 'v2' });
   const { edits } = apply(file, { op: 'track_delete', id: 'v2', confirm: true });
