@@ -158,6 +158,7 @@ async function timelineState(dir: string, snapshot: Snapshot) {
     layers: (meta?.layers?.layers ?? []).map(l => ({ id: l.id, name: l.name, in: l.in, out: l.out, locked: l.locked })),
     media: await mediaFiles(dir),
     shots: meta?.shots,
+    sequence: meta?.layers?.sequence,
   };
   return { path, file, context, duration: meta?.duration, error: snapshot.error?.message };
 }
@@ -167,19 +168,23 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   const media = normalizeTimeline(file);
   const tracks = sortTracks(media.tracks ?? []);
   const animTrack = tracks.find(t => t.kind === 'anim')?.id ?? 'anim';
-  const segments = media.segments ?? [], video = media.video ?? [];
+  const segments = media.segments ?? [], video = media.video ?? [], shy = new Set(media.shy ?? []);
+  const folded = (id: string) => shy.has(id) ? ' · folded out of the list (從清單收起, shy; still drawn)' : '';
   const lines = [`Timeline file: ${state.path}${state.duration !== undefined ? ` · film ${sec(state.duration)}` : ''}${state.error ? ` · ! scene error: ${state.error}` : ''}`];
   lines.push('', `Tracks (top to bottom; audio stays at the bottom)${tracks.length ? '' : ': none stored (clips use v1, layers the animation row)'}`);
-  tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}${t.under ? ` under: ${t.under.length ? t.under.join(', ') : '(none)'}` : ''}`));
+  tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}${t.under ? ` under: ${t.under.length ? t.under.join(', ') : '(none)'}` : ''}${folded(t.id)}`));
+  const shots = context.shots ?? [];
+  lines.push('', `Shots (${shots.length}; markers above the ruler, moved with shot_set {index, end}${Array.isArray((file as { shots?: unknown } | null)?.shots) ? '; ends set in the timeline file' : ''})`);
+  shots.forEach((s, i) => lines.push(`${i}. ${s.title ?? `S${String(i + 1).padStart(2, '0')}`} ${sec(i ? shots[i - 1]!.end : 0)}–${sec(s.end)}`));
   lines.push('', `Layers (${context.layers.length}, track ${animTrack})`);
-  context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}`));
+  context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}${folded(l.id)}`));
   const parts = media.parts ?? [];
   lines.push('', `Parts (${parts.length}; built-in components placed in the editor; only part_delete changes them)`);
   parts.forEach((p, i) => lines.push(`${i + 1}. ${p.id} ${p.component} "${p.name}" ${sec(p.in)}–${sec(p.out)}`));
   lines.push('', `Segments (${segments.length})`);
   const tree = (parent: string | undefined, indent: string) => {
     for (const s of segments.filter(x => x.parent === parent)) {
-      lines.push(`${indent}- ${s.id} "${s.name}" ${sec(s.in)}–${sec(s.out)}: ${s.layers.join(', ')}${s.layers.some(l => parts.some(p => p.id === l)) ? ' (holds a part)' : ''}`);
+      lines.push(`${indent}- ${s.id} "${s.name}" ${sec(s.in)}–${sec(s.out)}${s.colour ? ` colour ${s.colour}` : ''}${s.fixed ? ' fixed span' : ''}: ${s.layers.join(', ')}${s.layers.some(l => parts.some(p => p.id === l)) ? ' (holds a part)' : ''}${folded(s.id)}`);
       tree(s.id, `${indent}  `);
     }
   };
@@ -191,7 +196,7 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}${m.duration !== undefined ? ` ${sec(m.duration)}` : m.kind === 'video' ? ' (length unreadable: give to)' : ''}`));
   const end = Math.max(state.duration ?? 0, ...video.map(clipEnd));
   lines.push('', `Total: ${sec(end)}`);
-  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), segments, video, tracks, parts, media: context.media } };
+  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), segments, video, tracks, parts, shots, shy: [...shy], media: context.media } };
 }
 
 const guideFiles = () => sharedSkillFiles().mografy as Record<string, string>;
@@ -374,7 +379,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'timeline_read', title: 'Read the timeline',
-      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, segments (分段, grouped layers) as a tree, component parts, video clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, shot markers, segments (分段, grouped layers, with label colours) as a tree, rows folded out of the list (從清單收起), component parts, video clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -389,7 +394,7 @@ export function tools(hosts: Hosts): Tool[] {
       name: 'timeline_edit', title: 'Edit the timeline',
       description: [
         'Edit segments (分段), shot markers, shy marks, video clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing. The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read.',
-        'Ops: segment_create {layers: [layer or segment ids from one level], name?} or {by_shots: true} (one segment per shot, one after another, each spanning exactly its shot; a layer goes to the shot whose ID its name starts with, else the one it starts in; layers drawn the whole film or under v1 stay out; nesting at most 3) · segment_rename {id, name} · segment_colour {id, colour (#rrggbb label colour; default: its shot\'s)} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first; not a segment holding a component part) · part_delete {id, confirm: true} (removes a component part and its own segment: ask first; a part\'s own segment cannot be dissolved) · shy_set {ids: [layer, segment or track ids], shy} (folds rows out of the editor\'s list when the person turns on hiding; they still draw) · shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; no layer moves; the last shot ends with the film) ·',
+        'Ops: segment_create {layers: [layer or segment ids from one level], name?} or {by_shots: true} (one segment per shot, one after another, each spanning exactly its shot; a layer goes to the shot whose ID its name starts with, else the one it starts in; layers drawn the whole film or under v1 stay out; nesting at most 3) · segment_rename {id, name} · segment_colour {id, colour (#rrggbb label colour; default: its shot\'s)} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first; not a segment holding a component part) · part_delete {id, confirm: true} (removes a component part and its own segment: ask first; a part\'s own segment cannot be dissolved) · shy_set {ids: [layer, segment or track ids], shy} (從清單收起: folds rows out of the editor\'s list when the person turns on hiding; they still draw) · shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; no layer moves; the last shot ends with the film) ·',
         'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
         'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br), under? (v1 only: layer ids drawn under the video, [] for none)}.',
         'You cannot see or hear video: ask the person which part to cut before splitting, trimming or deleting.',
