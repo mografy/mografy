@@ -156,3 +156,14 @@ test('segments v2: precompose to a span, shot-coloured labels, shy rows and shot
   assert.deepEqual(moved.state.layers, before.layers);
   assert.match(setShotEnd(before, shots, 0, 5).error ?? '', /must end between/);
 });
+
+test('shot markers go through core shot_set: in a film without layers the two shot layers meet at the new end', () => {
+  const seq: TimelineState = { layers: [layer('shot-1', 0, 2), layer('shot-2', 2, 5), layer('shot-3', 5, 6)], edits: {} };
+  const shots = [{ end: 2, title: 'S01' }, { end: 5, title: 'S02' }, { end: 6, title: 'S03' }];
+  const r = setShotEnd(seq, shots, 0, 2.5, true);
+  assert.equal(r.error, undefined);
+  assert.equal(r.state.edits.shots, undefined, 'such a film keeps no shots list');
+  assert.deepEqual(r.state.edits.layers, { 'shot-1': { out: 2.5 }, 'shot-2': { in: 2.5 } });
+  assert.deepEqual(r.state.layers.map(l => [l.id, l.in, l.out]), [['shot-1', 0, 2.5], ['shot-2', 2.5, 5], ['shot-3', 5, 6]], 'the timeline shows it at once');
+  assert.match(setShotEnd(seq, shots, 1, 6, true).error ?? '', /must end between/);
+});

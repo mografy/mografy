@@ -988,15 +988,10 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       const end = shotEdit?.[i];
       if (!d || !state || end === undefined || Math.abs(end - d.ends[i]!) < 1e-4) { setShotEdit(null); return; }
-      if (editor.meta?.sequence) {
-        // A film without its own layers: its shots are the shot layers, so the boundary between two moves.
-        const l = state.layers.find(x => !x.hidden && Math.abs(x.out - d.ends[i]!) < 1e-3);
-        if (l) editor.commit(st => trimSequence(st, l.id, 'out', end));
-      } else {
-        const r = setShotEnd(state, sceneShots, i, end);
-        if (r.error) { editor.flash(r.error, true); setShotEdit(null); return; }
-        editor.commit(() => r.state);
-      }
+      // Core's shot_set, as the MCP: shot ends in a layered film, the two shot layers' boundary in one without layers.
+      const r = setShotEnd(state, sceneShots, i, end, !!editor.meta?.sequence);
+      if (r.error) { editor.flash(r.error, true); setShotEdit(null); return; }
+      editor.commit(() => r.state);
       editor.flash(t.shotMoved(markers[i]!.title, end));
     },
     onPointerCancel: () => { shotDrag.current = null; setShotEdit(null); setGuide(null); },
