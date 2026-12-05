@@ -106,8 +106,8 @@ test('project panel: create a project, switch to it, switch back', { timeout: 12
 test('music: add a track in the Audio panel, hear it in sync, seek with Range requests', { timeout: 120_000 }, async () => {
   const mp3 = join(sandbox, 'beat.mp3');
   await ffmpegOutput(['-f', 'lavfi', '-i', 'sine=frequency=330:duration=6', '-c:a', 'libmp3lame', '-b:a', '128k', '-y', mp3]);
-  await page.getByRole('tab', { name: 'Audio', exact: true }).click();
-  await page.getByRole('tabpanel', { name: 'Audio', exact: true }).locator('input[type=file]').setInputFiles(mp3);
+  await page.locator('.insp-pages').getByRole('button', { name: /^Audio/ }).click();
+  await page.getByRole('region', { name: 'Audio', exact: true }).locator('input[type=file]').setInputFiles(mp3);
   for (let i = 0; i < 100 && !(await api('snapshot')).data.project.audio; i++) await new Promise(r => setTimeout(r, 100));
   const audio = (await api('snapshot')).data.project.audio;
   assert.equal(audio.path, 'assets/beat.mp3'); assert.equal(audio.bpm, 120);

@@ -1,0 +1,36 @@
+/* The right panel without tabs: it shows what is picked. A small kind label over the name, flat rows of label and
+   value, the film's pages (design, effects, audio) as rows that open, and at most one quiet action. Part of
+   styles.css: the files load in their numbered order, and later files override earlier ones. */
+.insp-head { display: flex; flex-direction: column; gap: 2px; padding: 18px 20px 14px; flex-shrink: 0; }
+.insp-kind { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--faint); min-height: 20px; }
+.insp-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.insp-clear, .insp-back { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--faint); cursor: pointer; }
+.insp-clear { margin-left: auto; }
+.insp-clear:hover, .insp-back:hover { color: var(--text); background: none; }
+.insp-back { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; align-self: flex-start; }
+.inspector .inspector-content { padding-top: 4px; }
+
+.insp-props { display: flex; flex-direction: column; gap: 18px; }
+.insp-rows { margin: 0; display: flex; flex-direction: column; }
+.insp-rows > div { display: flex; align-items: center; justify-content: space-between; min-height: 32px; gap: 12px; }
+.insp-rows dt { color: var(--faint); }
+.insp-rows dd { margin: 0; font-variant-numeric: tabular-nums; }
+.insp-quiet { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.insp-quiet:hover { color: var(--text); background: none; }
+.insp-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--faint); }
+
+.insp-pages { display: flex; flex-direction: column; margin: 0 -8px; }
+.insp-page { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.insp-page:hover { background: var(--ui-raised); }
+.insp-page span { flex: none; }
+.insp-page small { margin-left: auto; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.insp-page svg { flex: none; color: var(--faint); }
+.insp-actions { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.insp-quiet[aria-pressed=true] { color: var(--text); }
+.insp-quiet:disabled { opacity: .45; cursor: default; }
+.insp-quiet kbd { font: inherit; font-size: 11px; color: var(--faint); margin-left: 4px; }
+.insp-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
+.insp-list { list-style: none; margin: 0; padding: 0; }
+.insp-list li { min-height: 28px; display: flex; align-items: center; }
+.insp-swatch { width: 18px; height: 18px; border-radius: 5px; border: 0; padding: 0; cursor: pointer; display: block; }
+.insp-props .lp-palette { margin-top: -8px; }

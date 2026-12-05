@@ -253,9 +253,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const sequence = false;
   // Shots are the band above the ruler, not rows; transitions sit on that band, on their cuts.
   const tracks: Track[] = [], cutList = allTracks.find(x => x.kind === 'transition')?.solids ?? [];
-  // The transition picked on the shots band: a fill, and later the right panel's subject.
-  const [trPick, setTrPick] = useState<number | null>(null);
-  useEffect(() => { setTrPick(null); }, [snapshot.projectDir]);
+  // The transition picked on the shots band: a fill here, and the right panel's subject.
+  const trPick = editor.transition;
   const grid = project.audio ?? snapshot.scene?.meta.tempo;
   const beats = useMemo(() => {
     if (!grid) return [];
@@ -461,7 +460,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.key === 'Escape') {
       if (menu || trMenu || segMenu || vMenu || trackMenu || addMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); setVMenu(null); setTrackMenu(null); setAddMenu(null); }
       else if (crumbs.length) { setScope(crumbs.at(-2)?.id ?? null); setPicked({ layers: [], segments: [] }); editor.select(null); }
-      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); setTrPick(null); }
+      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); }
       return;
     }
     if (vid && selClip && !mod && !e.altKey && (e.code === 'KeyS' || e.code === 'Delete' || e.code === 'Backspace')) {
@@ -624,7 +623,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
 
   const startSpan = (e: ReactPointerEvent<HTMLElement>, index: number, mode: 'move' | 'in' | 'out') => {
     if (e.button !== 0) return;
-    e.stopPropagation(); setTrMenu(null); setTrPick(index);
+    e.stopPropagation(); setTrMenu(null); editor.selectTransition(index);
     e.currentTarget.setPointerCapture(e.pointerId);
     span.current = { index, mode, x0: e.clientX, trs: structuredClone(snapshot.project?.review.transitions ?? []) };
   };
@@ -660,7 +659,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); setTrPick(null); }
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },

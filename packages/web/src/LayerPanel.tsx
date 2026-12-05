@@ -19,7 +19,7 @@ import { FILM_COLOUR, shotColour } from '@mografy/runtime';
  * The scene tab's layer card. With nothing selected it lists every layer (click one to select it and jump there);
  * with a layer selected it shows its name, colour, timing and actions. Timing is dragged on the timeline itself.
  */
-export function LayerPanel({ editor, onSeek, shots = [] }: { editor: TimelineEditor; duration?: number; onSeek(t: number): void; shots?: readonly { end: number; title?: string | undefined }[] }) {
+export function LayerPanel({ editor, onSeek, shots = [], flat = false }: { editor: TimelineEditor; duration?: number; onSeek(t: number): void; shots?: readonly { end: number; title?: string | undefined }[]; flat?: boolean }) {
   const t = useT();
   const [palette, setPalette] = useState(false);
   const state = editor.state;
@@ -30,6 +30,26 @@ export function LayerPanel({ editor, onSeek, shots = [] }: { editor: TimelineEdi
     const colour = segmentColour(x, shots), part = partOfSegment(state, x.id);
     const choices = [...shots.map((shot, i) => ({ c: shotColour(i + 1), label: shot.title || `S${String(i + 1).padStart(2, '0')}` })), { c: FILM_COLOUR, label: t.segmentProject }]
       .filter((v, i, all) => all.findIndex(w => w.c === v.c) === i);
+    // In the right panel, which already names the segment: flat rows, its layers, colour, quiet actions.
+    if (flat) return <div className="insp-props">
+      <dl className="insp-rows">
+        <div><dt>{t.in}</dt><dd>{x.in.toFixed(2)}s</dd></div>
+        <div><dt>{t.length}</dt><dd>{(x.out - x.in).toFixed(2)}s</dd></div>
+      </dl>
+      <div className="insp-group"><h3>{t.layers(x.layers.length)}</h3>
+        <ul className="insp-list">{x.layers.map(id => <li key={id}>{state.layers.find(v => v.id === id)?.name ?? state.edits.segments?.find(v => v.id === id)?.name ?? id}</li>)}</ul>
+      </div>
+      <div className="insp-group"><h3>{t.labelColour}</h3>
+        <div className="colour-row seg-colours" role="radiogroup" aria-label={t.labelColour}>
+          {choices.map(v => <button key={v.c} role="radio" aria-checked={colour === v.c} aria-label={`${v.label} ${v.c}`} title={v.label} className={`swatch ${colour === v.c ? 'on' : ''}`} style={{ background: v.c }} onClick={() => editor.commit(st => colourSegment(st, x.id, v.c))} />)}
+        </div>
+      </div>
+      <div className="insp-actions">
+        <button className="insp-quiet" onClick={() => onSeek(x.in)}>{t.jump}</button>
+        <button className="insp-quiet" onClick={() => editor.enter(x.id)}>{t.segmentEnterDbl}</button>
+        <button className="insp-quiet" disabled={!!part} title={part ? t.partNoDissolve : undefined} onClick={() => { editor.commit(st => dissolveSegment(st, x.id)); editor.selectSegment(null); editor.flash(t.segmentDissolved(x.name)); }}>{t.segmentDissolveShort} <kbd>⇧⌘G</kbd></button>
+      </div>
+    </div>;
     return <Section title={t.segment}>
       <div className="layer-panel seg-panel" aria-label={t.segment}>
         <div className="lp-head"><i className="lp-swatch" style={{ background: colour }} aria-hidden="true" /><b className="seg-panel-name">{x.name}</b></div>
@@ -67,6 +87,27 @@ export function LayerPanel({ editor, onSeek, shots = [] }: { editor: TimelineEdi
   const set = (change: Partial<Pick<TimelineLayer, 'hidden' | 'name' | 'colour' | 'locked'>>) => editor.commit(s => setLayer(s, l.id, change, declared));
   const copy = l.base !== l.id;
   const pills = [l.edited.length ? t.changed : '', copy ? t.copyPill : '', l.locked ? t.locked : '', l.hidden ? t.hiddenPill : ''].filter(Boolean);
+  // In the right panel, which already names the layer: flat rows of label and value, its colour, quiet actions.
+  if (flat) return <div className="insp-props">
+    <dl className="insp-rows">
+      <div><dt>{t.in}</dt><dd>{l.in.toFixed(2)}s</dd></div>
+      <div><dt>{t.length}</dt><dd>{(l.out - l.in).toFixed(2)}s</dd></div>
+      <div><dt>{t.enter}</dt><dd>{t.motions[l.enter] ?? l.enter}</dd></div>
+      <div><dt>{t.exit}</dt><dd>{t.motions[l.exit] ?? l.exit}</dd></div>
+      <div><dt>{t.layerColour}</dt><dd><button className="insp-swatch" style={{ background: l.colour ?? '#8a8f98' }} aria-label={t.layerColour} aria-expanded={palette} onClick={() => setPalette(v => !v)} /></dd></div>
+    </dl>
+    {palette ? <div className="colour-row lp-palette" role="radiogroup" aria-label={t.layerColour}>
+      {LAYER_COLOURS.map(c => <button key={c} role="radio" aria-checked={l.colour === c} aria-label={c} className="swatch" style={{ background: c }} onClick={() => { set({ colour: c }); setPalette(false); }} />)}
+      <label className="swatch custom" title={t.customColour}><input type="color" value={l.colour ?? '#8a8f98'} aria-label={t.customColour} onChange={e => set({ colour: e.currentTarget.value })} /></label>
+    </div> : null}
+    {pills.length ? <p className="insp-note">{pills.join(' · ')}</p> : null}
+    <div className="insp-actions">
+      <button className="insp-quiet" onClick={() => onSeek(l.in)}>{t.jump}</button>
+      <button className="insp-quiet" aria-pressed={l.locked} onClick={() => set({ locked: !l.locked })}>{l.locked ? t.unlock : t.lock}</button>
+      {sequence ? null : <button className="insp-quiet" aria-pressed={l.hidden} title="H" onClick={() => set({ hidden: !l.hidden })}>{l.hidden ? t.show : t.hide}</button>}
+      {l.edited.length ? <button className="insp-quiet" onClick={() => { editor.commit(s => ({ ...s, edits: revertLayer(s, l.id) })); editor.flash(t.toastReverted); }}>{t.revert}</button> : null}
+    </div>
+  </div>;
   return <Section title={t.layer} aside={<button className="sec-link" onClick={() => editor.select(null)}><CaretLeftIcon size={12} /> {t.lpAll(state.layers.length)}</button>}>
     <div className="layer-panel" aria-label={t.layer}>
       <div className="lp-head">
