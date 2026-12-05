@@ -9,6 +9,7 @@ import {
   applyTimelineOps, clipEnd, mediaKind, normalizeTimeline, sortTracks, TIMELINE_OPS,
 } from '@mografy/core';
 import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
+import { videoDuration } from '@mografy/render';
 import { createInLibrary, findServer, installation, listProjects } from '@mografy/server';
 import { switchActive } from '../commands/dev.js';
 import type { CheckResult, Hosts } from './hosts.js';
@@ -126,7 +127,10 @@ function exportRequest(args: Args): ExportRequest {
 const TIMELINE_FILE = 'scenes/timeline.json';
 const sec = (v: number) => `${Math.round(v * 1000) / 1000}s`;
 
-/** Files in assets/ (two folders deep), as `assets/<path>` with their kind. Lengths are not probed. */
+/**
+ * Files in assets/ (two folders deep), as `assets/<path>` with their kind; a video's length is read with the built-in
+ * FFmpeg (cached per file), so video_add can default `to` to it and no clip runs past the end of its source.
+ */
 async function mediaFiles(dir: string): Promise<TimelineContext['media'][number][]> {
   const walk = async (rel: string, depth: number): Promise<string[]> => {
     const entries = await readdir(join(dir, rel), { withFileTypes: true }).catch(() => []);
@@ -134,7 +138,11 @@ async function mediaFiles(dir: string): Promise<TimelineContext['media'][number]
       e.isDirectory() ? (depth < 2 ? walk(`${rel}/${e.name}`, depth + 1) : Promise.resolve([])) : Promise.resolve([`${rel}/${e.name}`])));
     return nested.flat().sort();
   };
-  return (await walk('assets', 0)).map(file => ({ file, kind: mediaKind(file) }));
+  return Promise.all((await walk('assets', 0)).map(async file => {
+    const kind = mediaKind(file);
+    const duration = kind === 'video' ? await videoDuration(join(dir, file)).catch(() => undefined) : undefined;
+    return { file, kind, ...(duration !== undefined ? { duration } : {}) };
+  }));
 }
 
 /** Everything timeline_read and timeline_edit need: the timeline file as it is on disk, and the scene's layers. */
@@ -176,8 +184,8 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   lines.push('', `Video clips (${video.length})`);
   [...video].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach((c, i) =>
     lines.push(`${i + 1}. ${c.id} ${c.file} file ${sec(c.from)}–${sec(c.to)} at ${sec(c.start)}–${sec(clipEnd(c))} track ${c.track} volume ${c.volume}`));
-  lines.push('', `Media in assets/ (${context.media.length}; lengths are not probed: ask the person or give to)`);
-  context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}`));
+  lines.push('', `Media in assets/ (${context.media.length})`);
+  context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}${m.duration !== undefined ? ` ${sec(m.duration)}` : m.kind === 'video' ? ' (length unreadable: give to)' : ''}`));
   const end = Math.max(state.duration ?? 0, ...video.map(clipEnd));
   lines.push('', `Total: ${sec(end)}`);
   return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), segments, video, tracks, media: context.media } };
@@ -363,7 +371,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'timeline_read', title: 'Read the timeline',
-      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, segments (分段, grouped layers) as a tree, video clips, the media files in assets/, and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, segments (分段, grouped layers) as a tree, video clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -379,7 +387,7 @@ export function tools(hosts: Hosts): Tool[] {
       description: [
         'Edit segments (分段), video clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing. The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read.',
         'Ops: segment_create {layers: [layer or segment ids from one level], name?} or {by_shots: true} (one segment per shot; nesting at most 3) · segment_rename {id, name} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first) ·',
-        'video_add {file (in assets/), start, from?, to?, volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
+        'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
         'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br)}.',
         'You cannot see or hear video: ask the person which part to cut before splitting, trimming or deleting.',
       ].join(' '),

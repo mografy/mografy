@@ -47,6 +47,18 @@ test('segment_delete needs confirm and removes its layers', () => {
   assert.equal(edits.segments, undefined);
 });
 
+test('segment_delete drops editor copies from added and lists only scene layers in removed', () => {
+  const withCopy: TimelineContext = { ...context, layers: [...context.layers, { id: 'cta-copy', in: 7, out: 10 }] };
+  const file = { added: [{ id: 'cta-copy', base: 'cta' }], layers: { 'cta-copy': { name: 'CTA 2' } }, order: ['cta-copy', 'cta'] };
+  const made = applyTimelineOps(file, [{ op: 'segment_create', layers: ['logo', 'cta-copy'] }], withCopy).edits;
+  const { edits } = applyTimelineOps(made, [{ op: 'segment_delete', id: 'seg1', confirm: true }], withCopy);
+  assert.deepEqual(edits.removed, ['logo']);
+  assert.equal(edits.added, undefined);
+  assert.equal(edits.layers, undefined);
+  assert.deepEqual(edits.order, ['cta']);
+  assert.equal(edits.segments, undefined);
+});
+
 test('split then delete with ripple closes the gap', () => {
   let file = apply({}, { op: 'video_add', file: 'talk.mp4', start: 0, from: 2, to: 12 }, { op: 'video_add', file: 'assets/broll.mp4', start: 10, to: 3 }).edits;
   assert.deepEqual(file.video!.map(c => [c.id, c.start, clipEnd(c)]), [['c1', 0, 10], ['c2', 10, 13]]);

@@ -6,6 +6,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ffmpegOutput } from '@mografy/render';
 import { TEMPLATE_DIR } from '@mografy/server';
 
 const BIN = resolve(fileURLToPath(import.meta.url), '../../bin/mografy.js');
@@ -61,6 +62,7 @@ test('timeline_read and timeline_edit group layers and place video clips in scen
   await cp(TEMPLATE_DIR, dir, { recursive: true });
   await mkdir(join(dir, 'assets'), { recursive: true });
   await writeFile(join(dir, 'assets/talk.mp4'), 'not really a video');
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc=duration=3:size=160x90:rate=30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-y', join(dir, 'assets/real.mp4')]);
   // Two shots, so the build gives the scene one layer per shot.
   const scene = join(dir, 'scenes/main.ts');
   await writeFile(scene, (await readFile(scene, 'utf8')).replace("background: '#f4f3ef' }", "background: '#f4f3ef', shots: [{ end: 2, title: 'S01 In' }, { end: 4, title: 'S02 Out' }] }"));
@@ -74,7 +76,14 @@ test('timeline_read and timeline_edit group layers and place video clips in scen
     assert.equal(layers.length, 2, read.content[0].text);
     const shots = await call('timeline_edit', { ops: [{ op: 'segment_create', by_shots: true }], dryRun: true });
     assert.match(shots.content[0].text, /\+ segment seg1 "S01 In"[\s\S]*\+ segment seg2 "S02 Out"/);
-    assert.match(read.content[0].text, /assets\/talk\.mp4 video/);
+    assert.match(read.content[0].text, /assets\/talk\.mp4 video \(length unreadable: give to\)/);
+    assert.match(read.content[0].text, /assets\/real\.mp4 video 3s/);
+    // A probed length is video_add's default end, and no clip may run past it.
+    const whole = await call('timeline_edit', { ops: [{ op: 'video_add', file: 'real.mp4', start: 0, from: 1 }], dryRun: true });
+    assert.match(whole.content[0].text, /file 1s–3s/);
+    const past = await call('timeline_edit', { ops: [{ op: 'video_add', file: 'real.mp4', start: 0, to: 5 }], dryRun: true });
+    assert.equal(past.isError, true);
+    assert.match(past.content[0].text, /3s long/);
     const ops = [{ op: 'segment_create', name: 'All', layers: layers.map(l => l.id) }, { op: 'video_add', file: 'talk.mp4', start: 0, to: 2 }];
     const dry = await call('timeline_edit', { ops, dryRun: true });
     assert.ok(!dry.isError, dry.content[0].text);

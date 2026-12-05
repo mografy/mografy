@@ -10,7 +10,7 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 
 ## Steps
 
-1. `timeline_read`: tracks top to bottom, layers, segments, clips with their file ranges and timeline times, the files in `assets/`, the total length. Lengths of media files are not probed: when you add a whole file, ask its length or the range the person wants.
+1. `timeline_read`: tracks top to bottom, layers, segments, clips with their file ranges and timeline times, the files in `assets/` with each video's length, the total length. Ids are short and stable: clips `c1`, `c2`, …, segments `seg1`, …, tracks `v1` (the base video), `v2`, …, `a1`, `m1`. When a video's length cannot be read, `timeline_read` says so; then give `to` yourself.
 2. Ask what to change, in seconds. Put the video in `assets/` first if it is not there (copy the file the person names).
 3. `timeline_edit` with `dryRun: true`, show the person the change lines, then the same ops without `dryRun`.
 4. `timeline_read` again, and tell the person what changed (clip ids, new times, anything that moved).
@@ -19,7 +19,7 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 
 | Op | Does |
 | --- | --- |
-| `video_add {file, start, from?, to?, volume?, track?}` | Place `from`–`to` (seconds into the file; `from` defaults to 0) at timeline `start`; track defaults to `v1` |
+| `video_add {file, start, from?, to?, volume?, track?}` | Place `from`–`to` (seconds into the file; `from` defaults to 0, `to` to the end of the file) at timeline `start`; track defaults to `v1` |
 | `video_split {id, at}` | Cut a clip in two at timeline second `at`; the second half gets a new id |
 | `video_move {id, start}` | Move a clip to start at timeline second `start`; it may not overlap another clip on its track |
 | `video_trim {id, edge: "in" \| "out", to}` | Move the clip's start or end to timeline second `to`; the start cannot go before the file's beginning |
