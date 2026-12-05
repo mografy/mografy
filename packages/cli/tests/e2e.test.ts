@@ -157,6 +157,7 @@ test('parameter panel saves values; scene updates drop incompatible ones', async
 });
 
 test('only subtitles are editable; multiple edits save, survive reload and reset safely', async () => {
+  await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click(); // the scene's subtitle parameters are on the design page
   const source = await readFile(join(dir, 'scenes/main.ts'), 'utf8');
   const fixture = source.replace('export const params = {', `export const params = {
     caption: { name: 'Second subtitle', type: 'string' as const, role: 'subtitle' as const, default: 'Second line' },`);
@@ -185,6 +186,7 @@ test('only subtitles are editable; multiple edits save, survive reload and reset
   assert.equal(await subtitle.inputValue(), original);
   await page.reload();
   await page.frameLocator('iframe.stage-frame:visible >> nth=-1').locator('canvas.stage-canvas').waitFor();
+  await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click();
   assert.equal(await caption.inputValue(), 'Second copy\n第二行文字');
   assert.equal(await subtitle.inputValue(), original);
   await api('seek', 'POST', { t: 3.25 });
