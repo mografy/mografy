@@ -18,6 +18,16 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const serverKey = `${dir}|${snapshot?.scene?.version ?? ''}`;
   const [local, setLocal] = useState<{ dir: string | undefined; state: TimelineState } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // The picked segment (shown in the inspector), and the segments open as tabs above the timeline, like
+  // precomps in After Effects: `scope` is the one shown (null: the main timeline).
+  const [segment, selectSegment] = useState<string | null>(null);
+  const [nav, setNav] = useState<{ tabs: string[]; scope: string | null }>({ tabs: [], scope: null });
+  /** Open a segment in its own tab (or switch to it). */
+  const enter = useCallback((id: string) => { setNav(n => ({ tabs: n.tabs.includes(id) ? n.tabs : [...n.tabs, id], scope: id })); selectSegment(null); setSelected(null); }, []);
+  /** Show another level: a segment (opened as a tab when it is not one yet) or the main timeline (null). */
+  const show = useCallback((id: string | null) => { setNav(n => ({ tabs: id && !n.tabs.includes(id) ? [...n.tabs, id] : n.tabs, scope: id })); selectSegment(null); setSelected(null); }, []);
+  /** Close a tab; closing the one shown returns to the main timeline. */
+  const closeTab = useCallback((id: string) => setNav(n => ({ tabs: n.tabs.filter(x => x !== id), scope: n.scope === id ? null : n.scope })), []);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null);
   const history = useRef(new History());
@@ -25,7 +35,7 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const dragging = useRef(false), active = useRef(dir); active.current = dir;
   const server = useMemo(() => meta ? stateOf(meta) : null, [meta]);
 
-  useEffect(() => { history.current.clear(); setSelected(null); setLocal(null); pending.current = null; clearTimeout(timer.current); }, [dir]);
+  useEffect(() => { history.current.clear(); setSelected(null); selectSegment(null); setNav({ tabs: [], scope: null }); setLocal(null); pending.current = null; clearTimeout(timer.current); }, [dir]);
   // A new published version replaces the optimistic state once nothing is waiting to be saved.
   // After a save, keep showing it until the published version carries it: the HTTP reply can arrive before the
   // new snapshot, and syncing to the older one in between makes the layer jump back and forth.
@@ -87,6 +97,11 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
 
   const file = meta?.file ?? 'scenes/timeline.json';
 
-  return { meta, file, server, state, selected, select: setSelected, commit, preview, endDrag, undo, redo, saving, toast, flash };
+  // Tabs of segments that no longer exist (dissolved, deleted, undone) close.
+  const live = new Set((state?.edits.segments ?? []).map(x => x.id));
+  const tabs = nav.tabs.filter(id => live.has(id)), scope = nav.scope && live.has(nav.scope) ? nav.scope : null;
+  const pickedSegment = segment && live.has(segment) ? segment : null;
+
+  return { meta, file, server, state, selected, select: setSelected, segment: pickedSegment, selectSegment, tabs, scope, enter, show, closeTab, commit, preview, endDrag, undo, redo, saving, toast, flash };
 }
 export type TimelineEditor = ReturnType<typeof useTimeline>;

@@ -24,6 +24,30 @@ test('segment create then dissolve returns the same file, layer edits untouched'
   assert.equal(timelineEditsSchema.safeParse(made.edits).success, true);
 });
 
+test('segments v2: a precomp that keeps a span, label colour, shy ids and shot markers round-trip through the schema', () => {
+  // Precompose with the length not fitted to its layers: the segment keeps the span it was given.
+  const made = apply({}, { op: 'segment_create', name: 'Mid', layers: ['card', 'logo'], in: 0, out: 10, fixed: true }, { op: 'segment_colour', id: 'seg1', colour: '#C2668A' });
+  assert.deepEqual(made.edits.segments, [{ id: 'seg1', name: 'Mid', layers: ['card', 'logo'], in: 0, out: 10, fixed: true, colour: '#c2668a' }]);
+  // Shy marks layers, segments and tracks; a deleted layer or dissolved segment leaves the list.
+  const shy = apply(made.edits, { op: 'shy_set', ids: ['bg', 'seg1'], shy: true });
+  assert.deepEqual(shy.edits.shy, ['bg', 'seg1']);
+  assert.match(shy.changes[0]!, /still draw/);
+  assert.equal(timelineEditsSchema.safeParse(shy.edits).success, true);
+  assert.deepEqual(apply(shy.edits, { op: 'shy_set', ids: ['bg'], shy: false }).edits.shy, ['seg1']);
+  assert.equal(apply(shy.edits, { op: 'segment_dissolve', id: 'seg1' }).edits.shy?.includes('seg1'), false);
+  fails(/no layer, segment or track nope/, {}, { op: 'shy_set', ids: ['nope'], shy: true });
+  // Dissolving the coloured precomp gives back the file without it.
+  assert.deepEqual(apply(made.edits, { op: 'segment_dissolve', id: 'seg1' }).edits, {});
+  // Shot markers: shot_set writes every shot end; the last shot ends with the film.
+  const moved = apply({}, { op: 'shot_set', index: 0, end: 5 });
+  assert.deepEqual(moved.edits.shots, [5, 10]);
+  assert.match(moved.changes[0]!, /S01 Open: ends 4s → 5s/);
+  assert.equal(timelineEditsSchema.safeParse(moved.edits).success, true);
+  fails(/must end between/, {}, { op: 'shot_set', index: 0, end: 10 });
+  fails(/last shot ends with the film/, {}, { op: 'shot_set', index: 1, end: 9 });
+  fails(/colour like/, made.edits, { op: 'segment_colour', id: 'seg1', colour: 'red' });
+});
+
 test('segments nest from one level only, at most three deep', () => {
   let file = apply({}, { op: 'segment_create', layers: ['title', 'card', 'logo'] }).edits; // seg1
   fails(/one level/, file, { op: 'segment_create', layers: ['title', 'bg'] });

@@ -99,7 +99,8 @@ test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧�
   assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'grouped layers fold into the segment');
   await page.locator('.solid.segment-clip').dblclick();
   await page.locator('.tl-crumbs').waitFor();
-  assert.match(await page.locator('.tl-crumbs').innerText(), /Project\s*›\s*Segment 1/);
+  assert.match(await page.locator('.tl-crumbs').innerText(), /Main timeline\s*›\s*Segment 1/);
+  assert.deepEqual(await page.locator('.tl-tab button[role=tab]').allInnerTexts(), ['Main timeline', 'Segment 1'], 'the segment opens in a tab');
   assert.equal(await page.locator('.tl-names li.layer').count(), 2);
   await page.keyboard.press('Escape');
   await page.locator('.tl-crumbs').waitFor({ state: 'detached' });
@@ -118,6 +119,74 @@ test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧�
   await page.waitForTimeout(600);
   assert.equal(await page.locator('.tl-names li.segment').count(), 0);
   assert.deepEqual(await edits(), {});
+});
+
+test('segments v2: shot markers move shot times, a segment opens in a tab and draws the same, folded rows still draw', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'precomp');
+  await createProject(dir, 'Precomp film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
+  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  let before = (await f.stage()).version;
+  await page.reload();
+  await page.getByRole('button', { name: /Precomp film/ }).first().click();
+  await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
+  const names = page.locator('.tl-names li.layer .tl-name');
+  await names.first().waitFor();
+  const snap = async () => (await f.api('snapshot')).data.scene.meta;
+  const newVersion = async (v: string) => page.waitForFunction(x => document.querySelector<HTMLElement>('[data-testid=stage]')?.dataset.version !== x, v, { timeout: 30_000 });
+  // The frame the player shows at 1 s, as pixels.
+  const frame = async () => {
+    await page.evaluate(() => (document.querySelector('.track-area') as HTMLElement | null)?.focus());
+    const area = await page.locator('.track-area').boundingBox();
+    await page.mouse.click(area!.x + area!.width * (1 / 6), area!.y + area!.height - 4);
+    await page.waitForTimeout(400);
+    return page.frameLocator('iframe.stage-frame:visible >> nth=-1').locator('canvas.stage-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  };
+  // Shots are markers above the ruler, not rows.
+  const markers = page.locator('.shot-marker');
+  assert.deepEqual(await markers.allInnerTexts(), ['S01 Open', 'S02 Card', 'S03 End']);
+  assert.equal(await page.locator('.tl-names li.shot').count(), 0, 'no row per shot');
+  // Dragging the edge between S01 and S02 moves the shot time; no layer moves.
+  const edge = (await markers.nth(0).locator('.shot-edge').boundingBox())!, perSecond = (await page.locator('.track-area').boundingBox())!.width / 6;
+  before = (await f.stage()).version;
+  await page.mouse.move(edge.x + 3, edge.y + 5); await page.mouse.down();
+  await page.mouse.move(edge.x + 3 + perSecond * .25, edge.y + 5, { steps: 4 }); await page.mouse.move(edge.x + 3 + perSecond * .5, edge.y + 5, { steps: 4 }); await page.mouse.up();
+  await newVersion(before);
+  const shots = (await snap()).shots as { end: number; title: string }[];
+  assert.ok(Math.abs(shots[0]!.end - 2.5) < .1, `S01 now ends near 2.5 s (${shots[0]!.end})`);
+  assert.deepEqual(shots.map(x => x.title), ['S01 Open', 'S02 Card', 'S03 End']);
+  assert.deepEqual((await snap()).layers.layers.map((l: { in: number }) => l.in), [0, 2], 'layers stay where they were');
+  const plain = await frame();
+  // Precompose both layers: the segment is one row, opens in a tab, and the film draws the same.
+  await names.nth(0).click(); await names.nth(1).click({ modifiers: ['Shift'] });
+  before = (await f.stage()).version;
+  await page.keyboard.press('ControlOrMeta+g');
+  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.segment').length === 1);
+  assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'the layers show only inside the segment');
+  await newVersion(before);
+  assert.equal(await frame(), plain, 'a segment changes no pixel');
+  await page.locator('.solid.segment-clip').dblclick();
+  await page.locator('.tl-tab.on', { hasText: 'Segment 1' }).waitFor();
+  assert.equal(await page.locator('.tl-names li.layer').count(), 2);
+  assert.equal(await page.locator('.tl-pos b').count(), 1, 'a strip shows where the segment sits');
+  assert.equal(await frame(), plain, 'inside the segment the film draws the same');
+  await page.locator('.tl-tab .tl-tab-x').click();
+  await page.locator('.tl-tab').nth(1).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.tl-tab.on').innerText(), 'Main timeline', 'closing the tab returns to the main timeline');
+  // Fold the segment out of the list: it still draws.
+  await page.locator('.tl-names li.segment').hover();
+  before = (await f.stage()).version;
+  await page.locator('.tl-names li.segment .tl-shy').click();
+  await newVersion(before);
+  assert.deepEqual((await snap()).layers.edits.shy, ['seg1']);
+  await page.getByRole('button', { name: 'Hide folded layers', exact: true }).click();
+  await page.locator('.tl-shy-note').waitFor();
+  assert.equal(await page.locator('.tl-names li.segment').count(), 0);
+  assert.match(await page.locator('.tl-shy-note').innerText(), /1 layer folded away \(Segment 1\)/);
+  assert.equal(await frame(), plain, 'folded rows still draw');
+  // The timeline file holds the segment, its shy mark and the shot ends; the scene code is untouched.
+  const file = JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
+  assert.equal(file.segments.length, 1);
 });
 
 test('video track: a media item goes on the track, S cuts at the playhead, Delete closes the gap; off, nothing of it shows', { timeout: 150_000 }, async () => {

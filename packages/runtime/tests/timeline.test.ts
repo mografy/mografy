@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { layerEditSchema, layerMotionSchema, timelineEditsSchema } from '@mografy/core';
-import { cleanEdits, layerPhases, MOTIONS, shotSequence, timeline } from '../src/timeline.js';
+import { cleanEdits, layerPhases, MOTIONS, shotEnds, shotSequence, timeline } from '../src/timeline.js';
 
 const DECLARED = [
   { id: 'logo', name: 'Logo', in: 4, out: 6, enter: 'pop' as const },
@@ -110,4 +110,19 @@ test('motion clips placed on the film survive cleaning; broken ones are dropped'
   assert.deepEqual(cleanEdits({ clips: [{ ...clip, file: 'clips/logo.json' }, { ...clip, id: 'bad id!' }, { ...clip, w: 0 }] }), {});
   assert.doesNotThrow(() => timelineEditsSchema.parse({ clips: [clip] }));
   assert.throws(() => timelineEditsSchema.parse({ clips: [{ ...clip, start: -1 }] }));
+});
+
+test('shot markers move meta.shots only; shy ids and shot ends survive cleanEdits and change no look', () => {
+  const shots = [{ end: 2, title: 'S01', stop: 1.9 }, { end: 5, title: 'S02', stop: 4 }, { end: 6, title: 'S03' }];
+  assert.deepEqual(shotEnds(shots, [2.5, 5, 6]), [{ end: 2.5, title: 'S01', stop: 1.9 }, { end: 5, title: 'S02', stop: 4 }, { end: 6, title: 'S03' }]);
+  assert.deepEqual(shotEnds(shots, [1, 1.5, 6]), [{ end: 1, title: 'S01', stop: 1 }, { end: 1.5, title: 'S02', stop: 1.5 }, { end: 6, title: 'S03' }], 'stop frames stay inside their shot');
+  assert.equal(shotEnds(shots, [3, 2, 6]), shots, 'ends that do not increase are ignored');
+  assert.equal(shotEnds(shots, [3]), shots, 'a wrong count is ignored');
+  const edits = cleanEdits({ shots: [2.5, 5, 6], shy: ['a', 'bad id!'] });
+  assert.deepEqual(edits.shots, [2.5, 5, 6]);
+  assert.deepEqual(edits.shy, ['a']);
+  const declared = [{ id: 'a', name: 'A', in: 0, out: 3, enter: 'fade' as const }];
+  const plain = timeline(declared), shy = timeline(declared, { shy: ['a'], shots: [2.5, 5, 6] });
+  for (const t of [0, .2, 1, 2.9]) assert.deepEqual(shy.look('a', t), plain.look('a', t));
+  assert.deepEqual(shy.layers, plain.layers);
 });

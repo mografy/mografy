@@ -3,7 +3,7 @@
 // or none does. Zod-free, like timeline-schema.ts, so the player can import it from @mografy/core/browser.
 import type { TimelineEdits } from './scene-meta.js';
 import {
-  DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TRACK_KINDS, canHaveLayout, TRACK_LAYOUTS, layersByShot, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
+  DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TIMELINE_LIMITS, TRACK_KINDS, canHaveLayout, isHexColour, TRACK_LAYOUTS, layersByShot, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
   type Part, type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
 } from './timeline-schema.js';
 
@@ -26,6 +26,9 @@ export type MediaKind = 'video' | 'audio' | 'image' | 'other';
 export type TimelineOp =
   | { op: 'segment_create'; name?: string; layers?: string[]; by_shots?: true; fill?: true; in?: number; out?: number; fixed?: true }
   | { op: 'segment_rename'; id: string; name: string }
+  | { op: 'segment_colour'; id: string; colour: string }
+  | { op: 'shy_set'; ids: string[]; shy: boolean }
+  | { op: 'shot_set'; index: number; end: number }
   | { op: 'segment_dissolve'; id: string }
   | { op: 'segment_delete'; id: string; confirm?: boolean }
   | { op: 'part_delete'; id: string; confirm?: boolean }
@@ -41,11 +44,14 @@ export type TimelineOp =
   | { op: 'track_set'; id: string; hidden?: boolean; muted?: boolean; locked?: boolean; layout?: TrackLayout; under?: string[] };
 export type TimelineOpName = TimelineOp['op'];
 
-type Field = 'id' | 'ids' | 'idList' | 'name' | 'time' | 'volume' | 'index' | 'bool' | 'true' | 'file' | 'edge' | 'kind' | 'layout';
+type Field = 'id' | 'ids' | 'idList' | 'name' | 'time' | 'volume' | 'index' | 'shot' | 'bool' | 'true' | 'file' | 'edge' | 'kind' | 'layout' | 'colour';
 /** Each op's fields: type, and whether it is required. */
 const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
   segment_create: { name: ['name', false], layers: ['ids', false], by_shots: ['true', false], fill: ['true', false], in: ['time', false], out: ['time', false], fixed: ['true', false] },
   segment_rename: { id: ['id', true], name: ['name', true] },
+  segment_colour: { id: ['id', true], colour: ['colour', true] },
+  shy_set: { ids: ['ids', true], shy: ['bool', true] },
+  shot_set: { index: ['shot', true], end: ['time', true] },
   segment_dissolve: { id: ['id', true] },
   segment_delete: { id: ['id', true], confirm: ['bool', false] },
   part_delete: { id: ['id', true], confirm: ['bool', false] },
@@ -71,6 +77,8 @@ const FIELD_CHECKS: Record<Field, [(v: unknown) => boolean, string]> = {
   time: [v => finite(v) && v >= 0 && v <= 3600, 'seconds from 0 to 3600'],
   volume: [v => finite(v) && v >= 0 && v <= 1, 'a number from 0 to 1'],
   index: [v => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100, 'a whole number from 0'],
+  shot: [v => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 200, 'a shot index from 0 (S01 is 0)'],
+  colour: [isHexColour, 'a colour like #5b9bd5'],
   bool: [v => typeof v === 'boolean', 'true or false'],
   true: [v => v === true, 'true'],
   file: [v => typeof v === 'string' && v.length > 0 && v.length <= 260, 'a file name in assets/'],
@@ -113,7 +121,8 @@ interface Draft {
   removed: string[]; added: NonNullable<TimelineEdits['added']>; deleted: Set<string>;
   /** Layer ids of parts (built-in components the editor placed), and the parts themselves: only part_delete changes them. */
   parts: Set<string>; partList: Part[];
-  layers: NonNullable<TimelineEdits['layers']>; order: string[] | undefined }
+  layers: NonNullable<TimelineEdits['layers']>; order: string[] | undefined;
+  shy: string[]; shots: number[] | undefined }
 
 /**
  * Apply `ops` in order to a timeline file's contents (its parsed JSON; segments, video and tracks are read with
@@ -127,6 +136,7 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   const draft: Draft = {
     segments: media.segments ?? [], video: media.video ?? [], tracks: media.tracks ?? [],
     removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), parts: new Set((media.parts ?? []).map(p => p.id)), partList: [...media.parts ?? []], layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
+    shy: [...media.shy ?? []], shots: Array.isArray(edits.shots) ? [...edits.shots] : undefined,
   };
   const changes: string[] = [];
   ops.forEach((raw, index) => {
@@ -143,6 +153,11 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   set('segments', draft.segments); set('video', draft.video); set('tracks', draft.tracks); set('removed', draft.removed); set('order', draft.order); set('added', draft.added);
   if (Object.keys(draft.layers).length) out.layers = draft.layers; else delete out.layers;
   if (draft.partList.length) out.parts = draft.partList; else delete out.parts;
+  // Shy ids of layers deleted and segments gone with these ops leave the list.
+  const segmentIds = new Set(draft.segments.map(x => x.id));
+  draft.shy = draft.shy.filter(id => !draft.deleted.has(id) && !(media.segments ?? []).some(x => x.id === id && !segmentIds.has(id)));
+  if (draft.shy.length) out.shy = draft.shy; else delete out.shy;
+  if (draft.shots?.length) out.shots = draft.shots; else delete out.shots;
   const issues = timelineIssues(out);
   if (issues.length) throw new TimelineOpError(-1, `the result would be invalid: ${issues.join('; ')}`);
   return { edits: out, changes };
@@ -311,6 +326,33 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       const s = segment(op.id), before = s.name;
       s.name = op.name;
       return [`~ segment ${s.id} "${before}" → "${s.name}"`];
+    }
+    case 'segment_colour': {
+      const s = segment(op.id);
+      s.colour = op.colour.toLowerCase();
+      return [`~ segment ${s.id} "${s.name}" label colour ${s.colour}`];
+    }
+    case 'shy_set': {
+      const known = new Set([...context.layers.map(l => l.id), ...draft.segments.map(x => x.id), ...draft.tracks.map(t => t.id), ...draft.partList.map(p => p.id)]);
+      const missing = op.ids.filter(id => context.layers.length && !known.has(id));
+      if (missing.length) fail(`no layer, segment or track ${missing.join(', ')}`);
+      const set = new Set(draft.shy);
+      for (const id of op.ids) { if (op.shy) set.add(id); else set.delete(id); }
+      if (set.size > TIMELINE_LIMITS.shy) fail(`at most ${TIMELINE_LIMITS.shy} shy ids`);
+      draft.shy = [...set];
+      return [`~ ${op.ids.join(', ')} ${op.shy ? 'shy (the editor can hide them from its list; they still draw)' : 'not shy'}`];
+    }
+    case 'shot_set': {
+      const shots = context.shots ?? fail('the scene has no shots (meta.shots)');
+      const ends = draft.shots && draft.shots.length === shots.length ? draft.shots : shots.map(x => x.end);
+      if (op.index >= ends.length) fail(`the scene has ${ends.length} shots (index 0–${ends.length - 1})`);
+      if (op.index === ends.length - 1) fail('the last shot ends with the film; change the film\'s length in the scene instead');
+      const lo = op.index ? ends[op.index - 1]! : 0, hi = ends[op.index + 1]!;
+      if (!(op.end > lo + MIN_CLIP - EPS && op.end < hi - MIN_CLIP + EPS)) fail(`shot ${op.index + 1} must end between ${fmt(lo)} and ${fmt(hi)} (after the shot before it, before the next shot ends)`);
+      const before = ends[op.index]!;
+      draft.shots = ends.map((e, i) => i === op.index ? r4(op.end) : e);
+      const title = shots[op.index]!.title ?? `S${String(op.index + 1).padStart(2, '0')}`;
+      return [`~ shot ${title}: ends ${fmt(before)} → ${fmt(op.end)} (the next shot starts there; no layer moves)`];
     }
     case 'segment_dissolve': {
       const s = segment(op.id);

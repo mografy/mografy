@@ -30,6 +30,8 @@ export interface Segment {
   parent?: string | undefined;
   /** Its in and out were set on purpose (a shot's start and end): they stay as they are when its layers reach past them. */
   fixed?: boolean | undefined;
+  /** Its label colour in the editor (#rrggbb). Unset: the colour of the shot it starts in. */
+  colour?: string | undefined;
 }
 export interface VideoClip {
   id: string;
@@ -78,6 +80,11 @@ export const isComponentId = (v: unknown): v is string => typeof v === 'string' 
 /** The segment, video, track and part part of the timeline file. */
 export interface TimelineMedia {
   parts?: Part[] | undefined;
+  /**
+   * Shy (害羞) layers, segments and tracks, by id: the editor can leave them out of its list to keep it short. They
+   * still draw and play exactly as before; nothing reads this list but the editor.
+   */
+  shy?: string[] | undefined;
   segments?: Segment[] | undefined;
   video?: VideoClip[] | undefined;
   tracks?: Track[] | undefined;
@@ -85,7 +92,9 @@ export interface TimelineMedia {
 
 const ID = /^[\w-]{1,64}$/;
 const MAX_SECONDS = 3600;
-export const TIMELINE_LIMITS = { segments: 200, video: 200, tracks: 32, segmentLayers: 400, parts: 64 } as const;
+export const TIMELINE_LIMITS = { segments: 200, video: 200, tracks: 32, segmentLayers: 400, parts: 64, shy: 640 } as const;
+const HEX = /^#[\da-f]{6}$/i;
+export const isHexColour = (v: unknown): v is string => typeof v === 'string' && HEX.test(v);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 const secs = (v: unknown) => { const n = num(v); return n === undefined ? undefined : Math.min(MAX_SECONDS, Math.max(0, n)); };
@@ -166,6 +175,10 @@ export function sortTracks<T extends Pick<Track, 'id' | 'kind' | 'order'>>(track
  */
 export function normalizeTimeline(input: unknown): TimelineMedia {
   const raw = isRecord(input) ? input : {}, out: TimelineMedia = {};
+  if (Array.isArray(raw.shy)) {
+    const shy = [...new Set(raw.shy.filter((v): v is string => typeof v === 'string' && ID.test(v)))].slice(0, TIMELINE_LIMITS.shy);
+    if (shy.length) out.shy = shy;
+  }
   if (Array.isArray(raw.parts)) {
     const seen = new Set<string>();
     const parts = raw.parts.flatMap(value => {
@@ -188,6 +201,7 @@ export function normalizeTimeline(input: unknown): TimelineMedia {
       const s: Segment = { id: value.id, name: name(value.name) ?? value.id, layers, in: start, out: end };
       if (typeof value.parent === 'string' && ID.test(value.parent) && value.parent !== value.id) s.parent = value.parent;
       if (value.fixed === true) s.fixed = true;
+      if (isHexColour(value.colour)) s.colour = value.colour;
       return [s];
     }).slice(0, TIMELINE_LIMITS.segments);
     const ids = new Set(list.map(s => s.id));

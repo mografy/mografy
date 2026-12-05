@@ -99,13 +99,14 @@ const timelineEdits = refine(object<TimelineEdits>({
   removed: opt(array(layerId, { max: 400 })),
   order: opt(array(layerId, { max: 400 })),
   shots: opt(refine(array(number({ gt: 0, max: 3600 }), { min: 1, max: 200 }), increasing, 'shot ends must increase')),
+  shy: opt(array(layerId, { max: TIMELINE_LIMITS.shy })),
   clips: opt(array(object<Clip>({
     id: layerId, file: refine(localPath, p => p.endsWith('.mografy'), 'a clip is a .mografy file'), start: seconds,
     x: number({ min: -1, max: 2 }), y: number({ min: -1, max: 2 }), w: number({ gt: 0, max: 3 }), h: number({ gt: 0, max: 3 }),
     loop: opt(boolean), hidden: opt(boolean), name: opt(string({ trim: true, min: 1, max: 120 })),
   }), { max: 32 })),
   segments: opt(array(object<Segment>({
-    id: layerId, name: string({ trim: true, min: 1, max: 120 }), layers: array(layerId, { max: TIMELINE_LIMITS.segmentLayers }), in: seconds, out: seconds, parent: opt(layerId), fixed: opt(boolean),
+    id: layerId, name: string({ trim: true, min: 1, max: 120 }), layers: array(layerId, { max: TIMELINE_LIMITS.segmentLayers }), in: seconds, out: seconds, parent: opt(layerId), fixed: opt(boolean), colour: opt(color),
   }), { max: TIMELINE_LIMITS.segments })),
   video: opt(array(object<VideoClip>({
     id: layerId, file: refine(string(), isAssetPath, 'a video is a file in assets/'), from: seconds, to: seconds, start: seconds,

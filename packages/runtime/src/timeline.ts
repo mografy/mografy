@@ -140,8 +140,14 @@ export function cleanEdits(input: unknown): TimelineEdits {
     }).slice(0, 32);
     if (clips.length) out.clips = clips;
   }
-  // Segments, video and tracks are kept for the editor: segments never change a frame (see normalizeTimeline).
+  // Shot ends the editor's markers set (see shotEnds); a list that does not increase is dropped.
+  if (Array.isArray(raw.shots)) {
+    const ends = raw.shots.slice(0, 200).map(Number);
+    if (ends.length && ends.every((e, i) => Number.isFinite(e) && e > 0 && e <= 3600 && (i === 0 || e > ends[i - 1]!))) out.shots = ends;
+  }
+  // Segments, video, tracks and shy ids are kept for the editor: none changes a frame (see normalizeTimeline).
   const media = normalizeTimeline(raw);
+  if (media.shy?.length) out.shy = media.shy;
   if (media.segments?.length) out.segments = media.segments;
   if (media.video?.length) out.video = media.video;
   if (media.tracks?.length) out.tracks = media.tracks;
@@ -340,6 +346,21 @@ export function shotWarp(shots: readonly { end: number; stop?: number | undefine
       return span ? into(span, t) : old.at(-1)! + (t - next.at(-1)!);
     },
   };
+}
+
+/**
+ * The scene's shots with the ends the editor's shot markers set (`edits.shots`): titles stay, each stop frame stays
+ * inside its shot. Layers do not move. Returns `shots` unchanged when the ends do not fit (wrong count, not increasing).
+ */
+export function shotEnds<S extends { end: number; stop?: number | undefined; title?: string | undefined }>(shots: readonly S[] | undefined, ends: unknown): S[] | undefined {
+  if (!shots || !Array.isArray(ends) || ends.length !== shots.length) return shots as S[] | undefined;
+  const next = ends.map(Number);
+  if (next.some((e, i) => !Number.isFinite(e) || e <= (i ? next[i - 1]! : 0))) return shots as S[];
+  return shots.map((shot, i) => {
+    const start = i ? next[i - 1]! : 0, end = next[i]!, out = { ...shot, end };
+    if (shot.stop !== undefined) out.stop = Math.min(end, Math.max(start, shot.stop));
+    return out;
+  });
 }
 
 // ---------------------------------------------------------------- shot sequences (scenes that declare no layers)

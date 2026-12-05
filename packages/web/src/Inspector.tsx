@@ -32,6 +32,8 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   // Selecting a layer on the timeline brings its properties forward.
   const [lastSelected, setLastSelected] = useState(editor.selected);
   if (lastSelected !== editor.selected) { setLastSelected(editor.selected); if (editor.selected && layered) setInspectorTab('scene'); }
+  const [lastSegment, setLastSegment] = useState(editor.segment);
+  if (lastSegment !== editor.segment) { setLastSegment(editor.segment); if (editor.segment && layered) setInspectorTab('scene'); }
   const subtitles = snapshot ? <Subtitles snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} layers={editor.state?.layers ?? []} selected={editor.selected} player={player} onSelect={editor.select} onSeek={onSeek} /> : null;
   return (
       <aside className="inspector">
@@ -45,7 +47,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         </div>
         </div>
         <div className="inspector-content" id={`${inspectorTab}-panel`} role="tabpanel" aria-labelledby={`${inspectorTab}-tab`} tabIndex={0}>
-          {snapshot ? inspectorTab === 'scene' ? <>{layered ? <LayerPanel editor={editor} duration={snapshot.scene?.meta.duration ?? 1} onSeek={onSeek} /> : null}<Parameters snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} subtitles={subtitles} /></> : inspectorTab === 'design' ? (snapshot.scene && snapshot.project ? <DesignPanel snapshot={snapshot} session={session} editor={editor} player={player} values={values} onSeek={onSeek} /> : null) : inspectorTab === 'effects' ? <EffectsPanel effects={effects} preview={previewEffects} playing={playing} saving={savingEffects} error={effectsError} onChange={onEffects} onPreview={onEffectsPreview} /> : <AudioPanel key={snapshot.projectDir} snapshot={snapshot} session={session} sound={sound} /> : null}
+          {snapshot ? inspectorTab === 'scene' ? <>{layered ? <LayerPanel editor={editor} duration={snapshot.scene?.meta.duration ?? 1} onSeek={onSeek} shots={snapshot.scene?.meta.shots ?? []} /> : null}<Parameters snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} subtitles={subtitles} /></> : inspectorTab === 'design' ? (snapshot.scene && snapshot.project ? <DesignPanel snapshot={snapshot} session={session} editor={editor} player={player} values={values} onSeek={onSeek} /> : null) : inspectorTab === 'effects' ? <EffectsPanel effects={effects} preview={previewEffects} playing={playing} saving={savingEffects} error={effectsError} onChange={onEffects} onPreview={onEffectsPreview} /> : <AudioPanel key={snapshot.projectDir} snapshot={snapshot} session={session} sound={sound} /> : null}
         </div>
         {snapshot ? <FrameReview key={snapshot.projectDir} snapshot={snapshot} session={session} /> : null}
       </aside>

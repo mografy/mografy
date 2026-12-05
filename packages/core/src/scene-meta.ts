@@ -47,7 +47,7 @@ export const clipSchema = z.strictObject({
 export type Clip = z.infer<typeof clipSchema>;
 /** A segment (分段): an editing group of layers; it never changes a frame. See timeline-schema.ts. */
 export const segmentSchema = z.strictObject({
-  id: layerId, name: z.string().trim().min(1).max(120), layers: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers), in: seconds, out: seconds, parent: layerId.optional(), fixed: z.boolean().optional(),
+  id: layerId, name: z.string().trim().min(1).max(120), layers: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers), in: seconds, out: seconds, parent: layerId.optional(), fixed: z.boolean().optional(), colour: color.optional(),
 }) satisfies z.ZodType<Segment>;
 /** A source video placed on the timeline: `from`–`to` of `file` plays from `start`. */
 export const videoClipSchema = z.strictObject({
@@ -69,10 +69,15 @@ export const timelineEditsSchema = z.strictObject({
   added: z.array(z.strictObject({ id: layerId, base: layerId })).max(200).optional(),
   removed: z.array(layerId).max(400).optional(),
   order: z.array(layerId).max(400).optional(),
-  /** New shot ends for a scene without layers; the scene's own time is stretched to fit (shotWarp in @mografy/runtime). */
+  /**
+   * New shot ends, one per shot of meta.shots, set by dragging the timeline's shot markers. They move the markers,
+   * shot stop frames and review only: no layer moves. Ignored when the count does not match the scene's shots.
+   */
   shots: z.array(z.number().finite().positive().max(3600)).min(1).max(200).refine(e => e.every((v, i) => i === 0 || v > e[i - 1]!), 'Shot ends must increase').optional(),
   /** Motion animations placed over the film. */
   clips: z.array(clipSchema).max(32).optional(),
+  /** Shy layers, segments and tracks (ids): the editor may hide them from its list; they draw as before. */
+  shy: z.array(layerId).max(TIMELINE_LIMITS.shy).optional(),
   /** Editing groups of layers (分段), nested at most three deep. */
   segments: z.array(segmentSchema).max(TIMELINE_LIMITS.segments).optional(),
   /** Source videos placed on the timeline. */

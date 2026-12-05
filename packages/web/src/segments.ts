@@ -5,6 +5,7 @@
 import { SEGMENT_MAX_DEPTH } from '@mografy/core/browser';
 import type { Segment, TimelineLayer } from '@mografy/core';
 import { layersByShot } from '@mografy/core/browser';
+import { shotColour } from '@mografy/runtime';
 import { clean, MIN_LENGTH, removeLayer, setLayer } from './timeline-edit.js';
 import type { TimelineState } from './timeline-edit.js';
 import { runOps } from './timeline-ops.js';
@@ -54,17 +55,39 @@ const created = (before: TimelineState, after: TimelineState) => segmentsOf(afte
  * Group layers and segments of `scope` into a new segment inside it (op segment_create). Fails when nothing is
  * picked, or when the new level would nest a segment deeper than SEGMENT_MAX_DEPTH.
  */
-export function createSegment(s: TimelineState, pick: { layers: string[]; segments: string[] }, scope: string | null, name: string): SegmentResult {
+export function createSegment(s: TimelineState, pick: { layers: string[]; segments: string[] }, scope: string | null, name: string, span?: { in: number; out: number }): SegmentResult {
   const kids = childSegments(s, scope).filter(x => pick.segments.includes(x.id)).map(x => x.id);
   const layers = pick.layers.filter(id => s.layers.some(l => l.id === id));
   if (!kids.length && !layers.length) return { state: s, error: 'empty' };
-  const r = runOps(s, [{ op: 'segment_create', name, layers: [...kids, ...layers] }]);
+  // Without a span it fits its layers; with one (the whole film, or the segment it sits in) it keeps that span.
+  const r = runOps(s, [{ op: 'segment_create', name, layers: [...kids, ...layers], ...(span ? { in: span.in, out: span.out, fixed: true } : {}) }]);
   if (r.error) return { state: s, error: /nest at most/.test(r.error) ? 'depth' : 'invalid', message: r.error };
   return { state: r.state, id: created(s, r.state)[0]?.id };
 }
 
 /** Dissolve a segment: its entry goes, its layers stay as they are, and segments inside it move up one level. */
 export const dissolveSegment = (s: TimelineState, id: string) => runOps(s, [{ op: 'segment_dissolve', id }]).state;
+
+/** A segment's label colour in the editor (op segment_colour). */
+export const colourSegment = (s: TimelineState, id: string, colour: string) => runOps(s, [{ op: 'segment_colour', id, colour }]).state;
+/** Mark layers, segments or tracks shy, or not (op shy_set): the timeline can hide them; they still draw. */
+export const setShy = (s: TimelineState, ids: string[], shy: boolean) => ids.length ? runOps(s, [{ op: 'shy_set', ids, shy }]).state : s;
+export const shyOf = (s: TimelineState) => new Set(s.edits.shy ?? []);
+/** Move where shot `index` ends (and the next starts): op shot_set, which writes every shot end to `shots`. */
+export function setShotEnd(s: TimelineState, shots: readonly { end: number; title?: string | undefined }[], index: number, end: number): { state: TimelineState; error?: string | undefined } {
+  const r = runOps(s, [{ op: 'shot_set', index, end }], [], shots);
+  return { state: r.state, error: r.error };
+}
+/** The shot a time falls in (0-based), or -1 past the last shot. */
+export const shotIndexAt = (shots: readonly { end: number }[], t: number) => shots.findIndex(x => t < x.end - 1e-6);
+/** A segment's colour when the scene has no shots and none was picked. */
+export const SEGMENT_COLOUR = '#6b7fd7';
+/** A segment's label colour: its own, else the colour of the shot it starts in. */
+export const segmentColour = (x: Segment, shots: readonly { end: number }[]) => {
+  if (x.colour) return x.colour;
+  const i = shotIndexAt(shots, x.in + 1e-4);
+  return shots.length ? shotColour((i < 0 ? shots.length - 1 : i) + 1) : SEGMENT_COLOUR;
+};
 
 export function renameSegment(s: TimelineState, id: string, name: string): TimelineState {
   const v = name.trim().slice(0, 120);

@@ -1,0 +1,98 @@
+/* Segments v2, after After Effects: shots are markers above the ruler, a segment is one row (a precomp) opened in its
+   own tab, and shy rows can fold out of the list. Selection is a fill, never an outline. */
+.timeline { --marker: 24px; --pos: 14px; }
+
+/* Tabs: 主時間軸 | segment × */
+.tl-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tl-tab { display: inline-flex; align-items: center; flex: none; border-radius: 8px; }
+.tl-tab > button[role=tab] { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: none; color: var(--muted); font-size: 12.5px; border-radius: 8px; white-space: nowrap; }
+.tl-tab > button[role=tab] i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.tl-tab:hover > button[role=tab] { color: var(--text); }
+.tl-tab.on { background: var(--sel-fill); }
+.tl-tab.on > button[role=tab] { color: var(--signal-text); font-weight: 600; }
+.tl-tab .tl-tab-x { display: grid; place-items: center; width: 20px; height: 20px; margin: 0 4px 0 -4px; padding: 0; background: none; color: var(--faint); border-radius: 5px; }
+.tl-tab .tl-tab-x:hover { color: var(--text); background: var(--ui-hover); }
+.tl-tools { gap: 10px; }
+.tl-tools .text-button, .tl-crumbs { white-space: nowrap; flex: none; }
+.tl-tools-end { flex: none; }
+.tl-tools .tl-crumbs { margin-left: auto; }
+.tl-crumbs kbd { margin-left: 8px; font: inherit; font-size: 11px; color: var(--faint); }
+.tl-tools-end kbd { margin-left: 6px; font: inherit; font-size: 11px; color: var(--faint); }
+
+/* Shy toggle above the timeline, and the note of what it hides */
+.tl-shy-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.tl-shy-toggle.on { background: var(--sel-fill); color: var(--signal-text); }
+.tl-shy-note { display: flex; align-items: center; gap: 8px; padding: 8px 4px 0; font-size: 12px; color: var(--faint); }
+
+/* Shot markers and the segment's place in the film */
+.tl-names li.tl-marker-gap { height: var(--marker); }
+.tl-names li.tl-pos-gap { height: var(--pos); }
+.tl-names li.tl-marker-gap > span, .tl-names li.tl-pos-gap > span { gap: 6px; font-size: 11px; color: var(--faint); padding: 0 12px; }
+.tl-names li.tl-pos-gap > span { font-size: 10.5px; }
+.shot-markers { position: relative; height: var(--marker); border-bottom: 1px solid var(--line); background: var(--canvas); }
+.shot-marker { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; padding: 0 6px; border-radius: 4px; cursor: pointer; overflow: hidden;
+  background: color-mix(in srgb, var(--c) 26%, var(--ui)); box-shadow: inset 3px 0 0 var(--c); }
+.shot-marker span { font-size: 11px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot-marker.current { background: color-mix(in srgb, var(--c) 62%, var(--ui)); }
+.shot-marker + .shot-marker { margin-left: 1px; }
+.shot-marker .shot-edge { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; cursor: ew-resize; touch-action: none; }
+.shot-marker .shot-edge::after { content: ''; position: absolute; top: 4px; bottom: 4px; right: 2px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--c) 80%, #fff); opacity: 0; }
+.shot-marker:hover .shot-edge::after, .shot-marker .shot-edge:active::after { opacity: 1; }
+.tl-pos { position: relative; height: var(--pos); background: var(--canvas); }
+.tl-pos::before { content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 4px; border-radius: 2px; background: var(--ui-hover); }
+.tl-pos b { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--c); }
+
+/* A segment row: label colour of its shot, striped like a precomp */
+.tl-names li.segment { display: flex; align-items: center; }
+.tl-names li.segment > button.tl-name { flex: 1; min-width: 0; }
+.tl-names li.segment .tl-name > i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.tl-names li.segment .tl-sub { margin-left: auto; font-weight: 400; font-size: 11px; color: var(--faint); font-style: normal; }
+.tl-row.segment .solid.segment-clip { border-color: transparent; background-color: color-mix(in srgb, var(--c) 55%, var(--ui)); background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, #fff 14%, transparent) 7px 10px); }
+.tl-row.segment .solid.segment-clip span { color: #fff; font-weight: 600; }
+
+/* Shy switch on each row */
+.tl-names .tl-shy { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-right: 2px; background: none; border-radius: 6px; color: var(--faint); opacity: 0; }
+.tl-names li:hover .tl-shy, .tl-names li.current .tl-shy, .tl-names .tl-shy:focus-visible, .tl-names .tl-shy.on, .tl-names li.track-head .tl-shy { opacity: 1; }
+.tl-names .tl-shy.on { color: var(--signal-text); }
+.tl-names .tl-shy:hover { color: var(--text); background: var(--ui-hover); }
+
+/* Layer properties: an arrow opens them under the layer */
+.tl-names li.layer .tl-caret { flex: none; display: grid; place-items: center; width: 18px; height: 100%; padding: 0 0 0 4px; background: none; color: var(--faint); }
+.tl-names li.layer .tl-caret svg { transition: transform .12s ease; }
+.tl-names li.layer .tl-caret.open svg { transform: rotate(90deg); }
+.tl-names li.layer .tl-caret + .tl-name { padding-left: 4px; }
+.tl-names li.prop { height: var(--row); }
+.tl-names li.prop > span { padding-left: 40px; font-size: 11.5px; color: var(--faint); }
+.tl-names li.prop > span i { width: 5px; height: 5px; border-radius: 50%; background: var(--lc); flex: none; }
+.tl-row.prop { height: var(--row); }
+.tl-row.prop .prop-bar { position: absolute; top: 9px; bottom: 9px; border-radius: 3px; background: color-mix(in srgb, var(--c) 34%, var(--ui)); }
+.tl-row.prop .prop-bar.time { background: color-mix(in srgb, var(--c) 16%, var(--ui)); }
+.tl-row.prop .prop-none { position: absolute; top: 50%; transform: translateY(-50%); padding-left: 6px; font-size: 11px; color: var(--faint); }
+
+/* Create dialog, like Pre-compose */
+.seg-precomp { gap: 12px; }
+.seg-precomp header h2 { margin: 0; }
+.seg-options { display: grid; gap: 8px; }
+.seg-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; text-align: left; background: var(--ui-raised); border-radius: 10px; color: var(--text); }
+.seg-option:disabled { opacity: .45; }
+.seg-option.on { background: var(--sel-fill); }
+.seg-option .seg-radio { flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.seg-option.on .seg-radio { box-shadow: inset 0 0 0 4.5px var(--signal); }
+.seg-option b { display: block; font-size: 13px; }
+.seg-option.on b { color: var(--signal-text); }
+.seg-option small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.seg-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); }
+.seg-check input { accent-color: var(--signal); width: 15px; height: 15px; margin: 0; }
+.seg-check input:disabled + span { color: var(--faint); }
+.seg-precomp .seg-field input { border: 0; }
+.seg-precomp .seg-primary { background: var(--signal); color: #04211d; font-weight: 600; }
+.seg-cancel { padding: 6px 14px; border-radius: var(--radius-s); font-size: 13px; background: var(--ui-raised); color: var(--text); }
+
+/* Inspector: the picked segment */
+.seg-panel .seg-panel-name { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seg-panel .lp-swatch { display: block; }
+.seg-panel-info { margin: 6px 0 10px; font-size: 12px; color: var(--muted); }
+.seg-panel .lp-actions kbd { font: inherit; font-size: 11px; color: var(--faint); }
+.seg-panel-sub { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.seg-colours .swatch { position: relative; }
+.seg-colours .swatch.on::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: 50%; background: #fff; }

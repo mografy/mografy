@@ -220,13 +220,14 @@ export async function buildScene(projectDir: string, project: SceneProject, over
   ].join('\n') : [
     `import * as scene from ${JSON.stringify(entry)};`,
     hasTimeline ? `import edits from ${JSON.stringify(timelineFile)};` : 'const edits = {};',
-    `import { shotSequence, drawShot } from '@mografy/runtime';`,
+    `import { shotSequence, drawShot, shotEnds } from '@mografy/runtime';`,
     `export * from ${JSON.stringify(entry)};`,
     `const shots = scene.meta.layers ? [] : scene.meta.shots ?? ${JSON.stringify(legacyShots(project))};`,
     `const seq = shotSequence(shots, scene.meta.duration, edits, { file: ${JSON.stringify(TIMELINE_FILE)} });`,
     ...clipLines,
     ...partLines,
-    'export const meta = withParts(seq ? { ...scene.meta, duration: seq.duration, shots: seq.shots, layers: seq.layers } : scene.meta);',
+    // A scene with its own layers keeps them where they are; the editor's shot markers only move meta.shots.
+    'export const meta = withParts(seq ? { ...scene.meta, duration: seq.duration, shots: seq.shots, layers: seq.layers } : scene.meta.shots ? { ...scene.meta, shots: shotEnds(scene.meta.shots, edits.shots) } : scene.meta);',
     ...(clips.length || parts.length ? ['export async function setup(ctx) { if (scene.setup) await scene.setup(ctx); await setupParts(ctx); await setupClips(ctx); }'] : []),
     'export function renderFrame(ctx, time, params) {',
     '  if (!seq) { scene.renderFrame(ctx, time, params); drawParts(ctx, time); drawClips(ctx, time); return; }',

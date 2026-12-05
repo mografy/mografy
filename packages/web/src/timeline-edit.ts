@@ -130,6 +130,7 @@ export function clean(edits: TimelineEdits): TimelineEdits {
   if (edits.removed?.length) out.removed = edits.removed;
   if (edits.order?.length) out.order = edits.order;
   if (edits.shots?.length) out.shots = edits.shots;
+  if (edits.shy?.length) out.shy = edits.shy;
   if (edits.clips?.length) out.clips = edits.clips;
   if (edits.segments?.length) out.segments = edits.segments;
   if (edits.video?.length) out.video = edits.video;

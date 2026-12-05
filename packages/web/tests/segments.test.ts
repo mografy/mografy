@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { timelineEditsSchema } from '@mografy/core';
 import type { TimelineEdits, TimelineLayer } from '@mografy/core';
-import { childSegments, createSegment, createShotSegments, deleteSegment, dissolveSegment, moveSegment, nextSegmentName, renameSegment, scopeView, segmentPath, segmentsByShot, trimSegment } from '../src/segments.ts';
+import { childSegments, createSegment, createShotSegments, deleteSegment, dissolveSegment, moveSegment, nextSegmentName, renameSegment, scopeView, segmentColour, segmentPath, segmentsByShot, setShotEnd, setShy, shyOf, colourSegment, trimSegment } from '../src/segments.ts';
 import { setLayer } from '../src/timeline-edit.ts';
 import type { TimelineState } from '../src/timeline-edit.ts';
 
@@ -128,4 +128,31 @@ test('deleting a component\'s segment deletes the component in one step; its own
   const both = deleteSegment(outer.state, outer.id!);
   assert.equal(both.edits.parts, undefined);
   assert.deepEqual(both.edits.removed, ['title']);
+});
+
+test('segments v2: precompose to a span, shot-coloured labels, shy rows and shot markers, all round-trip', () => {
+  const before = state(), shots = [{ end: 2, title: 'S01' }, { end: 4, title: 'S02' }, { end: 6, title: 'S03' }];
+  // Not fitted to its layers: the segment spans the whole film and keeps it.
+  const made = createSegment(before, { layers: ['title', 'card'], segments: [] }, null, 'Mid', { in: 0, out: 6 });
+  assert.deepEqual(made.state.edits.segments, [{ id: 'seg1', name: 'Mid', layers: ['title', 'card'], in: 0, out: 6, fixed: true }]);
+  assert.deepEqual(scopeView(made.state, null).layers.map(l => l.id), ['logo', 'bg'], 'its layers leave the main list');
+  assert.deepEqual(scopeView(made.state, 'seg1').layers.map(l => l.id), ['title', 'card'], 'and show in its tab');
+  // The label colour defaults to the shot it starts in, and can be picked.
+  const seg = made.state.edits.segments![0]!;
+  assert.equal(segmentColour(seg, shots), '#5fa37a');
+  assert.equal(segmentColour({ ...seg, in: 2.5 }, shots), '#c2668a');
+  const coloured = colourSegment(made.state, 'seg1', '#d4a24c');
+  assert.equal(segmentColour(coloured.edits.segments![0]!, shots), '#d4a24c');
+  // Shy marks change no layer.
+  const shy = setShy(coloured, ['bg', 'seg1'], true);
+  assert.deepEqual([...shyOf(shy)], ['bg', 'seg1']);
+  assert.deepEqual(shy.layers, before.layers);
+  assert.doesNotThrow(() => timelineEditsSchema.parse(shy.edits));
+  assert.equal(file(dissolveSegment(setShy(shy, ['bg'], false), 'seg1')), file(before), 'dissolving and unfolding gives back the file');
+  // Shot markers: dragging a boundary writes every shot end; layers stay.
+  const moved = setShotEnd(before, shots, 0, 2.5);
+  assert.equal(moved.error, undefined);
+  assert.deepEqual(moved.state.edits.shots, [2.5, 4, 6]);
+  assert.deepEqual(moved.state.layers, before.layers);
+  assert.match(setShotEnd(before, shots, 0, 5).error ?? '', /must end between/);
 });

@@ -13,9 +13,9 @@ let known: OpMedia = [];
 export function setOpMedia(list: OpMedia) { known = list; }
 
 /** Apply `ops` to the timeline state; the layers as they play now and the known media are the ops' context. */
-export function runOps(s: TimelineState, ops: readonly object[], extra: OpMedia = []): OpResult {
+export function runOps(s: TimelineState, ops: readonly object[], extra: OpMedia = [], shots?: TimelineContext['shots']): OpResult {
   const media = [...extra, ...known.filter(m => !extra.some(x => x.file === m.file))];
-  const context: TimelineContext = { layers: s.layers.map(l => ({ id: l.id, name: l.name, in: l.in, out: l.out, locked: l.locked })), media };
+  const context: TimelineContext = { layers: s.layers.map(l => ({ id: l.id, name: l.name, in: l.in, out: l.out, locked: l.locked })), media, shots };
   try {
     const { edits, changes } = applyTimelineOps(s.edits, ops, context);
     return { state: { ...s, edits: clean(edits) }, changes };
