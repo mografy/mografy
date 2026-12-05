@@ -21,6 +21,7 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 | --- | --- |
 | `video_add {file, start, from?, to?, volume?, track?}` | Place `from`–`to` (seconds into the file; `from` defaults to 0) at timeline `start`; track defaults to `v1` |
 | `video_split {id, at}` | Cut a clip in two at timeline second `at`; the second half gets a new id |
+| `video_move {id, start}` | Move a clip to start at timeline second `start`; it may not overlap another clip on its track |
 | `video_trim {id, edge: "in" \| "out", to}` | Move the clip's start or end to timeline second `to`; the start cannot go before the file's beginning |
 | `video_delete {id, ripple?}` | Remove a clip; by default later clips on its track move up to close the gap (`ripple: false` leaves a gap) |
 | `video_volume {id, volume}` | 0 (silent) to 1 |

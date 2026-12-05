@@ -230,7 +230,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   };
   const segAct = {
     done: (result: SegmentResult, name?: string) => {
-      if (result.error) { editor.flash(result.error === 'depth' ? t.segmentTooDeep : t.segmentEmpty, true); return false; }
+      if (result.error) { editor.flash(result.error === 'depth' ? t.segmentTooDeep : result.error === 'empty' ? t.segmentEmpty : result.message ?? t.segmentEmpty, true); return false; }
       editor.commit(() => result.state); editor.select(null);
       setPicked({ layers: [], segments: result.id ? [result.id] : [] });
       if (name) editor.flash(t.segmentCreated(name));
@@ -263,6 +263,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     place: (v: AssetVideo, at: number) => {
       if (!state) return;
       const result = addClip(state, v.path, Math.max(0, at), v.duration);
+      if (result.error || !result.id) { editor.flash(result.error ?? t.videoNone, true); return; }
       editor.commit(() => result.state); setSelClip(result.id); editor.select(null);
       editor.flash(t.videoAdded(basename(v.path)));
     },

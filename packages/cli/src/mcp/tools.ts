@@ -379,7 +379,7 @@ export function tools(hosts: Hosts): Tool[] {
       description: [
         'Edit segments (分段), video clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing. The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read.',
         'Ops: segment_create {layers: [layer or segment ids from one level], name?} or {by_shots: true} (one segment per shot; nesting at most 3) · segment_rename {id, name} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first) ·',
-        'video_add {file (in assets/), start, from?, to?, volume?, track?} · video_split {id, at} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
+        'video_add {file (in assets/), start, from?, to?, volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
         'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br)}.',
         'You cannot see or hear video: ask the person which part to cut before splitting, trimming or deleting.',
       ].join(' '),

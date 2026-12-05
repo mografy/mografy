@@ -132,3 +132,11 @@ test('ops change only the keys they touch: clips, shots, layer edits and unknown
   assert.equal(video!.length, 1);
   assert.deepEqual(file, before, 'the input is not mutated');
 });
+
+test('video_move moves a clip in time, but not onto another clip on its track', () => {
+  const file = apply({}, { op: 'video_add', file: 'talk.mp4', start: 0, to: 5 }, { op: 'video_add', file: 'talk.mp4', start: 8, from: 5, to: 7 }).edits;
+  const moved = apply(file, { op: 'video_move', id: 'c2', start: 6 });
+  assert.deepEqual(moved.edits.video!.map(c => [c.id, c.start, c.from, c.to]), [['c1', 0, 0, 5], ['c2', 6, 5, 7]]);
+  fails(/overlap c1/, file, { op: 'video_move', id: 'c2', start: 4 });
+  fails(/no video clip/, file, { op: 'video_move', id: 'c9', start: 4 });
+});

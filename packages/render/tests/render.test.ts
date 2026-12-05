@@ -256,6 +256,46 @@ test('video + review: frame count, duration, audio, PSNR', { timeout: 300_000 },
   console.log('PSNR', review.comparisons.map(c => `#${c.frame}:${c.psnr}`).join(' '));
 });
 
+test('video track: an exported MP4 shows each clip under the scene at its time, and plays its sound at its volume', { timeout: 300_000 }, async () => {
+  const p = await project();
+  p.render = { ...p.render, scale: 1, fps: 10, workers: 1 };
+  delete (p as { audio?: unknown }).audio;
+  // Red with a 440 Hz tone, and blue without sound.
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'color=c=red:s=160x90:r=30:d=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3,volume=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-f', 'mp4', '-y', join(dir, 'assets/red.mp4')]);
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'color=c=blue:s=160x90:r=30:d=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'mp4', '-y', join(dir, 'assets/blue.mp4')]);
+  const scene = `import { timeline } from '@mografy/runtime';
+import edits from './timeline.json';
+const TL = timeline([{ id: 'mark', name: 'Mark', in: 0, out: 2 }], edits, { size: [160, 90] });
+export const meta = { width: 160, height: 90, duration: 2, fps: 30, background: '#00ff00', layers: TL.meta };
+export const params = {}; export function setup() {}
+export function renderFrame(ctx, t) { TL.draw(ctx.canvas, t, { mark: c => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 16, 16); } }); }`;
+  const edits = { video: [
+    { id: 'c1', file: 'assets/red.mp4', from: 0.5, to: 1.5, start: 0, volume: 0.5, track: 'v1' },
+    { id: 'c2', file: 'assets/blue.mp4', from: 0, to: 0.5, start: 1.5, volume: 1, track: 'v1' },
+  ] };
+  const build = await buildScene(dir, p, { 'scenes/main.ts': scene, 'scenes/timeline.json': JSON.stringify(edits) });
+  const output = join(dir, 'renders/video-track.mp4');
+  const result = await renderVideo({ format: 'mp4', projectDir: dir, project: p, build, output, host, overwrite: true });
+  assert.equal(result.frames, 20);
+  assert.ok(result.audio, 'the clip sound makes an audio track');
+  const rgb = await ffmpegOutput(['-i', output, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
+  const frame = 160 * 90 * 3, px = (k: number, x: number, y: number) => [...rgb.subarray(k * frame + (y * 160 + x) * 3, k * frame + (y * 160 + x) * 3 + 3)];
+  const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 40);
+  assert.equal(rgb.length, 20 * frame);
+  for (const [k, colour] of [[2, [255, 0, 0]], [9, [255, 0, 0]], [12, [0, 255, 0]], [17, [0, 0, 255]]] as const) {
+    assert.ok(near(px(k, 100, 60), [...colour]), `frame ${k}: ${px(k, 100, 60)} should be ${colour}`);
+    // The scene draws over the clip.
+    assert.ok(near(px(k, 6, 6), [255, 255, 255]), `frame ${k}: the scene's mark stays on top`);
+  }
+  // Sound: the tone at half volume while the red clip plays, silence after it.
+  const pcm = await ffmpegOutput(['-i', output, '-vn', '-f', 's16le', '-ac', '1', '-ar', '8000', 'pipe:1']);
+  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length >> 1);
+  const peak = (a: number, b: number) => Math.max(...samples.subarray(Math.round(a * 8000), Math.round(b * 8000)).map(Math.abs)) / 32768;
+  assert.ok(Math.abs(samples.length / 8000 - 2) < 0.1, `audio is 2 s, got ${samples.length / 8000}`);
+  assert.ok(peak(0.2, 0.8) > 0.25 && peak(0.2, 0.8) < 0.5, `tone at half volume, peak ${peak(0.2, 0.8)}`);
+  assert.ok(peak(1.2, 1.9) < 0.01, `silent after the clip, peak ${peak(1.2, 1.9)}`);
+});
+
 test('host: dirty-rectangle frames patch to exactly the full output frames', async () => {
   const p = await project(), build = await buildScene(dir, p);
   const settings = { ...p.render, samples: 2, glow: 0.1, grain: 0 };

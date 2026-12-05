@@ -30,6 +30,7 @@ export type TimelineOp =
   | { op: 'segment_delete'; id: string; confirm?: boolean }
   | { op: 'video_add'; file: string; start: number; from?: number; to?: number; volume?: number; track?: string }
   | { op: 'video_split'; id: string; at: number }
+  | { op: 'video_move'; id: string; start: number }
   | { op: 'video_trim'; id: string; edge: 'in' | 'out'; to: number }
   | { op: 'video_delete'; id: string; ripple?: boolean }
   | { op: 'video_volume'; id: string; volume: number }
@@ -48,6 +49,7 @@ const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
   segment_delete: { id: ['id', true], confirm: ['bool', false] },
   video_add: { file: ['file', true], start: ['time', true], from: ['time', false], to: ['time', false], volume: ['volume', false], track: ['id', false] },
   video_split: { id: ['id', true], at: ['time', true] },
+  video_move: { id: ['id', true], start: ['time', true] },
   video_trim: { id: ['id', true], edge: ['edge', true], to: ['time', true] },
   video_delete: { id: ['id', true], ripple: ['bool', false] },
   video_volume: { id: ['id', true], volume: ['volume', true] },
@@ -333,6 +335,13 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       c.to = cut;
       draft.video.splice(draft.video.indexOf(c) + 1, 0, second);
       return [`✂ ${c.id} split at ${fmt(op.at)}: ${clipLabel(c)} + ${clipLabel(second)}`];
+    }
+    case 'video_move': {
+      const c = clip(op.id), before = clipLabel(c);
+      unlocked(draft, trackOf(c), fail);
+      c.start = r4(op.start);
+      checkPlacement(draft, c, context, fail);
+      return [`~ ${before} → ${clipLabel(c)}`];
     }
     case 'video_trim': {
       const c = clip(op.id), before = clipLabel(c);

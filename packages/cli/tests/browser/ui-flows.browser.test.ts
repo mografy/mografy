@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createProject } from '@mografy/server';
+import { ffmpegOutput } from '@mografy/render';
 import { browserFixture } from '../helpers/browser-fixture.js';
 import type { BrowserFixture } from '../helpers/browser-fixture.js';
 
@@ -94,7 +95,7 @@ test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧�
   await page.keyboard.press('ControlOrMeta+g');
   await page.waitForFunction(() => document.querySelectorAll('.tl-names li.segment').length === 1);
   for (let i = 0; i < 50 && !(await edits()).segments; i++) await page.waitForTimeout(100);
-  assert.deepEqual((await edits()).segments, [{ id: 'seg-1', name: 'Segment 1', layers: ['S01-title', 'S02-card'], in: 0, out: 4.5 }]);
+  assert.deepEqual((await edits()).segments, [{ id: 'seg1', name: 'Segment 1', layers: ['S01-title', 'S02-card'], in: 0, out: 4.5 }]);
   assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'grouped layers fold into the segment');
   await page.locator('.solid.segment-clip').dblclick();
   await page.locator('.tl-crumbs').waitFor();
@@ -117,6 +118,47 @@ test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧�
   await page.waitForTimeout(600);
   assert.equal(await page.locator('.tl-names li.segment').count(), 0);
   assert.deepEqual(await edits(), {});
+});
+
+test('video track: a media item goes on the track, S cuts at the playhead, Delete closes the gap; off, nothing of it shows', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'with-video');
+  await createProject(dir, 'Video film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
+  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-f', 'mp4', '-y', join(dir, 'assets/clip.mp4')]);
+  const before = (await f.stage()).version;
+  await page.reload();
+  await page.getByRole('button', { name: /Video film/ }).first().click();
+  await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
+  await page.locator('.tl-row.video-lane').waitFor();
+  const video = async () => (await f.api('snapshot')).data.scene.meta.layers.edits.video as { id: string; from: number; to: number; start: number }[] | undefined;
+  const settle = async (count: number) => { for (let i = 0; i < 80 && ((await video())?.length ?? 0) !== count; i++) await page.waitForTimeout(100); };
+  await page.getByRole('button', { name: 'Media' }).click();
+  await page.locator('.media-bin li', { hasText: 'clip.mp4' }).dblclick();
+  await settle(1);
+  assert.deepEqual((await video())?.map(c => [c.from, c.to, c.start]), [[0, 4, 0]]);
+  // Playhead to 1 s (of 6), then S on the selected clip.
+  const ruler = (await page.locator('.ruler').boundingBox())!;
+  await page.mouse.click(ruler.x + ruler.width / 6, ruler.y + 5);
+  await page.locator('.video-clip').first().click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press('s');
+  await settle(2);
+  const [first, second] = (await video())!;
+  assert.ok(Math.abs(first!.to - second!.from) < 1e-6 && Math.abs(second!.start - second!.from) < 1e-6 && first!.from === 0 && second!.to === 4, JSON.stringify(await video()));
+  // The second half is selected: Delete removes it.
+  await page.keyboard.press('Delete');
+  await settle(1);
+  assert.deepEqual((await video())?.map(c => c.id), [first!.id]);
+  // Off: no media button, no track, no player video, and S does nothing.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, video: false })); });
+  await page.reload();
+  await page.locator('.tl-names li.layer .tl-name').first().waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Media' }).count(), 0);
+  assert.equal(await page.locator('.tl-row.video-lane, .tl-names li.video-track').count(), 0);
+  await page.keyboard.press('s');
+  await page.waitForTimeout(600);
+  assert.equal((await video())?.length, 1);
+  assert.equal(await page.locator('video.stage-video').count(), 0);
 });
 
 test('export dialog opens and changes format', { timeout: 90_000 }, async () => {

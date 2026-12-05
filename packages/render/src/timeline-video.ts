@@ -33,6 +33,20 @@ export async function probeVideo(file: string): Promise<VideoInfo> {
   return { duration: Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]), width, height, fps, audio: /Stream #[^\n]*Audio:/.test(text), codec: v[1]!.toLowerCase() };
 }
 
+const durations = new Map<string, { key: string; seconds: number }>();
+/**
+ * A video's length in seconds, read with the built-in FFmpeg (downloaded on first use; no ffprobe needed). Cached
+ * per file until its size or modification time changes. Shared by the editor's import, the server's media list and
+ * the MCP's timeline ops, which check clip times against it.
+ */
+export async function videoDuration(file: string): Promise<number> {
+  const info = await stat(file), key = `${info.size}:${info.mtimeMs}`, hit = durations.get(file);
+  if (hit?.key === key) return hit.seconds;
+  const seconds = (await probeVideo(file)).duration;
+  durations.set(file, { key, seconds });
+  return seconds;
+}
+
 /** Whether every browser plays it as is: H.264 video in an MP4 (or MOV/M4V) container. */
 export const playsEverywhere = (name: string, info: VideoInfo) => info.codec === 'h264' && /\.(mp4|m4v|mov)$/i.test(name);
 

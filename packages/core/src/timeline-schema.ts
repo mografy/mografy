@@ -213,5 +213,8 @@ export function videoAt(clips: readonly VideoClip[] | undefined, t: number, trac
   }
   return best ? { clip: best, time: best.from + (t - best.start) } : undefined;
 }
-/** The video track that is drawn: the first video track in `tracks`, or "v1". */
-export const mainVideoTrack = (tracks: readonly Track[] | undefined) => sortTracks((tracks ?? []).filter(t => t.kind === 'video'))[0]?.id ?? DEFAULT_VIDEO_TRACK;
+/**
+ * The base video track the player and exports draw under the film: always v1, the lowest video track. Overlay
+ * tracks (any other video track) are not drawn yet. Takes `tracks` so callers stay the same when they are.
+ */
+export const mainVideoTrack = (_tracks?: readonly Track[] | undefined) => DEFAULT_VIDEO_TRACK;
