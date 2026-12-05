@@ -35,6 +35,7 @@ test('a delayed auto-save cannot modify the project opened afterward', { timeout
     complete(response.status());
   });
   try {
+    await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click();
     await page.locator('[data-param=subtitle] textarea').fill(subtitle);
     await started;
     assert.equal((await api('projects/open', 'POST', { dir: second })).status, 200);

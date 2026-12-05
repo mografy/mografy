@@ -26,13 +26,17 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const [transition, setTransition] = useState<number | null>(null);
   // The picked subtitle on the subtitle row (a caption id in the timeline file).
   const [caption, setCaption] = useState<string | null>(null);
-  const select = useCallback((id: string | null) => { setSelected(id); if (id) { setTransition(null); selectSegment(null); setCaption(null); } }, []);
-  const pickSegment = useCallback((id: string | null) => { selectSegment(id); if (id) { setTransition(null); setCaption(null); } }, []);
-  const selectCaption = useCallback((id: string | null) => { setCaption(id); if (id) { setSelected(null); selectSegment(null); setTransition(null); } }, []);
+  // The picked shot on the shots band (an index into meta.shots).
+  const [shot, setShot] = useState<number | null>(null);
+  const select = useCallback((id: string | null) => { setSelected(id); if (id) { setTransition(null); selectSegment(null); setCaption(null); setShot(null); } }, []);
+  const pickSegment = useCallback((id: string | null) => { selectSegment(id); if (id) { setTransition(null); setCaption(null); setShot(null); } }, []);
+  const selectCaption = useCallback((id: string | null) => { setCaption(id); if (id) { setSelected(null); selectSegment(null); setTransition(null); setShot(null); } }, []);
+  const selectShot = useCallback((i: number | null) => { setShot(i); if (i !== null) { setSelected(null); selectSegment(null); setTransition(null); setCaption(null); } }, []);
   // The transport's two buttons beside the timecode ask the timeline to act: merge into a segment, add a subtitle.
-  const [ask, setAsk] = useState<{ what: 'group' | 'caption'; n: number } | null>(null);
-  const request = useCallback((what: 'group' | 'caption') => setAsk(a => ({ what, n: (a?.n ?? 0) + 1 })), []);
-  const selectTransition = useCallback((i: number | null) => { setTransition(i); if (i !== null) { setSelected(null); selectSegment(null); setCaption(null); } }, []);
+  // A subtitle request may name where it goes (the shot panel's "add subtitle" puts it at the shot's start).
+  const [ask, setAsk] = useState<{ what: 'group' | 'caption'; n: number; at?: number | undefined } | null>(null);
+  const request = useCallback((what: 'group' | 'caption', at?: number) => setAsk(a => ({ what, n: (a?.n ?? 0) + 1, at })), []);
+  const selectTransition = useCallback((i: number | null) => { setTransition(i); if (i !== null) { setSelected(null); selectSegment(null); setCaption(null); setShot(null); } }, []);
   const [nav, setNav] = useState<{ tabs: string[]; scope: string | null }>({ tabs: [], scope: null });
   /** Open a segment in its own tab (or switch to it). */
   const enter = useCallback((id: string) => { setNav(n => ({ tabs: n.tabs.includes(id) ? n.tabs : [...n.tabs, id], scope: id })); selectSegment(null); setSelected(null); }, []);
@@ -47,7 +51,7 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const dragging = useRef(false), active = useRef(dir); active.current = dir;
   const server = useMemo(() => meta ? stateOf(meta) : null, [meta]);
 
-  useEffect(() => { history.current.clear(); setSelected(null); selectSegment(null); setTransition(null); setCaption(null); setNav({ tabs: [], scope: null }); setLocal(null); pending.current = null; clearTimeout(timer.current); }, [dir]);
+  useEffect(() => { history.current.clear(); setSelected(null); selectSegment(null); setTransition(null); setCaption(null); setShot(null); setNav({ tabs: [], scope: null }); setLocal(null); pending.current = null; clearTimeout(timer.current); }, [dir]);
   // A new published version replaces the optimistic state once nothing is waiting to be saved.
   // After a save, keep showing it until the published version carries it: the HTTP reply can arrive before the
   // new snapshot, and syncing to the older one in between makes the layer jump back and forth.
@@ -115,6 +119,6 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const tabs = nav.tabs.filter(id => live.has(id)), scope = nav.scope && live.has(nav.scope) ? nav.scope : null;
   const pickedSegment = segment && live.has(segment) ? segment : null;
 
-  return { meta, file, server, state, selected, select, segment: pickedSegment, selectSegment: pickSegment, transition, selectTransition, caption: caption && (state?.edits.captions ?? []).some(c => c.id === caption) ? caption : null, selectCaption, ask, request, tabs, scope, enter, show, closeTab, commit, preview, endDrag, undo, redo, saving, toast, flash };
+  return { meta, file, server, state, selected, select, segment: pickedSegment, selectSegment: pickSegment, transition, selectTransition, caption: caption && (state?.edits.captions ?? []).some(c => c.id === caption) ? caption : null, selectCaption, shot, selectShot, ask, request, tabs, scope, enter, show, closeTab, commit, preview, endDrag, undo, redo, saving, toast, flash };
 }
 export type TimelineEditor = ReturnType<typeof useTimeline>;

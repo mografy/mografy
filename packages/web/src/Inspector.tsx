@@ -12,7 +12,7 @@ import { FrameReview } from './FrameReview.js';
 import { LayerPanel } from './LayerPanel.js';
 import { Subtitles } from './Subtitles.js';
 import { DesignPanel } from './DesignSystem.js';
-import { basename } from './format.js';
+import { basename, transitionName } from './format.js';
 import { useT } from './i18n.js';
 import { captionsOf, deleteCaption, setCaption, styleCaptions } from './captions.js';
 import { captionStyleOf } from '@mografy/core/browser';
@@ -37,11 +37,11 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
 }) {
   const t = useT();
   const [page, setPage] = useState<Page | null>(null);
-  const clear = () => { editor.select(null); editor.selectSegment(null); editor.selectTransition(null); editor.selectCaption(null); };
+  const clear = () => { editor.select(null); editor.selectSegment(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); };
   // ⌘K "design system" opens the design page.
   useEffect(() => { if (designRequest) { clear(); setPage('design'); } }, [designRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking something on the timeline shows it; the film's page is left.
-  const picked = editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.segment ? `seg:${editor.segment}` : editor.selected ? `layer:${editor.selected}` : null;
+  const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.segment ? `seg:${editor.segment}` : editor.selected ? `layer:${editor.selected}` : null;
   const [lastPicked, setLastPicked] = useState(picked);
   if (lastPicked !== picked) { setLastPicked(picked); if (picked) setPage(null); }
   useEffect(() => { setPage(null); }, [snapshot?.projectDir]);
@@ -59,7 +59,30 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const caps = captionsOf(state), capIndex = caps.findIndex(c => c.id === editor.caption), cap = caps[capIndex];
 
   let kind: string, title: string, body: ReactNode, back: (() => void) | null = null;
-  if (cap && state) {
+  const shotPick = editor.shot !== null ? shots[editor.shot] : undefined;
+  // The transition on the cut at `end` (a shot's end), if any.
+  const trAt = (end: number) => trs.find(x => end >= x.start - 1e-6 && end <= x.end + 1e-6);
+  const trLabel = (x: (typeof trs)[number] | undefined) => x ? `${transitionName(x.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || x.name || t.transitions, t.trNames)}  ${(x.end - x.start).toFixed(1)}s` : t.inspTrNone;
+  if (shotPick && editor.shot !== null) {
+    const i = editor.shot, start = i ? shots[i - 1]!.end : 0, mine = caps.filter(c => c.in >= start - 1e-6 && c.in < shotPick.end - 1e-6);
+    kind = `${t.inspShot} · ${shotId(shots, i)}`; title = shotPick.title?.replace(/^S\d+\s*/, '') || shotId(shots, i);
+    body = <div className="insp-props">
+      <dl className="insp-rows">
+        <div><dt>{t.inspStart}</dt><dd>{start.toFixed(2)}s</dd></div>
+        <div><dt>{t.length}</dt><dd>{(shotPick.end - start).toFixed(2)}s</dd></div>
+      </dl>
+      <div className="insp-group"><h3>{t.inspTransitions}</h3>
+        <dl className="insp-rows">
+          <div><dt>{t.inspTrIn}</dt><dd>{i ? trLabel(trAt(start)) : '—'}</dd></div>
+          <div><dt>{t.inspTrOut}</dt><dd>{i < shots.length - 1 ? trLabel(trAt(shotPick.end)) : '—'}</dd></div>
+        </dl>
+      </div>
+      {state ? <div className="insp-group"><h3>{t.captionStyleTitle}</h3>
+        {mine.length ? <ul className="insp-list">{mine.map(c => <li key={c.id}><button className="insp-quiet insp-cap" onClick={() => { editor.selectCaption(c.id); onSeek(c.in); }}>{c.text}</button><span>{c.in.toFixed(1)}s</span></li>)}</ul> : null}
+        <button className="insp-quiet" onClick={() => editor.request('caption', start)}>＋ {t.captionAdd}</button>
+      </div> : null}
+    </div>;
+  } else if (cap && state) {
     kind = t.captionKind; title = t.captionNth(capIndex + 1);
     body = <div className="insp-props">
       <div className="insp-group"><h3>{t.captionTextLabel}</h3>
@@ -78,7 +101,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     const cut = shots.findIndex((s, i) => i < shots.length - 1 && s.end >= tr.start - 1e-6 && s.end <= tr.end + 1e-6);
     kind = cut >= 0 ? `${t.transitions} · ${shotId(shots, cut)} → ${shotId(shots, cut + 1)}` : t.transitions;
     // "S04-S05 curtain" → "curtain": the label above already names the cut.
-    title = tr.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || tr.name || `${t.transitions} ${editor.transition + 1}`;
+    title = transitionName(tr.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || tr.name || `${t.transitions} ${editor.transition + 1}`, t.trNames);
     body = <div className="insp-props">
       <dl className="insp-rows">
         <div><dt>{t.inspStart}</dt><dd>{tr.start.toFixed(2)}s</dd></div>
@@ -93,12 +116,16 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     body = <LayerPanel editor={editor} duration={snapshot.scene?.meta.duration ?? 1} onSeek={onSeek} shots={shots} flat />;
   } else if (page) {
     kind = film; title = pageLabel[page]; back = () => setPage(null);
-    body = page === 'design' ? (snapshot.scene && snapshot.project ? <DesignPanel snapshot={snapshot} session={session} editor={editor} player={player} values={values} onSeek={onSeek} /> : null)
+    // The scene's own controls and subtitle parameters live on the design page, with the colours, not on the film's panel.
+    const subtitles = <Subtitles snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} layers={state?.layers ?? []} selected={editor.selected} player={player} onSelect={editor.select} onSeek={onSeek} />;
+    body = page === 'design' ? <>
+      <Parameters snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} subtitles={subtitles} />
+      {snapshot.scene && snapshot.project ? <DesignPanel snapshot={snapshot} session={session} editor={editor} player={player} values={values} onSeek={onSeek} /> : null}
+    </>
       : page === 'effects' ? <EffectsPanel effects={effects} preview={previewEffects} playing={playing} saving={savingEffects} error={effectsError} onChange={onEffects} onPreview={onEffectsPreview} />
       : <AudioPanel key={snapshot.projectDir} snapshot={snapshot} session={session} sound={sound} />;
   } else {
     kind = t.inspFilm; title = film;
-    const subtitles = <Subtitles snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} layers={state?.layers ?? []} selected={editor.selected} player={player} onSelect={editor.select} onSeek={onSeek} />;
     const on = [effects.glow ? t.xpGlow : '', effects.grain ? t.xpGrain : ''].filter(Boolean).join('、');
     const summary: Record<Page, string> = {
       design: '',
@@ -113,7 +140,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         <div><dt>{t.inspRatio}</dt><dd>{meta.width / k}:{meta.height / k}</dd></div>
       </dl> : null}
       {state ? <CaptionStyleRows style={captionStyleOf(state.edits.captionStyle)} onChange={change => { const r = styleCaptions(state, change); if (!r.error) editor.commit(() => r.state); }} /> : null}
-      <Parameters snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} subtitles={subtitles} />
       <nav className="insp-pages" aria-label={film}>
         {(['design', 'effects', 'audio'] as Page[]).map(p => <button key={p} className="insp-page" onClick={() => setPage(p)}>
           <span>{pageLabel[p]}</span><small>{summary[p]}</small><CaretRightIcon size={13} aria-hidden="true" />
@@ -121,7 +147,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       </nav>
     </>;
   }
-  const picking = !!(cap || tr || segment || layer);
+  const picking = !!(shotPick || cap || tr || segment || layer);
   return (
       <aside className="inspector">
         <header className="insp-head">

@@ -240,6 +240,7 @@ export const en: Dict = {
   segmentRow: 'Segments', segmentBadge: (n: number) => `Segment · ${n}`, segmentTabs: 'Timeline tabs', segmentCloseTab: (n: string) => `Close "${n}"`, segmentEscUp: 'Esc goes up', segmentWhere: 'In the main timeline',
   captionAdd: 'Add subtitle',
   inspRatio: 'Aspect ratio',
+  trNames: {} as Record<string, string>, inspShot: 'Shot', inspTrIn: 'In', inspTrOut: 'Out', inspTrNone: 'Straight cut', inspTransitions: 'Transitions',
   captionRow: 'Subtitles', captionRowHint: 'T adds a subtitle at the playhead; double-click to type, Enter splits, pasting several lines makes one per line', captionHint: 'Drag to move, drag the ends to trim, double-click to type',
   captionText: 'Subtitle text', captionScene: 'Scene subtitle (edit it in the scene)', captionNoRoom: 'No room for a new subtitle here', captionDeleted: 'Subtitle deleted',
   captionPasted: (n: number) => `Added ${n} subtitle${n === 1 ? '' : 's'}`, captionKind: 'Subtitle', captionNth: (n: number) => `No. ${n}`, captionTextLabel: 'Text',

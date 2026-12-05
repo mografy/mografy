@@ -67,3 +67,24 @@
 .insp-text:focus { outline: none; background: #111416; }
 .insp-select { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--text); text-align: right; text-align-last: right; cursor: pointer; }
 .insp-select:hover { color: var(--signal); }
+/* A picked shot fills with the signal colour, like every other picked thing. */
+.shot-marker.on, .shot-marker.on.current { background: var(--signal); }
+.shot-marker.on span { color: #06201d; }
+.insp-list { margin: 0; padding: 0; list-style: none; }
+.insp-list li { display: flex; justify-content: space-between; gap: 12px; min-height: 30px; align-items: center; }
+.insp-list li span:last-child { color: var(--faint); font-variant-numeric: tabular-nums; }
+/* No toolbar row: the few timeline tools sit, small and faint, in the corner above the names (the ruler's row). */
+.tl-names li.tl-ruler-gap { padding: 0 6px; justify-content: flex-end; }
+.tl-corner { gap: 0; }
+.tl-corner .tl-icon { width: 24px; height: 24px; border-radius: 6px; color: var(--faint); opacity: .7; }
+.tl-corner .tl-icon:hover, .tl-corner .tl-icon.on { opacity: 1; color: var(--text); }
+.tl-corner .tl-icon svg { width: 14px; height: 14px; }
+.tl-corner .tl-sep { display: none; }
+.tl-corner .tl-zoom { gap: 0; }
+.tl-saving { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); margin-right: 6px; animation: tl-saving 1s ease-in-out infinite alternate; }
+@keyframes tl-saving { from { opacity: .3; } to { opacity: 1; } }
+.insp-cap { color: var(--text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tl-names .tl-corner { display: flex; align-items: center; margin-left: auto; }
+.tl-names .tl-corner .tl-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; }
+.tl-names .tl-corner .tl-zoom { display: flex; align-items: center; }
+.insp-list .insp-cap { align-self: center; }

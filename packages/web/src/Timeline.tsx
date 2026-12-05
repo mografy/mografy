@@ -19,7 +19,7 @@ import { declaredOf, duplicateInSequence, duplicateLayer, MOTIONS, moveLayer, ph
 import { subtitleNumbers } from './Subtitles.js';
 import type { SnapTarget, TimelineState } from './timeline-edit.js';
 import { PanelHandle, usePanelWidth } from './PanelResize.js';
-import { basename } from './format.js';
+import { basename, transitionName } from './format.js';
 import { apiPath, projectHeaders, readApiResponse } from './api.js';
 import type { Caption, Clip, Segment } from '@mografy/core';
 import { createSegment, createShotSegments, deleteSegment, dissolveSegment, lockedIn, moveSegment, nextSegmentName, renameSegment, scopeView, segmentPath, segmentsByShot, segmentsOf, segmentColour, setShotEnd, setShy, shyOf, trimSegment } from './segments.js';
@@ -37,7 +37,6 @@ import { canHaveLayout, DEFAULT_VIDEO_TRACK, TRACK_LAYOUTS } from '@mografy/core
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { StackPlusIcon } from '@phosphor-icons/react/dist/csr/StackPlus';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
-import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { SpeakerHighIcon } from '@phosphor-icons/react/dist/csr/SpeakerHigh';
 import { SpeakerSlashIcon } from '@phosphor-icons/react/dist/csr/SpeakerSlash';
@@ -466,7 +465,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.key === 'Escape') {
       if (menu || trMenu || segMenu || vMenu || trackMenu || addMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); setVMenu(null); setTrackMenu(null); setAddMenu(null); }
       else if (crumbs.length) { setScope(crumbs.at(-2)?.id ?? null); setPicked({ layers: [], segments: [] }); editor.select(null); }
-      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); }
+      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
       return;
     }
     if (vid && selClip && !mod && !e.altKey && (e.code === 'KeyS' || e.code === 'Delete' || e.code === 'Backspace')) {
@@ -679,9 +678,9 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const shotSpan = (time: number) => { const m = markers.find(x => time >= x.start - 1e-6 && time < x.end - 1e-6) ?? markers.at(-1); return m ? { in: m.start, out: m.end } : { in: 0, out: duration }; };
   const capAct = {
     /** T or the transport's button: a new subtitle at the playhead, typed in at once. */
-    add: () => {
+    add: (where?: number) => {
       if (!state) { editor.flash(t.clipLayersOnly, true); return; }
-      const at = Math.round(view.t * 1e4) / 1e4, inside = captions.find(c => at >= c.in && at < c.out);
+      const at = Math.round((where ?? view.t) * 1e4) / 1e4, inside = captions.find(c => at >= c.in && at < c.out);
       if (inside) { editor.selectCaption(inside.id); setCapEdit({ id: inside.id, at: inside.in }); return; }
       if (captions.some(c => c.in > at && c.in - at < frame) || duration - at < frame) { editor.flash(t.captionNoRoom, true); return; }
       editor.selectCaption(null); setCapEdit({ id: null, at });
@@ -715,7 +714,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     },
   };
   // The transport's subtitle button.
-  useEffect(() => { if (editor.ask?.what === 'caption') capAct.add(); }, [editor.ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (editor.ask?.what === 'caption') capAct.add(editor.ask.at); }, [editor.ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const capProps = (c: Caption, mode: 'move' | 'in' | 'out') => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.button !== 0 || !state || capEdit?.id === c.id) return;
@@ -783,7 +782,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); }
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
@@ -1179,8 +1178,9 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   });
 
   return <div className={`timeline ${settings.density} ${dropping ? 'clip-dropping' : ''}`} style={{ '--tl-rows': rows, '--names': `${namesPanel.width}px`, ...(vid && mainAnim ? { '--layer-row': `${heightOf(mainAnim)}px` } : {}) } as CSSProperties} {...dropProps}>
-    <div className="tl-tools">
-      {seg ? <nav className="tl-tabs" role="tablist" aria-label={t.segmentTabs}>
+    {/* The tabs row shows only while a segment is open; the tools sit in the corner above the names. */}
+    {seg && (tabs.length || crumbs.length) ? <div className="tl-tools">
+      {seg && tabs.length ? <nav className="tl-tabs" role="tablist" aria-label={t.segmentTabs}>
         <span className={`tl-tab ${liveScope ? '' : 'on'}`}><button role="tab" aria-selected={!liveScope} onClick={() => { setScope(null); setPicked({ layers: [], segments: [] }); }}><FilmStripIcon size={14} />{t.segmentProject}</button></span>
         {tabs.map(x => <span key={x.id} className={`tl-tab ${liveScope === x.id ? 'on' : ''}`} data-tab={x.id}>
           <button role="tab" aria-selected={liveScope === x.id} onClick={() => { setScope(x.id); setPicked({ layers: [], segments: [] }); }} title={`${x.name} · ${x.in.toFixed(2)}–${x.out.toFixed(2)}s`}><i style={{ background: segColour(x) }} aria-hidden="true" />{x.name}</button>
@@ -1191,33 +1191,33 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         <button onClick={() => { setScope(null); setPicked({ layers: [], segments: [] }); }}>{t.segmentProject}</button>
         {crumbs.map((x, i) => <span key={x.id}><i aria-hidden="true">›</i>{i === crumbs.length - 1 ? <b aria-current="location">{x.name}</b> : <button onClick={() => { setScope(x.id); setPicked({ layers: [], segments: [] }); }}>{x.name}</button>}</span>)}
         <kbd>{t.segmentEscUp}</kbd>
-      </nav> : <span className="tl-count">{editor.saving ? <span className="tl-saving">{t.saving}</span> : null}</span>}
-      <div className="tl-tools-end">
-        {/* Icon tools, grouped: tracks and segments, then the list's fold switch. Media lives in the left rail; without the rail it stays here. */}
-        {vid && !liveScope && !settings.rail ? <span className="tl-media-wrap"><button className={`tl-icon tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen} aria-label={t.videoMedia} title={t.videoMedia}><FilmStripIcon size={17} /></button>
-          {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
-        {vid && !liveScope ? <button className={`tl-icon tl-add-track ${addMenu ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={!!addMenu} aria-label={t.trackAdd} title={t.trackAdd} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAddMenu(addMenu ? null : { x: r.left, y: r.bottom + 4 }); }}><PlusIcon size={17} /></button> : null}
-        {layered ? <><span className="tl-sep" aria-hidden="true" /><button className={`tl-icon tl-shy-toggle ${hideShy ? 'on' : ''}`} aria-pressed={hideShy} aria-label={t.shyHide} onClick={() => setHideShy(!hideShy)} title={`${t.shyHide}: ${t.shyHideHint}`}><Shy on={hideShy} size={17} /></button></> : null}
-        <span className="tl-sep" aria-hidden="true" />
-        <button className="tl-icon" onClick={() => setKeysOpen(true)} aria-label={t.shortcuts} title={`${t.shortcuts} (?)`}><KeyboardIcon size={17} /></button>
-        <span className="tl-sep" aria-hidden="true" />
-        {/* A div, not a label: a label would pass the slider's click to the Fit button and undo the zoom. */}
-        <div className="tl-zoom" title={`${t.zoom} (⌘ + scroll)`}>
-          <button className="tl-icon" aria-label={t.fit} title={t.fit} onClick={() => zoomTo(1)} disabled={zoom === 1}><ArrowsInLineHorizontalIcon size={17} /></button>
-          <button className="tl-icon" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= ZOOM_MIN}><MagnifyingGlassMinusIcon size={17} /></button>
-          <input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={0.1} value={zoom} aria-label={t.zoom} onChange={e => zoomTo(Number(e.target.value))} />
-          <button className="tl-icon" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= ZOOM_MAX}><MagnifyingGlassPlusIcon size={17} /></button>
-          <output>{Math.round(zoom * 100)}%</output>
-        </div>
-      </div>
-    </div>
+      </nav> : null}
+    </div> : null}
     <div className="tl-frame">
     <PanelHandle side="left" panel={namesPanel} label={t.resizeNames} />
     <div className="tl-body">
       <ul className="tl-names" ref={names} aria-label={t.timeline}>
         {scopeSeg ? <li className="tl-pos-gap"><span>{t.segmentWhere}</span></li> : null}
-        {markers.length || cutList.length ? <li className="tl-marker-gap"><span><MapPinIcon size={12} />{t.shotMarkers}</span></li> : null}
-        <li className="tl-ruler-gap"><span>{layered ? t.layer : t.shotsHeading}</span></li>
+        {markers.length || cutList.length ? <li className="tl-marker-gap"><span>{t.shotMarkers}</span></li> : null}
+        <li className="tl-ruler-gap">
+      <div className="tl-tools-end tl-corner">
+            {editor.saving ? <span className="tl-saving" title={t.saving} aria-label={t.saving} /> : null}
+            {/* Icon tools, grouped: tracks and segments, then the list's fold switch. Media lives in the left rail; without the rail it stays here. */}
+            {vid && !liveScope && !settings.rail ? <span className="tl-media-wrap"><button className={`tl-icon tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen} aria-label={t.videoMedia} title={t.videoMedia}><FilmStripIcon size={17} /></button>
+              {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
+            {vid && !liveScope ? <button className={`tl-icon tl-add-track ${addMenu ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={!!addMenu} aria-label={t.trackAdd} title={t.trackAdd} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAddMenu(addMenu ? null : { x: r.left, y: r.bottom + 4 }); }}><PlusIcon size={17} /></button> : null}
+            {layered ? <><span className="tl-sep" aria-hidden="true" /><button className={`tl-icon tl-shy-toggle ${hideShy ? 'on' : ''}`} aria-pressed={hideShy} aria-label={t.shyHide} onClick={() => setHideShy(!hideShy)} title={`${t.shyHide}: ${t.shyHideHint}`}><Shy on={hideShy} size={17} /></button></> : null}
+            <span className="tl-sep" aria-hidden="true" />
+            <button className="tl-icon" onClick={() => setKeysOpen(true)} aria-label={t.shortcuts} title={`${t.shortcuts} (?)`}><KeyboardIcon size={17} /></button>
+            <span className="tl-sep" aria-hidden="true" />
+            {/* A div, not a label: a label would pass the slider's click to the Fit button and undo the zoom. */}
+            <div className="tl-zoom" title={`${t.zoom} (⌘ + scroll)`}>
+              <button className="tl-icon" aria-label={t.fit} title={t.fit} onClick={() => zoomTo(1)} disabled={zoom === 1}><ArrowsInLineHorizontalIcon size={17} /></button>
+              <button className="tl-icon" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= ZOOM_MIN}><MagnifyingGlassMinusIcon size={17} /></button>
+              <button className="tl-icon" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= ZOOM_MAX}><MagnifyingGlassPlusIcon size={17} /></button>
+            </div>
+          </div>
+        </li>
         {rowList.map(r => r.name)}
         {!layered && !markers.length ? <li className="tl-empty">{t.noShots}</li> : null}
       </ul>
@@ -1225,15 +1225,15 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         <div className="track-area" ref={area} style={{ width: `${zoom * 100}%` }} role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Number(view.t.toFixed(3))} aria-valuetext={`${view.t.toFixed(2)} s`} {...scrub}>
           {scopeSeg ? <div className="tl-pos" aria-label={t.segmentWhere}><b style={{ left: pct(scopeSeg.in), width: pct(Math.max(frame, scopeSeg.out - scopeSeg.in)), '--c': segColour(scopeSeg) } as CSSProperties} /></div> : null}
           {markers.length || cutList.length ? <div className="shot-markers" role="group" aria-label={t.shotMarkers}>
-            {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
+            {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''} ${editor.shot === m.i ? 'on' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
               title={`${m.title}: ${m.start.toFixed(2)}–${m.end.toFixed(2)}s · ${t.shotMarkerHint}`}
-              onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); onSeek(m.start); }}>
+              onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); editor.selectShot(m.i); onSeek(m.start); }}>
               <span>{fitLabel(m.title, m.id, (span / duration) * areaWidth - 10)}</span>
               {m.i < markers.length - 1 && state ? <b className="shot-edge" aria-label={t.shotMarkerDrag(m.title)} {...markerProps(m.i)} /> : null}
             </div>; })}
             {/* Transitions sit on the cuts, as in an editor: as wide as they last, drag to move, ends to stretch, right-click for more. */}
             {cutList.map((s, i) => <div key={`tr-${i}`} className={`shot-tr ${trPick === i ? 'on' : ''}`} data-transition={i} style={{ left: pct(s.start), width: pct(Math.max(frame, s.end - s.start)) }}
-              title={`${t.transitions} ${s.name}: ${s.start.toFixed(2)}–${s.end.toFixed(2)}s · ${t.dragTransition}`} {...spanProps(i, 'move')}
+              title={`${t.transitions} ${transitionName(s.name, t.trNames)}: ${s.start.toFixed(2)}–${s.end.toFixed(2)}s · ${t.dragTransition}`} {...spanProps(i, 'move')}
               onContextMenu={e => { e.preventDefault(); setTrMenu({ index: i, x: e.clientX, y: e.clientY }); }}>
               <b className="handle in" {...spanProps(i, 'in')} /><b className="handle out" {...spanProps(i, 'out')} />
             </div>)}

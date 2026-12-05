@@ -144,6 +144,7 @@ export function renderFrame(ctx, time) {
 });
 
 test('parameter panel saves values; scene updates drop incompatible ones', async () => {
+  await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click(); // the scene's controls are on the design page
   const input = page.locator('[data-param=speed] input[type=number]');
   await input.fill('1.5');
   for (let i = 0; i < 50 && (await api('snapshot')).data.project.params.speed !== 1.5; i++) await new Promise(r => setTimeout(r, 100));
@@ -199,10 +200,11 @@ test('the right panel has no tabs: it shows the film, opens its pages and comes 
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.time) === 1);
   const inspector = page.locator('.inspector'), pages = inspector.locator('.insp-pages');
   assert.equal(await inspector.getByRole('tablist').count(), 0, 'no tabs');
-  assert.ok(await page.getByRole('heading', { name: 'Colors', exact: true }).isVisible());
-  assert.ok(await page.getByRole('heading', { name: 'Controls', exact: true }).isVisible());
+  assert.equal(await page.getByRole('heading', { name: 'Controls', exact: true }).count(), 0, 'the film shows no scene controls');
   await pages.getByRole('button', { name: /^Design/ }).click();
   assert.equal(await inspector.locator('.insp-title').innerText(), 'Design');
+  assert.ok(await page.getByRole('heading', { name: 'Colors', exact: true }).isVisible());
+  assert.ok(await page.getByRole('heading', { name: 'Controls', exact: true }).isVisible(), 'the scene controls are on the design page');
   await inspector.getByRole('button', { name: /^Back to/ }).click();
   await pages.getByRole('button', { name: /^Effects/ }).click();
   assert.ok(await page.getByRole('slider', { name: 'Glow', exact: true }).isVisible(), 'effects are one click from the film');
@@ -211,7 +213,7 @@ test('the right panel has no tabs: it shows the film, opens its pages and comes 
   await pages.getByRole('button', { name: /^Audio/ }).click();
   assert.ok(await page.getByRole('button', { name: 'Add music', exact: true }).isVisible());
   await inspector.getByRole('button', { name: /^Back to/ }).click();
-  assert.ok(await page.getByRole('heading', { name: 'Controls', exact: true }).isVisible(), 'back on the film');
+  assert.ok(await pages.isVisible(), 'back on the film');
 });
 
 test('advanced effects preview through the export pipeline, persist, and clear without changing seed', async () => {

@@ -208,8 +208,8 @@ test('segments v2: shot markers move shot times, a segment opens in a tab and dr
   assert.equal(await page.locator('.tl-pos b').count(), 1, 'a strip shows where the segment sits');
   assert.equal(await frame(), plain, 'inside the segment the film draws the same');
   await page.locator('.tl-tab .tl-tab-x').click();
-  await page.locator('.tl-tab').nth(1).waitFor({ state: 'detached' });
-  assert.equal(await page.locator('.tl-tab.on').innerText(), 'Main timeline', 'closing the tab returns to the main timeline');
+  await page.locator('.tl-tab').first().waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.tl-names li.segment').count(), 1, 'closing the last tab returns to the main timeline, and the tabs row goes away');
   // Fold the segment out of the list: it still draws.
   await page.locator('.tl-names li.segment').hover();
   before = (await f.stage()).version;
@@ -458,6 +458,14 @@ test('subtitle row: T adds at the playhead, Enter splits, the panel edits the fi
   assert.equal(await page.locator('.inspector .insp-title').innerText(), 'No. 1');
   await page.keyboard.press('Delete');
   await waitFor(async () => (await edits()).captions?.length === 1, 'Delete removes the picked subtitle');
+  // A shot picked on the band shows its times, its transitions and its subtitles, with a way to add one at its start.
+  await page.locator('.shot-marker').nth(1).click();
+  assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], 'Shot · S02');
+  assert.deepEqual(await page.locator('.inspector .insp-list .insp-cap').allInnerTexts(), ['world']);
+  await page.locator('.inspector').getByRole('button', { name: '＋ Add subtitle' }).click();
+  await page.locator('.cap-input').waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   await page.getByRole('combobox', { name: 'Subtitles Position' }).selectOption('top');
   await waitFor(async () => (await edits()).captionStyle?.position === 'top', 'the style is saved');
   assert.equal(await f.banner(), 0);
