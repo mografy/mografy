@@ -695,6 +695,9 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
       const d = trackDrag; if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
       if (!d.moved && Math.abs(e.clientY - d.y0) < 4) return;
+      // Near the top or bottom of the timeline, scroll it, so a header can travel past a long animation track.
+      const body = names.current?.closest<HTMLElement>('.tl-body');
+      if (body) { const r = body.getBoundingClientRect(), edge = 36; if (e.clientY < r.top + edge) body.scrollTop -= 14; else if (e.clientY > r.bottom - edge) body.scrollTop += 14; }
       let to = d.to;
       for (const el of names.current?.querySelectorAll<HTMLElement>('[data-track]') ?? []) {
         const r = el.getBoundingClientRect();
