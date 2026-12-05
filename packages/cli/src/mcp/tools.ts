@@ -1,13 +1,14 @@
 // The tools `mografy mcp` offers. Each does what the matching CLI command does, through the same Project or player,
 // and answers with text for the model plus structured content for clients that read it.
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import {
   EXPORT_PRESETS, EXPORT_SIZES, aspectRatioSchema, MP4_PORTRAIT_SIZES, exportFormatSchema, exportPresetSchema, frameCostReport, isVideoFormat,
   sharedSkillFiles, shotIssues, shotLabelIssues, smoothnessReport, tempoIssues,
+  applyTimelineOps, clipEnd, mediaKind, normalizeTimeline, sortTracks, TIMELINE_OPS,
 } from '@mografy/core';
-import type { ExportRequest, Snapshot } from '@mografy/core';
+import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
 import { createInLibrary, findServer, installation, listProjects } from '@mografy/server';
 import { switchActive } from '../commands/dev.js';
 import type { CheckResult, Hosts } from './hosts.js';
@@ -120,6 +121,66 @@ function exportRequest(args: Args): ExportRequest {
     ...(editable ? { editable: true } : {}),
     ...(presetSettings || codec ? { render: { ...presetSettings?.render, ...(codec ? { codec } : {}) } } : {}),
   };
+}
+
+const TIMELINE_FILE = 'scenes/timeline.json';
+const sec = (v: number) => `${Math.round(v * 1000) / 1000}s`;
+
+/** Files in assets/ (two folders deep), as `assets/<path>` with their kind. Lengths are not probed. */
+async function mediaFiles(dir: string): Promise<TimelineContext['media'][number][]> {
+  const walk = async (rel: string, depth: number): Promise<string[]> => {
+    const entries = await readdir(join(dir, rel), { withFileTypes: true }).catch(() => []);
+    const nested = await Promise.all(entries.filter(e => !e.name.startsWith('.')).map(e =>
+      e.isDirectory() ? (depth < 2 ? walk(`${rel}/${e.name}`, depth + 1) : Promise.resolve([])) : Promise.resolve([`${rel}/${e.name}`])));
+    return nested.flat().sort();
+  };
+  return (await walk('assets', 0)).map(file => ({ file, kind: mediaKind(file) }));
+}
+
+/** Everything timeline_read and timeline_edit need: the timeline file as it is on disk, and the scene's layers. */
+async function timelineState(dir: string, snapshot: Snapshot) {
+  const meta = snapshot.scene?.meta;
+  const path = meta?.layers?.file ?? TIMELINE_FILE;
+  const text = await readFile(join(dir, path), 'utf8').catch(() => undefined);
+  let file: unknown = {};
+  if (text?.trim()) {
+    try { file = JSON.parse(text); } catch { throw new Error(`${path} is not valid JSON; fix or empty it first.`); }
+  }
+  const context: TimelineContext = {
+    layers: (meta?.layers?.layers ?? []).map(l => ({ id: l.id, name: l.name, in: l.in, out: l.out, locked: l.locked })),
+    media: await mediaFiles(dir),
+    shots: meta?.shots,
+  };
+  return { path, file, context, duration: meta?.duration, error: snapshot.error?.message };
+}
+
+function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
+  const { file, context } = state;
+  const media = normalizeTimeline(file);
+  const tracks = sortTracks(media.tracks ?? []);
+  const animTrack = tracks.find(t => t.kind === 'anim')?.id ?? 'anim';
+  const segments = media.segments ?? [], video = media.video ?? [];
+  const lines = [`Timeline file: ${state.path}${state.duration !== undefined ? ` · film ${sec(state.duration)}` : ''}${state.error ? ` · ! scene error: ${state.error}` : ''}`];
+  lines.push('', `Tracks (top to bottom; audio stays at the bottom)${tracks.length ? '' : ': none stored (clips use v1, layers the animation row)'}`);
+  tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}`));
+  lines.push('', `Layers (${context.layers.length}, track ${animTrack})`);
+  context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}`));
+  lines.push('', `Segments (${segments.length})`);
+  const tree = (parent: string | undefined, indent: string) => {
+    for (const s of segments.filter(x => x.parent === parent)) {
+      lines.push(`${indent}- ${s.id} "${s.name}" ${sec(s.in)}–${sec(s.out)}: ${s.layers.join(', ')}`);
+      tree(s.id, `${indent}  `);
+    }
+  };
+  tree(undefined, '');
+  lines.push('', `Video clips (${video.length})`);
+  [...video].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach((c, i) =>
+    lines.push(`${i + 1}. ${c.id} ${c.file} file ${sec(c.from)}–${sec(c.to)} at ${sec(c.start)}–${sec(clipEnd(c))} track ${c.track} volume ${c.volume}`));
+  lines.push('', `Media in assets/ (${context.media.length}; lengths are not probed: ask the person or give to)`);
+  context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}`));
+  const end = Math.max(state.duration ?? 0, ...video.map(clipEnd));
+  lines.push('', `Total: ${sec(end)}`);
+  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), segments, video, tracks, media: context.media } };
 }
 
 const guideFiles = () => sharedSkillFiles().mografy as Record<string, string>;
@@ -301,9 +362,54 @@ export function tools(hosts: Hosts): Tool[] {
       },
     },
     {
+      name: 'timeline_read', title: 'Read the timeline',
+      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, segments (分段, grouped layers) as a tree, video clips, the media files in assets/, and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      inputSchema: { type: 'object', properties: { project: PROJECT } },
+      annotations: { readOnlyHint: true },
+      async run(args) {
+        const dir = await hosts.resolve(args.project);
+        return hosts.with(dir, async host => {
+          const { lines, structured } = describeTimeline(await timelineState(dir, await host.snapshot()));
+          return done(lines, structured);
+        });
+      },
+    },
+    {
+      name: 'timeline_edit', title: 'Edit the timeline',
+      description: [
+        'Edit segments (分段), video clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing. The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read.',
+        'Ops: segment_create {layers: [layer or segment ids from one level], name?} or {by_shots: true} (one segment per shot; nesting at most 3) · segment_rename {id, name} · segment_dissolve {id} (keeps the layers) · segment_delete {id, confirm: true} (also removes its layers: ask first) ·',
+        'video_add {file (in assets/), start, from?, to?, volume?, track?} · video_split {id, at} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} ·',
+        'track_add {kind: video|audio|anim, name?} · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom)} · track_set {id, hidden?, muted?, locked?, layout? (second video track: full|tl|tr|bl|br)}.',
+        'You cannot see or hear video: ask the person which part to cut before splitting, trimming or deleting.',
+      ].join(' '),
+      inputSchema: {
+        type: 'object', properties: {
+          project: PROJECT,
+          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Edits, applied in order.', items: { type: 'object', properties: { op: { type: 'string', enum: TIMELINE_OPS } }, required: ['op'] } },
+          dryRun: { type: 'boolean', description: 'Check the ops and report the changes without writing (default false).' },
+        },
+        required: ['ops'],
+      },
+      annotations: { destructiveHint: true },
+      async run(args) {
+        const dir = await hosts.resolve(args.project);
+        if (!Array.isArray(args.ops) || !args.ops.length) throw new Error('ops must be a non-empty list');
+        if (args.ops.length > 100) throw new Error('send at most 100 ops at once');
+        const dryRun = args.dryRun === true;
+        return hosts.with(dir, async host => {
+          const state = await timelineState(dir, await host.snapshot());
+          const { edits, changes } = applyTimelineOps(state.file, args.ops as unknown[], state.context);
+          if (dryRun) return done([`Dry run: ${state.path} unchanged. These ${changes.length} change(s) would apply:`, ...changes], { dryRun: true, changes, edits });
+          const result = await host.writeTimeline(edits);
+          return done([`✓ Wrote ${state.path}: version ${result.version}${result.changed ? '' : ' (build unchanged)'}`, ...changes], { changes, ...result });
+        });
+      },
+    },
+    {
       name: 'read_guide', title: 'Read the Mografy guide',
       description: 'Read the Mografy Skill (hard rules, quality floor, which reference to read for which job) or one of its references, such as references/scene-authoring.md. Read SKILL.md before writing or changing a scene when the Skill is not installed.',
-      inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'SKILL.md (default) or a reference path such as references/scene-authoring.md.' } } },
+      inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'SKILL.md (default) or a reference such as references/scene-authoring.md, layers or video (simple video editing).' } } },
       annotations: { readOnlyHint: true },
       async run(args) {
         const files = guideFiles();

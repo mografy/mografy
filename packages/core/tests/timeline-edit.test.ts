@@ -1,0 +1,127 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyTimelineOps, clipEnd, parseTimelineOp, timelineEditsSchema, TimelineOpError } from '../src/index.js';
+import type { TimelineContext, TimelineEdits } from '../src/index.js';
+
+const context: TimelineContext = {
+  layers: [
+    { id: 'bg', in: 0, out: 10 }, { id: 'title', in: 0.5, out: 3 }, { id: 'card', in: 2, out: 6 },
+    { id: 'logo', in: 6, out: 9.5 }, { id: 'cta', in: 7, out: 10 },
+  ],
+  media: [{ file: 'assets/talk.mp4', kind: 'video', duration: 20 }, { file: 'assets/broll.mp4', kind: 'video' }, { file: 'assets/song.mp3', kind: 'audio' }],
+  shots: [{ end: 4, title: 'S01 Open' }, { end: 10, title: 'S02 Close' }],
+};
+const apply = (file: unknown, ...ops: unknown[]) => applyTimelineOps(file, ops, context);
+const fails = (pattern: RegExp, file: unknown, ...ops: unknown[]) => assert.throws(() => apply(file, ...ops), (e: unknown) => e instanceof TimelineOpError && pattern.test(e.message));
+
+test('segment create then dissolve returns the same file, layer edits untouched', () => {
+  const file: TimelineEdits = { layers: { title: { in: 0.5 } }, order: ['title', 'bg'] };
+  const made = apply(file, { op: 'segment_create', name: 'Open', layers: ['title', 'card'] });
+  const seg = made.edits.segments![0]!;
+  assert.deepEqual(seg, { id: 'seg1', name: 'Open', layers: ['title', 'card'], in: 0.5, out: 6 });
+  const back = apply(made.edits, { op: 'segment_dissolve', id: 'seg1' });
+  assert.deepEqual(back.edits, file);
+  assert.equal(timelineEditsSchema.safeParse(made.edits).success, true);
+});
+
+test('segments nest from one level only, at most three deep', () => {
+  let file = apply({}, { op: 'segment_create', layers: ['title', 'card', 'logo'] }).edits; // seg1
+  fails(/one level/, file, { op: 'segment_create', layers: ['title', 'bg'] });
+  file = apply(file, { op: 'segment_create', layers: ['title', 'card'] }).edits; // seg2 in seg1
+  assert.equal(file.segments!.find(s => s.id === 'seg2')!.parent, 'seg1');
+  file = apply(file, { op: 'segment_create', layers: ['title'] }).edits; // seg3 in seg2: depth 3
+  fails(/at most 3 deep/, file, { op: 'segment_create', layers: ['seg1', 'bg'] });
+  fails(/no layer or segment/, {}, { op: 'segment_create', layers: ['ghost'] });
+});
+
+test('segments by shot put a layer that spans shots in the shot it starts in', () => {
+  const { edits } = apply({}, { op: 'segment_create', by_shots: true });
+  assert.deepEqual(edits.segments!.map(s => [s.name, s.layers]), [['S01 Open', ['bg', 'title', 'card']], ['S02 Close', ['logo', 'cta']]]);
+});
+
+test('segment_delete needs confirm and removes its layers', () => {
+  const file = apply({}, { op: 'segment_create', layers: ['logo', 'cta'] }).edits;
+  fails(/confirm: true/, file, { op: 'segment_delete', id: 'seg1' });
+  const { edits } = apply(file, { op: 'segment_delete', id: 'seg1', confirm: true });
+  assert.deepEqual(edits.removed, ['logo', 'cta']);
+  assert.equal(edits.segments, undefined);
+});
+
+test('split then delete with ripple closes the gap', () => {
+  let file = apply({}, { op: 'video_add', file: 'talk.mp4', start: 0, from: 2, to: 12 }, { op: 'video_add', file: 'assets/broll.mp4', start: 10, to: 3 }).edits;
+  assert.deepEqual(file.video!.map(c => [c.id, c.start, clipEnd(c)]), [['c1', 0, 10], ['c2', 10, 13]]);
+  file = apply(file, { op: 'video_split', id: 'c1', at: 4 }).edits;
+  assert.deepEqual(file.video!.map(c => [c.id, c.from, c.to, c.start]), [['c1', 2, 6, 0], ['c3', 6, 12, 4], ['c2', 0, 3, 10]]);
+  const { edits, changes } = apply(file, { op: 'video_delete', id: 'c3' });
+  assert.deepEqual(edits.video!.map(c => [c.id, c.start]), [['c1', 0], ['c2', 4]]);
+  assert.match(changes[0]!, /c2 moved 6s earlier/);
+  assert.deepEqual(apply(file, { op: 'video_delete', id: 'c3', ripple: false }).edits.video!.map(c => c.start), [0, 10]);
+});
+
+test('trims stay inside the source and never invert a clip', () => {
+  const file = apply({}, { op: 'video_add', file: 'talk.mp4', start: 5, from: 1, to: 4 }).edits;
+  fails(/start of assets\/talk.mp4/, file, { op: 'video_trim', id: 'c1', edge: 'in', to: 3 });
+  assert.deepEqual(apply(file, { op: 'video_trim', id: 'c1', edge: 'in', to: 4.5 }).edits.video![0], { id: 'c1', file: 'assets/talk.mp4', from: 0.5, to: 4, start: 4.5, volume: 1, track: 'v1' });
+  fails(/20s long/, file, { op: 'video_trim', id: 'c1', edge: 'out', to: 30 });
+  fails(/shorter than one frame/, file, { op: 'video_trim', id: 'c1', edge: 'out', to: 5 });
+  fails(/after from/, {}, { op: 'video_add', file: 'talk.mp4', start: 0, from: 4, to: 4 });
+  fails(/length of assets\/broll.mp4 is unknown/, {}, { op: 'video_add', file: 'broll.mp4', start: 0 });
+  fails(/not in assets/, {}, { op: 'video_add', file: 'nope.mp4', start: 0, to: 1 });
+  fails(/not a video file/, {}, { op: 'video_add', file: 'song.mp3', start: 0, to: 1 });
+});
+
+test('clips on one track cannot overlap', () => {
+  const file = apply({}, { op: 'video_add', file: 'talk.mp4', start: 0, to: 5 }).edits;
+  fails(/overlap c1/, file, { op: 'video_add', file: 'talk.mp4', start: 4, to: 2 });
+  assert.equal(apply(file, { op: 'video_add', file: 'talk.mp4', start: 5, to: 2 }).edits.video!.length, 2);
+  // On another video track they may.
+  assert.equal(apply(file, { op: 'track_add', kind: 'video' }, { op: 'video_add', file: 'talk.mp4', start: 1, to: 2, track: 'v2' }).edits.video!.length, 2);
+});
+
+test('a locked track rejects edits until it is unlocked; a failed batch changes nothing', () => {
+  let file = apply({}, { op: 'video_add', file: 'talk.mp4', start: 0, to: 5, track: 'v1' }).edits;
+  file = apply(file, { op: 'track_set', id: 'v1', locked: true }).edits;
+  fails(/locked/, file, { op: 'video_split', id: 'c1', at: 2 });
+  fails(/locked/, file, { op: 'video_volume', id: 'c1', volume: 0.5 });
+  fails(/locked/, file, { op: 'track_delete', id: 'v1', confirm: true });
+  const before = structuredClone(file);
+  fails(/^Op 2: .*locked/, file, { op: 'segment_create', layers: ['bg'] }, { op: 'video_delete', id: 'c1' });
+  assert.deepEqual(file, before);
+  const unlocked = apply(file, { op: 'track_set', id: 'v1', locked: false }, { op: 'video_volume', id: 'c1', volume: 0.5 }).edits;
+  assert.equal(unlocked.video![0]!.volume, 0.5);
+});
+
+test('tracks: audio stays at the bottom, deleting a full track needs confirm, layout only on the second video track', () => {
+  let file = apply({}, { op: 'track_add', kind: 'video' }, { op: 'track_add', kind: 'audio' }, { op: 'track_add', kind: 'video' }, { op: 'track_add', kind: 'anim' }).edits;
+  assert.deepEqual(file.tracks!.map(t => [t.id, t.order]), [['v1', 0], ['v2', 1], ['m1', 2], ['a1', 3]]);
+  file = apply(file, { op: 'track_reorder', id: 'a1', index: 0 }, { op: 'track_reorder', id: 'm1', index: 0 }).edits;
+  assert.deepEqual(file.tracks!.map(t => t.id), ['m1', 'v1', 'v2', 'a1']);
+  fails(/second video track/, file, { op: 'track_set', id: 'v1', layout: 'tr' });
+  assert.equal(apply(file, { op: 'track_set', id: 'v2', layout: 'tr' }).edits.tracks!.find(t => t.id === 'v2')!.layout, 'tr');
+  file = apply(file, { op: 'video_add', file: 'talk.mp4', start: 0, to: 2, track: 'v2' }).edits;
+  fails(/confirm: true/, file, { op: 'track_delete', id: 'v2' });
+  const { edits } = apply(file, { op: 'track_delete', id: 'v2', confirm: true });
+  assert.equal(edits.video, undefined);
+  fails(/video clips go on video tracks/, file, { op: 'video_add', file: 'talk.mp4', start: 5, to: 1, track: 'm1' });
+});
+
+test('op shapes are checked before anything runs', () => {
+  assert.match(parseTimelineOp({ op: 'video_cut' }) as string, /op must be one of/);
+  assert.match(parseTimelineOp({ op: 'video_split', id: 'c1' }) as string, /needs at/);
+  assert.match(parseTimelineOp({ op: 'video_split', id: 'c1', at: -1 }) as string, /seconds/);
+  assert.match(parseTimelineOp({ op: 'video_split', id: 'c1', at: 1, extra: 1 }) as string, /no field extra/);
+  assert.deepEqual(parseTimelineOp({ op: 'segment_rename', id: 'seg1', name: ' Intro ' }), { op: 'segment_rename', id: 'seg1', name: 'Intro' });
+});
+
+test('ops change only the keys they touch: clips, shots, layer edits and unknown fields stay as they were', () => {
+  const file = {
+    layers: { title: { in: 1, name: 'Hello' } }, added: [{ id: 'title-copy', base: 'title' }], removed: ['old'], order: ['title', 'bg'],
+    shots: [4, 10], clips: [{ id: 'k1', file: 'clips/a.mografy', start: 0, x: 0, y: 0, w: 1, h: 1 }], future: { keep: true },
+  };
+  const before = structuredClone(file);
+  const { edits } = apply(file, { op: 'video_add', file: 'talk.mp4', start: 0, to: 2 }, { op: 'segment_create', layers: ['bg', 'cta'] }, { op: 'segment_dissolve', id: 'seg1' });
+  const { video, ...rest } = edits as typeof edits & { future?: unknown };
+  assert.deepEqual(rest, before);
+  assert.equal(video!.length, 1);
+  assert.deepEqual(file, before, 'the input is not mutated');
+});

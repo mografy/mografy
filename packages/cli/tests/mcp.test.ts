@@ -2,12 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TEMPLATE_DIR } from '@mografy/server';
 
 const BIN = resolve(fileURLToPath(import.meta.url), '../../bin/mografy.js');
 
-test('mografy mcp answers the MCP handshake, lists its tools and reports tool errors as results', async () => {
+function mcp() {
   const child = spawn(process.execPath, [BIN, 'mcp'], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, MOGRAFY_CHECKOUT_CHECKED: '1' } });
   let buffer = '', next = 0;
   const waiting = new Map<number, (message: { result?: any; error?: any }) => void>();
@@ -23,6 +26,12 @@ test('mografy mcp answers the MCP handshake, lists its tools and reports tool er
     const id = ++next; waiting.set(id, done);
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
   });
+  const close = async () => { child.stdin.end(); await new Promise(done => child.once('close', done)); };
+  return { child, request, close };
+}
+
+test('mografy mcp answers the MCP handshake, lists its tools and reports tool errors as results', async () => {
+  const { child, request, close } = mcp();
   try {
     const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.protocolVersion, '2025-06-18');
@@ -31,17 +40,60 @@ test('mografy mcp answers the MCP handshake, lists its tools and reports tool er
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
 
     const names = (await request('tools/list')).result.tools.map((tool: { name: string }) => tool.name);
-    for (const name of ['list_projects', 'project_info', 'check', 'render_frame', 'review', 'read_source', 'write_source', 'export', 'read_guide']) assert.ok(names.includes(name), name);
+    for (const name of ['list_projects', 'project_info', 'check', 'render_frame', 'review', 'read_source', 'write_source', 'export', 'read_guide', 'timeline_read', 'timeline_edit']) assert.ok(names.includes(name), name);
 
     const guide = await request('tools/call', { name: 'read_guide', arguments: { topic: 'taste' } });
     assert.match(guide.result.content[0].text, /^# Default taste/);
+    const video = await request('tools/call', { name: 'read_guide', arguments: { topic: 'video' } });
+    assert.match(video.result.content[0].text, /^# Simple video editing/);
     const missing = await request('tools/call', { name: 'check', arguments: { project: '/definitely/not/a/project' } });
     assert.equal(missing.result.isError, true);
     assert.match(missing.result.content[0].text, /not a Mografy project/);
     assert.equal((await request('nope/method')).error.code, -32601);
 
   } finally {
-    child.stdin.end();
-    await new Promise(done => child.once('close', done));
+    await close();
+  }
+});
+
+test('timeline_read and timeline_edit group layers and place video clips in scenes/timeline.json', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mografy-mcp-timeline-')), dir = join(root, 'film');
+  await cp(TEMPLATE_DIR, dir, { recursive: true });
+  await mkdir(join(dir, 'assets'), { recursive: true });
+  await writeFile(join(dir, 'assets/talk.mp4'), 'not really a video');
+  // Two shots, so the build gives the scene one layer per shot.
+  const scene = join(dir, 'scenes/main.ts');
+  await writeFile(scene, (await readFile(scene, 'utf8')).replace("background: '#f4f3ef' }", "background: '#f4f3ef', shots: [{ end: 2, title: 'S01 In' }, { end: 4, title: 'S02 Out' }] }"));
+  const { request, close } = mcp();
+  const call = async (name: string, args: Record<string, unknown>) => (await request('tools/call', { name, arguments: { project: dir, ...args } })).result;
+  try {
+    await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    const read = await call('timeline_read', {});
+    assert.ok(!read.isError, read.content[0].text);
+    const layers: { id: string }[] = read.structuredContent.layers;
+    assert.equal(layers.length, 2, read.content[0].text);
+    const shots = await call('timeline_edit', { ops: [{ op: 'segment_create', by_shots: true }], dryRun: true });
+    assert.match(shots.content[0].text, /\+ segment seg1 "S01 In"[\s\S]*\+ segment seg2 "S02 Out"/);
+    assert.match(read.content[0].text, /assets\/talk\.mp4 video/);
+    const ops = [{ op: 'segment_create', name: 'All', layers: layers.map(l => l.id) }, { op: 'video_add', file: 'talk.mp4', start: 0, to: 2 }];
+    const dry = await call('timeline_edit', { ops, dryRun: true });
+    assert.ok(!dry.isError, dry.content[0].text);
+    assert.match(dry.content[0].text, /\+ segment seg1 "All"/);
+    const onDisk = () => readFile(join(dir, 'scenes/timeline.json'), 'utf8').catch(() => '');
+    assert.doesNotMatch(await onDisk(), /segments/, 'a dry run writes nothing');
+    const bad = await call('timeline_edit', { ops: [...ops, { op: 'video_add', file: 'talk.mp4', start: 1, to: 2 }] });
+    assert.equal(bad.isError, true);
+    assert.match(bad.content[0].text, /Op 3: .*overlap c1/);
+    const done = await call('timeline_edit', { ops });
+    assert.ok(!done.isError, done.content[0].text);
+    const file = JSON.parse(await onDisk());
+    assert.equal(file.segments[0].name, 'All');
+    assert.deepEqual(file.video, [{ id: 'c1', file: 'assets/talk.mp4', from: 0, to: 2, start: 0, volume: 1, track: 'v1' }]);
+    const again = await call('timeline_read', {});
+    assert.match(again.content[0].text, /- seg1 "All"/);
+    assert.match(again.content[0].text, /c1 assets\/talk\.mp4 file 0s–2s at 0s–2s track v1/);
+  } finally {
+    await close();
+    await rm(root, { recursive: true, force: true });
   }
 });

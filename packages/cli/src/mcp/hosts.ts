@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { readApiResponse, sendApi } from '@mografy/core';
-import type { ExportRequest, FrameCost, RenderStatus, Smoothness, Snapshot } from '@mografy/core';
+import type { ExportRequest, FrameCost, RenderStatus, Smoothness, Snapshot, TimelineEdits } from '@mografy/core';
 import type { ReviewResult } from '@mografy/render';
 import { Project, WORKSPACE_FILE, findServer, isProject, libraryDir } from '@mografy/server';
 import { workspaceRoot } from '../paths.js';
@@ -25,6 +25,8 @@ export interface Host {
   review(): Promise<ReviewResult>;
   readSource(): Promise<Source>;
   writeSource(files: Record<string, string>): Promise<{ version: string; changed: boolean; issues: unknown[] }>;
+  /** Write the whole timeline file; it is compiled and trial-rendered first, like the editor's own changes. */
+  writeTimeline(edits: TimelineEdits): Promise<{ version: string; changed: boolean }>;
   startRender(request: ExportRequest): Promise<RenderStatus>;
   render(): Promise<RenderStatus | null>;
   cancelRender(id: string): Promise<void>;
@@ -56,6 +58,7 @@ function playerHost(url: string, identity: string): Host {
     review: () => json<ReviewResult>('review', 'POST'),
     readSource: () => json<Source>('source'),
     writeSource: files => json('source', 'POST', { files }),
+    writeTimeline: edits => json('timeline', 'PUT', { edits }),
     startRender: request => json<RenderStatus>('render', 'POST', request),
     render: async () => (await json<{ render: RenderStatus | null }>('snapshot')).render,
     cancelRender: async id => { await json('render/cancel', 'POST', { id }); },
@@ -74,6 +77,7 @@ function ownHost(project: Project): Host {
     review: async () => { await fresh(); return project.review(); },
     readSource: () => project.readSource(),
     writeSource: files => project.updateSource(files),
+    writeTimeline: async edits => { await fresh(); return project.updateTimeline(edits); },
     startRender: async request => { await fresh(); return project.startRender(request); },
     render: async () => project.snapshot().render,
     cancelRender: async id => { project.cancelRender(id); },

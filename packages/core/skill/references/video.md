@@ -1,0 +1,34 @@
+# Simple video editing
+
+Mografy can place video files from the project's `assets/` on the film's timeline and make simple cuts: split, trim, delete, volume, and the order of tracks. It is not a full video editor. The clips live in `scenes/timeline.json` `video` (`{ id, file: "assets/<name>", from, to, start, volume, track }`: seconds `from`–`to` of the file play at `start` on the timeline) and the rows in `tracks` (`{ id, kind: "video" | "audio" | "anim", name, order, hidden?, muted?, locked?, layout? }`). The person edits them in the editor; you edit them only with the MCP's `timeline_edit`, never by writing the file.
+
+## You cannot see or hear the video
+
+You do not know what a video shows or says. Before you split, trim or delete, **ask the person which part to cut**, in timeline seconds or as "from 0:12 to 0:18 of talk.mp4", and repeat the times back before you apply them. Never guess cut points from a file name, its length or a thumbnail.
+
+Never transcribe, and never make subtitles, captions or a 逐字稿 from the speech: no Whisper or any other speech-to-text, no audio analysis. When the person wants subtitles, they type the words; subtitles are layers in the scene ([layers.md](layers.md)).
+
+## Steps
+
+1. `timeline_read`: tracks top to bottom, layers, segments, clips with their file ranges and timeline times, the files in `assets/`, the total length. Lengths of media files are not probed: when you add a whole file, ask its length or the range the person wants.
+2. Ask what to change, in seconds. Put the video in `assets/` first if it is not there (copy the file the person names).
+3. `timeline_edit` with `dryRun: true`, show the person the change lines, then the same ops without `dryRun`.
+4. `timeline_read` again, and tell the person what changed (clip ids, new times, anything that moved).
+
+## Ops
+
+| Op | Does |
+| --- | --- |
+| `video_add {file, start, from?, to?, volume?, track?}` | Place `from`–`to` (seconds into the file; `from` defaults to 0) at timeline `start`; track defaults to `v1` |
+| `video_split {id, at}` | Cut a clip in two at timeline second `at`; the second half gets a new id |
+| `video_trim {id, edge: "in" \| "out", to}` | Move the clip's start or end to timeline second `to`; the start cannot go before the file's beginning |
+| `video_delete {id, ripple?}` | Remove a clip; by default later clips on its track move up to close the gap (`ripple: false` leaves a gap) |
+| `video_volume {id, volume}` | 0 (silent) to 1 |
+| `track_add {kind, name?}` | Add a video, audio or animation track |
+| `track_delete {id, confirm?}` | Remove a track; one that holds clips needs `confirm: true` after the person agrees |
+| `track_reorder {id, index}` | Move a track (0 = top, drawn in front); audio tracks always stay at the bottom |
+| `track_set {id, hidden?, muted?, locked?, layout?}` | Hide, mute or lock a track; `layout` places the second video track over the first (`full`, `tl`, `tr`, `bl`, `br`) |
+
+Clips on one track never overlap, times are never negative, and a clip is at least one frame long. A locked track rejects every edit: unlock it (`track_set {locked: false}`) only when the person says so. The ops in one call run in order and all must pass, or nothing changes. To cut out a middle part, split at both cut points, read the new clip ids with `timeline_read`, then delete the middle clip (ripple closes the gap).
+
+Music for the whole film stays `audio` in `mografy.json` ([music.md](music.md)); video clips go on video tracks.
