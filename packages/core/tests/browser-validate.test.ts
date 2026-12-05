@@ -7,7 +7,7 @@ import * as browser from '../src/browser.js';
 const layers = {
   file: 'scenes/timeline.json',
   layers: [{ id: 'S01-title', base: 'S01-title', name: 'Title', in: 0, out: 2, enter: 'fade', exit: 'pop', hidden: false, locked: false, colour: '#ff0000', source: 'scenes/main.ts', subtitles: ['Hi'], edited: ['name', 'in'] }],
-  edits: { layers: { 'S01-title': { name: '  Title  ', in: 0.5, hidden: true } }, added: [{ id: 'copy-1', base: 'S01-title' }], removed: ['x'], order: ['S01-title'], shots: [1, 2], clips: [{ id: 'logo', file: 'clips/logo.mografy', start: 1.5, x: 0.55, y: 0.05, w: 0.4, h: 0.4, loop: true, name: 'Logo' }] },
+  edits: { layers: { 'S01-title': { name: '  Title  ', in: 0.5, hidden: true } }, added: [{ id: 'copy-1', base: 'S01-title' }], removed: ['x'], order: ['S01-title'], shots: [1, 2], clips: [{ id: 'logo', file: 'clips/logo.mografy', start: 1.5, x: 0.55, y: 0.05, w: 0.4, h: 0.4, loop: true, name: 'Logo' }], segments: [{ id: 'seg-1', name: '分段 1', layers: ['S01-title'], in: 0, out: 2 }, { id: 'seg-2', name: '分段 2', layers: [], in: 0.5, out: 1, parent: 'seg-1' }], video: [{ id: 'talk', file: 'assets/talk.mp4', from: 1, to: 4, start: 0, volume: 0.8, track: 'v1' }], tracks: [{ id: 'v1', kind: 'video', name: 'V1', order: 0 }, { id: 'v2', kind: 'video', name: 'V2', order: 1, layout: 'br' }, { id: 'music', kind: 'audio', name: 'Music', order: 2, muted: true }] },
   sequence: true,
 };
 const meta = { width: 1920, height: 1080, duration: 6, fps: 60, background: '#101010', shots: [{ end: 2, stop: 1.9, title: 'S01 Open' }, { end: 6 }], tempo: { bpm: 120 }, loop: false, layers };

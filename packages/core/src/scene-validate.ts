@@ -2,6 +2,8 @@
 // They accept and reject exactly what sceneMetaSchema, parameterDefinitionsSchema and exportSizeSchema do (a core test runs
 // both on shared fixtures), so the player and export pages validate scenes without shipping zod (~450 KB minified).
 import type { ExportSize } from './export-settings.js';
+import { TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, timelineIssues } from './timeline-schema.js';
+import type { Segment, Track, VideoClip } from './timeline-schema.js';
 import type { Clip, LayerEdit, LayersMeta, ParameterDefinition, ParameterDefinitions, SceneMeta, TimelineEdits, TimelineLayer } from './scene-meta.js';
 
 type Path = (string | number)[];
@@ -91,7 +93,7 @@ const layerEdit = object<LayerEdit>({
   name: opt(string({ trim: true, min: 1, max: 120 })), in: opt(seconds), out: opt(seconds), enter: opt(motion), exit: opt(motion),
   hidden: opt(boolean), colour: opt(color), locked: opt(boolean),
 });
-const timelineEdits = object<TimelineEdits>({
+const timelineEdits = refine(object<TimelineEdits>({
   layers: opt(record(LAYER_ID, layerEdit)),
   added: opt(array(object({ id: layerId, base: layerId }), { max: 200 })),
   removed: opt(array(layerId, { max: 400 })),
@@ -102,7 +104,18 @@ const timelineEdits = object<TimelineEdits>({
     x: number({ min: -1, max: 2 }), y: number({ min: -1, max: 2 }), w: number({ gt: 0, max: 3 }), h: number({ gt: 0, max: 3 }),
     loop: opt(boolean), hidden: opt(boolean), name: opt(string({ trim: true, min: 1, max: 120 })),
   }), { max: 32 })),
-});
+  segments: opt(array(object<Segment>({
+    id: layerId, name: string({ trim: true, min: 1, max: 120 }), layers: array(layerId, { max: TIMELINE_LIMITS.segmentLayers }), in: seconds, out: seconds, parent: opt(layerId),
+  }), { max: TIMELINE_LIMITS.segments })),
+  video: opt(array(object<VideoClip>({
+    id: layerId, file: refine(string(), isAssetPath, 'a video is a file in assets/'), from: seconds, to: seconds, start: seconds,
+    volume: number({ min: 0, max: 1 }), track: layerId,
+  }), { max: TIMELINE_LIMITS.video })),
+  tracks: opt(array(object<Track>({
+    id: layerId, kind: oneOf(TRACK_KINDS), name: string({ trim: true, min: 1, max: 120 }), order: number(),
+    hidden: opt(boolean), muted: opt(boolean), locked: opt(boolean), layout: opt(oneOf(TRACK_LAYOUTS)),
+  }), { max: TIMELINE_LIMITS.tracks })),
+}), e => !timelineIssues(e).length, 'invalid segments, video or tracks');
 const timelineLayer = object<TimelineLayer>({
   id: layerId, base: layerId, name: string({ max: 120 }), in: seconds, out: seconds, enter: motion, exit: motion, hidden: boolean, locked: boolean,
   colour: opt(color), source: opt(string({ max: 200 })), subtitles: array(string(), { max: 32 }), edited: array(oneOf(LAYER_EDIT_KEYS)),

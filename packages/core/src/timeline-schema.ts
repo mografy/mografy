@@ -1,0 +1,196 @@
+// The editor's grouping and media additions to `scenes/timeline.json`: segments (分段), video clips and tracks.
+// Every field is optional, so a timeline file written before they existed loads unchanged. Zod-free, so the runtime,
+// the player and scene bundles can share it; the zod schemas in scene-meta.ts and the browser validator in
+// scene-validate.ts accept exactly what `timelineIssues` reports no problem with.
+//
+// - A segment only groups layers for editing (select, move, trim, enter). It never changes a frame: the runtime does
+//   not read segments. Dissolving a segment removes its entry and leaves its layers as they are.
+// - A video clip plays `from`–`to` of a source video in `assets/`, placed at `start` on the film's timeline.
+// - Tracks order the video, audio and animation rows: a smaller `order` is drawn on top; the music (audio) track
+//   always sits at the bottom. Track heights are an editor preference and are not stored here.
+
+/** Segments nest at most this deep (a top-level segment is depth 1). */
+export const SEGMENT_MAX_DEPTH = 3;
+export const TRACK_KINDS = ['video', 'audio', 'anim'] as const;
+export type TrackKind = typeof TRACK_KINDS[number];
+/** Picture-in-picture corners (or full frame) for the second video track. */
+export const TRACK_LAYOUTS = ['full', 'tl', 'tr', 'bl', 'br'] as const;
+export type TrackLayout = typeof TRACK_LAYOUTS[number];
+export const DEFAULT_VIDEO_TRACK = 'v1';
+
+export interface Segment {
+  id: string;
+  name: string;
+  /** Ids of the layers it groups (declared layers or editor copies). */
+  layers: string[];
+  /** Seconds on the film's timeline; they cover the grouped layers when the editor makes the segment. */
+  in: number;
+  out: number;
+  /** The segment this one sits inside. */
+  parent?: string | undefined;
+}
+export interface VideoClip {
+  id: string;
+  /** A video in the project's assets: `assets/<name>`. */
+  file: string;
+  /** Seconds into the source video where the clip starts and ends. */
+  from: number;
+  to: number;
+  /** Seconds on the film's timeline where the clip starts. */
+  start: number;
+  /** 0–1. */
+  volume: number;
+  track: string;
+}
+export interface Track {
+  id: string;
+  kind: TrackKind;
+  name: string;
+  /** Smaller is drawn on top. */
+  order: number;
+  hidden?: boolean | undefined;
+  muted?: boolean | undefined;
+  locked?: boolean | undefined;
+  /** Only for the second video track: where it sits over the first. */
+  layout?: TrackLayout | undefined;
+}
+/** The segment, video and track part of the timeline file. */
+export interface TimelineMedia {
+  segments?: Segment[] | undefined;
+  video?: VideoClip[] | undefined;
+  tracks?: Track[] | undefined;
+}
+
+const ID = /^[\w-]{1,64}$/;
+const MAX_SECONDS = 3600;
+export const TIMELINE_LIMITS = { segments: 200, video: 200, tracks: 32, segmentLayers: 400 } as const;
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+const secs = (v: unknown) => { const n = num(v); return n === undefined ? undefined : Math.min(MAX_SECONDS, Math.max(0, n)); };
+const name = (v: unknown) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined;
+/** `assets/<name>` with no way out of the folder. */
+export const isAssetPath = (v: unknown): v is string => typeof v === 'string' && /^assets\/[^\\:]+$/.test(v) && !v.split('/').includes('..') && !v.split('/').includes('');
+
+/** How deep each segment sits (1 = top level); Infinity for a segment in a parent loop, NaN when its parent is missing. */
+export function segmentDepths(segments: readonly Pick<Segment, 'id' | 'parent'>[]) {
+  const byId = new Map(segments.map(s => [s.id, s])), depth = new Map<string, number>();
+  const walk = (id: string, seen: Set<string>): number => {
+    if (depth.has(id)) return depth.get(id)!;
+    const s = byId.get(id);
+    if (!s) return NaN;
+    if (seen.has(id)) return Infinity;
+    seen.add(id);
+    const d = s.parent === undefined ? 1 : 1 + walk(s.parent, seen);
+    depth.set(id, d);
+    return d;
+  };
+  for (const s of segments) walk(s.id, new Set());
+  return depth;
+}
+
+/**
+ * Problems with a timeline file's segments, video and tracks, as messages; empty when it is valid. The zod schema
+ * and the browser validator both reject a file this reports on: segments nested deeper than SEGMENT_MAX_DEPTH, a
+ * parent that does not exist or loops, repeated ids, an out before its in, a video `to` before its `from`, a clip on
+ * a track that is not a video track, or a layout on a track other than the second video track.
+ */
+export function timelineIssues(media: TimelineMedia): string[] {
+  const issues: string[] = [];
+  const unique = (list: readonly { id: string }[] | undefined, what: string) => {
+    const seen = new Set<string>();
+    for (const x of list ?? []) { if (seen.has(x.id)) issues.push(`two ${what} are called "${x.id}"`); seen.add(x.id); }
+  };
+  unique(media.segments, 'segments'); unique(media.video, 'video clips'); unique(media.tracks, 'tracks');
+  const segments = media.segments ?? [], depths = segmentDepths(segments);
+  for (const s of segments) {
+    if (!(s.out > s.in)) issues.push(`segment "${s.id}" ends at ${s.out}, before it starts (${s.in})`);
+    const d = depths.get(s.id)!;
+    if (s.parent === s.id || d === Infinity) issues.push(`segment "${s.id}" is inside itself`);
+    else if (Number.isNaN(d)) issues.push(`segment "${s.id}" sits in "${s.parent}", which does not exist`);
+    else if (d > SEGMENT_MAX_DEPTH) issues.push(`segment "${s.id}" is nested ${d} deep; segments nest at most ${SEGMENT_MAX_DEPTH} deep`);
+  }
+  for (const v of media.video ?? []) if (!(v.to > v.from)) issues.push(`video clip "${v.id}" ends at ${v.to}, before it starts (${v.from})`);
+  const tracks = media.tracks ?? [];
+  if (tracks.length) {
+    const kind = new Map(tracks.map(t => [t.id, t.kind]));
+    for (const v of media.video ?? []) {
+      const k = kind.get(v.track);
+      if (k !== undefined && k !== 'video') issues.push(`video clip "${v.id}" is on "${v.track}", which is not a video track`);
+    }
+    const second = sortTracks(tracks).filter(t => t.kind === 'video')[1]?.id;
+    for (const t of tracks) if (t.layout !== undefined && t.id !== second) issues.push(`track "${t.id}" has a layout; only the second video track can have one`);
+  }
+  return issues;
+}
+
+/** Tracks top to bottom: by `order`, then id; audio tracks always last (the music sits at the bottom). */
+export function sortTracks<T extends Pick<Track, 'id' | 'kind' | 'order'>>(tracks: readonly T[]): T[] {
+  return [...tracks].sort((a, b) => (+(a.kind === 'audio') - +(b.kind === 'audio')) || a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * Read the segment, video and track fields of a timeline file, leniently: fill defaults (a video clip's volume 1
+ * and track "v1", a track's name and order), drop entries that cannot be repaired, and return nothing for fields
+ * the file does not have, so an older file loads exactly as before. Repairs: an out before its in drops the entry,
+ * segments whose parent is missing become top level, segments nested past SEGMENT_MAX_DEPTH are dropped (their
+ * layers are left alone), a layout outside the second video track is removed. The result passes `timelineIssues`.
+ */
+export function normalizeTimeline(input: unknown): TimelineMedia {
+  const raw = isRecord(input) ? input : {}, out: TimelineMedia = {};
+  if (Array.isArray(raw.segments)) {
+    const seen = new Set<string>();
+    let list: Segment[] = raw.segments.flatMap(value => {
+      if (!isRecord(value) || typeof value.id !== 'string' || !ID.test(value.id) || seen.has(value.id)) return [];
+      const start = secs(value.in), end = secs(value.out);
+      if (start === undefined || end === undefined || !(end > start)) return [];
+      seen.add(value.id);
+      const layers = Array.isArray(value.layers) ? [...new Set(value.layers.filter((l): l is string => typeof l === 'string' && ID.test(l)))].slice(0, TIMELINE_LIMITS.segmentLayers) : [];
+      const s: Segment = { id: value.id, name: name(value.name) ?? value.id, layers, in: start, out: end };
+      if (typeof value.parent === 'string' && ID.test(value.parent) && value.parent !== value.id) s.parent = value.parent;
+      return [s];
+    }).slice(0, TIMELINE_LIMITS.segments);
+    const ids = new Set(list.map(s => s.id));
+    for (const s of list) if (s.parent !== undefined && !ids.has(s.parent)) delete s.parent;
+    // Break parent loops at the first segment found in one, then drop what is still too deep.
+    let depths = segmentDepths(list);
+    for (const s of list) if (depths.get(s.id) === Infinity) { delete s.parent; depths = segmentDepths(list); }
+    list = list.filter(s => depths.get(s.id)! <= SEGMENT_MAX_DEPTH);
+    out.segments = list;
+  }
+  if (Array.isArray(raw.video)) {
+    const seen = new Set<string>();
+    out.video = raw.video.flatMap(value => {
+      if (!isRecord(value) || typeof value.id !== 'string' || !ID.test(value.id) || seen.has(value.id) || !isAssetPath(value.file)) return [];
+      const from = secs(value.from) ?? 0, to = secs(value.to);
+      if (to === undefined || !(to > from)) return [];
+      seen.add(value.id);
+      const volume = num(value.volume);
+      return [{
+        id: value.id, file: value.file, from, to, start: secs(value.start) ?? 0,
+        volume: volume === undefined ? 1 : Math.min(1, Math.max(0, volume)),
+        track: typeof value.track === 'string' && ID.test(value.track) ? value.track : DEFAULT_VIDEO_TRACK,
+      }];
+    }).slice(0, TIMELINE_LIMITS.video);
+  }
+  if (Array.isArray(raw.tracks)) {
+    const seen = new Set<string>();
+    const tracks = raw.tracks.flatMap((value, i) => {
+      if (!isRecord(value) || typeof value.id !== 'string' || !ID.test(value.id) || seen.has(value.id)) return [];
+      if (!(TRACK_KINDS as readonly unknown[]).includes(value.kind)) return [];
+      seen.add(value.id);
+      const t: Track = { id: value.id, kind: value.kind as TrackKind, name: name(value.name) ?? value.id, order: num(value.order) ?? i };
+      for (const key of ['hidden', 'muted', 'locked'] as const) if (typeof value[key] === 'boolean') t[key] = value[key] as boolean;
+      if ((TRACK_LAYOUTS as readonly unknown[]).includes(value.layout)) t.layout = value.layout as TrackLayout;
+      return [t];
+    }).slice(0, TIMELINE_LIMITS.tracks);
+    const second = sortTracks(tracks).filter(t => t.kind === 'video')[1]?.id;
+    for (const t of tracks) if (t.layout !== undefined && t.id !== second) delete t.layout;
+    out.tracks = tracks;
+    // A clip on an animation or audio track moves back to the first video track.
+    const kind = new Map(tracks.map(t => [t.id, t.kind]));
+    const firstVideo = sortTracks(tracks).find(t => t.kind === 'video')?.id ?? DEFAULT_VIDEO_TRACK;
+    for (const v of out.video ?? []) { const k = kind.get(v.track); if (k !== undefined && k !== 'video') v.track = firstVideo; }
+    if (out.video) out.video = out.video.filter(v => (kind.get(v.track) ?? 'video') === 'video');
+  }
+  return out;
+}

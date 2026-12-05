@@ -7,6 +7,7 @@ import { springs } from './motion.js';
 import { blurLayer, cached, layer } from './film.js';
 import type { Context2D, Target } from './film.js';
 import type { LayerEdit, TimelineEdits, TimelineLayer } from '@mografy/core';
+import { normalizeTimeline } from '@mografy/core/browser';
 
 /** Enter and exit motions the timeline offers. `none` cuts. */
 export const MOTIONS = ['none', 'fade', 'fade-up', 'pop', 'blur-in', 'wipe'] as const;
@@ -138,6 +139,11 @@ export function cleanEdits(input: unknown): TimelineEdits {
     }).slice(0, 32);
     if (clips.length) out.clips = clips;
   }
+  // Segments, video and tracks are kept for the editor: segments never change a frame (see normalizeTimeline).
+  const media = normalizeTimeline(raw);
+  if (media.segments?.length) out.segments = media.segments;
+  if (media.video?.length) out.video = media.video;
+  if (media.tracks?.length) out.tracks = media.tracks;
   return out;
 }
 

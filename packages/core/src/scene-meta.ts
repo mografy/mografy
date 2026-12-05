@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import { color, localPath } from './schema-parts.js';
 import { aspectSize } from './aspect.js';
+import { TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, timelineIssues } from './timeline-schema.js';
+import type { Segment, Track, VideoClip } from './timeline-schema.js';
 
 const shotSchema = z.strictObject({
   /** When the shot ends (the next one starts). */
@@ -43,6 +45,19 @@ export const clipSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
 });
 export type Clip = z.infer<typeof clipSchema>;
+/** A segment (分段): an editing group of layers; it never changes a frame. See timeline-schema.ts. */
+export const segmentSchema = z.strictObject({
+  id: layerId, name: z.string().trim().min(1).max(120), layers: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers), in: seconds, out: seconds, parent: layerId.optional(),
+}) satisfies z.ZodType<Segment>;
+/** A source video placed on the timeline: `from`–`to` of `file` plays from `start`. */
+export const videoClipSchema = z.strictObject({
+  id: layerId, file: z.string().refine(isAssetPath, 'A video is a file in assets/'), from: seconds, to: seconds, start: seconds,
+  volume: z.number().finite().min(0).max(1), track: layerId,
+}) satisfies z.ZodType<VideoClip>;
+export const trackSchema = z.strictObject({
+  id: layerId, kind: z.enum(TRACK_KINDS), name: z.string().trim().min(1).max(120), order: z.number().finite(),
+  hidden: z.boolean().optional(), muted: z.boolean().optional(), locked: z.boolean().optional(), layout: z.enum(TRACK_LAYOUTS).optional(),
+}) satisfies z.ZodType<Track>;
 /** What the timeline editor writes to the scene's timeline file. Animation stays in the scene; this holds only changes. */
 export const timelineEditsSchema = z.strictObject({
   layers: z.record(layerId, layerEditSchema).optional(),
@@ -53,7 +68,13 @@ export const timelineEditsSchema = z.strictObject({
   shots: z.array(z.number().finite().positive().max(3600)).min(1).max(200).refine(e => e.every((v, i) => i === 0 || v > e[i - 1]!), 'Shot ends must increase').optional(),
   /** Motion animations placed over the film. */
   clips: z.array(clipSchema).max(32).optional(),
-});
+  /** Editing groups of layers (分段), nested at most three deep. */
+  segments: z.array(segmentSchema).max(TIMELINE_LIMITS.segments).optional(),
+  /** Source videos placed on the timeline. */
+  video: z.array(videoClipSchema).max(TIMELINE_LIMITS.video).optional(),
+  /** Video, audio and animation tracks: order, visibility, mute, lock, and the second video track's layout. */
+  tracks: z.array(trackSchema).max(TIMELINE_LIMITS.tracks).optional(),
+}).superRefine((edits, ctx) => { for (const message of timelineIssues(edits)) ctx.addIssue({ code: 'custom', message }); });
 export type TimelineEdits = z.infer<typeof timelineEditsSchema>;
 export const timelineLayerSchema = z.strictObject({
   id: layerId, base: layerId, name: z.string().max(120), in: seconds, out: seconds,
