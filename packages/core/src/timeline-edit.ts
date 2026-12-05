@@ -104,7 +104,11 @@ const EPS = 1e-6;
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 const fmt = (v: number) => `${r4(v)}s`;
 
-interface Draft { segments: Segment[]; video: VideoClip[]; tracks: Track[]; removed: string[]; layers: NonNullable<TimelineEdits['layers']>; order: string[] | undefined }
+interface Draft {
+  segments: Segment[]; video: VideoClip[]; tracks: Track[];
+  /** Scene layers taken out (`removed`), editor copies (`added`), and every layer deleted by these ops. */
+  removed: string[]; added: NonNullable<TimelineEdits['added']>; deleted: Set<string>;
+  layers: NonNullable<TimelineEdits['layers']>; order: string[] | undefined }
 
 /**
  * Apply `ops` in order to a timeline file's contents (its parsed JSON; segments, video and tracks are read with
@@ -117,7 +121,7 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   const media = normalizeTimeline(edits);
   const draft: Draft = {
     segments: media.segments ?? [], video: media.video ?? [], tracks: media.tracks ?? [],
-    removed: [...edits.removed ?? []], layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
+    removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
   };
   const changes: string[] = [];
   ops.forEach((raw, index) => {
@@ -128,10 +132,10 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   });
   normalizeSegments(draft, context);
   const out: TimelineEdits = { ...edits };
-  const set = <K extends 'segments' | 'video' | 'tracks' | 'removed' | 'order'>(key: K, value: TimelineEdits[K] & unknown[] | undefined) => {
+  const set = <K extends 'segments' | 'video' | 'tracks' | 'removed' | 'order' | 'added'>(key: K, value: TimelineEdits[K] & unknown[] | undefined) => {
     if (value && value.length) out[key] = value; else delete out[key];
   };
-  set('segments', draft.segments); set('video', draft.video); set('tracks', draft.tracks); set('removed', draft.removed); set('order', draft.order);
+  set('segments', draft.segments); set('video', draft.video); set('tracks', draft.tracks); set('removed', draft.removed); set('order', draft.order); set('added', draft.added);
   if (Object.keys(draft.layers).length) out.layers = draft.layers; else delete out.layers;
   const issues = timelineIssues(out);
   if (issues.length) throw new TimelineOpError(-1, `the result would be invalid: ${issues.join('; ')}`);
@@ -191,7 +195,7 @@ function createSegment(draft: Draft, context: TimelineContext, items: readonly s
 /** Segment times follow their layers; layers that no longer exist leave, and a segment left empty goes. */
 function normalizeSegments(draft: Draft, context: TimelineContext) {
   if (!context.layers.length) return;
-  const known = new Set(context.layers.map(l => l.id).filter(l => !draft.removed.includes(l)));
+  const known = new Set(context.layers.map(l => l.id).filter(l => !draft.removed.includes(l) && !draft.deleted.has(l)));
   for (const s of draft.segments) {
     s.layers = s.layers.filter(l => known.has(l));
     if (s.layers.length) Object.assign(s, span(context, s.layers));
@@ -270,7 +274,7 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
         const made: string[] = [];
         let start = 0;
         shots.forEach((shot, i) => {
-          const free = context.layers.filter(l => !draft.removed.includes(l.id) && !containerOfLayer(draft.segments, l.id)
+          const free = context.layers.filter(l => !draft.removed.includes(l.id) && !draft.deleted.has(l.id) && !containerOfLayer(draft.segments, l.id)
             && l.in >= start - EPS && (l.in < shot.end - EPS || (i === shots.length - 1)));
           start = shot.end;
           if (!free.length) return;
@@ -303,7 +307,10 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       for (const gone of [s, ...descendants(draft.segments, s)]) draft.segments = draft.segments.filter(x => x !== gone);
       for (const l of s.layers) {
         delete draft.layers[l];
-        if (!draft.removed.includes(l)) draft.removed.push(l);
+        // An editor copy only leaves `added`; a layer the scene declares is listed in `removed`.
+        if (draft.added.some(a => a.id === l)) draft.added = draft.added.filter(a => a.id !== l);
+        else if (!draft.removed.includes(l)) draft.removed.push(l);
+        draft.deleted.add(l);
         draft.order = draft.order?.filter(x => x !== l);
       }
       return [`- segment ${s.id} "${s.name}" and its layers ${s.layers.join(', ')}`];
@@ -420,7 +427,7 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
 /** The media kind of a file in assets/, from its extension. */
 export function mediaKind(file: string): MediaKind {
   const ext = file.toLowerCase().split('.').pop() ?? '';
-  if (['mp4', 'mov', 'webm', 'm4v', 'mkv'].includes(ext)) return 'video';
+  if (['mp4', 'mov', 'webm', 'm4v', 'mkv', 'avi'].includes(ext)) return 'video';
   if (['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'opus'].includes(ext)) return 'audio';
   if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg'].includes(ext)) return 'image';
   return 'other';

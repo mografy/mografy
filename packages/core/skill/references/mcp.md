@@ -13,7 +13,7 @@ Every tool takes `project`: an absolute folder, or a folder name from `list_proj
 
 `list_projects` · `project_info` · `create_project` · `read_source` · `write_source` · `check` (`npx mografy check`) · `render_frame` · `review` (`npx mografy review`) · `open_player` (`npx mografy dev`) · `export` (`npx mografy export`) · `timeline_read` · `timeline_edit` · `read_guide`. Each tool's description in the client says what it takes; `read_guide` returns `SKILL.md` or any reference (`layers`, `video`, `scene-authoring`, …) when the Skill is not installed for the host.
 
-- `timeline_read` lists tracks, layers with their times, segments, video clips, the media in `assets/` and the total length; `timeline_edit` applies segment, video and track ops to `scenes/timeline.json` all or nothing (`dryRun: true` to preview). See [layers.md](layers.md#segments) and [video.md](video.md).
+- `timeline_read` lists tracks, layers with their times, segments, video clips, the media in `assets/` (with video lengths) and the total length; `timeline_edit` applies segment, video (`video_add`, `video_split`, `video_move`, `video_trim`, `video_delete`, `video_volume`) and track ops to `scenes/timeline.json` all or nothing (`dryRun: true` to preview). See [layers.md](layers.md#segments) and [video.md](video.md).
 
 ## How to work with them
 

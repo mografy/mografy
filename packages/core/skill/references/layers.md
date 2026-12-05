@@ -66,7 +66,7 @@ A scene that declares no layers still gets editable layers: the build splits it 
 
 A segment (分段) groups layers into one block on the timeline, like a precomp in After Effects: the user selects, moves, trims and opens it as one. It only groups for editing and never changes a frame; dissolving it leaves its layers exactly as they were. Segments live in `scenes/timeline.json` `segments` (`{ id, name, layers, in, out, parent? }`; `in`/`out` follow the span of its layers) and nest at most three deep.
 
-- Make, rename, dissolve and delete them with the MCP's `timeline_edit` (`segment_create`, `segment_rename`, `segment_dissolve`, `segment_delete`); read them with `timeline_read`, which lists layer and segment ids.
+- Make, rename, dissolve and delete them with the MCP's `timeline_edit` (`segment_create`, `segment_rename`, `segment_dissolve`, `segment_delete`); read them with `timeline_read`, which lists layer and segment ids (segments are `seg1`, `seg2`, …).
 - `segment_create` takes layers (or whole segments) from one level; `by_shots: true` makes one segment per shot of the beat table, and a layer that spans shots goes to the shot it starts in. Name a segment by its shot ID (`S02 Pricing`) when it matches one.
 - `segment_dissolve` keeps the layers; `segment_delete` also removes them, so ask the person first and send `confirm: true` only after they agree.
 - Segments are the user's editing structure: do not regroup or dissolve ones they made unless they ask. A scene change that removes or renames a layer drops it from its segments.
