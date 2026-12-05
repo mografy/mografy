@@ -1,6 +1,6 @@
 # Simple video editing
 
-Mografy can place video files from the project's `assets/` on the film's timeline and make simple cuts: split, trim, delete, volume, and the order of tracks. It is not a full video editor. The clips live in `scenes/timeline.json` `video` (`{ id, file: "assets/<name>", from, to, start, volume, track }`: seconds `from`–`to` of the file play at `start` on the timeline) and the rows in `tracks` (`{ id, kind: "video" | "audio" | "anim", name, order, hidden?, muted?, locked?, layout? }`). The person edits them in the editor; you edit them only with the MCP's `timeline_edit`, never by writing the file.
+Mografy can place video files from the project's `assets/` on the film's timeline and make simple cuts: split, trim, delete, volume, and the order of tracks. It is not a full video editor. The clips live in `scenes/timeline.json` `video` (`{ id, file: "assets/<name>", from, to, start, volume, track }`: seconds `from`–`to` of the file play at `start` on the timeline) and the rows in `tracks` (`{ id, kind: "video" | "audio" | "anim", name, order, hidden?, muted?, locked?, layout?, under? }`). The person edits them in the editor; you edit them only with the MCP's `timeline_edit`, never by writing the file.
 
 ## You cannot see or hear the video
 
@@ -10,7 +10,7 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 
 ## Steps
 
-1. `timeline_read`: tracks top to bottom, layers, segments, clips with their file ranges and timeline times, the files in `assets/` with each video's length, the total length. Ids are short and stable: clips `c1`, `c2`, …, segments `seg1`, …, tracks `v1` (the base video), `v2`, …, `a1`, `m1`. When a video's length cannot be read, `timeline_read` says so; then give `to` yourself.
+1. `timeline_read`: tracks top to bottom, shot markers, layers, segments, rows folded out of the list (從清單收起; they still draw), clips with their file ranges and timeline times, the files in `assets/` with each video's length, the total length. Ids are short and stable: clips `c1`, `c2`, …, segments `seg1`, …, tracks `v1` (the base video), `v2`, …, `a1`, `m1`. When a video's length cannot be read, `timeline_read` says so; then give `to` yourself.
 2. Ask what to change, in seconds. Put the video in `assets/` first if it is not there (copy the file the person names).
 3. `timeline_edit` with `dryRun: true`, show the person the change lines, then the same ops without `dryRun`.
 4. `timeline_read` again, and tell the person what changed (clip ids, new times, anything that moved).

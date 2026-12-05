@@ -90,9 +90,9 @@ test('timeline_read and timeline_edit group layers and place video clips in scen
     assert.match(dry.content[0].text, /\+ segment seg1 "All"/);
     const onDisk = () => readFile(join(dir, 'scenes/timeline.json'), 'utf8').catch(() => '');
     assert.doesNotMatch(await onDisk(), /segments/, 'a dry run writes nothing');
-    const bad = await call('timeline_edit', { ops: [...ops, { op: 'video_add', file: 'talk.mp4', start: 1, to: 2 }] });
-    assert.equal(bad.isError, true);
-    assert.match(bad.content[0].text, /Op 3: .*overlap c1/);
+    const overlap = await call('timeline_edit', { ops: [...ops, { op: 'video_add', file: 'talk.mp4', start: 1, to: 2 }] });
+    assert.equal(overlap.isError, true);
+    assert.match(overlap.content[0].text, /Op 3: .*overlap c1/);
     const done = await call('timeline_edit', { ops });
     assert.ok(!done.isError, done.content[0].text);
     const file = JSON.parse(await onDisk());
@@ -101,6 +101,34 @@ test('timeline_read and timeline_edit group layers and place video clips in scen
     const again = await call('timeline_read', {});
     assert.match(again.content[0].text, /- seg1 "All"/);
     assert.match(again.content[0].text, /c1 assets\/talk\.mp4 file 0s–2s at 0s–2s track v1/);
+
+    // Shot markers, rows folded out of the list and segment colours round-trip; parts and video stay as they were.
+    await mkdir(join(dir, 'scenes/parts'), { recursive: true });
+    await writeFile(join(dir, 'scenes/parts/dot.ts'), "import type { FrameContext } from '@mografy/runtime';\nexport function renderFrame(ctx: FrameContext) { ctx.canvas.fillRect(0, 0, 10, 10); }\n");
+    const part = { id: 'dot-1', component: 'dot', name: 'Dot', in: 0.5, out: 1.5 };
+    const withPart = { ...JSON.parse(await onDisk()), parts: [part] };
+    withPart.segments.push({ id: 'seg9', name: 'Dot', layers: ['dot-1'], in: 0.5, out: 1.5 });
+    await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify(withPart, null, 2));
+    const v2 = await call('timeline_edit', { ops: [
+      { op: 'shot_set', index: 0, end: 1.5 }, { op: 'shy_set', ids: ['seg1', 'dot-1'], shy: true }, { op: 'segment_colour', id: 'seg1', colour: '#C2668A' },
+    ] });
+    assert.ok(!v2.isError, v2.content[0].text);
+    const after = JSON.parse(await onDisk());
+    // This film has no layers of its own: the shot marker moves the boundary between its two shot layers, as the editor does.
+    assert.deepEqual([after.layers['shot-1'].out, after.layers['shot-2'].in], [1.5, 1.5]);
+    assert.equal(after.shots, undefined);
+    assert.deepEqual(after.shy, ['seg1', 'dot-1']);
+    assert.equal(after.segments.find((x: { id: string }) => x.id === 'seg1').colour, '#c2668a');
+    assert.deepEqual(after.parts, [part]);
+    assert.deepEqual(after.video, file.video);
+    assert.deepEqual(after.segments.find((x: { id: string }) => x.id === 'seg9'), withPart.segments.find((x: { id: string }) => x.id === 'seg9'));
+    const shown = (await call('timeline_read', {})).content[0].text;
+    assert.match(shown, /0\. S01 In 0s–1\.5s/);
+    assert.match(shown, /- seg1 "All" .*colour #c2668a.*從清單收起/);
+    assert.match(shown, /dot-1 dot "Dot" 0\.5s–1\.5s/);
+    const bad = await call('timeline_edit', { ops: [{ op: 'shot_set', index: 0, end: 9 }] });
+    assert.equal(bad.isError, true);
+    assert.match(bad.content[0].text, /must end between/);
   } finally {
     await close();
     await rm(root, { recursive: true, force: true });

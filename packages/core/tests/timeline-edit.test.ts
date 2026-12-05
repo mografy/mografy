@@ -249,3 +249,23 @@ test('part_delete removes a component: its entry, its own segment and its edits,
   // A locked part, or a locked animation track, stops it.
   assert.throws(() => applyTimelineOps({ ...file, layers: { 'like-burst-1': { locked: true } } }, [{ op: 'part_delete', id: 'like-burst-1', confirm: true }], withPart), /locked/);
 });
+
+test('shot_set, shy_set and segment_colour explain what is wrong', () => {
+  fails(/shot_set.end must be seconds/, {}, { op: 'shot_set', index: 0, end: -1 });
+  fails(/shot_set.index must be a shot index/, {}, { op: 'shot_set', index: -1, end: 2 });
+  fails(/2 shots \(index 0–1\)/, {}, { op: 'shot_set', index: 5, end: 2 });
+  fails(/must end between 0s and 10s/, {}, { op: 'shot_set', index: 0, end: 0 });
+  fails(/no segment seg9/, {}, { op: 'segment_colour', id: 'seg9', colour: '#112233' });
+  fails(/segment_colour.colour must be a colour like/, {}, { op: 'segment_colour', id: 'seg1', colour: '#12345' });
+  fails(/shy_set needs shy/, {}, { op: 'shy_set', ids: ['bg'] });
+  fails(/shy_set.ids must be a non-empty list/, {}, { op: 'shy_set', ids: [], shy: true });
+  assert.throws(() => applyTimelineOps({}, [{ op: 'shot_set', index: 0, end: 2 }], { ...context, shots: undefined }), /no shots/);
+});
+
+test('shot_set in a film without its own layers moves the boundary between its two shot layers', () => {
+  const seq: TimelineContext = { ...context, sequence: true, layers: [{ id: 'shot-1', in: 0, out: 4 }, { id: 'shot-2', in: 4, out: 10 }] };
+  const { edits, changes } = applyTimelineOps({ layers: { 'shot-2': { enter: 'fade' } } }, [{ op: 'shot_set', index: 0, end: 3 }], seq);
+  assert.deepEqual(edits.layers, { 'shot-1': { out: 3 }, 'shot-2': { enter: 'fade', in: 3 } });
+  assert.equal(edits.shots, undefined);
+  assert.match(changes[0]!, /shot-1 and shot-2 meet there/);
+});

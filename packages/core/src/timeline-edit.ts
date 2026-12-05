@@ -19,6 +19,11 @@ export interface TimelineContext {
   media: readonly { file: string; kind: MediaKind; duration?: number | undefined }[];
   /** The scene's shots (meta.shots), for segment_create by_shots. */
   shots?: readonly { end: number; title?: string | undefined }[] | undefined;
+  /**
+   * The layers are the scene's shots in order (meta.layers.sequence: a film without its own layers). shot_set then
+   * moves the boundary between the two shot layers, as the editor does, instead of writing `shots`.
+   */
+  sequence?: boolean | undefined;
 }
 export type MediaKind = 'video' | 'audio' | 'image' | 'other';
 
@@ -350,6 +355,16 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       const lo = op.index ? ends[op.index - 1]! : 0, hi = ends[op.index + 1]!;
       if (!(op.end > lo + MIN_CLIP - EPS && op.end < hi - MIN_CLIP + EPS)) fail(`shot ${op.index + 1} must end between ${fmt(lo)} and ${fmt(hi)} (after the shot before it, before the next shot ends)`);
       const before = ends[op.index]!;
+      if (context.sequence) {
+        // A film without its own layers: its shots are the shot layers, so the boundary between two of them moves.
+        const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
+        const a = context.layers.find(l => near(l.out, before)), b = context.layers.find(l => l !== a && near(l.in, before));
+        if (!a || !b) fail(`no two shot layers meet at ${fmt(before)}`);
+        draft.layers[a!.id] = { ...draft.layers[a!.id], out: r4(op.end) };
+        draft.layers[b!.id] = { ...draft.layers[b!.id], in: r4(op.end) };
+        const title = shots[op.index]!.title ?? `S${String(op.index + 1).padStart(2, '0')}`;
+        return [`~ shot ${title}: ends ${fmt(before)} → ${fmt(op.end)} (${a!.id} and ${b!.id} meet there; the film keeps its length)`];
+      }
       draft.shots = ends.map((e, i) => i === op.index ? r4(op.end) : e);
       const title = shots[op.index]!.title ?? `S${String(op.index + 1).padStart(2, '0')}`;
       return [`~ shot ${title}: ends ${fmt(before)} → ${fmt(op.end)} (the next shot starts there; no layer moves)`];
