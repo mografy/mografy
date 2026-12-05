@@ -122,12 +122,18 @@ export function revertLayer(state: TimelineState, id: string): TimelineEdits {
   return clean({ ...state.edits, layers });
 }
 
-function clean(edits: TimelineEdits): TimelineEdits {
+/** Drop empty fields; everything a layer edit does not touch (shots, clips, segments, video, tracks) is kept. */
+export function clean(edits: TimelineEdits): TimelineEdits {
   const out: TimelineEdits = {};
   if (edits.layers && Object.keys(edits.layers).length) out.layers = edits.layers;
   if (edits.added?.length) out.added = edits.added;
   if (edits.removed?.length) out.removed = edits.removed;
   if (edits.order?.length) out.order = edits.order;
+  if (edits.shots?.length) out.shots = edits.shots;
+  if (edits.clips?.length) out.clips = edits.clips;
+  if (edits.segments?.length) out.segments = edits.segments;
+  if (edits.video?.length) out.video = edits.video;
+  if (edits.tracks?.length) out.tracks = edits.tracks;
   return out;
 }
 

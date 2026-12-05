@@ -125,6 +125,7 @@ export function SettingsPanel({ settings, onChange, onClose, projectDir, mcp }: 
           {toggle(t.snapping, t.snappingHelp, settings.snapping, v => set({ snapping: v }))}
           {toggle(t.follow, t.followHelp, settings.follow, v => set({ follow: v }))}
           {toggle(t.stBeats, t.stBeatsHelp, settings.beats, v => set({ beats: v }))}
+          {toggle(t.stSegments, t.stSegmentsHelp, settings.segments, v => set({ segments: v }))}
           <div className="st-row">
             <span><b>{t.density}</b><small>{t.densityHelp}</small></span>
             <div className="segmented" role="radiogroup" aria-label={t.density}>

@@ -20,8 +20,10 @@ export interface Settings {
   beats: boolean;
   /** Calm the interface: no panel slides, fades or springs. */
   reduceMotion: boolean;
+  /** Segments (分段) in the timeline: group layers with ⌘G, enter, move and trim them as one. Off: the timeline works as before. */
+  segments: boolean;
 }
-export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false };
+export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, segments: true };
 export const TEXT_SCALES = [0.9, 1, 1.1, 1.25] as const;
 const KEY = 'mografy.settings';
 
@@ -36,7 +38,7 @@ export function loadSettings(lang: Lang): Settings {
       density: saved.density === 'compact' ? 'compact' : 'standard',
       textScale: TEXT_SCALES.includes(saved.textScale as typeof TEXT_SCALES[number]) ? saved.textScale! : 1,
       timeFormat: saved.timeFormat === 'seconds' || saved.timeFormat === 'frames' ? saved.timeFormat : 'timecode',
-      loop: saved.loop !== false, beats: saved.beats !== false, reduceMotion: saved.reduceMotion === true,
+      loop: saved.loop !== false, beats: saved.beats !== false, reduceMotion: saved.reduceMotion === true, segments: saved.segments !== false,
     };
   } catch { return base; }
 }

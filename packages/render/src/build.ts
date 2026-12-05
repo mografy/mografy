@@ -36,6 +36,8 @@ export function missingExtraHint(error: string, root: string, cwd = process.cwd(
 const runtimeHelpers = fileURLToPath(import.meta.resolve('@mografy/runtime/scene'));
 /** A Mografy Motion animation (mografy.json `motion`) is drawn by @mografy/motion's scene; its files are Mografy's code. */
 const motionEntry = fileURLToPath(import.meta.resolve('@mografy/motion/scene'));
+/** The timeline file's segments, video and tracks; the runtime reads them with it. A module without imports. */
+const coreTimeline = fileURLToPath(import.meta.resolve('@mografy/core/timeline'));
 const motionDir = dirname(dirname(motionEntry));
 const isMotion = (file: string) => !relative(motionDir, file).startsWith('..') && !isAbsolute(relative(motionDir, file));
 /** The helper entry imports its siblings (math, motion, layers); they are Mografy's code, not the project's. */
@@ -124,6 +126,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
         if (args.path === '@mografy/motion/scene') return { path: motionEntry };
         if (args.importer && isMotion(args.importer) && args.path.startsWith('.')) return undefined;
         if (args.path === '@mografy/runtime' || args.path === '@mografy/runtime/math') return { path: runtimeHelpers };
+        if (args.path === '@mografy/core/timeline' && isRuntime(args.importer)) return { path: coreTimeline };
         if (args.path.startsWith('.') || isAbsolute(args.path)) {
           if (args.namespace !== 'mografy-entry' && isRuntime(args.importer)) return undefined;
           let file = resolve(dirname(args.importer), args.path);
@@ -137,7 +140,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
         return { errors: [{ text: `Scenes can only import project files and @mografy/runtime: ${args.path}` }] };
       });
       b.onLoad({ filter: SOURCE }, async args => {
-        if (isRuntime(args.path) || isMotion(args.path)) return undefined;
+        if (isRuntime(args.path) || isMotion(args.path) || args.path === coreTimeline) return undefined;
         if (!inside(args.path)) return { errors: [{ text: `Outside project: ${args.path}` }] };
         const text = overrideFiles.get(args.path) ?? await readFile(args.path, 'utf8');
         const local = relative(root, args.path).split('\\').join('/');

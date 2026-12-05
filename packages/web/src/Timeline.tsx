@@ -21,7 +21,12 @@ import type { SnapTarget, TimelineState } from './timeline-edit.js';
 import { PanelHandle, usePanelWidth } from './PanelResize.js';
 import { basename } from './format.js';
 import { apiPath, projectHeaders, readApiResponse } from './api.js';
-import type { Clip } from '@mografy/core';
+import type { Clip, Segment } from '@mografy/core';
+import { createSegment, createShotSegments, deleteSegment, dissolveSegment, lockedIn, moveSegment, nextSegmentName, renameSegment, scopeView, segmentPath, segmentsByShot, segmentsOf, trimSegment } from './segments.js';
+import type { SegmentResult, ShotSegment } from './segments.js';
+
+/** Segment clips share one colour, apart from the layers' own. */
+const SEGMENT_COLOUR = '#6b7fd7';
 
 /** Track colours, in the order shots use them; muted so the scene's own colours read true. */
 const ZOOM_MIN = 1, ZOOM_MAX = 12, SNAP_PX = 8;
@@ -104,6 +109,7 @@ function useClipLengths(clips: Clip[], dir: string | undefined) {
 }
 
 interface Drag { id: string; mode: 'move' | 'in' | 'out'; x0: number; before: TimelineState; layer: TimelineLayer }
+interface SegDrag { id: string; mode: 'move' | 'in' | 'out'; x0: number; before: TimelineState; seg: Segment }
 /** Dragging a layer's name up or down moves it in the stack. */
 interface Reorder { id: string; y0: number; from: number; to: number; moved: boolean }
 
@@ -123,6 +129,26 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const names = useRef<HTMLUListElement>(null);
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const state = editor.state, layered = !!state;
+  // ---------------------------------------------------------------- segments (分段), behind settings.segments
+  const seg = settings.segments && layered;
+  const [scope, setScope] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ layers: string[]; segments: string[] }>({ layers: [], segments: [] });
+  const [segMenu, setSegMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [renamingSeg, setRenamingSeg] = useState<string | null>(null);
+  const [segDialog, setSegDialog] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const segDrag = useRef<SegDrag | null>(null);
+  const allSegments = seg && state ? segmentsOf(state) : [];
+  const liveScope = seg && scope && allSegments.some(x => x.id === scope) ? scope : null;
+  useEffect(() => { if (scope && !liveScope) setScope(null); }, [scope, liveScope]);
+  useEffect(() => { setScope(null); setPicked({ layers: [], segments: [] }); }, [snapshot.projectDir]);
+  const scoped = seg && state ? scopeView(state, liveScope) : { segments: [] as Segment[], layers: state?.layers ?? [] };
+  const shown = scoped.layers;
+  const crumbs = seg && state && liveScope ? segmentPath(state, liveScope) : [];
+  // What ⌘G groups: the layers and segments picked with ⌘/⇧, plus the selected layer.
+  const pickedLayers = [...new Set([...picked.layers, ...(editor.selected ? [editor.selected] : [])])].filter(id => shown.some(l => l.id === id));
+  const pickedSegments = picked.segments.filter(id => scoped.segments.some(x => x.id === id));
+  const selectedSeg = pickedSegments.length === 1 && !pickedLayers.length ? pickedSegments[0]! : null;
   // Shot ends and transitions being dragged, shown until the next published version carries them.
   const [trs, setTrs] = useState<Transition[] | null>(null);
   const span = useRef<{ index: number; mode: 'move' | 'in' | 'out'; x0: number; trs: Transition[] } | null>(null);
@@ -187,6 +213,49 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     trimTo: (l: TimelineLayer, edge: 'in' | 'out') => { if (l.locked) { editor.flash(t.toastLocked); return; } editor.commit(s => sequence ? trimSequence(s, l.id, edge, view.t) : trimLayer(s, l.id, edge, view.t, duration, declared(l))); },
     motion: (l: TimelineLayer, which: 'enter' | 'exit', motion: TimelineLayer['enter']) => editor.commit(s => setLayer(s, l.id, { [which]: motion }, declared(l))),
   };
+  const segAct = {
+    done: (result: SegmentResult, name?: string) => {
+      if (result.error) { editor.flash(result.error === 'depth' ? t.segmentTooDeep : t.segmentEmpty, true); return false; }
+      editor.commit(() => result.state); editor.select(null);
+      setPicked({ layers: [], segments: result.id ? [result.id] : [] });
+      if (name) editor.flash(t.segmentCreated(name));
+      return true;
+    },
+    group: (name?: string) => {
+      if (!state) return false;
+      const label = name ?? nextSegmentName(state, t.segmentPrefix);
+      return segAct.done(createSegment(state, { layers: pickedLayers, segments: pickedSegments }, liveScope, label), label);
+    },
+    byShot: (list: ShotSegment[]) => state ? segAct.done(createShotSegments(state, list, liveScope), list.find(x => x.layers.length)?.name) : false,
+    dissolve: (id: string) => {
+      const x = allSegments.find(v => v.id === id); if (!x) return;
+      editor.commit(s => dissolveSegment(s, id)); setPicked({ layers: [], segments: [] });
+      editor.flash(t.segmentDissolved(x.name));
+    },
+    remove: (id: string) => {
+      const x = allSegments.find(v => v.id === id); if (!x) return;
+      editor.commit(s => deleteSegment(s, id)); setPicked({ layers: [], segments: [] }); editor.select(null);
+      editor.flash(t.segmentDeleted(x.name), false, true);
+    },
+    rename: (id: string, name: string) => editor.commit(s => renameSegment(s, id, name)),
+    enter: (id: string) => { setScope(id); setPicked({ layers: [], segments: [] }); editor.select(null); setSegMenu(null); },
+    pick: (id: string, add: boolean) => {
+      editor.select(add ? editor.selected : null);
+      setPicked(p => add ? { ...p, segments: p.segments.includes(id) ? p.segments.filter(x => x !== id) : [...p.segments, id] } : { layers: [], segments: [id] });
+    },
+  };
+  /** A click on a layer: with ⌘ or ⇧ (segments on) it joins or leaves the picked set; otherwise it is the selection. */
+  const pickLayer = (id: string, add: boolean) => {
+    if (seg && add) {
+      const current = new Set(pickedLayers);
+      if (current.has(id)) current.delete(id); else current.add(id);
+      editor.select(current.has(id) ? id : [...current].at(-1) ?? null);
+      setPicked(p => ({ ...p, layers: [...current] }));
+      return;
+    }
+    setPicked({ layers: [], segments: [] });
+    editor.select(editor.selected === id ? null : id);
+  };
 
   // Layer shortcuts; playback keys stay with usePlayerShortcuts.
   useKeydown(e => {
@@ -197,8 +266,19 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.code === 'KeyZ') { e.preventDefault(); const done = e.shiftKey ? editor.redo() : editor.undo(); editor.flash(done ? (e.shiftKey ? t.toastRedo : t.toastUndo) : t.toastNothing); return; }
     if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) { e.preventDefault(); setKeysOpen(v => !v); return; }
-    // Esc closes a menu first, then lets go of the selected layer.
-    if (e.key === 'Escape') { if (menu || trMenu) { setMenu(null); setTrMenu(null); } else editor.select(null); return; }
+    // Esc closes a menu first, then leaves the segment the timeline is in, then lets go of the selected layer.
+    if (e.key === 'Escape') {
+      if (menu || trMenu || segMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); }
+      else if (crumbs.length) { setScope(crumbs.at(-2)?.id ?? null); setPicked({ layers: [], segments: [] }); editor.select(null); }
+      else { editor.select(null); setPicked({ layers: [], segments: [] }); }
+      return;
+    }
+    if (seg && mod && e.code === 'KeyG') {
+      e.preventDefault();
+      if (e.shiftKey) { const id = selectedSeg ?? (pickedSegments.length ? pickedSegments.at(-1)! : null); if (id) segAct.dissolve(id); else editor.flash(t.segmentEmpty); }
+      else segAct.group();
+      return;
+    }
     const l = selected; if (!l) return;
     if (mod && e.code === 'KeyD') { e.preventDefault(); act.duplicate(l); return; }
     if (mod || e.altKey) return;
@@ -208,6 +288,12 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     else if (e.code === 'Enter') { if (target?.closest('button')) return; e.preventDefault(); setRenaming(l.id); }
     else if (/^Digit[1-6]$/.test(e.code)) { e.preventDefault(); act.motion(l, e.shiftKey ? 'exit' : 'enter', MOTIONS[Number(e.code.slice(5)) - 1]!); }
   }, { enabled: layered });
+  useEffect(() => {
+    if (!segMenu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) setSegMenu(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [segMenu]);
   useEffect(() => {
     if (!menu) return;
     const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) setMenu(null); };
@@ -219,6 +305,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const startDrag = (e: ReactPointerEvent<HTMLElement>, l: TimelineLayer, mode: Drag['mode']) => {
     if (e.button !== 0 || !state) return;
     e.stopPropagation();
+    if (seg && mode === 'move' && (e.metaKey || e.ctrlKey || e.shiftKey)) { pickLayer(l.id, true); return; }
+    if (!pickedLayers.includes(l.id) || pickedLayers.length < 2) setPicked({ layers: [], segments: [] });
     editor.select(l.id); setMenu(null);
     if (l.locked) { editor.flash(t.toastLocked); return; }
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -259,25 +347,66 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   };
   const dragProps = (l: TimelineLayer, mode: Drag['mode']) => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startDrag(e, l, mode), onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag });
 
+  const startSegDrag = (e: ReactPointerEvent<HTMLElement>, x: Segment, mode: SegDrag['mode']) => {
+    if (e.button !== 0 || !state) return;
+    e.stopPropagation(); setSegMenu(null);
+    if (mode === 'move' && (e.metaKey || e.ctrlKey || e.shiftKey)) { segAct.pick(x.id, true); return; }
+    segAct.pick(x.id, false);
+    if (lockedIn(state, x.id).length) { editor.flash(t.segmentLocked); return; }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    segDrag.current = { id: x.id, mode, x0: e.clientX, before: state, seg: x };
+  };
+  const moveSegDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = segDrag.current; if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    e.stopPropagation();
+    const sp = secondsPerPx(), dt = (e.clientX - d.x0) * sp, x = d.seg;
+    const inside = new Set(x.layers);
+    const targets = e.metaKey || e.ctrlKey || !settings.snapping ? [] : snapTargets({ ...d.before, layers: d.before.layers.filter(l => !inside.has(l.id)) }, '', duration, view.t, beats);
+    let next: TimelineState, hit: ReturnType<typeof snap>;
+    if (d.mode === 'move') {
+      hit = snap([x.in + dt, x.out + dt], targets, SNAP_PX * sp);
+      next = moveSegment(d.before, x.id, x.in + dt + (hit?.shift ?? 0), duration, declared);
+    } else {
+      const edge = (d.mode === 'in' ? x.in : x.out) + dt;
+      hit = snap([edge], targets, SNAP_PX * sp);
+      next = trimSegment(d.before, x.id, d.mode, edge + (hit?.shift ?? 0), duration, declared);
+    }
+    setGuide(hit?.target ?? null);
+    editor.preview(next);
+  };
+  const endSegDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = segDrag.current; if (!d) return;
+    e.stopPropagation();
+    segDrag.current = null; setGuide(null);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    editor.endDrag(d.before);
+  };
+  const segDragProps = (x: Segment, mode: SegDrag['mode']) => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startSegDrag(e, x, mode), onPointerMove: moveSegDrag, onPointerUp: endSegDrag, onPointerCancel: endSegDrag });
+  const openSegMenu = (e: ReactMouseEvent, x: Segment) => { e.preventDefault(); e.stopPropagation(); segAct.pick(x.id, false); setSegMenu({ id: x.id, x: e.clientX, y: e.clientY }); };
+  const menuSeg = segMenu ? allSegments.find(x => x.id === segMenu.id) : undefined;
+  const deleting = confirmDelete ? allSegments.find(x => x.id === confirmDelete) : undefined;
+
   const rowHeight = () => (names.current?.querySelector('li.layer') as HTMLElement | null)?.getBoundingClientRect().height ?? 40;
   const startReorder = (e: ReactPointerEvent<HTMLElement>, l: TimelineLayer) => {
     if (e.button !== 0 || !state || renaming) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const from = state.layers.findIndex(x => x.id === l.id);
+    const from = shown.findIndex(x => x.id === l.id);
     setReorder({ id: l.id, y0: e.clientY, from, to: from, moved: false });
   };
   const moveReorder = (e: ReactPointerEvent<HTMLElement>) => {
     if (!reorder || !state || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
     const dy = e.clientY - reorder.y0;
     if (!reorder.moved && Math.abs(dy) < 4) return;
-    const to = Math.min(state.layers.length - 1, Math.max(0, reorder.from + Math.round(dy / rowHeight())));
+    const to = Math.min(shown.length - 1, Math.max(0, reorder.from + Math.round(dy / rowHeight())));
     if (to !== reorder.to || !reorder.moved) setReorder({ ...reorder, to, moved: true });
   };
   const endReorder = (e: ReactPointerEvent<HTMLElement>) => {
     const r = reorder; if (!r) return;
     setReorder(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (r.moved && r.to !== r.from) { editor.commit(s => sequence ? reorderSequence(s, r.id, r.to) : reorderLayer(s, r.id, r.to)); editor.select(r.id); }
+    // The rows shown may be a part of the stack (inside a segment): move to where the row it lands on is.
+    const to = state ? state.layers.findIndex(x => x.id === shown[r.to]?.id) : -1;
+    if (r.moved && r.to !== r.from && to >= 0) { editor.commit(s => sequence ? reorderSequence(s, r.id, to) : reorderLayer(s, r.id, to)); editor.select(r.id); }
   };
   const reorderProps = (l: TimelineLayer) => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startReorder(e, l), onPointerMove: moveReorder, onPointerUp: endReorder, onPointerCancel: endReorder });
   const shiftOf = (index: number) => {
@@ -327,7 +456,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) editor.select(null);
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
@@ -388,8 +517,12 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
 
   return <div className={`timeline ${settings.density} ${dropping ? 'clip-dropping' : ''}`} style={{ '--tl-rows': rows, '--names': `${namesPanel.width}px` } as CSSProperties} {...dropProps}>
     <div className="tl-tools">
-      <span className="tl-count">{layered ? t.layers(state.layers.length) : t.shots(tracks.filter(x => x.kind === 'shot').length)}{project.audio ? ` · ${t.music}` : ''}{editor.saving ? <span className="tl-saving"> · {t.saving}</span> : null}</span>
+      {crumbs.length ? <nav className="tl-crumbs" aria-label={t.segment}>
+        <button onClick={() => { setScope(null); setPicked({ layers: [], segments: [] }); }}>{t.segmentProject}</button>
+        {crumbs.map((x, i) => <span key={x.id}><i aria-hidden="true">›</i>{i === crumbs.length - 1 ? <b aria-current="location">{x.name}</b> : <button onClick={() => { setScope(x.id); setPicked({ layers: [], segments: [] }); }}>{x.name}</button>}</span>)}
+      </nav> : <span className="tl-count">{layered ? t.layers(state.layers.length) : t.shots(tracks.filter(x => x.kind === 'shot').length)}{project.audio ? ` · ${t.music}` : ''}{editor.saving ? <span className="tl-saving"> · {t.saving}</span> : null}</span>}
       <div className="tl-tools-end">
+        {seg ? <><button className="text-button tl-seg-new" onClick={() => setSegDialog(true)} title={`${t.segmentCreate} (⌘G)`}>{t.segmentCreate}</button><span className="tl-sep" aria-hidden="true" /></> : null}
         <button className="tl-icon" onClick={() => setKeysOpen(true)} aria-label={t.shortcuts} title={`${t.shortcuts} (?)`}><KeyboardIcon size={17} /></button>
         <span className="tl-sep" aria-hidden="true" />
         {/* A div, not a label: a label would pass the slider's click to the Fit button and undo the zoom. */}
@@ -407,12 +540,19 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     <div className="tl-body">
       <ul className="tl-names" ref={names} aria-label={t.timeline}>
         <li className="tl-ruler-gap"><span>{layered ? t.layer : t.shotsHeading}</span></li>
-        {state?.layers.map((l, index) => <li key={l.id} className={`layer ${editor.selected === l.id ? 'current' : ''} ${l.hidden ? 'is-hidden' : 'shown'} ${reorder?.moved && reorder.id === l.id ? 'lifting' : ''}`} style={{ '--shift': shiftOf(index), '--lc': l.colour ?? '#8a8f98' } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
+        {scoped.segments.map(x => <li key={x.id} className={`segment ${pickedSegments.includes(x.id) ? 'current' : ''}`} data-segment={x.id} style={{ '--lc': SEGMENT_COLOUR } as CSSProperties} onContextMenu={e => openSegMenu(e, x)}>
+          {renamingSeg === x.id
+            ? <input className="tl-rename" type="text" autoFocus defaultValue={x.name} aria-label={t.rename} title={t.renameHint} maxLength={120}
+                onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = x.name; e.currentTarget.blur(); } }}
+                onBlur={e => { const v = e.currentTarget.value.trim(); if (v && v !== x.name) segAct.rename(x.id, v); setRenamingSeg(null); }} />
+            : <button className="tl-name" onClick={e => segAct.pick(x.id, e.metaKey || e.ctrlKey || e.shiftKey)} onDoubleClick={() => segAct.enter(x.id)} title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.segmentHint}`}><b className="tl-seg-icon" aria-hidden="true" /><span>{x.name}</span><em className="tl-sub">{x.layers.length}</em></button>}
+        </li>)}
+        {shown.map((l, index) => <li key={l.id} className={`layer ${editor.selected === l.id || pickedLayers.includes(l.id) ? 'current' : ''} ${l.hidden ? 'is-hidden' : 'shown'} ${reorder?.moved && reorder.id === l.id ? 'lifting' : ''}`} style={{ '--shift': shiftOf(index), '--lc': l.colour ?? '#8a8f98' } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
           {renaming === l.id
             ? <input className="tl-rename" type="text" autoFocus defaultValue={l.name} aria-label={t.rename} title={t.renameHint} maxLength={120}
                 onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur(); } }}
                 onBlur={e => { act.rename(l, e.currentTarget.value); setRenaming(null); }} />
-            : <button className="tl-name" {...reorderProps(l)} onClick={() => editor.select(editor.selected === l.id ? null : l.id)} onDoubleClick={() => setRenaming(l.id)} title={`${l.name}: ${l.in.toFixed(2)}–${l.out.toFixed(2)}s · ${t.dragToReorder}`}><b className="tl-grip" aria-hidden="true" /><i style={{ background: l.colour ?? '#8a8f98' }} /><span>{l.name}</span>{badge(l) ? <em className="tl-sub">{badge(l)}</em> : null}</button>}
+            : <button className="tl-name" {...reorderProps(l)} onClick={e => pickLayer(l.id, e.metaKey || e.ctrlKey || e.shiftKey)} onDoubleClick={() => setRenaming(l.id)} title={`${l.name}: ${l.in.toFixed(2)}–${l.out.toFixed(2)}s · ${t.dragToReorder}`}><b className="tl-grip" aria-hidden="true" /><i style={{ background: l.colour ?? '#8a8f98' }} /><span>{l.name}</span>{badge(l) ? <em className="tl-sub">{badge(l)}</em> : null}</button>}
           <button className={`tl-lock ${l.locked ? 'on' : ''}`} aria-label={l.locked ? t.unlock : t.lock} aria-pressed={l.locked} title={l.locked ? t.unlock : t.lock} onClick={() => act.lock(l)}><Lock /></button>
           {sequence ? null : <button className="tl-eye" aria-label={l.hidden ? t.show : t.hide} aria-pressed={l.hidden} title={`${l.hidden ? t.show : t.hide} (H)`} onClick={() => act.hide(l)}><Eye open={!l.hidden} /></button>}
         </li>)}
@@ -433,10 +573,19 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
           </div>
           <div className="tl-rows">
             {settings.beats ? beats.map(b => <i key={b.t} className={b.bar ? 'beat bar' : 'beat'} style={{ left: pct(b.t) }} />) : null}
-            {state?.layers.map(l => {
+            {scoped.segments.map(x => <div key={x.id} className={`tl-row segment ${pickedSegments.includes(x.id) ? 'current' : ''}`} onContextMenu={e => openSegMenu(e, x)}>
+              <div className={`solid segment-clip ${pickedSegments.includes(x.id) ? 'current' : ''}`} data-segment={x.id}
+                style={{ left: pct(x.in), width: pct(Math.max(1e-6, x.out - x.in)), '--c': SEGMENT_COLOUR } as CSSProperties}
+                title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.segmentLayerCount(x.layers.length)} · ${t.segmentHint}`}
+                onDoubleClick={e => { e.stopPropagation(); segAct.enter(x.id); }} {...segDragProps(x, 'move')}>
+                <span>{x.name}<em className="solid-motion"> · {t.segmentLayerCount(x.layers.length)}</em></span>
+                <b className="handle in" {...segDragProps(x, 'in')} /><b className="handle out" {...segDragProps(x, 'out')} />
+              </div>
+            </div>)}
+            {state ? shown.map(l => {
               const ph = phases(l), length = Math.max(1e-6, l.out - l.in);
-              return <div key={l.id} className={`tl-row layer ${editor.selected === l.id ? 'current' : ''} ${reorder?.moved && reorder.id === l.id ? 'lifting' : ''}`} style={{ '--shift': shiftOf(state.layers.indexOf(l)) } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
-                <div className={`solid ${editor.selected === l.id ? 'current' : ''} ${l.hidden ? 'is-hidden' : ''} ${l.locked ? 'is-locked' : ''}`} data-layer={l.id}
+              return <div key={l.id} className={`tl-row layer ${editor.selected === l.id || pickedLayers.includes(l.id) ? 'current' : ''} ${reorder?.moved && reorder.id === l.id ? 'lifting' : ''}`} style={{ '--shift': shiftOf(shown.indexOf(l)) } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
+                <div className={`solid ${editor.selected === l.id || pickedLayers.includes(l.id) ? 'current' : ''} ${l.hidden ? 'is-hidden' : ''} ${l.locked ? 'is-locked' : ''}`} data-layer={l.id}
                   style={{ left: pct(l.in), width: pct(length), '--c': l.colour ?? '#8a8f98' } as CSSProperties}
                   title={`${l.name}: ${l.in.toFixed(2)}–${l.out.toFixed(2)}s · ${t.enter} ${t.motions[l.enter]} · ${t.exit} ${t.motions[l.exit]}`}
                   {...dragProps(l, 'move')}>
@@ -446,7 +595,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
                   {l.locked ? null : <>{sequence && state.layers[0]?.id === l.id ? null : <b className="handle in" {...dragProps(l, 'in')} />}<b className="handle out" {...dragProps(l, 'out')} /></>}
                 </div>
               </div>;
-            })}
+            }) : null}
             {[...tracks, ...transitions].map(track => <div key={track.id} className={`tl-row ${track.kind}`}>
               {track.solids.map((solid, i) => {
                 const editable = track.kind === 'transition';
@@ -499,6 +648,24 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <div className="menu-title">{snapshot.project?.review.transitions[trMenu.index]?.name ?? t.transitions}</div>
       <button role="menuitem" onClick={() => { onSeek(snapshot.project?.review.transitions[trMenu.index]?.start ?? 0); setTrMenu(null); }}>{t.jump}</button>
     </div> : null}
+    {menuSeg && segMenu ? <div className="layer-menu" role="menu" aria-label={menuSeg.name} style={{ left: Math.min(segMenu.x, innerWidth - 276), top: Math.min(segMenu.y, innerHeight - 200) }}>
+      <div className="menu-title">{menuSeg.name}</div>
+      <button role="menuitem" onClick={() => segAct.enter(menuSeg.id)}>{t.segmentEnter}<kbd>{t.segmentEnterKey}</kbd></button>
+      <button role="menuitem" onClick={() => { setRenamingSeg(menuSeg.id); setSegMenu(null); }}>{t.rename}</button>
+      <button role="menuitem" onClick={() => { segAct.dissolve(menuSeg.id); setSegMenu(null); }}>{t.segmentDissolve}<kbd>⇧⌘G</kbd></button>
+      <hr />
+      <button role="menuitem" className="danger" onClick={() => { setConfirmDelete(menuSeg.id); setSegMenu(null); }}>{t.segmentDelete}</button>
+    </div> : null}
+    {segDialog && state ? <SegmentDialog state={state} scope={liveScope} picked={pickedLayers.length + pickedSegments.length} shots={snapshot.scene?.meta.shots ?? []}
+      onClose={() => setSegDialog(false)} onPicked={name => { if (segAct.group(name)) setSegDialog(false); }} onByShot={list => { if (segAct.byShot(list)) setSegDialog(false); }} /> : null}
+    {deleting ? <div className="keys-dialog seg-dialog" role="dialog" aria-modal="true" aria-label={t.segmentDeleteTitle(deleting.name)} onPointerDown={e => { if (e.target === e.currentTarget) setConfirmDelete(null); }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setConfirmDelete(null); } }}>
+      <div className="keys-card seg-card">
+        <header><h2>{t.segmentDeleteTitle(deleting.name)}</h2></header>
+        <p>{t.segmentDeleteBody(deleting.layers.length)}</p>
+        <footer><button className="text-button" autoFocus onClick={() => setConfirmDelete(null)}>{t.segmentCancel}</button><button className="seg-danger" onClick={() => { segAct.remove(deleting.id); setConfirmDelete(null); }}>{t.segmentDeleteButton}</button></footer>
+      </div>
+    </div> : null}
     {editor.toast ? <div className={`tl-toast ${editor.toast.error ? 'error' : ''}`} role="status">
       <span>{editor.toast.error ? t.toastSaveFailed(editor.toast.text) : editor.toast.text}</span>
       {editor.toast.undo ? <button className="text-button" onClick={() => { editor.undo(); editor.flash(t.toastUndo); }}>{t.undo}</button> : null}
@@ -509,5 +676,38 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         <div className="keys-groups">{t.keys.map(([group, rows]) => <section key={group}><h3>{group}</h3><dl>{rows.map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}</dl></section>)}</div>
       </div>
     </div> : null}
+  </div>;
+}
+
+/** "New segment…": group the picked layers, or make one segment per shot of the beat table (V6). */
+function SegmentDialog({ state, scope, picked, shots, onClose, onPicked, onByShot }: { state: TimelineState; scope: string | null; picked: number; shots: readonly { end: number; title?: string | undefined }[]; onClose(): void; onPicked(name: string): void; onByShot(list: ShotSegment[]): void }) {
+  const t = useT();
+  const [mode, setMode] = useState<'picked' | 'shots'>(picked ? 'picked' : shots.length ? 'shots' : 'picked');
+  const [name, setName] = useState(() => nextSegmentName(state, t.segmentPrefix));
+  const initial = useMemo(() => segmentsByShot(scopeView(state, scope).layers, shots, t.segmentShotName), [state, scope, shots, t]);
+  const [names, setNames] = useState(() => initial.map(x => x.name));
+  const list = initial.map((x, i) => ({ ...x, name: names[i]?.trim() || x.name }));
+  const close = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
+  return <div className="keys-dialog seg-dialog" role="dialog" aria-modal="true" aria-label={t.segmentCreateTitle} onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={close}>
+    <form className="keys-card seg-card" onSubmit={e => { e.preventDefault(); if (mode === 'picked') onPicked(name.trim() || nextSegmentName(state, t.segmentPrefix)); else onByShot(list); }}>
+      <header><h2>{t.segmentCreateTitle}</h2><button type="button" className="text-button" onClick={onClose}>{t.close}</button></header>
+      <div className="segmented seg-modes" role="radiogroup" aria-label={t.segmentCreateTitle}>
+        <button type="button" role="radio" aria-checked={mode === 'picked'} className={mode === 'picked' ? 'on' : ''} onClick={() => setMode('picked')}>{t.segmentFromPicked}</button>
+        <button type="button" role="radio" aria-checked={mode === 'shots'} className={mode === 'shots' ? 'on' : ''} onClick={() => setMode('shots')}>{t.segmentByShot}</button>
+      </div>
+      {mode === 'picked' ? <div className="seg-body">
+        <p>{t.segmentPickedHelp(picked)}</p>
+        <label className="seg-field"><span>{t.segmentName}</span><input type="text" value={name} maxLength={120} autoFocus onChange={e => setName(e.target.value)} /></label>
+      </div> : <div className="seg-body">
+        <p>{shots.length ? t.segmentByShotHelp : t.segmentNoShots}</p>
+        {shots.length ? <ol className="seg-shots">{initial.map((x, i) => <li key={i} className={x.layers.length ? '' : 'empty'}>
+          <input type="text" value={names[i] ?? ''} maxLength={120} aria-label={`${t.segmentName} ${i + 1}`} onChange={e => setNames(n => n.map((v, j) => j === i ? e.target.value : v))} />
+          <span className="seg-time">{x.start.toFixed(2)}–{x.end.toFixed(2)}s</span>
+          <span className="seg-count">{t.segmentLayerCount(x.layers.length)}</span>
+        </li>)}</ol> : null}
+      </div>}
+      <footer><button type="button" className="text-button" onClick={onClose}>{t.segmentCancel}</button>
+        <button type="submit" className="seg-primary" disabled={mode === 'picked' ? !picked : !list.some(x => x.layers.length)}>{t.segmentCreateButton}</button></footer>
+    </form>
   </div>;
 }

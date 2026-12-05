@@ -7,7 +7,8 @@ import { springs } from './motion.js';
 import { blurLayer, cached, layer } from './film.js';
 import type { Context2D, Target } from './film.js';
 import type { LayerEdit, TimelineEdits, TimelineLayer } from '@mografy/core';
-import { normalizeTimeline } from '@mografy/core/browser';
+// The one core module scenes may reach: it has no imports (the scene bundler allows it from the runtime only).
+import { normalizeTimeline } from '@mografy/core/timeline';
 
 /** Enter and exit motions the timeline offers. `none` cuts. */
 export const MOTIONS = ['none', 'fade', 'fade-up', 'pop', 'blur-in', 'wipe'] as const;

@@ -12,6 +12,10 @@
     "./browser": {
       "types": "./dist/browser.d.ts",
       "import": "./dist/browser.js"
+    },
+    "./timeline": {
+      "types": "./dist/timeline-schema.d.ts",
+      "import": "./dist/timeline-schema.js"
     }
   },
   "files": [
