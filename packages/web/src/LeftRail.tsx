@@ -116,12 +116,15 @@ function MediaTab({ snapshot }: { snapshot: Snapshot | null }) {
 function SegmentsTab({ editor, onSeek }: { editor: TimelineEditor; onSeek(t: number): void }) {
   const t = useT();
   const list = editor.state ? segmentsOf(editor.state) : [];
+  // The segment last picked here: shown with the rail's selection fill until it leaves the list.
+  const [picked, setPicked] = useState<string>();
+  const current = picked && list.some(x => x.id === picked) ? picked : undefined;
   const tree = (parent: string | undefined, depth: number): ReactNode[] => list.filter(x => x.parent === parent).sort((a, b) => a.in - b.in).flatMap((x: Segment) => [
     <li key={x.id} style={{ paddingLeft: 8 + depth * 14 }} data-segment={x.id}>
-      <button className="rail-seg" title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.railSegmentHint}`}
-        onClick={() => { askTimeline({ action: 'pick', id: x.id }); onSeek(x.in); }}
-        onDoubleClick={() => askTimeline({ action: 'enter', id: x.id })}
-        onContextMenu={e => { e.preventDefault(); askTimeline({ action: 'menu', id: x.id, x: e.clientX, y: e.clientY }); }}>
+      <button className={`rail-seg ${current === x.id ? 'on' : ''}`} aria-current={current === x.id ? 'true' : undefined} title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.railSegmentHint}`}
+        onClick={() => { setPicked(x.id); askTimeline({ action: 'pick', id: x.id }); onSeek(x.in); }}
+        onDoubleClick={() => { setPicked(x.id); askTimeline({ action: 'enter', id: x.id }); }}
+        onContextMenu={e => { e.preventDefault(); setPicked(x.id); askTimeline({ action: 'menu', id: x.id, x: e.clientX, y: e.clientY }); }}>
         <b className="tl-seg-icon" aria-hidden="true" /><span>{x.name}</span><small>{x.in.toFixed(1)}–{x.out.toFixed(1)}s · {t.segmentLayerCount(x.layers.length)}</small>
       </button>
     </li>,
