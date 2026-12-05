@@ -29,7 +29,7 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   /** Close a tab; closing the one shown returns to the main timeline. */
   const closeTab = useCallback((id: string) => setNav(n => ({ tabs: n.tabs.filter(x => x !== id), scope: n.scope === id ? null : n.scope })), []);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; error?: boolean; undo?: boolean; save?: boolean } | null>(null);
   const history = useRef(new History());
   const pending = useRef<TimelineEdits | null>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dragging = useRef(false), active = useRef(dir); active.current = dir;
@@ -49,7 +49,8 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   }, [serverKey, server, dir, saving]);
 
   const state = local?.dir === dir && local ? local.state : server;
-  const flash = useCallback((text: string, error = false, undo = false) => { const next = { text, error, undo }; setToast(next); setTimeout(() => setToast(t => t === next ? null : t), error || undo ? 6000 : 2600); }, []);
+  // `save`: the file could not be written (the toast says so); other errors are only refused edits.
+  const flash = useCallback((text: string, error = false, undo = false, save = false) => { const next = { text, error, undo, save }; setToast(next); setTimeout(() => setToast(t => t === next ? null : t), error || undo ? 6000 : 2600); }, []);
 
   const save = useCallback((edits: TimelineEdits) => {
     pending.current = edits;
@@ -60,7 +61,7 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
       setSaving(true);
       callApi('timeline', 'PUT', { edits: body, clientId: session.clientId }, expected)
         .then(() => { if (pending.current === body) { pending.current = null; awaiting.current = { edits: body, until: performance.now() + 4000 }; } })
-        .catch((error: Error) => { if (pending.current === body) pending.current = null; if (active.current === expected) { flash(error.message, true); setLocal(null); } })
+        .catch((error: Error) => { if (pending.current === body) pending.current = null; if (active.current === expected) { flash(error.message, true, false, true); setLocal(null); } })
         .finally(() => setSaving(false));
     }, 250);
   }, [dir, session.clientId, flash]);

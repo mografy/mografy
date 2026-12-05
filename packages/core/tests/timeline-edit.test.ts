@@ -49,13 +49,13 @@ test('segments v2: a precomp that keeps a span, label colour, shy ids and shot m
   fails(/colour like/, made.edits, { op: 'segment_colour', id: 'seg1', colour: 'red' });
 });
 
-test('segments nest from one level only, at most three deep', () => {
-  let file = apply({}, { op: 'segment_create', layers: ['title', 'card', 'logo'] }).edits; // seg1
-  fails(/one level/, file, { op: 'segment_create', layers: ['title', 'bg'] });
-  file = apply(file, { op: 'segment_create', layers: ['title', 'card'] }).edits; // seg2 in seg1
-  assert.equal(file.segments!.find(s => s.id === 'seg2')!.parent, 'seg1');
-  file = apply(file, { op: 'segment_create', layers: ['title'] }).edits; // seg3 in seg2: depth 3
-  fails(/at most 3 deep/, file, { op: 'segment_create', layers: ['seg1', 'bg'] });
+test('a segment holds layers only: it is not merged into another, and its layers are not grouped again', () => {
+  const file = apply({}, { op: 'segment_create', layers: ['title', 'card', 'logo'] }).edits; // seg1
+  fails(/seg1 is a segment: a segment cannot be merged/, file, { op: 'segment_create', layers: ['seg1', 'bg'] });
+  fails(/title is already in segment seg1: a segment cannot be merged again/, file, { op: 'segment_create', layers: ['title', 'card'] });
+  // Dissolved, its layers group again.
+  const again = apply(apply(file, { op: 'segment_dissolve', id: 'seg1' }).edits, { op: 'segment_create', layers: ['title', 'card'] }).edits;
+  assert.deepEqual(again.segments?.map(s => [s.layers, s.parent]), [[['title', 'card'], undefined]]);
   fails(/no layer or segment/, {}, { op: 'segment_create', layers: ['ghost'] });
 });
 
@@ -222,8 +222,10 @@ test('parts pass through untouched; their segments can be renamed but not dissol
   assert.deepEqual(run({ op: 'segment_rename', id: 'seg1', name: 'Hearts' }).edits.parts, [part]);
   fail(/component part like-burst-1's own segment.*part_delete/, { op: 'segment_dissolve', id: 'seg1' });
   fail(/component part like-burst-1.*part_delete/, { op: 'segment_delete', id: 'seg1', confirm: true });
-  // A segment around the part's segment may be dissolved (the part keeps its own), but not deleted.
-  const outer = run({ op: 'segment_create', name: 'Mid', layers: ['seg1', 'card'] }).edits;
+  // New segments are not nested, so a part's segment is not merged into another.
+  fail(/seg1 is a segment: a segment cannot be merged/, { op: 'segment_create', name: 'Mid', layers: ['seg1', 'card'] });
+  // An older file may still hold a segment around the part's: it may be dissolved (the part keeps its own), but not deleted.
+  const outer = { ...file, segments: [{ ...file.segments[0]!, parent: 'seg2' }, { id: 'seg2', name: 'Mid', layers: ['like-burst-1', 'card'], in: 0, out: 10 }] };
   assert.equal(applyTimelineOps(outer, [{ op: 'segment_dissolve', id: 'seg2' }], withPart).edits.segments!.length, 1);
   assert.throws(() => applyTimelineOps(outer, [{ op: 'segment_delete', id: 'seg2', confirm: true }], withPart), /component part/);
 });
@@ -243,7 +245,7 @@ test('part_delete removes a component: its entry, its own segment and its edits,
   assert.equal(edits.removed, undefined, 'a part is not a scene layer: nothing joins removed');
   assert.match(changes.join(), /part like-burst-1/);
   // Inside an outer segment: the outer one keeps its other layers; the last part leaves no `parts` key.
-  const outer = applyTimelineOps({ parts: [part], segments: file.segments }, [{ op: 'segment_create', name: 'Mid', layers: ['seg1', 'card'] }], withPart).edits;
+  const outer = { parts: [part], segments: [{ ...file.segments[0]!, parent: 'seg2' }, { id: 'seg2', name: 'Mid', layers: ['like-burst-1', 'card'], in: 0, out: 10 }] };
   const after = applyTimelineOps(outer, [{ op: 'part_delete', id: 'like-burst-1', confirm: true }], withPart).edits;
   assert.equal(after.parts, undefined);
   assert.deepEqual(after.segments?.map(x => [x.name, x.layers, x.parent]), [['Mid', ['card'], undefined]]);

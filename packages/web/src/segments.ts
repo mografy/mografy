@@ -49,11 +49,11 @@ export function nextSegmentName(s: TimelineState, prefix: string) {
   return `${prefix} ${n}`;
 }
 
-export type SegmentResult = { state: TimelineState; id?: string | undefined; error?: 'empty' | 'depth' | 'invalid' | undefined; message?: string | undefined };
+export type SegmentResult = { state: TimelineState; id?: string | undefined; error?: 'empty' | 'depth' | 'nest' | 'invalid' | undefined; message?: string | undefined };
 const created = (before: TimelineState, after: TimelineState) => segmentsOf(after).filter(x => !segmentsOf(before).some(b => b.id === x.id));
 /**
  * Group layers and segments of `scope` into a new segment inside it (op segment_create). Fails when nothing is
- * picked, or when the new level would nest a segment deeper than SEGMENT_MAX_DEPTH.
+ * picked, or when a picked item is a segment or sits in one: segments hold layers only and are not merged again.
  */
 export function createSegment(s: TimelineState, pick: { layers: string[]; segments: string[] }, scope: string | null, name: string, span?: { in: number; out: number }): SegmentResult {
   const kids = childSegments(s, scope).filter(x => pick.segments.includes(x.id)).map(x => x.id);
@@ -61,7 +61,7 @@ export function createSegment(s: TimelineState, pick: { layers: string[]; segmen
   if (!kids.length && !layers.length) return { state: s, error: 'empty' };
   // Without a span it fits its layers; with one (the whole film, or the segment it sits in) it keeps that span.
   const r = runOps(s, [{ op: 'segment_create', name, layers: [...kids, ...layers], ...(span ? { in: span.in, out: span.out, fixed: true } : {}) }]);
-  if (r.error) return { state: s, error: /nest at most/.test(r.error) ? 'depth' : 'invalid', message: r.error };
+  if (r.error) return { state: s, error: /nest at most/.test(r.error) ? 'depth' : /cannot be merged/.test(r.error) ? 'nest' : 'invalid', message: r.error };
   return { state: r.state, id: created(s, r.state)[0]?.id };
 }
 
@@ -178,6 +178,6 @@ export function createShotSegments(s: TimelineState, list: readonly ShotSegment[
     .map(({ item, layers }) => ({ op: 'segment_create', name: item.name, layers, in: item.start, out: item.end, fixed: true }));
   if (!ops.length) return { state: s, error: 'empty' };
   const r = runOps(s, ops);
-  if (r.error) return { state: s, error: /nest at most/.test(r.error) ? 'depth' : 'invalid', message: r.error };
+  if (r.error) return { state: s, error: /nest at most/.test(r.error) ? 'depth' : /cannot be merged/.test(r.error) ? 'nest' : 'invalid', message: r.error };
   return { state: r.state, id: created(s, r.state)[0]?.id };
 }

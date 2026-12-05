@@ -103,6 +103,17 @@ test('segments: ⌘G groups picked layers, double-click enters, Esc leaves, ⇧�
   for (let i = 0; i < 50 && !(await edits()).segments; i++) await page.waitForTimeout(100);
   assert.deepEqual((await edits()).segments, [{ id: 'seg1', name: 'Segment 1', layers: ['S01-title', 'S02-card'], in: 0, out: 4.5 }]);
   assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'grouped layers fold into the segment');
+  // A click on the segment's row lists its layers under it; another click folds them again.
+  await page.locator('.tl-names li.segment .tl-name').click();
+  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 2);
+  assert.deepEqual((await page.locator('.tl-names li.segment .tl-name span').allInnerTexts()), ['Segment 1'], 'the row is named after the segment');
+  await page.locator('.tl-names li.segment .tl-caret').click();
+  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 0);
+  // A segment is not merged again: ⌘G on it says so and changes nothing.
+  await page.locator('.tl-names li.segment .tl-name').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('ControlOrMeta+g');
+  await page.getByText(/cannot be merged again/).first().waitFor({ timeout: 5000 });
+  assert.equal((await edits()).segments.length, 1);
   await page.locator('.solid.segment-clip').dblclick();
   await page.locator('.tl-crumbs').waitFor();
   assert.match(await page.locator('.tl-crumbs').innerText(), /Main timeline\s*›\s*Segment 1/);
@@ -375,7 +386,7 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   await page.locator('[data-rail="segments"]').click();
   await page.locator('.rail-seg').first().click();
   await page.locator('.tl-names li.segment.current').first().waitFor({ timeout: 5000 });
-  // Segments off (the default): the component is a plain layer row, deleted from its menu.
+  // Segments off: the component is a plain layer row, deleted from its menu.
   await setting(page, { segmentGroups: false });
   await page.reload();
   const partId = (await file()).parts![0]!.id;

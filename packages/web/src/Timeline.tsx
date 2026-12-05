@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { cloneElement, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { beatAt, beatTimes } from '@mografy/core/browser';
@@ -308,7 +308,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   };
   const segAct = {
     done: (result: SegmentResult, name?: string) => {
-      if (result.error) { editor.flash(result.error === 'depth' ? t.segmentTooDeep : result.error === 'empty' ? t.segmentEmpty : result.message ?? t.segmentEmpty, true); return false; }
+      if (result.error) { editor.flash(result.error === 'depth' ? t.segmentTooDeep : result.error === 'nest' ? t.segmentNoNest : result.error === 'empty' ? t.segmentEmpty : result.message ?? t.segmentEmpty, true); return false; }
       editor.commit(() => result.state); editor.select(null);
       setPicked({ layers: [], segments: result.id ? [result.id] : [] });
       if (name) editor.flash(t.segmentCreated(name));
@@ -836,26 +836,22 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <b className="handle in" {...segDragProps(x, 'in')} /><b className="handle out" {...segDragProps(x, 'out')} />
     </div>;
   };
-  const segmentRow = (row: Segment[], index: number): Row => {
+  // A segment is one row named after it; a click opens it in place (its layers listed under it), a double-click opens its tab.
+  const [openComps, setOpenComps] = useState<ReadonlySet<string>>(new Set());
+  const toggleComp = (id: string) => setOpenComps(v => { const n = new Set(v); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const segmentRow = (row: Segment[]): Row => {
     const one = row.length === 1 ? row[0]! : undefined, on = row.some(x => pickedSegments.includes(x.id)), key = `s-${row[0]!.id}`;
-    const folded = row.every(x => shy.has(x.id));
+    const folded = row.every(x => shy.has(x.id)), open = !!one && openComps.has(one.id);
     return {
-      name: <li key={key} className={`segment ${on ? 'current' : ''}`} data-segment={one?.id} data-segments={row.map(x => x.id).join(' ')} data-track={vid ? mainAnim?.id : undefined} onContextMenu={e => { if (one) openSegMenu(e, one); else e.preventDefault(); }}>
-        <button className="tl-name" onClick={e => { const add = e.metaKey || e.ctrlKey || e.shiftKey, ids = row.map(x => x.id); if (!add) editor.select(null); setPicked(p => add ? { ...p, segments: [...new Set([...p.segments, ...ids])] } : { layers: [], segments: ids }); }} onDoubleClick={() => { if (one) segAct.enter(one.id); }}
-          title={`${row.map(x => x.name).join(' · ')} · ${t.segmentHint}`}><b className="tl-seg-icon" aria-hidden="true" /><span>{t.segmentRow}{index ? ` ${index + 1}` : ''}</span><em className="tl-sub">{row.length}</em></button>
+      name: <li key={key} className={`segment ${on ? 'current' : ''} ${open ? 'open' : ''}`} data-segment={one?.id} data-segments={row.map(x => x.id).join(' ')} data-track={vid ? mainAnim?.id : undefined} onContextMenu={e => { if (one) openSegMenu(e, one); else e.preventDefault(); }}>
+        {one ? <button className={`tl-caret ${open ? 'open' : ''}`} aria-expanded={open} aria-label={one.name} onClick={() => toggleComp(one.id)}><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button> : null}
+        <button className="tl-name" onClick={e => { const add = e.metaKey || e.ctrlKey || e.shiftKey, ids = row.map(x => x.id); if (!add) { editor.select(null); if (one && e.detail === 1) toggleComp(one.id); } setPicked(p => add ? { ...p, segments: [...new Set([...p.segments, ...ids])] } : { layers: [], segments: ids }); }} onDoubleClick={() => { if (one) segAct.enter(one.id); }}
+          title={`${row.map(x => x.name).join(' · ')} · ${t.segmentHint}`}><b className="tl-seg-icon" aria-hidden="true" /><span>{one ? one.name : t.segmentRow}</span><em className="tl-sub">{one ? one.layers.length : row.length}</em></button>
         <button className={`tl-shy ${folded ? 'on' : ''}`} aria-label={folded ? t.shyOff : t.shyOn} aria-pressed={folded} title={folded ? t.shyOff : t.shyOn}
           onClick={e => { e.stopPropagation(); if (state) editor.commit(s => setShy(s, row.map(x => x.id), !folded)); }}><Shy on={folded} /></button>
       </li>,
       lane: <div key={key} className={`tl-row segment ${on ? 'current' : ''} ${animOff ? 'anim-off' : ''}`}>{row.map(segmentClip)}</div>,
     };
-  };
-  const packSegments = (list: Segment[]) => {
-    const rows: Segment[][] = [];
-    for (const x of [...list].sort((a, b) => a.in - b.in || a.out - b.out)) {
-      const row = rows.find(r => r.every(y => x.in >= y.out - 1e-6 || x.out <= y.in + 1e-6));
-      if (row) row.push(x); else rows.push([x]);
-    }
-    return rows;
   };
   const shyButton = (id: string) => <button className={`tl-shy ${shy.has(id) ? 'on' : ''}`} aria-label={shy.has(id) ? t.shyOff : t.shyOn} aria-pressed={shy.has(id)} title={shy.has(id) ? t.shyOff : t.shyOn} onClick={e => { e.stopPropagation(); toggleShy(id); }}><Shy on={shy.has(id)} /></button>;
   // A layer's properties (its timing and motions) fold under it, closed until its arrow opens them.
@@ -980,8 +976,17 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     };
   };
   const rowList: Row[] = [];
-  // A segment is one row (a precomp); its layers show only in its own tab.
-  const segRows = packSegments(scoped.segments.filter(x => !hides(x.id))).map(segmentRow);
+  // Each segment is its own row (a precomp); an open one lists its layers under it.
+  const nest = (r: Row, depth: number): Row => depth && isValidElement<{ className?: string; style?: CSSProperties }>(r.name)
+    ? { ...r, name: cloneElement(r.name, { className: `${r.name.props.className ?? ''} in-comp`, style: { ...r.name.props.style, '--depth': depth } as CSSProperties }) } : r;
+  const compRows = (x: Segment, depth = 0): Row[] => {
+    if (!openComps.has(x.id) || !state) return [nest(segmentRow([x]), depth)];
+    // Open: the segments nested in it (each its own row, openable), then its layers that are in none of them.
+    const kids = allSegments.filter(c => c.parent === x.id && !hides(c.id)).sort((a, b) => a.in - b.in || a.out - b.out);
+    const inKids = new Set(kids.flatMap(c => c.layers));
+    return [nest(segmentRow([x]), depth), ...kids.flatMap(c => compRows(c, depth + 1)), ...state.layers.filter(l => x.layers.includes(l.id) && !inKids.has(l.id)).flatMap(layerRows).map(r => nest(r, depth + 1))];
+  };
+  const segRows = [...scoped.segments].filter(x => !hides(x.id)).sort((a, b) => a.in - b.in || a.out - b.out).flatMap(x => compRows(x));
   if (liveScope) rowList.push(...segRows, ...shown.flatMap(layerRows));
   else if (vid && state) {
     const over = shown.filter(l => !underRun.has(l.id)), under = shown.filter(l => underRun.has(l.id));
@@ -1183,7 +1188,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       </div>
     </div> : null}
     {editor.toast ? <div className={`tl-toast ${editor.toast.error ? 'error' : ''}`} role="status">
-      <span>{editor.toast.error ? t.toastSaveFailed(editor.toast.text) : editor.toast.text}</span>
+      <span>{editor.toast.save ? t.toastSaveFailed(editor.toast.text) : editor.toast.text}</span>
       {editor.toast.undo ? <button className="text-button" onClick={() => { editor.undo(); editor.flash(t.toastUndo); }}>{t.undo}</button> : null}
     </div> : null}
     {keysOpen ? <div className="keys-dialog" role="dialog" aria-modal="true" aria-label={t.shortcuts} onPointerDown={e => { if (e.target === e.currentTarget) setKeysOpen(false); }}>

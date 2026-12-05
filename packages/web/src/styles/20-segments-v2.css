@@ -127,3 +127,10 @@
 .tl-tools-end { display: flex; align-items: center; gap: 2px; }
 .tl-tools-end .tl-sep { margin: 0 8px; }
 .tl-tools-end .tl-icon.on, .tl-tools-end .tl-icon[aria-expanded=true] { background: var(--sel-fill); color: var(--signal-text); }
+
+/* Segments: the caret opens a segment in place; its layers sit indented under it. */
+.tl-names li.segment .tl-caret { flex: none; display: grid; place-items: center; width: 18px; height: 100%; padding: 0 0 0 4px; background: none; color: var(--faint); }
+.tl-names li.segment .tl-caret svg { transition: transform .12s ease; }
+.tl-names li.segment .tl-caret.open svg { transform: rotate(90deg); }
+.tl-names li.segment .tl-caret + .tl-name { padding-left: 4px; }
+.tl-names li.in-comp { padding-left: calc(var(--depth, 1) * 16px); background: color-mix(in srgb, var(--text) 3%, transparent); }

@@ -21,10 +21,10 @@ test('create then dissolve leaves the timeline file exactly as it was', () => {
   assert.deepEqual(made.state.layers, before.layers);
   assert.equal(file(dissolveSegment(made.state, made.id!)), file(before));
 
-  // Nested: the inner one moves up a level when its parent dissolves, then the file is back as well.
-  const inner = createSegment(made.state, { layers: ['logo'], segments: ['seg1'] }, null, '分段 2');
-  assert.deepEqual(inner.state.edits.segments?.map(x => [x.id, x.parent, x.layers]), [['seg1', 'seg2', ['title', 'card']], ['seg2', undefined, ['title', 'card', 'logo']]]);
-  assert.equal(file(dissolveSegment(dissolveSegment(inner.state, 'seg2'), 'seg1')), file(before));
+  // A segment is not merged again: picking it, or a layer inside it, changes nothing.
+  const again = createSegment(made.state, { layers: ['logo'], segments: ['seg1'] }, null, '分段 2');
+  assert.deepEqual([again.error, again.state], ['nest', made.state]);
+  assert.equal(createSegment(made.state, { layers: ['title'], segments: [] }, 'seg1', '分段 2').error, 'nest');
 });
 
 test('the timeline shows a scope: its child segments and its loose layers', () => {
@@ -37,17 +37,8 @@ test('the timeline shows a scope: its child segments and its loose layers', () =
   assert.equal(nextSegmentName(s, '分段'), '分段 2');
 });
 
-test('segments nest at most three deep', () => {
-  let s = state();
-  s = createSegment(s, { layers: ['title'], segments: [] }, null, 'a').state;                   // seg-1
-  s = createSegment(s, { layers: [], segments: ['seg1'] }, null, 'b').state;                   // seg-2 > seg-1
-  s = createSegment(s, { layers: [], segments: ['seg2'] }, null, 'c').state;                   // seg-3 > seg-2 > seg-1
-  assert.deepEqual(segmentPath(s, 'seg1').map(x => x.name), ['c', 'b', 'a']);
-  const tooDeep = createSegment(s, { layers: [], segments: ['seg3'] }, null, 'd');
-  assert.equal(tooDeep.error, 'depth');
-  assert.equal(tooDeep.state, s);
-  assert.equal(createSegment(s, { layers: ['title'], segments: [] }, 'seg1', 'd').error, 'depth');
-  assert.equal(createSegment(s, { layers: [], segments: [] }, null, 'e').error, 'empty');
+test('nothing picked makes no segment', () => {
+  assert.equal(createSegment(state(), { layers: [], segments: [] }, null, 'e').error, 'empty');
 });
 
 test('moving a segment moves every layer in it; trimming clips the layers that cross the edge', () => {
@@ -120,12 +111,15 @@ test('deleting a component\'s segment deletes the component in one step; its own
   assert.equal(gone.layers.some(l => l.id === placed.id), false);
   assert.deepEqual(gone.edits.clips, EDITS.clips);
   assert.deepEqual(deletePart(s, placed.id).edits, gone.edits);
-  // Grouped with a scene layer: the outer segment may be dissolved; the part keeps its own.
-  const outer = createSegment(s, { layers: ['title'], segments: ['seg1'] }, null, 'Mid');
-  assert.equal(partOfSegment(outer.state, outer.id!), undefined);
-  assert.deepEqual(dissolveSegment(outer.state, outer.id!).edits.segments?.map(x => x.id), ['seg1']);
+  // Its segment is not merged into another.
+  assert.equal(createSegment(s, { layers: ['title'], segments: ['seg1'] }, null, 'Mid').error, 'nest');
+  // An older file may hold an outer segment around it: that one may be dissolved; the part keeps its own.
+  const seg1 = s.edits.segments![0]!;
+  const outer = { state: { ...s, edits: { ...s.edits, segments: [{ ...seg1, parent: 'seg2' }, { id: 'seg2', name: 'Mid', layers: [placed.id, 'title'], in: 1, out: 6 }] } }, id: 'seg2' };
+  assert.equal(partOfSegment(outer.state, outer.id), undefined);
+  assert.deepEqual(dissolveSegment(outer.state, outer.id).edits.segments?.map(x => x.id), ['seg1']);
   // Deleting the outer one takes the part and the scene layer.
-  const both = deleteSegment(outer.state, outer.id!);
+  const both = deleteSegment(outer.state, outer.id);
   assert.equal(both.edits.parts, undefined);
   assert.deepEqual(both.edits.removed, ['title']);
 });

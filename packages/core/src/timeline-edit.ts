@@ -213,9 +213,11 @@ function createSegment(draft: Draft, context: TimelineContext, items: readonly s
   for (const item of items) {
     const segment = segments.find(s => s.id === item);
     let parent: string | undefined;
-    if (segment) { children.push(segment); members.push(...segment.layers); parent = segment.parent; }
-    else if (layerIds.has(item)) { members.push(item); parent = containerOfLayer(segments, item)?.id; }
+    // A segment holds layers only: it is not merged into another segment, and a layer in one is not grouped again.
+    if (segment) fail(`${item} is a segment: a segment cannot be merged into another segment (dissolve it first)`);
+    if (layerIds.has(item)) { members.push(item); parent = containerOfLayer(segments, item)?.id; }
     else fail(`no layer or segment ${item}`);
+    if (parent) fail(`${item} is already in segment ${parent}: a segment cannot be merged again (dissolve it first)`);
     if (container === null) container = parent;
     else if (container !== parent) fail(`${item} is in ${parent ? `segment ${parent}` : 'no segment'} but the others are in ${container ? `segment ${container}` : 'no segment'}: a segment takes layers from one level`);
   }
