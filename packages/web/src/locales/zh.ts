@@ -216,7 +216,7 @@ export const zh = {
   trackBase: '這條軌道要保留：v1、第一條動畫軌道和最後一條音訊軌道不能刪除', trackUnder: '背景（在影片下方）', trackMoveUnder: '移到影片下方', trackMoveOver: '移到影片上方',
   trackUnderDone: (n: string) => `「${n}」現在畫在影片下方`, trackOverDone: (n: string) => `「${n}」現在畫在影片上方`,
   stRail: '左側圖示細欄', stRailHelp: '素材、分段、音樂、元件和專案收在左側的圖示細欄；⌘B 展開或收合面板。關掉後，左側是原本的專案面板。',
-  railTabs: { media: '素材', segments: '分段', music: '音樂', components: '元件', projects: '專案' }, railToggle: '展開或收合面板（⌘B）',
+  railTabs: { media: '素材', segments: '分段', music: '音樂', components: '元件', projects: '專案' }, railToggle: '展開或收合面板（⌘B）', railOpen: '展開面板', railClose: '收合面板',
   railImport: '匯入', railImporting: (n: string) => `正在匯入「${n}」…`, railUsed: '使用中', railNoMedia: 'assets/ 裡還沒有影片、圖片或音訊，先匯入一個。', railMediaHint: '把影片拖到時間軸的影片軌。',
   railKinds: { video: '影片', image: '圖片', audio: '音訊' },
   railNoSegments: '還沒有分段。', railSegmentHint: '點一下選取並跳到時間，雙擊進入，右鍵看更多。',

@@ -218,7 +218,7 @@ export const en: Dict = {
   trackBase: 'This track stays: v1, the first animation track and the last audio track cannot be deleted', trackUnder: 'Background (under video)', trackMoveUnder: 'Move under the video', trackMoveOver: 'Move over the video',
   trackUnderDone: (n: string) => `“${n}” now draws under the video`, trackOverDone: (n: string) => `“${n}” now draws over the video`,
   stRail: 'Left icon rail', stRailHelp: 'Media, segments, music, components and projects in a narrow icon rail on the left; ⌘B opens and closes its panel. Turned off, the left side is the projects panel as before.',
-  railTabs: { media: 'Media', segments: 'Segments', music: 'Music', components: 'Components', projects: 'Projects' }, railToggle: 'Open or close the panel (⌘B)',
+  railTabs: { media: 'Media', segments: 'Segments', music: 'Music', components: 'Components', projects: 'Projects' }, railToggle: 'Open or close the panel (⌘B)', railOpen: 'Open panel', railClose: 'Close panel',
   railImport: 'Import', railImporting: (n: string) => `Importing “${n}”…`, railUsed: 'In use', railNoMedia: 'No videos, images or audio in assets/ yet. Import one.', railMediaHint: 'Drag a video onto a video track on the timeline.',
   railKinds: { video: 'Videos', image: 'Images', audio: 'Audio' },
   railNoSegments: 'No segments yet.', railSegmentHint: 'Click to select and jump, double-click to enter, right-click for more.',
