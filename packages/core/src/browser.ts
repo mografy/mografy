@@ -9,6 +9,7 @@ import type { AspectRatio, ParameterDefinitions, ParameterValues, SceneMeta } fr
 export * from './api.js';
 export * from './timing.js';
 export * from './timeline-schema.js';
+export * from './timeline-edit.js';
 export * from './export-policy.js';
 export { sceneRuntimeKey } from './scene-inputs.js';
 export { checkParamValue, resolveParsedParams } from './param-values.js';

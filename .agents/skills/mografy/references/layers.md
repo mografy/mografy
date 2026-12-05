@@ -62,9 +62,18 @@ Give every declared layer a `colour` before handing the film over, so the user c
 
 A scene that declares no layers still gets editable layers: the build splits it into one layer per shot (from `meta.shots`, else the older `slides.shots` some `mografy.json` files still carry), and the editor can retime, reorder, copy and give each shot an enter and exit motion. Old projects get this without any change. When a multi-shot film has no `meta.shots`, add them from the beat table (`shots: BEATS.shots`, beat titles starting `S01`, `S02`, …) so the timeline shows its shots. Declare real layers when the user wants to adjust parts inside a shot.
 
+## Segments
+
+A segment (分段) groups layers into one block on the timeline, like a precomp in After Effects: the user selects, moves, trims and opens it as one. It only groups for editing and never changes a frame; dissolving it leaves its layers exactly as they were. Segments live in `scenes/timeline.json` `segments` (`{ id, name, layers, in, out, parent? }`; `in`/`out` follow the span of its layers) and nest at most three deep.
+
+- Make, rename, dissolve and delete them with the MCP's `timeline_edit` (`segment_create`, `segment_rename`, `segment_dissolve`, `segment_delete`); read them with `timeline_read`, which lists layer and segment ids.
+- `segment_create` takes layers (or whole segments) from one level; `by_shots: true` makes one segment per shot of the beat table, and a layer that spans shots goes to the shot it starts in. Name a segment by its shot ID (`S02 Pricing`) when it matches one.
+- `segment_dissolve` keeps the layers; `segment_delete` also removes them, so ask the person first and send `confirm: true` only after they agree.
+- Segments are the user's editing structure: do not regroup or dissolve ones they made unless they ask. A scene change that removes or renames a layer drops it from its segments.
+
 ## Edits are the user's
 
-- Never write `timeline.json` by hand to animate. Change the declarations.
+- Never write `timeline.json` by hand. Change the declarations to animate; change segments, video clips and tracks only through `timeline_edit` (or let the user do it in the editor), which checks every op and writes nothing when one fails.
 - An edit wins over the declaration. When the user asks you to change a time they already dragged, the declaration alone will not show; say so, and tell them they can revert that layer in the editor.
 - Read `scenes/timeline.json` before changing a layered film, so you know what the user has adjusted.
 
