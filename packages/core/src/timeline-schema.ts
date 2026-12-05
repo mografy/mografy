@@ -223,6 +223,15 @@ export function videoAt(clips: readonly VideoClip[] | undefined, t: number, trac
 /** The base video track: always v1, the lowest video track. */
 export const mainVideoTrack = (_tracks?: readonly Track[] | undefined) => DEFAULT_VIDEO_TRACK;
 
+/**
+ * The first track of a kind, top first: the animation track that holds the scene's layers, or the audio track that
+ * holds the music. Further animation and audio tracks are empty rows the editor shows; their switches change nothing.
+ */
+export const firstTrack = (tracks: readonly Track[] | undefined, kind: TrackKind) => sortTracks(tracks ?? []).find(t => t.kind === kind);
+/** The scene's layers are hidden: the editor's eye on the animation track. */
+export const animHidden = (tracks: readonly Track[] | undefined) => !!firstTrack(tracks, 'anim')?.hidden;
+/** The music is muted: the editor's speaker on the audio track. */
+export const musicMuted = (tracks: readonly Track[] | undefined) => !!firstTrack(tracks, 'audio')?.muted;
 export interface DrawnVideoTrack { id: string; layout: TrackLayout | undefined; muted: boolean; above: boolean }
 /**
  * The video tracks that draw, bottom first. A track listed above the animation track draws over every layer

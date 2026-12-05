@@ -2,7 +2,7 @@
 // open the export dialog and change the format. Run with `pnpm test:browser` (each case owns its server and browser).
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createProject } from '@mografy/server';
 import { ffmpegOutput } from '@mografy/render';
@@ -159,6 +159,79 @@ test('video track: a media item goes on the track, S cuts at the playhead, Delet
   await page.waitForTimeout(600);
   assert.equal((await video())?.length, 1);
   assert.equal(await page.locator('video.stage-video').count(), 0);
+});
+
+test('tracks: add, reorder, hide, mute, lock, delete with a confirmation when the track holds clips; off, no track headers', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'with-tracks');
+  await createProject(dir, 'Track film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
+  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'mp4', '-y', join(dir, 'assets/clip.mp4')]);
+  const before = (await f.stage()).version;
+  await page.reload();
+  await page.getByRole('button', { name: /Track film/ }).first().click();
+  await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
+  await page.locator('.tl-names li.track-head').first().waitFor();
+  type Tracks = { tracks?: { id: string; order: number; hidden?: boolean; muted?: boolean; locked?: boolean }[]; video?: { id: string; track: string }[] };
+  const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8')) as Tracks;
+  const until = async (ok: (t: Tracks) => boolean) => { for (let i = 0; i < 80 && !ok(await file()); i++) await page.waitForTimeout(100); return file(); };
+  const heads = () => page.locator('.tl-names li.track-head').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.track));
+  assert.deepEqual(await heads(), ['m1', 'v1', 'a1']);
+  await page.getByRole('button', { name: 'Add track' }).click();
+  await page.getByRole('menuitem', { name: 'Video track' }).click();
+  await until(t => !!t.tracks?.some(x => x.id === 'v2'));
+  assert.deepEqual(await heads(), ['m1', 'v2', 'v1', 'a1']);
+  // Drag v2's header onto the animation track: it now draws over the layers.
+  const from = (await page.locator('li.track-head[data-track="v2"] .track-name').boundingBox())!, to = (await page.locator('li.track-head[data-track="m1"]').boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + from.height / 2); await page.mouse.down();
+  await page.mouse.move(from.x + 20, to.y + 4, { steps: 8 }); await page.mouse.up();
+  await until(t => t.tracks?.find(x => x.id === 'v2')?.order === 0);
+  assert.deepEqual(await heads(), ['v2', 'm1', 'v1', 'a1']);
+  // Hide the animation, mute the audio, lock v2: each is stored on its track.
+  await page.locator('li.track-head[data-track="m1"] .tl-eye').click();
+  await page.locator('li.track-head[data-track="a1"] .tl-mute').click();
+  await page.locator('li.track-head[data-track="v2"] .tl-lock').click();
+  const flags = await until(t => !!t.tracks?.find(x => x.id === 'v2')?.locked);
+  assert.deepEqual(flags.tracks!.map(x => [x.id, !!x.hidden, !!x.muted, !!x.locked]), [['v2', false, false, true], ['m1', true, false, false], ['v1', false, false, false], ['a1', false, true, false]]);
+  // A locked track takes no clips.
+  await page.getByRole('button', { name: 'Media' }).click();
+  await page.locator('.media-bin li', { hasText: 'clip.mp4' }).dragTo(page.locator('.tl-row[data-lane="v2"]'), { targetPosition: { x: 30, y: 10 } });
+  await page.waitForTimeout(800);
+  assert.equal((await file()).video?.length ?? 0, 0);
+  await page.locator('li.track-head[data-track="v2"] .tl-lock').click();
+  await until(t => !t.tracks?.find(x => x.id === 'v2')?.locked);
+  if (!await page.locator('.media-bin').count()) await page.getByRole('button', { name: 'Media' }).click();
+  await page.locator('.media-bin li', { hasText: 'clip.mp4' }).dragTo(page.locator('.tl-row[data-lane="v2"]'), { targetPosition: { x: 30, y: 10 } });
+  await until(t => (t.video?.length ?? 0) === 1);
+  assert.deepEqual((await file()).video!.map(c => c.track), ['v2']);
+  await page.getByRole('button', { name: 'Media' }).click();
+  // Deleting a track with a clip asks first; Cancel keeps it, Delete removes both.
+  await page.locator('li.track-head[data-track="v2"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete track…' }).click();
+  await page.getByRole('dialog', { name: /Delete “Video 2”/ }).waitFor();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  assert.ok((await file()).tracks!.some(x => x.id === 'v2'));
+  await page.locator('li.track-head[data-track="v2"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete track…' }).click();
+  await page.getByRole('dialog', { name: /Delete “Video 2”/ }).getByRole('button', { name: 'Delete' }).click();
+  const after = await until(t => !t.tracks?.some(x => x.id === 'v2'));
+  assert.equal(after.video?.length ?? 0, 0);
+  // An empty track goes at once; v1 cannot be deleted.
+  await page.getByRole('button', { name: 'Add track' }).click();
+  await page.getByRole('menuitem', { name: 'Audio track' }).click();
+  await until(t => !!t.tracks?.some(x => x.id === 'a2'));
+  await page.locator('li.track-head[data-track="a2"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete track…' }).click();
+  await until(t => !t.tracks?.some(x => x.id === 'a2'));
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  await page.locator('li.track-head[data-track="v1"]').click({ button: 'right' });
+  assert.ok(await page.getByRole('menuitem', { name: 'Delete track…' }).isDisabled());
+  await page.keyboard.press('Escape');
+  // Off: the timeline lists layers without track headers.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, video: false })); });
+  await page.reload();
+  await page.locator('.tl-names li.layer .tl-name').first().waitFor();
+  assert.equal(await page.locator('.tl-names li.track-head, .tl-add-track').count(), 0);
 });
 
 test('export dialog opens and changes format', { timeout: 90_000 }, async () => {

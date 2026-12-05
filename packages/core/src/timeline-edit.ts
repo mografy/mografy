@@ -24,7 +24,7 @@ export type MediaKind = 'video' | 'audio' | 'image' | 'other';
 
 /** One edit; `op` names it. */
 export type TimelineOp =
-  | { op: 'segment_create'; name?: string; layers?: string[]; by_shots?: true }
+  | { op: 'segment_create'; name?: string; layers?: string[]; by_shots?: true; fill?: true; in?: number; out?: number }
   | { op: 'segment_rename'; id: string; name: string }
   | { op: 'segment_dissolve'; id: string }
   | { op: 'segment_delete'; id: string; confirm?: boolean }
@@ -37,13 +37,13 @@ export type TimelineOp =
   | { op: 'track_add'; kind: TrackKind; name?: string }
   | { op: 'track_delete'; id: string; confirm?: boolean }
   | { op: 'track_reorder'; id: string; index: number }
-  | { op: 'track_set'; id: string; hidden?: boolean; muted?: boolean; locked?: boolean; layout?: TrackLayout };
+  | { op: 'track_set'; id: string; hidden?: boolean; muted?: boolean; locked?: boolean; layout?: TrackLayout; under?: string[] };
 export type TimelineOpName = TimelineOp['op'];
 
-type Field = 'id' | 'ids' | 'name' | 'time' | 'volume' | 'index' | 'bool' | 'true' | 'file' | 'edge' | 'kind' | 'layout';
+type Field = 'id' | 'ids' | 'idList' | 'name' | 'time' | 'volume' | 'index' | 'bool' | 'true' | 'file' | 'edge' | 'kind' | 'layout';
 /** Each op's fields: type, and whether it is required. */
 const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
-  segment_create: { name: ['name', false], layers: ['ids', false], by_shots: ['true', false] },
+  segment_create: { name: ['name', false], layers: ['ids', false], by_shots: ['true', false], fill: ['true', false], in: ['time', false], out: ['time', false] },
   segment_rename: { id: ['id', true], name: ['name', true] },
   segment_dissolve: { id: ['id', true] },
   segment_delete: { id: ['id', true], confirm: ['bool', false] },
@@ -56,13 +56,14 @@ const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
   track_add: { kind: ['kind', true], name: ['name', false] },
   track_delete: { id: ['id', true], confirm: ['bool', false] },
   track_reorder: { id: ['id', true], index: ['index', true] },
-  track_set: { id: ['id', true], hidden: ['bool', false], muted: ['bool', false], locked: ['bool', false], layout: ['layout', false] },
+  track_set: { id: ['id', true], hidden: ['bool', false], muted: ['bool', false], locked: ['bool', false], layout: ['layout', false], under: ['idList', false] },
 };
 export const TIMELINE_OPS = Object.keys(OPS) as TimelineOpName[];
 const ID = /^[\w-]{1,64}$/;
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const FIELD_CHECKS: Record<Field, [(v: unknown) => boolean, string]> = {
   id: [v => typeof v === 'string' && ID.test(v), 'an id (letters, digits, - and _)'],
+  idList: [v => Array.isArray(v) && v.length <= 400 && v.every(x => typeof x === 'string' && ID.test(x)), 'a list of ids (may be empty)'],
   ids: [v => Array.isArray(v) && v.length > 0 && v.length <= 400 && v.every(x => typeof x === 'string' && ID.test(x)), 'a non-empty list of ids'],
   name: [v => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= 120, 'a name of 1–120 characters'],
   time: [v => finite(v) && v >= 0 && v <= 3600, 'seconds from 0 to 3600'],
@@ -192,13 +193,14 @@ function createSegment(draft: Draft, context: TimelineContext, items: readonly s
   return segment;
 }
 
-/** Segment times follow their layers; layers that no longer exist leave, and a segment left empty goes. */
+/** Segments grow to cover their layers; layers that no longer exist leave, and a segment left empty goes. */
 function normalizeSegments(draft: Draft, context: TimelineContext) {
   if (!context.layers.length) return;
   const known = new Set(context.layers.map(l => l.id).filter(l => !draft.removed.includes(l) && !draft.deleted.has(l)));
   for (const s of draft.segments) {
     s.layers = s.layers.filter(l => known.has(l));
-    if (s.layers.length) Object.assign(s, span(context, s.layers));
+    // A segment covers its layers; a wider span it was given (a shot, a trim past its layers) stays.
+    if (s.layers.length) { const sp = span(context, s.layers); s.in = Math.min(s.in, sp.in); s.out = Math.max(s.out, sp.out); }
   }
   for (const s of draft.segments.filter(x => !x.layers.length)) dropSegment(draft, s);
 }
@@ -279,13 +281,19 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
           start = shot.end;
           if (!free.length) return;
           const s = createSegment(draft, context, free.map(l => l.id), shot.title?.trim() || `S${String(i + 1).padStart(2, '0')}`, fail);
+          // fill: the segment spans its whole shot, even where its layers start later or end sooner.
+          if (op.fill) { s.in = r4(Math.min(s.in, i ? shots[i - 1]!.end : 0)); s.out = r4(Math.max(s.out, shot.end)); }
           made.push(`+ segment ${s.id} "${s.name}" (${s.layers.length} layers, ${fmt(s.in)}–${fmt(s.out)})`);
         });
         if (!made.length) fail('every layer is already in a segment');
         return made;
       }
       if (!op.layers) fail('give layers (layer or segment ids) or by_shots: true');
+      if (op.fill) fail('fill goes with by_shots; give in and out for a span of your own');
       const s = createSegment(draft, context, op.layers!, op.name, fail);
+      // in and out widen the segment past its layers (never narrow it).
+      if (op.in !== undefined) s.in = r4(Math.min(s.in, op.in));
+      if (op.out !== undefined) s.out = r4(Math.max(s.out, op.out));
       return [`+ segment ${s.id} "${s.name}" (${s.layers.length} layers, ${fmt(s.in)}–${fmt(s.out)}${s.parent ? `, inside ${s.parent}` : ''})`];
     }
     case 'segment_rename': {
@@ -418,7 +426,14 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
         said.push(`${key} ${op[key]}`);
       }
       if (op.layout !== undefined) { t.layout = op.layout; said.push(`layout ${op.layout}`); }
-      if (!said.length) fail('track_set changes nothing: give hidden, muted, locked or layout');
+      if (op.under !== undefined) {
+        if (t.id !== DEFAULT_VIDEO_TRACK || t.kind !== 'video') fail(`under is for ${DEFAULT_VIDEO_TRACK}, the base video track: the scene layers drawn under it (the film's background)`);
+        const known = new Set(context.layers.map(l => l.id)), missing = op.under.filter(l => context.layers.length && !known.has(l));
+        if (missing.length) fail(`no layer ${missing.join(', ')}`);
+        t.under = [...new Set(op.under)];
+        said.push(`under ${t.under.length ? t.under.join(', ') : '(nothing: the video sits under every layer)'}`);
+      }
+      if (!said.length) fail('track_set changes nothing: give hidden, muted, locked, layout or under');
       return [`~ track ${t.id}: ${said.join(', ')}`];
     }
   }

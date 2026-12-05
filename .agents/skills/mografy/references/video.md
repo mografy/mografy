@@ -28,10 +28,14 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 | `track_add {kind, name?}` | Add a video, audio or animation track; a new video track goes directly above `v1` |
 | `track_delete {id, confirm?}` | Remove a track; one that holds clips needs `confirm: true` after the person agrees |
 | `track_reorder {id, index}` | Move a track (0 = top, drawn in front); audio tracks always stay at the bottom, and `v1` below the other video tracks |
-| `track_set {id, hidden?, muted?, locked?, layout?}` | Hide, mute or lock a track; `layout` places an overlay video track over `v1`: the full frame or a picture-in-picture corner (`full`, `tl`, `tr`, `bl`, `br`) |
+| `track_set {id, hidden?, muted?, locked?, layout?, under?}` | Hide, mute or lock a track; `layout` places an overlay video track over `v1`: the full frame or a picture-in-picture corner (`full`, `tl`, `tr`, `bl`, `br`); `under` (v1 only) lists the scene layers drawn under the video, its background (`[]`: none) |
 
 Clips on one track never overlap, times are never negative, and a clip is at least one frame long. A locked track rejects every edit: unlock it (`track_set {locked: false}`) only when the person says so. The ops in one call run in order and all must pass, or nothing changes. To cut out a middle part, split at both cut points, read the new clip ids with `timeline_read`, then delete the middle clip (ripple closes the gap).
 
 `v1` is the base video and always the lowest video track; every other video track is an overlay drawn above it, and only overlays take a `layout`.
 
 Music for the whole film stays `audio` in `mografy.json` ([music.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/music.md)); video clips go on video tracks.
+
+## How tracks draw
+
+Bottom to top: the scene's background layers (v1's `under`; unset, the bottom layer when it lasts the whole film), then the video tracks below the animation track (v1 first), then the rest of the scene's layers, then the video tracks listed above the animation track. A hidden track draws nothing and a muted one is silent. The first animation track holds the scene's layers (hidden, it hides every layer) and the first audio track holds the music (muted, it silences the music); further animation and audio tracks are empty rows in the editor.

@@ -152,3 +152,21 @@ test('video_move moves a clip in time, but not onto another clip on its track', 
   fails(/overlap c1/, file, { op: 'video_move', id: 'c2', start: 4 });
   fails(/no video clip/, file, { op: 'video_move', id: 'c9', start: 4 });
 });
+
+test('segments by shot with fill span their whole shot; a segment keeps a span wider than its layers', () => {
+  const { edits } = apply({}, { op: 'segment_create', by_shots: true, fill: true });
+  assert.deepEqual(edits.segments!.map(s => [s.name, s.in, s.out]), [['S01 Open', 0, 10], ['S02 Close', 4, 10]]);
+  const plain = apply({}, { op: 'segment_create', by_shots: true }).edits;
+  assert.deepEqual(plain.segments!.map(s => [s.in, s.out]), [[0, 10], [6, 10]]);
+  const wide = apply({}, { op: 'segment_create', layers: ['title'], in: 0, out: 5 }).edits;
+  assert.deepEqual([wide.segments![0]!.in, wide.segments![0]!.out], [0, 5]);
+  fails(/fill goes with by_shots/, {}, { op: 'segment_create', layers: ['title'], fill: true });
+});
+
+test('track_set under: v1 lists the layers drawn under the video', () => {
+  const file = apply({}, { op: 'track_add', kind: 'video' }, { op: 'track_add', kind: 'video' }).edits;
+  assert.deepEqual(apply(file, { op: 'track_set', id: 'v1', under: ['bg'] }).edits.tracks!.find(t => t.id === 'v1')!.under, ['bg']);
+  assert.deepEqual(apply(file, { op: 'track_set', id: 'v1', under: [] }).edits.tracks!.find(t => t.id === 'v1')!.under, []);
+  fails(/under is for v1/, file, { op: 'track_set', id: 'v2', under: ['bg'] });
+  fails(/no layer nope/, file, { op: 'track_set', id: 'v1', under: ['nope'] });
+});

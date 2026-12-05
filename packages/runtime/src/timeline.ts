@@ -8,7 +8,7 @@ import { blurLayer, cached, layer } from './film.js';
 import type { Context2D, Target } from './film.js';
 import type { LayerEdit, TimelineEdits, TimelineLayer } from '@mografy/core';
 // The one core module scenes may reach: it has no imports (the scene bundler allows it from the runtime only).
-import { normalizeTimeline } from '@mografy/core/timeline';
+import { animHidden, normalizeTimeline } from '@mografy/core/timeline';
 
 /** Enter and exit motions the timeline offers. `none` cuts. */
 export const MOTIONS = ['none', 'fade', 'fade-up', 'pop', 'blur-in', 'wipe'] as const;
@@ -232,7 +232,7 @@ export function timeline(declarations: readonly LayerDeclaration[], edits: unkno
   Object.freeze(list);
   const byId = new Map(list.map(l => [l.id, l]));
   // A hidden animation track hides every layer (the editor's eye on that track).
-  const off = !!clean.tracks?.some(t => t.kind === 'anim' && t.hidden);
+  const off = animHidden(clean.tracks);
   const look = (layerId: string, time: number): LayerLook | null => {
     const l = byId.get(layerId);
     if (!l || off || l.hidden || time < l.in || time >= l.out || !soloShows(l.id)) return null;

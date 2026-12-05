@@ -32,7 +32,9 @@ export function addClip(s: TimelineState, file: string, start: number, length: n
   if (inside) at = clipEnd(inside);
   const later = list.filter(c => c.start >= at - EPS), push = later.length ? Math.max(0, at + length - later[0]!.start) : 0;
   const moves = push ? later.reverse().map(c => ({ op: 'video_move', id: c.id, start: c.start + push })) : [];
-  const r = runOps(s, [...moves, { op: 'video_add', file, start: at, to: length, track }], [{ file, kind: 'video', duration: length }]);
+  // A file that lists no tracks keeps listing none for clips on v1 (the tracks are written when one changes).
+  const add = track === DEFAULT_VIDEO_TRACK && !s.edits.tracks?.length ? {} : { track };
+  const r = runOps(s, [...moves, { op: 'video_add', file, start: at, to: length, ...add }], [{ file, kind: 'video', duration: length }]);
   return { ...r, id: newId(s, r.state) };
 }
 

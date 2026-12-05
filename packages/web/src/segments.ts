@@ -4,14 +4,17 @@
 // never changes a frame. It lists every layer inside it, including those of the segments nested in it.
 import { SEGMENT_MAX_DEPTH } from '@mografy/core/browser';
 import type { Segment, TimelineLayer } from '@mografy/core';
-import { MIN_LENGTH, removeLayer, setLayer } from './timeline-edit.js';
+import { clean, MIN_LENGTH, removeLayer, setLayer } from './timeline-edit.js';
 import type { TimelineState } from './timeline-edit.js';
 import { runOps } from './timeline-ops.js';
 
 type Declared = (l: TimelineLayer) => Partial<Pick<TimelineLayer, 'in' | 'out'>>;
 export const segmentsOf = (s: TimelineState): Segment[] => s.edits.segments ?? [];
-/** After layers changed: segments follow their layers' times, and a segment left without layers goes. */
+/** After layers changed: segments grow to cover their layers, and a segment left without layers goes. */
 const follow = (s: TimelineState) => runOps(s, []).state;
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+/** Set segment spans directly (a move or a trim of the segment itself), before `follow`. */
+const respan = (s: TimelineState, change: (x: Segment) => Segment) => ({ ...s, edits: clean({ ...s.edits, segments: segmentsOf(s).map(change) }) });
 
 /** The segments directly inside `scope` (null: the top level). */
 export const childSegments = (s: TimelineState, scope: string | null) => segmentsOf(s).filter(x => (x.parent ?? null) === scope);
@@ -88,32 +91,33 @@ export function moveSegment(s: TimelineState, id: string, start: number, duratio
   if (!target || lockedIn(s, id).length) return s;
   const ids = new Set(target.layers), members = s.layers.filter(l => ids.has(l.id));
   if (!members.length) return s;
-  const lo = Math.min(...members.map(l => l.in)), hi = Math.max(...members.map(l => l.out));
+  const lo = Math.min(target.in, ...members.map(l => l.in)), hi = Math.max(target.out, ...members.map(l => l.out));
   const dt = Math.min(Math.max(start - target.in, -lo), duration - hi);
   if (!dt) return s;
   let next = s;
   for (const l of members) next = setLayer(next, l.id, { in: l.in + dt, out: l.out + dt }, declared?.(l));
-  return follow(next);
+  const moved = new Set([id, ...descendants(s, id).map(x => x.id)]);
+  return follow(respan(next, x => moved.has(x.id) ? { ...x, in: r4(x.in + dt), out: r4(x.out + dt) } : x));
 }
 
 /**
  * Trim one end of a segment: layers inside that cross the new edge are trimmed to it. The edge cannot pass the far
- * end of any layer inside (less one frame), so no layer is cut away; past the layers it changes nothing, since a
- * segment spans its layers.
+ * end of any layer inside (less one frame), so no layer is cut away; moving it outward widens the segment only.
+ * Segments nested inside are clamped the same way.
  */
-export function trimSegment(s: TimelineState, id: string, edge: 'in' | 'out', t: number, _duration: number, declared?: Declared): TimelineState {
+export function trimSegment(s: TimelineState, id: string, edge: 'in' | 'out', t: number, duration: number, declared?: Declared): TimelineState {
   const target = segmentsOf(s).find(x => x.id === id);
   if (!target || lockedIn(s, id).length) return s;
-  const ids = new Set(target.layers), members = s.layers.filter(l => ids.has(l.id));
+  const ids = new Set(target.layers), members = s.layers.filter(l => ids.has(l.id)), inner = new Set(descendants(s, id).map(x => x.id));
   let next = s;
   if (edge === 'in') {
-    const at = Math.max(0, Math.floor(Math.min(t, ...members.map(l => l.out - MIN_LENGTH)) * 1e4) / 1e4);
+    const at = Math.max(0, Math.floor(Math.min(t, target.out - MIN_LENGTH, ...members.map(l => l.out - MIN_LENGTH)) * 1e4) / 1e4);
     for (const l of members) if (l.in < at) next = setLayer(next, l.id, { in: at }, declared?.(l));
-  } else {
-    const at = Math.ceil(Math.max(t, ...members.map(l => l.in + MIN_LENGTH)) * 1e4) / 1e4;
-    for (const l of members) if (l.out > at) next = setLayer(next, l.id, { out: at }, declared?.(l));
+    return follow(respan(next, x => x.id === id ? { ...x, in: at } : inner.has(x.id) && x.in < at ? { ...x, in: at } : x));
   }
-  return follow(next);
+  const at = Math.min(duration, Math.ceil(Math.max(t, target.in + MIN_LENGTH, ...members.map(l => l.in + MIN_LENGTH)) * 1e4) / 1e4);
+  for (const l of members) if (l.out > at) next = setLayer(next, l.id, { out: at }, declared?.(l));
+  return follow(respan(next, x => x.id === id ? { ...x, out: at } : inner.has(x.id) && x.out > at ? { ...x, out: at } : x));
 }
 
 export interface ShotSegment { name: string; start: number; end: number; layers: string[] }
@@ -127,11 +131,11 @@ export function segmentsByShot(layers: readonly TimelineLayer[], shots: readonly
     return { name: name(i, shot.title), start, end: shot.end, layers: layers.filter(l => l.in >= start - 1e-6 && (l.in < shot.end - 1e-6 || last)).map(l => l.id) };
   });
 }
-/** Create the shot segments at the top level of `scope` in one go, skipping shots without layers. */
+/** Create the shot segments at the top level of `scope` in one go, each spanning its whole shot, skipping shots without layers. */
 export function createShotSegments(s: TimelineState, list: readonly ShotSegment[], scope: string | null): SegmentResult {
   const taken = new Set(scopeView(s, scope).segments.flatMap(x => x.layers));
   const ops = list.map(item => ({ item, layers: item.layers.filter(id => !taken.has(id)) })).filter(x => x.layers.length)
-    .map(({ item, layers }) => ({ op: 'segment_create', name: item.name, layers }));
+    .map(({ item, layers }) => ({ op: 'segment_create', name: item.name, layers, in: item.start, out: item.end }));
   if (!ops.length) return { state: s, error: 'empty' };
   const r = runOps(s, ops);
   if (r.error) return { state: s, error: /nest at most/.test(r.error) ? 'depth' : 'invalid', message: r.error };

@@ -3,7 +3,7 @@
 // otherwise the browser clock does.
 import { apiPath } from './api.js';
 import { createSceneRuntime, renderOutputFrame } from '@mografy/runtime';
-import { sceneRuntimeKey, videoAt, videoTracks } from '@mografy/core/browser';
+import { musicMuted, sceneRuntimeKey, videoAt, videoTracks } from '@mografy/core/browser';
 import type { SceneRuntime, TrackVideo } from '@mografy/runtime';
 import type { ParameterValues, SceneProject, Track, VideoClip } from '@mografy/core';
 import { AudioTrack } from './audio.js';
@@ -238,7 +238,7 @@ export class ScenePlayer {
   async enableSound() { await this.audio.unlock(); }
   setMuted(muted: boolean) { this.muted = muted; this.syncMusic(); if (!this.playing) this.syncVideo(); }
   /** The music plays unless the player is muted or its audio track on the timeline is. */
-  private syncMusic() { this.audio.setMuted(this.muted || !!this.clips.tracks?.some(t => t.kind === 'audio' && t.muted)); }
+  private syncMusic() { this.audio.setMuted(this.muted || musicMuted(this.clips.tracks)); }
 
   /** The video clips to play under the film (timeline.json `video`, as the editor shows them now); none when off. */
   setVideoClips(list: readonly VideoClip[] | undefined, tracks?: readonly Track[]) {

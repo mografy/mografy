@@ -8,8 +8,13 @@ import type { TimelineState } from './timeline-edit.js';
 export type OpMedia = TimelineContext['media'];
 export interface OpResult { state: TimelineState; error?: string | undefined; changes: string[] }
 
-/** Apply `ops` to the timeline state; the layers as they play now are the ops' context. */
-export function runOps(s: TimelineState, ops: readonly object[], media: OpMedia = []): OpResult {
+/** The project's videos in assets/ with their lengths (the editor's media list), so ops check clips against them. */
+let known: OpMedia = [];
+export function setOpMedia(list: OpMedia) { known = list; }
+
+/** Apply `ops` to the timeline state; the layers as they play now and the known media are the ops' context. */
+export function runOps(s: TimelineState, ops: readonly object[], extra: OpMedia = []): OpResult {
+  const media = [...extra, ...known.filter(m => !extra.some(x => x.file === m.file))];
   const context: TimelineContext = { layers: s.layers.map(l => ({ id: l.id, name: l.name, in: l.in, out: l.out, locked: l.locked })), media };
   try {
     const { edits, changes } = applyTimelineOps(s.edits, ops, context);

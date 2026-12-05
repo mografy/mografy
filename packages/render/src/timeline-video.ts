@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { clipLength, videoAt, videoRect, videoTracks } from '@mografy/core';
+import { clipLength, musicMuted, videoAt, videoRect, videoTracks } from '@mografy/core';
 import type { Track, TrackLayout, VideoClip } from '@mografy/core';
 import { ensureFfmpeg, ffmpegOutput, ffmpegPath, runFfmpeg } from './ffmpeg.js';
 
@@ -155,7 +155,7 @@ export async function trackFramesAt(projectDir: string, clips: readonly VideoCli
 }
 
 /** Whether the project's music is muted on the timeline (its audio track's speaker). */
-export const musicMuted = (tracks: readonly Track[] | undefined) => !!tracks?.some(t => t.kind === 'audio' && t.muted);
+export { musicMuted };
 
 /** Decode frames of a film-length video from output frame `start` on, as RGBA, one buffer per frame, in order. */
 export function decodeFrames(video: string, width: number, height: number, fps: number, start: number) {
