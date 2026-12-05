@@ -4,10 +4,6 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as Reac
 import { beatAt, beatTimes } from '@mografy/core/browser';
 import { FILM_COLOUR, shotColour } from '@mografy/runtime';
 import type { Snapshot, TimelineLayer } from '@mografy/core';
-import { ArrowsInLineHorizontalIcon } from '@phosphor-icons/react/dist/csr/ArrowsInLineHorizontal';
-import { KeyboardIcon } from '@phosphor-icons/react/dist/csr/Keyboard';
-import { MagnifyingGlassMinusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus';
-import { MagnifyingGlassPlusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus';
 import type { AudioTrack } from './audio.js';
 import type { PlayerView } from './player.js';
 import { useT } from './i18n.js';
@@ -34,7 +30,6 @@ import { COMPONENT_DRAG, deletePart, partOfSegment, placeComponent } from './par
 import type { AssetVideo } from './VideoTrack.js';
 import type { Track as EditTrack, TrackKind, TrackLayout, VideoClip } from '@mografy/core';
 import { canHaveLayout, DEFAULT_VIDEO_TRACK, TRACK_LAYOUTS } from '@mografy/core/browser';
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { StackPlusIcon } from '@phosphor-icons/react/dist/csr/StackPlus';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
@@ -942,7 +937,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   });
   useEffect(() => {
     if (!trackMenu && !addMenu) return;
-    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu, .tl-add-track')) { setTrackMenu(null); setAddMenu(null); } };
+    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) { setTrackMenu(null); setAddMenu(null); } };
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [trackMenu, addMenu]);
@@ -1196,26 +1191,15 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     <div className="tl-frame">
     <PanelHandle side="left" panel={namesPanel} label={t.resizeNames} />
     <div className="tl-body">
-      <ul className="tl-names" ref={names} aria-label={t.timeline}>
+      <ul className="tl-names" ref={names} aria-label={t.timeline} title={t.namesMenuHint} onContextMenu={e => { if (e.defaultPrevented || (e.target as HTMLElement).closest('li.layer, li.segment, li.track-head, li.clips')) return; e.preventDefault(); setAddMenu({ x: e.clientX, y: e.clientY }); }}>
         {scopeSeg ? <li className="tl-pos-gap"><span>{t.segmentWhere}</span></li> : null}
         {markers.length || cutList.length ? <li className="tl-marker-gap"><span>{t.shotMarkers}</span></li> : null}
         <li className="tl-ruler-gap">
       <div className="tl-tools-end tl-corner">
             {editor.saving ? <span className="tl-saving" title={t.saving} aria-label={t.saving} /> : null}
-            {/* Icon tools, grouped: tracks and segments, then the list's fold switch. Media lives in the left rail; without the rail it stays here. */}
+            {/* Only the saving dot, and the media bin when the left rail is off; everything else is in the right-click menu. */}
             {vid && !liveScope && !settings.rail ? <span className="tl-media-wrap"><button className={`tl-icon tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen} aria-label={t.videoMedia} title={t.videoMedia}><FilmStripIcon size={17} /></button>
               {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
-            {vid && !liveScope ? <button className={`tl-icon tl-add-track ${addMenu ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={!!addMenu} aria-label={t.trackAdd} title={t.trackAdd} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAddMenu(addMenu ? null : { x: r.left, y: r.bottom + 4 }); }}><PlusIcon size={17} /></button> : null}
-            {layered ? <><span className="tl-sep" aria-hidden="true" /><button className={`tl-icon tl-shy-toggle ${hideShy ? 'on' : ''}`} aria-pressed={hideShy} aria-label={t.shyHide} onClick={() => setHideShy(!hideShy)} title={`${t.shyHide}: ${t.shyHideHint}`}><Shy on={hideShy} size={17} /></button></> : null}
-            <span className="tl-sep" aria-hidden="true" />
-            <button className="tl-icon" onClick={() => setKeysOpen(true)} aria-label={t.shortcuts} title={`${t.shortcuts} (?)`}><KeyboardIcon size={17} /></button>
-            <span className="tl-sep" aria-hidden="true" />
-            {/* A div, not a label: a label would pass the slider's click to the Fit button and undo the zoom. */}
-            <div className="tl-zoom" title={`${t.zoom} (⌘ + scroll)`}>
-              <button className="tl-icon" aria-label={t.fit} title={t.fit} onClick={() => zoomTo(1)} disabled={zoom === 1}><ArrowsInLineHorizontalIcon size={17} /></button>
-              <button className="tl-icon" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= ZOOM_MIN}><MagnifyingGlassMinusIcon size={17} /></button>
-              <button className="tl-icon" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= ZOOM_MAX}><MagnifyingGlassPlusIcon size={17} /></button>
-            </div>
           </div>
         </li>
         {rowList.map(r => r.name)}
@@ -1264,10 +1248,20 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       {vid ? <><hr /><button role="menuitem" onClick={() => { trackAct.under(menuLayer, !underSet.has(menuLayer.id)); setMenu(null); }}>{underSet.has(menuLayer.id) ? t.trackMoveOver : t.trackMoveUnder}</button></> : null}
       {state?.edits.parts?.some(p => p.id === menuLayer.id) ? <><hr /><button role="menuitem" className="danger" onClick={() => { const name = menuLayer.name; editor.commit(s => deletePart(s, menuLayer.id)); editor.select(null); setMenu(null); editor.flash(t.partDeleted(name), false, true); }}>{t.partDeleteNow}</button></> : null}
     </div> : null}
-    {addMenu ? <div className="layer-menu add-track-menu" role="menu" aria-label={t.trackAdd} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 140) }}>
-      <button role="menuitem" onClick={() => trackAct.add('video')}><span><i className="track-kind video" aria-hidden="true" />{t.trackAddVideo}</span></button>
-      <button role="menuitem" onClick={() => trackAct.add('audio')}><span><i className="track-kind audio" aria-hidden="true" />{t.trackAddAudio}</span></button>
-      <button role="menuitem" onClick={() => trackAct.add('anim')}><span><i className="track-kind anim" aria-hidden="true" />{t.trackAddAnim}</span></button>
+    {/* The names column's own menu (right-click its empty space): what the toolbar row used to hold. */}
+    {addMenu ? <div className="layer-menu add-track-menu" role="menu" aria-label={t.timeline} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 320) }}>
+      {vid && !liveScope ? <>
+        <button role="menuitem" onClick={() => { trackAct.add('video'); setAddMenu(null); }}><span><i className="track-kind video" aria-hidden="true" />{t.trackAddVideo}</span></button>
+        <button role="menuitem" onClick={() => { trackAct.add('audio'); setAddMenu(null); }}><span><i className="track-kind audio" aria-hidden="true" />{t.trackAddAudio}</span></button>
+        <button role="menuitem" onClick={() => { trackAct.add('anim'); setAddMenu(null); }}><span><i className="track-kind anim" aria-hidden="true" />{t.trackAddAnim}</span></button>
+        <hr />
+      </> : null}
+      {layered ? <button role="menuitemcheckbox" aria-checked={hideShy} onClick={() => { setHideShy(!hideShy); setAddMenu(null); }}>{t.shyHide}</button> : null}
+      <button role="menuitem" onClick={() => { setKeysOpen(true); setAddMenu(null); }}>{t.shortcuts}<kbd>?</kbd></button>
+      <hr />
+      <button role="menuitem" disabled={zoom === 1} onClick={() => { zoomTo(1); setAddMenu(null); }}>{t.fit}</button>
+      <button role="menuitem" disabled={zoom <= ZOOM_MIN} onClick={() => { zoomTo(zoom / 1.5); setAddMenu(null); }}>{t.zoomOut}<kbd>⌘ scroll</kbd></button>
+      <button role="menuitem" disabled={zoom >= ZOOM_MAX} onClick={() => { zoomTo(zoom * 1.5); setAddMenu(null); }}>{t.zoomIn}</button>
     </div> : null}
     {menuTrack && trackMenu ? <div className="layer-menu track-menu" role="menu" aria-label={menuTrack.name} style={{ left: Math.min(trackMenu.x, innerWidth - 276), top: Math.min(trackMenu.y, innerHeight - 260) }}>
       <div className="menu-title">{menuTrack.name}</div>

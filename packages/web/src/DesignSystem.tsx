@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
@@ -42,6 +42,64 @@ function shotsOf(snapshot: Snapshot, editor: TimelineEditor, fallback: string): 
   if (meta.shots?.length) return meta.shots.map((s, i) => ({ name: s.title ?? `Shot ${i + 1}`, in: i ? meta.shots![i - 1]!.end : 0, out: s.end }));
   return [{ name: fallback, in: 0, out: meta.duration }];
 }
+/** One scan per scene version, shots and settings: the design page and the film panel's summary share it. */
+const scans = new Map<string, Promise<Used[][]>>();
+function scanPalettes(box: HTMLElement, snapshot: Snapshot, shots: Shot[], values: ParameterValues): Promise<Used[][]> {
+  const project = snapshot.project!, meta = snapshot.scene!.meta, version = snapshot.scene!.version;
+  const key = JSON.stringify([version, shots.map(s => [s.in, s.out]), project.fonts, project.seed, project.aspectRatio, values]);
+  const hit = scans.get(key); if (hit) return hit;
+  const run = (async () => {
+    const frame = await openSceneFrame(box, `/__mografy/scene/${version}.js`, 'dsp-scan');
+    const usage = new Map<string, number>();
+    const runtime = await createSceneRuntime(frame.canvas, frame.scene, {
+      seed: project.seed, params: values, fonts: project.fonts, aspectRatio: project.aspectRatio,
+      assetBase: '/__mografy/files/', renderScale: .25, colorUsage: usage,
+    }).catch(error => { frame.remove(); throw error; });
+    try {
+      const background = meta.background.toLowerCase();
+      const found: Used[][] = [];
+      for (const shot of shots) {
+        usage.clear();
+        const samples = Math.max(4, Math.min(12, Math.round((shot.out - shot.in) * 2)));
+        for (let i = 0; i < samples; i++) runtime.render(Math.min(meta.duration, shot.in + (i + .5) / samples * (shot.out - shot.in)), values);
+        const ranked = [...usage.entries()].filter(([hex, n]) => n >= 2 && hex !== background).sort((a, b) => b[1] - a[1]).slice(0, 9);
+        // The background fills the frame; give it a fixed large share so the bar stays readable.
+        const total = ranked.reduce((sum, [, n]) => sum + n, 0) || 1;
+        const list: Used[] = ranked.map(([hex, n]) => ({ hex, share: n / total * .6 }));
+        if (HEX.test(background)) list.unshift({ hex: background, share: .4 });
+        found.push(list);
+        await new Promise(r => setTimeout(r, 0));
+      }
+      return found;
+    } finally { runtime.dispose(); frame.remove(); }
+  })();
+  scans.set(key, run);
+  run.catch(() => scans.delete(key));
+  return run;
+}
+
+/**
+ * How many colours the film draws with, for the film panel's 設計 row ("配色 6"): the same scan as the design page,
+ * started after a pause so it never slows opening a project. Null until it is known.
+ */
+export function useColourCount(snapshot: Snapshot | null, editor: TimelineEditor, values: ParameterValues): [number | null, ReactNode] {
+  const box = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState<number | null>(null);
+  const t = useT();
+  const version = snapshot?.scene?.version;
+  useEffect(() => {
+    setCount(null);
+    if (!snapshot?.scene || !snapshot.project) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!box.current) return;
+      scanPalettes(box.current, snapshot, shotsOf(snapshot, editor, t.dsWholeFilm), values)
+        .then(found => { if (!cancelled) setCount(new Set(found.flat().map(c => c.hex)).size); }, () => {});
+    }, 1200);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [count, <div key="scan" ref={box} className="dsp-scanbox" aria-hidden="true" />];
+}
 /** The shot under the playhead; where shots overlap, the later-starting one shows (as in the player). */
 const shotAt = (shots: Shot[], t: number) => {
   let found = -1;
@@ -72,42 +130,16 @@ export function DesignPanel({ snapshot, session, editor, player, values, onSeek 
   useEffect(() => player?.subscribe(view => setCurrent(shotAt(shots, view.t))), [player, shots]);
   useEffect(() => { strip.current?.querySelector<HTMLElement>('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); setOpen(null); }, [current]);
 
-  // Count the colours each shot draws, in a hidden private runtime with no swaps.
+  // Count the colours each shot draws, in a hidden private runtime with no swaps (shared with the film panel's summary).
   const ranges = JSON.stringify(shots.map(s => [s.in, s.out]));
   const inputs = JSON.stringify([project.fonts, project.seed, project.aspectRatio]);
   useEffect(() => {
-    let cancelled = false, dispose = () => {};
+    let cancelled = false;
     setPalettes(null); setScanError('');
-    void (async () => {
-      const frame = await openSceneFrame(scanBox.current!, `/__mografy/scene/${version}.js`, 'dsp-scan');
-      if (cancelled) { frame.remove(); return; }
-      const usage = new Map<string, number>();
-      const runtime = await createSceneRuntime(frame.canvas, frame.scene, {
-        seed: project.seed, params: latestValues.current, fonts: project.fonts, aspectRatio: project.aspectRatio,
-        assetBase: '/__mografy/files/', renderScale: .25, colorUsage: usage,
-      });
-      dispose = () => { runtime.dispose(); frame.remove(); };
-      if (cancelled) { dispose(); return; }
-      const background = meta.background.toLowerCase();
-      const found: Used[][] = [];
-      for (const shot of shots) {
-        usage.clear();
-        const samples = Math.max(4, Math.min(12, Math.round((shot.out - shot.in) * 2)));
-        for (let i = 0; i < samples; i++) runtime.render(Math.min(meta.duration, shot.in + (i + .5) / samples * (shot.out - shot.in)), latestValues.current);
-        const ranked = [...usage.entries()].filter(([hex, n]) => n >= 2 && hex !== background).sort((a, b) => b[1] - a[1]).slice(0, 9);
-        // The background fills the frame; give it a fixed large share so the bar stays readable.
-        const total = ranked.reduce((sum, [, n]) => sum + n, 0) || 1;
-        const list: Used[] = ranked.map(([hex, n]) => ({ hex, share: n / total * .6 }));
-        if (HEX.test(background)) list.unshift({ hex: background, share: .4 });
-        found.push(list);
-        await new Promise(r => setTimeout(r, 0));
-        if (cancelled) return;
-      }
-      dispose(); dispose = () => {};
-      setPalettes(found);
-    })().catch(error => { if (!cancelled) setScanError(error instanceof Error ? error.message : String(error)); });
-    return () => { cancelled = true; dispose(); };
-  }, [version, inputs, ranges]);
+    scanPalettes(scanBox.current!, snapshot, shots, latestValues.current)
+      .then(found => { if (!cancelled) setPalettes(found); }, error => { if (!cancelled) setScanError(error instanceof Error ? error.message : String(error)); });
+    return () => { cancelled = true; };
+  }, [version, inputs, ranges]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The player follows the draft at once; the swap is saved after a short pause.
   useEffect(() => {

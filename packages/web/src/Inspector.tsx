@@ -11,7 +11,7 @@ import { AudioPanel } from './AudioPanel.js';
 import { FrameReview } from './FrameReview.js';
 import { LayerPanel } from './LayerPanel.js';
 import { Subtitles } from './Subtitles.js';
-import { DesignPanel } from './DesignSystem.js';
+import { DesignPanel, useColourCount } from './DesignSystem.js';
 import { basename, transitionName } from './format.js';
 import { useT } from './i18n.js';
 import { captionsOf, deleteCaption, setCaption, styleCaptions } from './captions.js';
@@ -37,6 +37,8 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
 }) {
   const t = useT();
   const [page, setPage] = useState<Page | null>(null);
+  // The 設計 row's summary, "配色 6": the colours the film draws with, counted once the project has settled.
+  const [colourCount, scanBox] = useColourCount(snapshot, editor, values);
   const clear = () => { editor.select(null); editor.selectSegment(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); };
   // ⌘K "design system" opens the design page.
   useEffect(() => { if (designRequest) { clear(); setPage('design'); } }, [designRequest]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -128,7 +130,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     kind = t.inspFilm; title = film;
     const on = [effects.glow ? t.xpGlow : '', effects.grain ? t.xpGrain : ''].filter(Boolean).join('、');
     const summary: Record<Page, string> = {
-      design: '',
+      design: colourCount !== null ? t.inspColours(colourCount) : '',
       effects: on || t.inspOff,
       audio: snapshot.project?.audio ? basename(snapshot.project.audio.path) : t.inspNone,
     };
@@ -156,6 +158,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
           <h2 className="insp-title">{title}</h2>
         </header>
         <section className="inspector-content" aria-label={title}>{body}</section>
+        {scanBox}
         <FrameReview key={snapshot.projectDir} snapshot={snapshot} session={session} />
       </aside>
   );

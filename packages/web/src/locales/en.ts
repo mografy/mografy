@@ -241,6 +241,8 @@ export const en: Dict = {
   captionAdd: 'Add subtitle',
   inspRatio: 'Aspect ratio',
   trNames: {} as Record<string, string>, inspShot: 'Shot', inspTrIn: 'In', inspTrOut: 'Out', inspTrNone: 'Straight cut', inspTransitions: 'Transitions',
+  namesMenuHint: 'Right-click: add a track, fold, shortcuts, zoom',
+  inspColours: (n: number) => `${n} colour${n === 1 ? '' : 's'}`,
   captionRow: 'Subtitles', captionRowHint: 'T adds a subtitle at the playhead; double-click to type, Enter splits, pasting several lines makes one per line', captionHint: 'Drag to move, drag the ends to trim, double-click to type',
   captionText: 'Subtitle text', captionScene: 'Scene subtitle (edit it in the scene)', captionNoRoom: 'No room for a new subtitle here', captionDeleted: 'Subtitle deleted',
   captionPasted: (n: number) => `Added ${n} subtitle${n === 1 ? '' : 's'}`, captionKind: 'Subtitle', captionNth: (n: number) => `No. ${n}`, captionTextLabel: 'Text',

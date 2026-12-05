@@ -239,6 +239,8 @@ export const zh = {
   captionAdd: '加字幕',
   inspRatio: '比例',
   trNames: { curtain: '布幕', flat: '紙板', floor: '地板', fade: '淡化', cut: '直接接', wipe: '擦除', dissolve: '溶接' } as Record<string, string>, inspShot: '鏡頭', inspTrIn: '進', inspTrOut: '出', inspTrNone: '直接接', inspTransitions: '轉場',
+  namesMenuHint: '右鍵：加軌、收起、快捷鍵、縮放',
+  inspColours: (n: number) => `配色 ${n}`,
   captionRow: '字幕', captionRowHint: 'T 在播放頭加字幕；雙擊輸入，Enter 斷句，貼上多行會一行一則', captionHint: '拖曳移動，拖兩端調長度，雙擊輸入',
   captionText: '字幕文字', captionScene: '場景字幕（在場景裡改）', captionNoRoom: '這裡放不下新字幕', captionDeleted: '已刪除字幕',
   captionPasted: (n: number) => `已加入 ${n} 則字幕`, captionKind: '字幕', captionNth: (n: number) => `第 ${n} 則`, captionTextLabel: '文字',

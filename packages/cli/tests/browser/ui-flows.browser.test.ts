@@ -216,7 +216,8 @@ test('segments v2: shot markers move shot times, a segment opens in a tab and dr
   await page.locator('.tl-names li.segment .tl-shy').click();
   await newVersion(before);
   assert.deepEqual((await snap()).layers.edits.shy, ['seg1']);
-  await page.getByRole('button', { name: 'Hide folded layers', exact: true }).click();
+  await page.locator('.tl-ruler-gap').click({ button: 'right' });
+  await page.getByRole('menuitemcheckbox', { name: 'Hide folded layers', exact: true }).click();
   await page.locator('.tl-shy-note').waitFor();
   assert.equal(await page.locator('.tl-names li.segment').count(), 0);
   assert.match(await page.locator('.tl-shy-note').innerText(), /1 layer folded away \(Segment 1\)/);
@@ -287,7 +288,7 @@ test('tracks: add, reorder, hide, mute, lock, delete with a confirmation when th
   const heads = () => page.locator('.tl-names li.track-head').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.track));
   // The animation has no header row, and an empty video track shows only while media is dragged in.
   assert.deepEqual(await heads(), ['a1']);
-  await page.getByRole('button', { name: 'Add track' }).click();
+  await page.locator('.tl-ruler-gap').click({ button: 'right' }); // the timeline's tools are in the names column's menu
   await page.getByRole('menuitem', { name: 'Video track' }).click();
   await until(t => !!t.tracks?.some(x => x.id === 'v2'));
   assert.deepEqual(await heads(), ['v2', 'v1', 'a1'], 'two video tracks both show');
@@ -321,7 +322,7 @@ test('tracks: add, reorder, hide, mute, lock, delete with a confirmation when th
   const after = await until(t => !t.tracks?.some(x => x.id === 'v2'));
   assert.equal(after.video?.length ?? 0, 0);
   // An empty track goes at once; v1 cannot be deleted.
-  await page.getByRole('button', { name: 'Add track' }).click();
+  await page.locator('.tl-ruler-gap').click({ button: 'right' }); // the timeline's tools are in the names column's menu
   await page.getByRole('menuitem', { name: 'Audio track' }).click();
   await until(t => !!t.tracks?.some(x => x.id === 'a2'));
   await page.locator('li.track-head[data-track="a2"]').click({ button: 'right' });
