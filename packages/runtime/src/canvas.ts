@@ -54,6 +54,11 @@ export interface SceneRuntime {
   render(time: number, values?: ParameterValues, only?: SoloLayers): void;
   /** Replace the project's colour swaps; the next render draws with them. */
   setColors(swaps: ColorSwaps | undefined): void;
+  /**
+   * The timeline's video for the next renders (the player's video element, or an export's decoded frame): drawn to
+   * fill the frame over the background fill and under everything the scene draws. Undefined: none (a gap).
+   */
+  setVideo(source: CanvasImageSource | undefined, width?: number, height?: number): void;
   /** Costs counted during the last render, for `mografy check`. */
   stats(): FrameStats;
   dispose(): void;
@@ -127,6 +132,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
         ctx.drawImage(source, (size.width - width) / 2, (size.height - height) / 2, width, height);
       },
       setColors(swaps) { swap.set(swaps); runtime.setColors(swaps); },
+      setVideo(source, w, h) { runtime.setVideo(source, w, h); },
       stats: () => runtime.stats(),
       dispose() { runtime.dispose(); source.width = source.height = 0; },
     };
@@ -219,6 +225,16 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
     },
   };
 
+  // The timeline's video: covers the frame, under the scene (see setVideo).
+  let video: { source: CanvasImageSource; width: number; height: number } | undefined;
+  const drawVideo = () => {
+    if (!video || !video.width || !video.height) return;
+    const k = Math.max(meta.width / video.width, meta.height / video.height), w = video.width * k, h = video.height * k;
+    ctx.save(); ctx.setTransform(base); ctx.imageSmoothingQuality = 'high';
+    try { ctx.drawImage(video.source, (meta.width - w) / 2, (meta.height - h) / 2, w, h); } catch { /* not decoded yet */ }
+    ctx.restore();
+  };
+
   const guard = options.guard ?? true;
   const blocked = (name: string) => () => { throw new Error(`${name} is not allowed in renderFrame; use time, ctx.noise or setup data`); };
   let disposed = false;
@@ -230,7 +246,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       const resolved = resolveParams(definitions, values);
       // reset() also discards clip regions and unbalanced save stacks from the previous call.
       ctx.reset(); ctx.setTransform(base);
-      if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); }
+      if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); drawVideo(); }
       drawing.reset(); filters = 0;
       // The scene's own globals: in an iframe they differ from this module's.
       const { Math: math, Date: date, performance: perf } = win;
@@ -244,6 +260,10 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       if (result instanceof Promise) throw new Error('renderFrame must be synchronous');
     },
     setColors(swaps) { swap.set(swaps); },
+    setVideo(source, w, h) {
+      const size = source as { videoWidth?: number; videoHeight?: number; width?: number | { baseVal?: unknown }; height?: unknown } | undefined;
+      video = source ? { source, width: w ?? size?.videoWidth ?? Number(size?.width ?? 0), height: h ?? size?.videoHeight ?? Number(size?.height ?? 0) } : undefined;
+    },
     stats: () => ({ filters }),
     dispose() {
       disposed = true;

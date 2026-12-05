@@ -21,6 +21,8 @@ let canvas: HTMLCanvasElement | undefined;
 let runtime: SceneRuntime | undefined;
 let spec: LoadSpec | undefined;
 let pipeline: OutputPipeline | undefined;
+/** The timeline's video, by output frame index (a few around the frame being drawn); null: a gap at that frame. */
+const videoFrames = new Map<number, OffscreenCanvas | null>();
 /** The last frame `outputDelta` sent, which the next delta is taken against. */
 let previous: { k: number; data: Uint8ClampedArray } | undefined;
 
@@ -71,6 +73,8 @@ class OutputPipeline {
     const ctx = canvas.getContext('2d')!, i = k % 2, worker = this.workers[i]!;
     const { width, height } = canvas, space = settings.mixing;
     const done = new Promise<ArrayBuffer>((resolve, reject) => this.replies[i]!.push({ resolve, reject }));
+    const video = videoFrames.get(k);
+    runtime.setVideo(video ?? undefined);
     const read = (t: number) => { runtime.render(Math.min(t, runtime.meta.duration)); return ctx.getImageData(0, 0, width, height).data; };
     for (const { data, repeat } of frameSamples(outputSampleTimes(k, settings), read, width, settings.adaptiveSamples)) {
       worker.postMessage({ type: 'add', width, height, space, data: data.buffer, repeat }, [data.buffer]);
@@ -101,7 +105,7 @@ const host = {
     return JSON.parse(JSON.stringify({ meta: scene.meta, params: scene.params ?? {} })) as { meta: unknown; params: unknown };
   },
   async load(next: LoadSpec) {
-    runtime?.dispose(); canvas?.remove(); pipeline?.dispose(); pipeline = undefined; previous = undefined;
+    runtime?.dispose(); canvas?.remove(); pipeline?.dispose(); pipeline = undefined; previous = undefined; videoFrames.clear();
     spec = next;
     const scene = await import(/* @vite-ignore */ next.sceneUrl) as SceneModule;
     canvas = document.createElement('canvas'); document.body.append(canvas);
@@ -208,6 +212,17 @@ const host = {
       r.blend = OPS[best]!; r.off = Math.round(r.scores[best]! * 10000) / 10000;
     }
     return { stray, layers: result.map(({ id, blend, off }) => ({ id, blend, off })) };
+  },
+  /** The timeline's video for output frame k (RGBA fetched by token), or null for a gap; frames far from k are let go. */
+  async video(k: number, token: string | null, width: number, height: number) {
+    for (const n of [...videoFrames.keys()]) if (n < k - 2 || n > k + 2) videoFrames.delete(n);
+    if (token === null) { videoFrames.set(k, null); return; }
+    const response = await fetch(`/outgoing/${token}`);
+    if (!response.ok) throw new Error(`Video frame ${k}: ${response.status}`);
+    const data = new Uint8ClampedArray(await response.arrayBuffer());
+    const frame = new OffscreenCanvas(width, height);
+    frame.getContext('2d')!.putImageData(new ImageData(data, width, height), 0, 0);
+    videoFrames.set(k, frame);
   },
   async raw(t: number, token: string) { await upload(token, rawPixels(t).data); },
   async rawHash(t: number) { return digest(rawPixels(t).data); },

@@ -149,3 +149,31 @@ li.live .sub-time { color: var(--signal); }
 .seg-primary, .seg-danger { padding: 6px 14px; border-radius: var(--radius-s); font-size: 13px; background: var(--text); color: var(--ui); }
 .seg-danger { background: #d9534f; color: #fff; }
 .seg-primary:disabled { opacity: .4; }
+
+/* Video track (片段): clips with thumbnails and their waveform; the media list. */
+.tl-names li.video-track, .tl-row.video-lane { height: 52px; }
+.tl-names li.video-track span { color: var(--text); font-weight: 600; }
+.tl-names li.video-track i { flex: none; width: 12px; height: 9px; border-radius: 2px; background: #3f7fbf; }
+.tl-names li.video-track.drop, .tl-row.video-lane.drop { background: color-mix(in srgb, #3f7fbf 18%, transparent); }
+.tl-row.video-lane .solid.video-clip { top: 4px; bottom: 4px; cursor: grab; touch-action: none; background: #1d2a38; box-shadow: inset 0 0 0 1px color-mix(in srgb, #3f7fbf 70%, transparent); }
+.tl-row.video-lane .solid.video-clip:active { cursor: grabbing; }
+.tl-row.video-lane .solid.video-clip.current { outline: 2px solid var(--text); outline-offset: 0; }
+.video-clip .clip-thumbs { position: absolute; inset: 0 0 14px 0; width: 100%; height: calc(100% - 14px); object-fit: cover; object-position: left center; opacity: .85; pointer-events: none; }
+.video-clip .clip-wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 14px; background: rgba(0, 0, 0, .45); pointer-events: none; }
+.video-clip span { position: absolute; left: 0; top: 0; max-width: 100%; line-height: 18px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.video-drop-hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--text); pointer-events: none; border: 1px dashed #3f7fbf; border-radius: 8px; }
+.tl-media-wrap { position: relative; }
+.tl-media { font-size: 12px; white-space: nowrap; }
+.tl-media.on { color: var(--text); background: var(--ui-raised); }
+.media-bin { position: absolute; z-index: 40; bottom: calc(100% + 6px); left: 0; width: 300px; max-height: 360px; overflow: auto; padding: 8px; border-radius: var(--radius-m); background: var(--ui-raised); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+.media-bin header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 12.5px; }
+.media-bin ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.media-bin li { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 6px; cursor: grab; }
+.media-bin li:hover { background: var(--ui-hover); }
+.media-bin li img { flex: none; width: 72px; height: 40px; object-fit: cover; border-radius: 4px; background: #000; }
+.media-bin li span { display: grid; min-width: 0; font-size: 12px; }
+.media-bin li b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-bin li small { color: var(--faint); }
+.media-busy, .media-empty { margin: 6px 2px; font-size: 12px; color: var(--muted); }
+.layer-menu .menu-volume { display: grid; grid-template-columns: auto 1fr 40px; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px; }
+.layer-menu .menu-volume output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }

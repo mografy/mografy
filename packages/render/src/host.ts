@@ -112,6 +112,12 @@ export class HostPage {
     this.held.k = k;
     return this.held.data;
   }
+  /** Give the page the timeline's video for output frame k (RGBA, `width` × `height`), or null for none; frame k then draws it. */
+  async video(k: number, rgba: Buffer | null, width: number, height: number) {
+    const token = rgba ? this.host.offer(rgba) : null;
+    try { await this.bounded(this.page.evaluate(([k, token, w, h]) => window.mografyHost.video(k, token, w, h), [k, token, width, height] as const)); }
+    catch (error) { if (token) this.host.withdraw(token); throw cleanError(error); }
+  }
   png(cell: Cell, settings: OutputSettings) { return this.receive(token => this.page.evaluate(([c, s, token]) => window.mografyHost.png(c, s, token), [cell, settings, token] as const)); }
   /** Greyscale frames `width` wide at each time, concatenated (see host-page motion). */
   motion(times: number[], width: number) { return this.receive(token => this.page.evaluate(([t, w, token]) => window.mografyHost.motion(t, w, token), [times, width, token] as const)); }
@@ -163,6 +169,7 @@ export class SharedBrowsers {
 export class SceneHost {
   private builds = new Map<string, string>();
   private waiters = new Map<string, FrameWaiter>();
+  private outgoing = new Map<string, Buffer>();
   private browsers: Browsers;
   private constructor(readonly projectDir: string, private server: Server, readonly origin: string, private shared?: SharedBrowsers) {
     this.browsers = shared?.browsers ?? {};
@@ -170,7 +177,7 @@ export class SceneHost {
 
   static async start(projectDir: string, shared?: SharedBrowsers) {
     let host!: SceneHost;
-    const server = createServer((request, response) => { void handleHostRequest({ origin: host.origin, projectDir: host.projectDir, builds: host.builds, waiters: host.waiters }, request, response); });
+    const server = createServer((request, response) => { void handleHostRequest({ origin: host.origin, projectDir: host.projectDir, builds: host.builds, waiters: host.waiters, outgoing: host.outgoing }, request, response); });
     await new Promise<void>((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('Host server failed to start');
@@ -185,6 +192,9 @@ export class SceneHost {
     return { token, data };
   }
   cancel(token: string) { this.waiters.get(token)?.reject(new Error('cancelled')); this.waiters.delete(token); }
+  /** Offer bytes the page fetches once at /outgoing/<token>. */
+  offer(data: Buffer) { const token = randomUUID(); this.outgoing.set(token, data); return token; }
+  withdraw(token: string) { this.outgoing.delete(token); }
 
   register(build: SceneBuild) { this.builds.set(build.version, build.code); return `${this.origin}/scene/${build.version}.js`; }
 

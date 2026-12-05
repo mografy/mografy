@@ -55,6 +55,7 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   // Each project opens with the viewer's loop preference.
   useEffect(() => { scene.player?.setLoop(settings.loop); }, [scene.player, projectDir, settings.loop]);
   const timeline = useTimeline(snapshot, session);
+  useEffect(() => { scene.player?.setVideoClips(settings.video ? timeline.state?.edits.video : undefined, timeline.state?.edits.tracks); }, [scene.player, settings.video, timeline.state]);
   const seekTo = useCallback((time: number) => { scene.player?.pause(); scene.player?.seek(time); }, [scene.player]);
   const view = usePlayerView(scene.player, 'status');
   const [guides, setGuides] = useState(false);

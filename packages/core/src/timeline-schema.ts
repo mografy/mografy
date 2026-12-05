@@ -194,3 +194,23 @@ export function normalizeTimeline(input: unknown): TimelineMedia {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- video clips on the timeline
+
+/** How long a clip plays on the film's timeline. */
+export const clipLength = (clip: Pick<VideoClip, 'from' | 'to'>) => Math.max(0, clip.to - clip.from);
+/**
+ * The clip on screen at film time `t` on `track` (default: the first video track), and where in its source video
+ * that is. Where clips overlap, the one that starts later covers the other. Undefined in a gap.
+ */
+export function videoAt(clips: readonly VideoClip[] | undefined, t: number, track?: string): { clip: VideoClip; time: number } | undefined {
+  let best: VideoClip | undefined;
+  for (const clip of clips ?? []) {
+    if (track !== undefined && clip.track !== track) continue;
+    if (t < clip.start - 1e-9 || t >= clip.start + clipLength(clip) - 1e-9) continue;
+    if (!best || clip.start >= best.start) best = clip;
+  }
+  return best ? { clip: best, time: best.from + (t - best.start) } : undefined;
+}
+/** The video track that is drawn: the first video track in `tracks`, or "v1". */
+export const mainVideoTrack = (tracks: readonly Track[] | undefined) => sortTracks((tracks ?? []).filter(t => t.kind === 'video'))[0]?.id ?? DEFAULT_VIDEO_TRACK;

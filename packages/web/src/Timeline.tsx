@@ -24,6 +24,10 @@ import { apiPath, projectHeaders, readApiResponse } from './api.js';
 import type { Clip, Segment } from '@mografy/core';
 import { createSegment, createShotSegments, deleteSegment, dissolveSegment, lockedIn, moveSegment, nextSegmentName, renameSegment, scopeView, segmentPath, segmentsByShot, segmentsOf, trimSegment } from './segments.js';
 import type { SegmentResult, ShotSegment } from './segments.js';
+import { addClip, clipsOf, moveClip, rippleDelete, setClipVolume, splitClip, trimClip } from './video-edit.js';
+import { ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
+import type { AssetVideo } from './VideoTrack.js';
+import type { VideoClip } from '@mografy/core';
 
 /** Segment clips share one colour, apart from the layers' own. */
 const SEGMENT_COLOUR = '#6b7fd7';
@@ -149,6 +153,17 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const pickedLayers = [...new Set([...picked.layers, ...(editor.selected ? [editor.selected] : [])])].filter(id => shown.some(l => l.id === id));
   const pickedSegments = picked.segments.filter(id => scoped.segments.some(x => x.id === id));
   const selectedSeg = pickedSegments.length === 1 && !pickedLayers.length ? pickedSegments[0]! : null;
+  // ---------------------------------------------------------------- video track (片段), behind settings.video
+  const vid = settings.video && layered;
+  const media = useAssetVideos(snapshot.projectDir, vid);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [selClip, setSelClip] = useState<string | null>(null);
+  const [vMenu, setVMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [videoDrop, setVideoDrop] = useState(false);
+  const vDrag = useRef<{ id: string; mode: 'move' | 'in' | 'out'; x0: number; before: TimelineState; clip: VideoClip } | null>(null);
+  const videoClips = vid && state ? clipsOf(state) : [];
+  const sourceLength = (file: string) => media.videos.find(v => v.path === file)?.duration ?? Infinity;
   // Shot ends and transitions being dragged, shown until the next published version carries them.
   const [trs, setTrs] = useState<Transition[] | null>(null);
   const span = useRef<{ index: number; mode: 'move' | 'in' | 'out'; x0: number; trs: Transition[] } | null>(null);
@@ -244,8 +259,83 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       setPicked(p => add ? { ...p, segments: p.segments.includes(id) ? p.segments.filter(x => x !== id) : [...p.segments, id] } : { layers: [], segments: [id] });
     },
   };
+  const clipAct = {
+    place: (v: AssetVideo, at: number) => {
+      if (!state) return;
+      const result = addClip(state, v.path, Math.max(0, at), v.duration);
+      editor.commit(() => result.state); setSelClip(result.id); editor.select(null);
+      editor.flash(t.videoAdded(basename(v.path)));
+    },
+    split: (id: string) => {
+      if (!state) return;
+      const result = splitClip(state, id, view.t);
+      if (!result.id) { editor.flash(t.videoSplitNone); return; }
+      editor.commit(() => result.state); setSelClip(result.id); editor.flash(t.videoSplitDone);
+    },
+    remove: (id: string) => { editor.commit(s => rippleDelete(s, id)); setSelClip(null); editor.flash(t.videoDeleted, false, true); },
+    volume: (id: string, v: number) => editor.commit(s => setClipVolume(s, id, v)),
+    importFiles: async (files: File[], at?: number) => {
+      for (const file of files) {
+        setBusy(t.videoImporting(file.name));
+        try { const v = await media.upload(file); editor.flash(t.videoImported(basename(v.path))); if (at !== undefined) { clipAct.place(v, at); at += v.duration; } }
+        catch (error) { editor.flash(t.videoImportFailed(error instanceof Error ? error.message : String(error)), true); }
+      }
+      setBusy(null);
+    },
+  };
+  const startClipDrag = (e: ReactPointerEvent<HTMLElement>, c: VideoClip, mode: 'move' | 'in' | 'out') => {
+    if (e.button !== 0 || !state) return;
+    e.stopPropagation(); setVMenu(null); setSelClip(c.id); editor.select(null); setPicked({ layers: [], segments: [] });
+    e.currentTarget.setPointerCapture(e.pointerId);
+    vDrag.current = { id: c.id, mode, x0: e.clientX, before: state, clip: c };
+  };
+  const moveClipDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = vDrag.current; if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    e.stopPropagation();
+    const sp = secondsPerPx(), dt = (e.clientX - d.x0) * sp, c = d.clip, length = c.to - c.from;
+    const edges = clipsOf(d.before).filter(x => x.id !== c.id && x.track === c.track).flatMap(x => [x.start, x.start + x.to - x.from]);
+    const targets = e.metaKey || e.ctrlKey || !settings.snapping ? [] : [...snapTargets(d.before, '', duration, view.t, beats), ...edges.map(t => ({ t, kind: 'edge' as const }))];
+    let hit: ReturnType<typeof snap>, next: TimelineState;
+    if (d.mode === 'move') { hit = snap([c.start + dt, c.start + length + dt], targets, SNAP_PX * sp); next = moveClip(d.before, c.id, c.start + dt + (hit?.shift ?? 0)); }
+    else { const edge = (d.mode === 'in' ? c.start : c.start + length) + dt; hit = snap([edge], targets, SNAP_PX * sp); next = trimClip(d.before, c.id, d.mode, edge + (hit?.shift ?? 0), sourceLength(c.file)); }
+    setGuide(hit?.target ?? null);
+    editor.preview(next);
+  };
+  const endClipDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = vDrag.current; if (!d) return;
+    e.stopPropagation(); vDrag.current = null; setGuide(null);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    editor.endDrag(d.before);
+  };
+  const clipDragProps = (c: VideoClip, mode: 'move' | 'in' | 'out') => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startClipDrag(e, c, mode), onPointerMove: moveClipDrag, onPointerUp: endClipDrag, onPointerCancel: endClipDrag });
+  const videoLaneDrop = {
+    onDragOver: (e: React.DragEvent) => {
+      const types = [...e.dataTransfer.types];
+      if (!types.includes(VIDEO_DRAG) && !types.includes('Files')) return;
+      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setVideoDrop(true);
+    },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setVideoDrop(false); },
+    onDrop: (e: React.DragEvent) => {
+      setVideoDrop(false);
+      const raw = e.dataTransfer.getData(VIDEO_DRAG), files = videoFiles(e.dataTransfer.files);
+      if (!raw && !files.length) return;
+      e.preventDefault(); e.stopPropagation();
+      const time = at(e.clientX);
+      if (raw) clipAct.place(JSON.parse(raw) as AssetVideo, time); else void clipAct.importFiles(files, time);
+    },
+  };
+  useEffect(() => {
+    if (!vMenu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) setVMenu(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [vMenu]);
+  const volBefore = useRef<TimelineState | null>(null);
+  const menuClipV = vMenu ? videoClips.find(c => c.id === vMenu.id) : undefined;
+
   /** A click on a layer: with ⌘ or ⇧ (segments on) it joins or leaves the picked set; otherwise it is the selection. */
   const pickLayer = (id: string, add: boolean) => {
+    setSelClip(null);
     if (seg && add) {
       const current = new Set(pickedLayers);
       if (current.has(id)) current.delete(id); else current.add(id);
@@ -268,9 +358,14 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) { e.preventDefault(); setKeysOpen(v => !v); return; }
     // Esc closes a menu first, then leaves the segment the timeline is in, then lets go of the selected layer.
     if (e.key === 'Escape') {
-      if (menu || trMenu || segMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); }
+      if (menu || trMenu || segMenu || vMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); setVMenu(null); }
       else if (crumbs.length) { setScope(crumbs.at(-2)?.id ?? null); setPicked({ layers: [], segments: [] }); editor.select(null); }
-      else { editor.select(null); setPicked({ layers: [], segments: [] }); }
+      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); }
+      return;
+    }
+    if (vid && selClip && !mod && !e.altKey && (e.code === 'KeyS' || e.code === 'Delete' || e.code === 'Backspace')) {
+      e.preventDefault();
+      if (e.code === 'KeyS') clipAct.split(selClip); else clipAct.remove(selClip);
       return;
     }
     if (seg && mod && e.code === 'KeyG') {
@@ -456,7 +551,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); }
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
@@ -522,6 +617,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         {crumbs.map((x, i) => <span key={x.id}><i aria-hidden="true">›</i>{i === crumbs.length - 1 ? <b aria-current="location">{x.name}</b> : <button onClick={() => { setScope(x.id); setPicked({ layers: [], segments: [] }); }}>{x.name}</button>}</span>)}
       </nav> : <span className="tl-count">{layered ? t.layers(state.layers.length) : t.shots(tracks.filter(x => x.kind === 'shot').length)}{project.audio ? ` · ${t.music}` : ''}{editor.saving ? <span className="tl-saving"> · {t.saving}</span> : null}</span>}
       <div className="tl-tools-end">
+        {vid ? <span className="tl-media-wrap"><button className={`text-button tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen}>{t.videoMedia}</button>
+          {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
         {seg ? <><button className="text-button tl-seg-new" onClick={() => setSegDialog(true)} title={`${t.segmentCreate} (⌘G)`}>{t.segmentCreate}</button><span className="tl-sep" aria-hidden="true" /></> : null}
         <button className="tl-icon" onClick={() => setKeysOpen(true)} aria-label={t.shortcuts} title={`${t.shortcuts} (?)`}><KeyboardIcon size={17} /></button>
         <span className="tl-sep" aria-hidden="true" />
@@ -556,6 +653,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
           <button className={`tl-lock ${l.locked ? 'on' : ''}`} aria-label={l.locked ? t.unlock : t.lock} aria-pressed={l.locked} title={l.locked ? t.unlock : t.lock} onClick={() => act.lock(l)}><Lock /></button>
           {sequence ? null : <button className="tl-eye" aria-label={l.hidden ? t.show : t.hide} aria-pressed={l.hidden} title={`${l.hidden ? t.show : t.hide} (H)`} onClick={() => act.hide(l)}><Eye open={!l.hidden} /></button>}
         </li>)}
+        {vid ? <li className={`video-track ${videoDrop ? 'drop' : ''}`} title={t.videoDragHint}><span><i />{t.videoTrack}</span></li> : null}
         {tracks.map(track => <li key={track.id} className={`${track.kind} ${currentShot === track.id ? 'current' : ''}`}>
           <button onClick={() => onSeek(track.solids[0]!.start)} title={track.name}><i style={{ background: track.colour }} /><span>{track.name}</span></button>
         </li>)}
@@ -596,6 +694,21 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
                 </div>
               </div>;
             }) : null}
+            {vid ? <div className={`tl-row video-lane ${videoDrop ? 'drop' : ''}`} {...videoLaneDrop}>
+              {videoClips.map(c => {
+                const length = Math.max(frame, c.to - c.from), widthPx = (length / duration) * (area.current?.getBoundingClientRect().width ?? 800);
+                return <div key={c.id} className={`solid video-clip ${selClip === c.id ? 'current' : ''}`} data-clip={c.id}
+                  style={{ left: pct(c.start), width: pct(length), '--c': '#3f7fbf' } as CSSProperties}
+                  title={`${basename(c.file)}: ${c.start.toFixed(2)}–${(c.start + length).toFixed(2)}s · ${t.videoVolume} ${Math.round(c.volume * 100)}% · ${t.videoClipHint}`}
+                  onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setSelClip(c.id); setVMenu({ id: c.id, x: e.clientX, y: e.clientY }); }}
+                  {...clipDragProps(c, 'move')}>
+                  <ClipPicture clip={c} widthPx={widthPx} dir={snapshot.projectDir} />
+                  <span>{basename(c.file)}{c.volume < 1 ? <em className="solid-motion"> · {Math.round(c.volume * 100)}%</em> : null}</span>
+                  <b className="handle in" {...clipDragProps(c, 'in')} /><b className="handle out" {...clipDragProps(c, 'out')} />
+                </div>;
+              })}
+              {videoDrop ? <span className="video-drop-hint">{t.videoDrop}</span> : null}
+            </div> : null}
             {[...tracks, ...transitions].map(track => <div key={track.id} className={`tl-row ${track.kind}`}>
               {track.solids.map((solid, i) => {
                 const editable = track.kind === 'transition';
@@ -655,6 +768,18 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <button role="menuitem" onClick={() => { segAct.dissolve(menuSeg.id); setSegMenu(null); }}>{t.segmentDissolve}<kbd>⇧⌘G</kbd></button>
       <hr />
       <button role="menuitem" className="danger" onClick={() => { setConfirmDelete(menuSeg.id); setSegMenu(null); }}>{t.segmentDelete}</button>
+    </div> : null}
+    {menuClipV && vMenu ? <div className="layer-menu" role="menu" aria-label={basename(menuClipV.file)} style={{ left: Math.min(vMenu.x, innerWidth - 276), top: Math.min(vMenu.y, innerHeight - 220) }}>
+      <div className="menu-title">{basename(menuClipV.file)}</div>
+      <button role="menuitem" onClick={() => { clipAct.split(menuClipV.id); setVMenu(null); }}>{t.videoSplit}<kbd>S</kbd></button>
+      <button role="menuitem" onClick={() => { onSeek(menuClipV.start); setVMenu(null); }}>{t.videoJump}</button>
+      <label className="menu-volume"><span>{t.videoVolume}</span><input type="range" min={0} max={100} step={1} value={Math.round(menuClipV.volume * 100)} aria-label={t.videoVolume}
+        onChange={e => { const v = Number(e.target.value) / 100; if (volBefore.current) editor.preview(setClipVolume(state!, menuClipV.id, v)); else clipAct.volume(menuClipV.id, v); }}
+        onPointerDown={() => { volBefore.current = state; }}
+        onPointerUp={() => { if (volBefore.current) editor.endDrag(volBefore.current); volBefore.current = null; }}
+        onKeyDown={e => e.stopPropagation()} /><output>{Math.round(menuClipV.volume * 100)}%</output></label>
+      <hr />
+      <button role="menuitem" className="danger" onClick={() => { clipAct.remove(menuClipV.id); setVMenu(null); }}>{t.videoDelete}<kbd>Delete</kbd></button>
     </div> : null}
     {segDialog && state ? <SegmentDialog state={state} scope={liveScope} picked={pickedLayers.length + pickedSegments.length} shots={snapshot.scene?.meta.shots ?? []}
       onClose={() => setSegDialog(false)} onPicked={name => { if (segAct.group(name)) setSegDialog(false); }} onByShot={list => { if (segAct.byShot(list)) setSegDialog(false); }} /> : null}

@@ -36,7 +36,9 @@ export async function projectFile(projectDir: string, relativePath: string) {
 /** Largest frame or sheet a page may upload; Node buffers cannot hold much more. */
 const UPLOAD_LIMIT = 512 * 1024 ** 2;
 export interface FrameWaiter { resolve(data: Buffer): void; reject(error: Error): void }
-export interface HostRoutes { readonly origin: string; readonly projectDir: string; readonly builds: Map<string, string>; readonly waiters: Map<string, FrameWaiter> }
+export interface HostRoutes { readonly origin: string; readonly projectDir: string; readonly builds: Map<string, string>; readonly waiters: Map<string, FrameWaiter>
+  /** Bytes the page fetches once by token (the timeline's decoded video frames). */
+  readonly outgoing?: Map<string, Buffer> }
 
 export async function handleHostRequest(host: HostRoutes, request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url ?? '/', host.origin);
@@ -58,6 +60,12 @@ export async function handleHostRequest(host: HostRoutes, request: IncomingMessa
       response.writeHead(204); response.end(); return;
     }
     if (request.method !== 'GET') return fail(405, 'method');
+    if (url.pathname.startsWith('/outgoing/')) {
+      const token = url.pathname.slice(10), body = host.outgoing?.get(token);
+      if (!body) return fail(404, 'unknown token');
+      host.outgoing!.delete(token);
+      response.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' }); response.end(body); return;
+    }
     if (url.pathname === '/') { response.writeHead(200, { 'content-type': 'text/html' }); response.end('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><script type="module" src="/host.js"></script>'); return; }
     if (url.pathname === '/host.js') { response.writeHead(200, { 'content-type': 'text/javascript' }); response.end(await pageBundle('host-page')); return; }
     if (url.pathname === '/post-worker.js') { response.writeHead(200, { 'content-type': 'text/javascript' }); response.end(await pageBundle('post-worker')); return; }
