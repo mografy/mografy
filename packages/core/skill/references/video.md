@@ -25,6 +25,9 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 | `video_trim {id, edge: "in" \| "out", to}` | Move the clip's start or end to timeline second `to`; the start cannot go before the file's beginning |
 | `video_delete {id, ripple?}` | Remove a clip; by default later clips on its track move up to close the gap (`ripple: false` leaves a gap) |
 | `video_volume {id, volume}` | 0 (silent) to 1 |
+| `audio_add {file, start, from?, to?, volume?, track?}` | Place a sound file from `assets/` (mp3, wav, m4a, aac, …) on an audio track; track defaults to `a1`. The same rules as `video_add` |
+| `audio_split`, `audio_trim`, `audio_delete`, `audio_volume` | As the video ops, for audio clips (`au1`, `au2`, …) |
+| `audio_move {id, start, track?}` | Move an audio clip in time, or onto another audio track |
 | `track_add {kind, name?}` | Add a video, audio or animation track; a new video track goes directly above `v1` |
 | `track_delete {id, confirm?}` | Remove a track; one that holds clips needs `confirm: true` after the person agrees |
 | `track_reorder {id, index}` | Move a track (0 = top, drawn in front); audio tracks always stay at the bottom, and `v1` below the other video tracks |
@@ -34,7 +37,7 @@ Clips on one track never overlap, times are never negative, and a clip is at lea
 
 `v1` is the base video and always the lowest video track; every other video track is an overlay drawn above it, and only overlays take a `layout`.
 
-Music for the whole film stays `audio` in `mografy.json` ([music.md](music.md)); video clips go on video tracks.
+Music for the whole film stays `audio` in `mografy.json` ([music.md](music.md)) and plays on the bottom audio track; video clips go on video tracks, and other sounds (effects, a voice-over the person supplies) are audio clips in `scenes/timeline.json` `audio` (`{ id, file, from, to, start, volume, track }`) on audio tracks. A new audio track goes above the bottom one. Exports mix the music, the video clips' sound and the audio clips, each at its own volume; a muted audio track is silent.
 
 ## How tracks draw
 

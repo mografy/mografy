@@ -3,7 +3,8 @@
 import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { clipLength, musicMuted, videoAt, videoRect, videoTracks } from '@mografy/core';
+import { clipLength, musicMuted, soundingAudio, videoAt, videoRect, videoTracks } from '@mografy/core';
+export { soundingAudio };
 import type { Track, TrackLayout, VideoClip } from '@mografy/core';
 import { ensureFfmpeg, ffmpegOutput, ffmpegPath, runFfmpeg } from './ffmpeg.js';
 
@@ -103,8 +104,8 @@ export interface TrackPicture { id: string; layout: TrackLayout | undefined; abo
 /**
  * Write what an export draws from: every drawn video track (videoTracks) as one film-length video at the size of
  * its rect (videoRect: the full frame, or its picture-in-picture corner), clips covering it and black in the gaps
- * (where nothing is drawn), as intra-only MJPEG; and the sound of every clip on the tracks that are not muted, at
- * its volume, mixed, as WAV. Hidden tracks give neither picture nor sound.
+ * (where nothing is drawn), as intra-only MJPEG; and the clips whose sound plays (with sound, on a track that is not
+ * muted, volume above 0) for timelineSound. Hidden tracks give neither picture nor sound.
  */
 export async function timelineVideoTracks(projectDir: string, clips: readonly VideoClip[], tracks: readonly Track[] | undefined, work: string, width: number, height: number, fps: number, duration: number, signal?: AbortSignal) {
   const drawn = videoTracks(tracks).map(t => ({ ...t, clips: inFilm(clips, t.id, duration) })).filter(t => t.clips.length);
@@ -132,17 +133,27 @@ export async function timelineVideoTracks(projectDir: string, clips: readonly Vi
     pictures.push({ id: t.id, layout: t.layout, above: t.above, video, width: w, height: h, shows: k => !!videoAt(order, k / fps) });
   }
   const sounding = drawn.filter(t => !t.muted).flatMap(t => t.clips).filter(c => infos.get(c.file)!.audio && c.volume > 0);
-  let sound: string | undefined;
-  if (sounding.length) {
-    const graph = sounding.map((c, n) => {
-      const len = Math.min(clipLength(c), duration - c.start), delay = Math.round(c.start * 1000);
-      return `[${n}:a]atrim=start=${ft(c.from)}:duration=${ft(len)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${c.volume},adelay=${delay}|${delay}[a${n}]`;
-    });
-    graph.push(`${sounding.map((_, n) => `[a${n}]`).join('')}amix=inputs=${sounding.length}:duration=longest:normalize=0,apad,atrim=0:${ft(duration)}[a]`);
-    sound = join(work, 'timeline-sound.wav');
-    await runFfmpeg([...sounding.flatMap(c => ['-i', join(projectDir, c.file)]), '-filter_complex', graph.join(';'), '-map', '[a]', '-c:a', 'pcm_s16le', '-ar', '48000', '-y', sound], signal);
-  }
-  return { pictures, sound };
+  return { pictures, sounding };
+}
+
+/** One sound to mix: `from`–`to` of `file` (a video's sound or an audio clip) at `start`, at `volume`. */
+export interface SoundPiece { file: string; from: number; to: number; start: number; volume: number }
+/**
+ * Mix the sound of the video clips that sound and the timeline's audio clips into one film-length WAV, each at its
+ * volume, without normalising (the music is mixed in later, at its own gain). Undefined when nothing sounds.
+ */
+export async function timelineSound(projectDir: string, pieces: readonly SoundPiece[], work: string, duration: number, signal?: AbortSignal) {
+  const sounding = pieces.filter(c => c.volume > 0 && c.start < duration - 1e-6 && c.to > c.from);
+  if (!sounding.length) return undefined;
+  for (const f of new Set(sounding.map(c => c.file))) await stat(join(projectDir, f)).catch(() => { throw new Error(`Sound not found: ${f}`); });
+  const graph = sounding.map((c, n) => {
+    const len = Math.min(clipLength(c), duration - c.start), delay = Math.round(c.start * 1000);
+    return `[${n}:a]atrim=start=${ft(c.from)}:duration=${ft(len)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${c.volume},adelay=${delay}|${delay}[a${n}]`;
+  });
+  graph.push(`${sounding.map((_, n) => `[a${n}]`).join('')}amix=inputs=${sounding.length}:duration=longest:normalize=0,apad,atrim=0:${ft(duration)}[a]`);
+  const sound = join(work, 'timeline-sound.wav');
+  await runFfmpeg([...sounding.flatMap(c => ['-i', join(projectDir, c.file)]), '-filter_complex', graph.join(';'), '-map', '[a]', '-c:a', 'pcm_s16le', '-ar', '48000', '-y', sound], signal);
+  return sound;
 }
 
 /**

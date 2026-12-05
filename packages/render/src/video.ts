@@ -13,7 +13,7 @@ import { LOSSLESS, concatList, planCodec, segmentArgs } from './codecs.js';
 import type { CodecPlan } from './codecs.js';
 import { ensureFfmpeg, runFfmpeg, startFfmpeg } from './ffmpeg.js';
 import { SceneHost, gpuCanvasAvailable } from './host.js';
-import { decodeFrames, musicMuted, timelineVideoTracks } from './timeline-video.js';
+import { decodeFrames, musicMuted, soundingAudio, timelineSound, timelineVideoTracks } from './timeline-video.js';
 import type { CanvasBacking } from './host.js';
 
 export interface VideoJob {
@@ -128,7 +128,8 @@ export async function renderVideo(job: VideoJob): Promise<VideoResult> {
     // Video clips on the timeline: cut once at the output size; every segment decodes its own part.
     const edits = meta.layers?.edits;
     const clips = edits?.video?.length ? await timelineVideoTracks(job.projectDir, edits.video, edits.tracks, work, width, height, settings.fps, length, job.signal) : undefined;
-    const clipSound = settings.includeAudio ? clips?.sound : undefined;
+    // The video clips' own sound and the timeline's audio clips, mixed; the music joins them below.
+    const clipSound = settings.includeAudio ? await timelineSound(job.projectDir, [...clips?.sounding ?? [], ...soundingAudio(edits?.audio, edits?.tracks, length)], work, length, job.signal) : undefined;
     // The music's track on the timeline can be muted.
     if (musicMuted(edits?.tracks)) audioPath = undefined;
     if (plan.mode === 'master') await checkSpace(work, frames, width, height);

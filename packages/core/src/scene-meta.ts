@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { color, localPath } from './schema-parts.js';
 import { aspectSize } from './aspect.js';
 import { TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, isComponentId, timelineIssues } from './timeline-schema.js';
-import type { Part, Segment, Track, VideoClip } from './timeline-schema.js';
+import type { AudioClip, Part, Segment, Track, VideoClip } from './timeline-schema.js';
 
 const shotSchema = z.strictObject({
   /** When the shot ends (the next one starts). */
@@ -54,6 +54,11 @@ export const videoClipSchema = z.strictObject({
   id: layerId, file: z.string().refine(isAssetPath, 'A video is a file in assets/'), from: seconds, to: seconds, start: seconds,
   volume: z.number().finite().min(0).max(1), track: layerId,
 }) satisfies z.ZodType<VideoClip>;
+/** A sound file placed on an audio track: `from`–`to` of `file` plays from `start`, mixed with the music. */
+export const audioClipSchema = z.strictObject({
+  id: layerId, file: z.string().refine(isAssetPath, 'A sound is a file in assets/'), from: seconds, to: seconds, start: seconds,
+  volume: z.number().finite().min(0).max(1), track: layerId,
+}) satisfies z.ZodType<AudioClip>;
 /** A built-in component placed on the film as one layer (see timeline-schema.ts). */
 export const partSchema = z.strictObject({
   id: layerId, component: z.string().refine(isComponentId, 'A component id'), name: z.string().trim().min(1).max(120), in: seconds, out: seconds,
@@ -82,6 +87,8 @@ export const timelineEditsSchema = z.strictObject({
   segments: z.array(segmentSchema).max(TIMELINE_LIMITS.segments).optional(),
   /** Source videos placed on the timeline. */
   video: z.array(videoClipSchema).max(TIMELINE_LIMITS.video).optional(),
+  /** Sound files on audio tracks, mixed with the music. */
+  audio: z.array(audioClipSchema).max(TIMELINE_LIMITS.audio).optional(),
   /** Video, audio and animation tracks: order, visibility, mute, lock, and the second video track's layout. */
   tracks: z.array(trackSchema).max(TIMELINE_LIMITS.tracks).optional(),
   /** Built-in components placed on the film, each drawn as one layer. */

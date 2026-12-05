@@ -214,7 +214,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // ---------------------------------------------------------------- tracks (軌道), with the video track
   const trackNames = useMemo<TrackNames>(() => ({ anim: t.trackAnim, video: t.trackVideo, audio: t.trackAudio }), [t]);
   const trackList = vid && state ? tracksOf(state, trackNames).map(x => ({ ...x, name: trackLabel(x, trackNames) })) : [];
-  const mainAnim = trackList.find(x => x.kind === 'anim'), mainAudio = trackList.find(x => x.kind === 'audio');
+  // The music plays on the bottom audio track; new audio tracks go above it.
+  const mainAnim = trackList.find(x => x.kind === 'anim'), mainAudio = trackList.filter(x => x.kind === 'audio').at(-1);
   const animLocked = !!mainAnim?.locked;
   const [heights, setHeights] = useState(readHeights);
   const heightOf = (tr: EditTrack) => heights[tr.id] ?? TRACK_HEIGHT[tr.kind].m;

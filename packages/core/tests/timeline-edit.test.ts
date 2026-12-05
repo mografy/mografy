@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyTimelineOps, clipEnd, parseTimelineOp, timelineEditsSchema, TimelineOpError } from '../src/index.js';
+import { applyTimelineOps, clipEnd, musicTrack, sceneMetaSchema, timelineRequestSchema, parseTimelineOp, soundingAudio, timelineEditsSchema, TimelineOpError } from '../src/index.js';
 import type { TimelineContext, TimelineEdits } from '../src/index.js';
+import { parseSceneMeta } from '../src/browser.js';
 
 const context: TimelineContext = {
   layers: [
     { id: 'bg', in: 0, out: 10 }, { id: 'title', in: 0.5, out: 3 }, { id: 'card', in: 2, out: 6 },
     { id: 'logo', in: 6, out: 9.5 }, { id: 'cta', in: 7, out: 10 },
   ],
-  media: [{ file: 'assets/talk.mp4', kind: 'video', duration: 20 }, { file: 'assets/broll.mp4', kind: 'video' }, { file: 'assets/song.mp3', kind: 'audio' }],
+  media: [{ file: 'assets/talk.mp4', kind: 'video', duration: 20 }, { file: 'assets/broll.mp4', kind: 'video' }, { file: 'assets/song.mp3', kind: 'audio' }, { file: 'assets/hit.wav', kind: 'audio', duration: 3 }],
   shots: [{ end: 4, title: 'S01 Open' }, { end: 10, title: 'S02 Close' }],
 };
 const apply = (file: unknown, ...ops: unknown[]) => applyTimelineOps(file, ops, context);
@@ -268,4 +269,54 @@ test('shot_set in a film without its own layers moves the boundary between its t
   assert.deepEqual(edits.layers, { 'shot-1': { out: 3 }, 'shot-2': { enter: 'fade', in: 3 } });
   assert.equal(edits.shots, undefined);
   assert.match(changes[0]!, /shot-1 and shot-2 meet there/);
+});
+
+test('audio clips: add on a new track above the music, split, trim, move between audio tracks, delete with ripple, volume', () => {
+  let file = apply({}, { op: 'track_add', kind: 'audio' }, { op: 'track_add', kind: 'audio' }).edits;
+  // A new audio track goes above the bottom one, which keeps the music.
+  assert.deepEqual(file.tracks!.map(t => t.id), ['a2', 'a1']);
+  assert.equal(musicTrack(file.tracks)!.id, 'a1');
+  file = apply(file, { op: 'audio_add', file: 'hit.wav', start: 1, track: 'a2' }, { op: 'audio_add', file: 'song.mp3', start: 4, to: 2, track: 'a2', volume: .5 }).edits;
+  assert.deepEqual(file.audio!.map(c => [c.id, c.file, c.from, c.to, c.start, c.volume, c.track]), [['au1', 'assets/hit.wav', 0, 3, 1, 1, 'a2'], ['au2', 'assets/song.mp3', 0, 2, 4, .5, 'a2']]);
+  fails(/overlap au1/, file, { op: 'audio_add', file: 'hit.wav', start: 2, to: 1, track: 'a2' });
+  fails(/not a sound file.*video_add/, file, { op: 'audio_add', file: 'talk.mp4', start: 0, to: 1 });
+  fails(/not a video file/, file, { op: 'video_add', file: 'hit.wav', start: 0, to: 1 });
+  fails(/is a video track; audio clips go on audio tracks/, apply(file, { op: 'track_add', kind: 'video' }).edits, { op: 'audio_add', file: 'hit.wav', start: 0, track: 'v1' });
+  file = apply(file, { op: 'audio_split', id: 'au1', at: 2 }).edits;
+  assert.deepEqual(file.audio!.map(c => [c.id, c.from, c.to, c.start]), [['au1', 0, 1, 1], ['au3', 1, 3, 2], ['au2', 0, 2, 4]]);
+  file = apply(file, { op: 'audio_trim', id: 'au3', edge: 'out', to: 3.5 }, { op: 'audio_volume', id: 'au2', volume: .25 }).edits;
+  assert.deepEqual(file.audio!.find(c => c.id === 'au3'), { id: 'au3', file: 'assets/hit.wav', from: 1, to: 2.5, start: 2, volume: 1, track: 'a2' });
+  // Delete the middle clip: the later one on the track moves up by its length.
+  file = apply(file, { op: 'audio_delete', id: 'au3' }).edits;
+  assert.deepEqual(file.audio!.map(c => [c.id, c.start]), [['au1', 1], ['au2', 2.5]]);
+  file = apply(file, { op: 'audio_move', id: 'au2', start: 0, track: 'a1' }).edits;
+  assert.deepEqual(file.audio!.map(c => [c.id, c.track, c.start]), [['au1', 'a2', 1], ['au2', 'a1', 0]]);
+  // A muted track silences its clips; the schema keeps them.
+  const muted = apply(file, { op: 'track_set', id: 'a2', muted: true }).edits;
+  assert.deepEqual(soundingAudio(muted.audio, muted.tracks).map(c => c.id), ['au2']);
+  assert.ok(timelineEditsSchema.safeParse(muted).success);
+  fails(/confirm: true/, file, { op: 'track_delete', id: 'a2' });
+  assert.equal(apply(file, { op: 'track_delete', id: 'a2', confirm: true }).edits.audio!.length, 1);
+});
+
+test('every timeline write path accepts the newest fields: shy, shots, segment colours, audio clips, tracks', () => {
+  // What the editor sends (PUT /timeline: { edits }), what the server checks before writing, and what the scene's
+  // meta.layers.edits carries back to the browser must all accept the same file.
+  const edits: TimelineEdits = {
+    shots: [2, 6], shy: ['seg1', 'title'], parts: [{ id: 'dot-1', component: 'dot', name: 'Dot', in: 0, out: 1 }],
+    segments: [{ id: 'seg1', name: 'S01', layers: ['title'], in: 0, out: 4, fixed: true, colour: '#c2668a' }],
+    video: [{ id: 'c1', file: 'assets/talk.mp4', from: 0, to: 2, start: 0, volume: 1, track: 'v1' }],
+    audio: [{ id: 'au1', file: 'assets/hit.wav', from: 0, to: 1, start: 1, volume: 0.5, track: 'a2' }],
+    tracks: [{ id: 'm1', kind: 'anim', name: 'Animation', order: 0 }, { id: 'v1', kind: 'video', name: 'Video 1', order: 1 }, { id: 'a2', kind: 'audio', name: 'Audio 2', order: 2 }, { id: 'a1', kind: 'audio', name: 'Audio 1', order: 3 }],
+  };
+  assert.deepEqual(timelineEditsSchema.parse(edits), edits);
+  assert.deepEqual(timelineRequestSchema.parse({ edits, clientId: 'abc' }).edits, edits);
+  // Ops on such a file keep every field they do not touch.
+  const { edits: after } = apply(edits, { op: 'shy_set', ids: ['seg1'], shy: false });
+  assert.deepEqual({ ...after, shy: undefined }, { ...edits, shy: undefined });
+  assert.deepEqual(after.shy, ['title']);
+  const layer = { id: 'title', base: 'title', name: 'Title', in: 0, out: 4, enter: 'fade', exit: 'fade', hidden: false, locked: false, subtitles: [], edited: [] };
+  const meta = { width: 64, height: 64, duration: 6, fps: 30, background: '#000000', layers: { file: 'scenes/timeline.json', layers: [layer], edits } };
+  assert.deepEqual(sceneMetaSchema.parse(meta).layers!.edits, edits);
+  assert.deepEqual(parseSceneMeta(meta).layers!.edits, edits);
 });

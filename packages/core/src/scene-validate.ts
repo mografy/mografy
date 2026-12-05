@@ -3,7 +3,7 @@
 // both on shared fixtures), so the player and export pages validate scenes without shipping zod (~450 KB minified).
 import type { ExportSize } from './export-settings.js';
 import { TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, isComponentId, timelineIssues } from './timeline-schema.js';
-import type { Part, Segment, Track, VideoClip } from './timeline-schema.js';
+import type { AudioClip, Part, Segment, Track, VideoClip } from './timeline-schema.js';
 import type { Clip, LayerEdit, LayersMeta, ParameterDefinition, ParameterDefinitions, SceneMeta, TimelineEdits, TimelineLayer } from './scene-meta.js';
 
 type Path = (string | number)[];
@@ -112,6 +112,10 @@ const timelineEdits = refine(object<TimelineEdits>({
     id: layerId, file: refine(string(), isAssetPath, 'a video is a file in assets/'), from: seconds, to: seconds, start: seconds,
     volume: number({ min: 0, max: 1 }), track: layerId,
   }), { max: TIMELINE_LIMITS.video })),
+  audio: opt(array(object<AudioClip>({
+    id: layerId, file: refine(string(), isAssetPath, 'a sound is a file in assets/'), from: seconds, to: seconds, start: seconds,
+    volume: number({ min: 0, max: 1 }), track: layerId,
+  }), { max: TIMELINE_LIMITS.audio })),
   tracks: opt(array(object<Track>({
     id: layerId, kind: oneOf(TRACK_KINDS), name: string({ trim: true, min: 1, max: 120 }), order: number(),
     hidden: opt(boolean), muted: opt(boolean), locked: opt(boolean), layout: opt(oneOf(TRACK_LAYOUTS)),
@@ -120,7 +124,7 @@ const timelineEdits = refine(object<TimelineEdits>({
   parts: opt(array(object<Part>({
     id: layerId, component: refine(string(), isComponentId, 'a component id'), name: string({ trim: true, min: 1, max: 120 }), in: seconds, out: seconds,
   }), { max: TIMELINE_LIMITS.parts })),
-}), e => !timelineIssues(e).length, 'invalid segments, video, tracks or parts');
+}), e => !timelineIssues(e).length, 'invalid segments, video, audio, tracks or parts');
 const timelineLayer = object<TimelineLayer>({
   id: layerId, base: layerId, name: string({ max: 120 }), in: seconds, out: seconds, enter: motion, exit: motion, hidden: boolean, locked: boolean,
   colour: opt(color), source: opt(string({ max: 200 })), subtitles: array(string(), { max: 32 }), edited: array(oneOf(LAYER_EDIT_KEYS)),

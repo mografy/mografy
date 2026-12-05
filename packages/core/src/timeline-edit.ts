@@ -1,13 +1,15 @@
-// Segment, video-clip and track edits as pure functions over the timeline file (scenes/timeline.json). The MCP's
+// Segment, video-clip, audio-clip and track edits as pure functions over the timeline file (scenes/timeline.json). The MCP's
 // timeline_edit and the editor share them: a list of ops is checked and applied in order, and either every op applies
 // or none does. Zod-free, like timeline-schema.ts, so the player can import it from @mografy/core/browser.
 import type { TimelineEdits } from './scene-meta.js';
 import {
-  DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TIMELINE_LIMITS, TRACK_KINDS, canHaveLayout, isHexColour, TRACK_LAYOUTS, layersByShot, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
-  type Part, type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
+  DEFAULT_AUDIO_TRACK, DEFAULT_VIDEO_TRACK, SEGMENT_MAX_DEPTH, TIMELINE_LIMITS, TRACK_KINDS, canHaveLayout, isHexColour, TRACK_LAYOUTS, layersByShot, normalizeTimeline, segmentDepths, sortTracks, timelineIssues,
+  type AudioClip, type Part, type Segment, type Track, type TrackKind, type TrackLayout, type VideoClip,
 } from './timeline-schema.js';
 
-const trackOf = (clip: Pick<VideoClip, 'track'>) => clip.track || DEFAULT_VIDEO_TRACK;
+type ClipKind = 'video' | 'audio';
+const DEFAULT_TRACK: Record<ClipKind, string> = { video: DEFAULT_VIDEO_TRACK, audio: DEFAULT_AUDIO_TRACK };
+const trackOf = (clip: Pick<VideoClip, 'track'>, kind: ClipKind = 'video') => clip.track || DEFAULT_TRACK[kind];
 /** When a clip ends on the film's timeline. */
 export const clipEnd = (clip: Pick<VideoClip, 'start' | 'from' | 'to'>) => clip.start + clip.to - clip.from;
 
@@ -43,6 +45,12 @@ export type TimelineOp =
   | { op: 'video_trim'; id: string; edge: 'in' | 'out'; to: number }
   | { op: 'video_delete'; id: string; ripple?: boolean }
   | { op: 'video_volume'; id: string; volume: number }
+  | { op: 'audio_add'; file: string; start: number; from?: number; to?: number; volume?: number; track?: string }
+  | { op: 'audio_split'; id: string; at: number }
+  | { op: 'audio_move'; id: string; start: number; track?: string }
+  | { op: 'audio_trim'; id: string; edge: 'in' | 'out'; to: number }
+  | { op: 'audio_delete'; id: string; ripple?: boolean }
+  | { op: 'audio_volume'; id: string; volume: number }
   | { op: 'track_add'; kind: TrackKind; name?: string }
   | { op: 'track_delete'; id: string; confirm?: boolean }
   | { op: 'track_reorder'; id: string; index: number }
@@ -66,6 +74,12 @@ const OPS: Record<TimelineOpName, Record<string, [Field, boolean]>> = {
   video_trim: { id: ['id', true], edge: ['edge', true], to: ['time', true] },
   video_delete: { id: ['id', true], ripple: ['bool', false] },
   video_volume: { id: ['id', true], volume: ['volume', true] },
+  audio_add: { file: ['file', true], start: ['time', true], from: ['time', false], to: ['time', false], volume: ['volume', false], track: ['id', false] },
+  audio_split: { id: ['id', true], at: ['time', true] },
+  audio_move: { id: ['id', true], start: ['time', true], track: ['id', false] },
+  audio_trim: { id: ['id', true], edge: ['edge', true], to: ['time', true] },
+  audio_delete: { id: ['id', true], ripple: ['bool', false] },
+  audio_volume: { id: ['id', true], volume: ['volume', true] },
   track_add: { kind: ['kind', true], name: ['name', false] },
   track_delete: { id: ['id', true], confirm: ['bool', false] },
   track_reorder: { id: ['id', true], index: ['index', true] },
@@ -121,7 +135,7 @@ const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 const fmt = (v: number) => `${r4(v)}s`;
 
 interface Draft {
-  segments: Segment[]; video: VideoClip[]; tracks: Track[];
+  segments: Segment[]; video: VideoClip[]; audio: AudioClip[]; tracks: Track[];
   /** Scene layers taken out (`removed`), editor copies (`added`), and every layer deleted by these ops. */
   removed: string[]; added: NonNullable<TimelineEdits['added']>; deleted: Set<string>;
   /** Layer ids of parts (built-in components the editor placed), and the parts themselves: only part_delete changes them. */
@@ -139,7 +153,7 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   const edits = (file && typeof file === 'object' && !Array.isArray(file) ? structuredClone(file) : {}) as TimelineEdits;
   const media = normalizeTimeline(edits);
   const draft: Draft = {
-    segments: media.segments ?? [], video: media.video ?? [], tracks: media.tracks ?? [],
+    segments: media.segments ?? [], video: media.video ?? [], audio: media.audio ?? [], tracks: media.tracks ?? [],
     removed: [...edits.removed ?? []], added: structuredClone(edits.added ?? []), deleted: new Set(), parts: new Set((media.parts ?? []).map(p => p.id)), partList: [...media.parts ?? []], layers: structuredClone(edits.layers ?? {}), order: edits.order ? [...edits.order] : undefined,
     shy: [...media.shy ?? []], shots: Array.isArray(edits.shots) ? [...edits.shots] : undefined,
   };
@@ -152,10 +166,10 @@ export function applyTimelineOps(file: unknown, ops: readonly unknown[], context
   });
   normalizeSegments(draft, context);
   const out: TimelineEdits = { ...edits };
-  const set = <K extends 'segments' | 'video' | 'tracks' | 'removed' | 'order' | 'added'>(key: K, value: TimelineEdits[K] & unknown[] | undefined) => {
+  const set = <K extends 'segments' | 'video' | 'audio' | 'tracks' | 'removed' | 'order' | 'added'>(key: K, value: TimelineEdits[K] & unknown[] | undefined) => {
     if (value && value.length) out[key] = value; else delete out[key];
   };
-  set('segments', draft.segments); set('video', draft.video); set('tracks', draft.tracks); set('removed', draft.removed); set('order', draft.order); set('added', draft.added);
+  set('segments', draft.segments); set('video', draft.video); set('audio', draft.audio); set('tracks', draft.tracks); set('removed', draft.removed); set('order', draft.order); set('added', draft.added);
   if (Object.keys(draft.layers).length) out.layers = draft.layers; else delete out.layers;
   if (draft.partList.length) out.parts = draft.partList; else delete out.parts;
   // Shy ids of layers deleted and segments gone with these ops leave the list.
@@ -254,12 +268,16 @@ function renumber(tracks: Track[], sorted = sortTracks(tracks)) {
   all.forEach((t, i) => { t.order = i; });
   tracks.splice(0, tracks.length, ...all);
 }
-/** Add a track: an overlay video track goes directly above v1, anything else below the other tracks of its group. */
+/**
+ * Add a track: an overlay video track goes directly above v1, an audio track directly above the bottom audio track
+ * (which keeps the music), anything else below the other tracks of its group.
+ */
 function insertTrack(draft: Draft, track: Track) {
   const sorted = sortTracks(draft.tracks);
   const base = sorted.findIndex(t => t.id === DEFAULT_VIDEO_TRACK && t.kind === 'video');
+  const audio = sorted.filter(t => t.kind === 'audio').length;
   const at = track.kind === 'video' && track.id !== DEFAULT_VIDEO_TRACK && base >= 0 ? base
-    : track.kind === 'audio' ? sorted.length : sorted.filter(t => t.kind !== 'audio').length;
+    : track.kind === 'audio' ? sorted.length - (audio ? 1 : 0) : sorted.filter(t => t.kind !== 'audio').length;
   sorted.splice(at, 0, track);
   draft.tracks.push(track);
   renumber(draft.tracks, sorted);
@@ -277,14 +295,14 @@ function ensureTrack(draft: Draft, trackId: string, kind: TrackKind, changes: st
 
 // ---- Video clips ----
 
-const clipLabel = (c: VideoClip) => `${c.id} ${c.file.slice('assets/'.length)} @${fmt(c.start)}–${fmt(clipEnd(c))}`;
-function checkPlacement(draft: Draft, clip: VideoClip, context: TimelineContext, fail: (m: string) => never) {
+const clipLabel = (c: VideoClip | AudioClip) => `${c.id} ${c.file.slice('assets/'.length)} @${fmt(c.start)}–${fmt(clipEnd(c))}`;
+function checkPlacement(draft: Draft, clip: VideoClip | AudioClip, context: TimelineContext, fail: (m: string) => never, kind: ClipKind = 'video') {
   if (clip.to - clip.from < MIN_CLIP - EPS) fail(`${clip.id} would be shorter than one frame (from ${fmt(clip.from)} to ${fmt(clip.to)})`);
   if (clip.from < -EPS || clip.start < -EPS) fail(`${clip.id}: times cannot be negative`);
   const duration = context.media.find(m => m.file === clip.file)?.duration;
   if (duration !== undefined && clip.to > duration + EPS) fail(`${clip.id}: ${clip.file} is ${fmt(duration)} long; to ${fmt(clip.to)} is past its end`);
-  const track = trackOf(clip);
-  const other = draft.video.find(c => c !== clip && c.id !== clip.id && trackOf(c) === track && c.start < clipEnd(clip) - EPS && clip.start < clipEnd(c) - EPS);
+  const track = trackOf(clip, kind);
+  const other = draft[kind].find(c => c !== clip && c.id !== clip.id && trackOf(c, kind) === track && c.start < clipEnd(clip) - EPS && clip.start < clipEnd(c) - EPS);
   if (other) fail(`${clip.id} would overlap ${clipLabel(other)} on track ${track}`);
 }
 function unlocked(draft: Draft, trackId: string, fail: (m: string) => never) {
@@ -294,6 +312,7 @@ const mediaFile = (file: string) => file.replaceAll('\\', '/').replace(/^\.\//, 
 
 function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: (m: string) => never): string[] {
   const clip = (clipId: string) => draft.video.find(c => c.id === clipId) ?? fail(`no video clip ${clipId}`);
+  const sound = (clipId: string) => draft.audio.find(c => c.id === clipId) ?? fail(`no audio clip ${clipId}`);
   const segment = (segmentId: string) => draft.segments.find(s => s.id === segmentId) ?? fail(`no segment ${segmentId}`);
   const track = (trackId: string) => draft.tracks.find(t => t.id === trackId) ?? fail(`no track ${trackId}`);
   switch (op.op) {
@@ -472,6 +491,76 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
       c.volume = op.volume;
       return [`~ ${c.id} volume ${before} → ${c.volume}`];
     }
+    case 'audio_add': {
+      const file = mediaFile(op.file);
+      const media = context.media.find(m => m.file === file) ?? fail(`${file} is not in assets/; copy the file there first (timeline_read lists the media)`);
+      if (media.kind !== 'audio') fail(`${file} is not a sound file (mp3, wav, m4a, aac, …)${media.kind === 'video' ? '; videos go on video tracks with video_add' : ''}`);
+      const trackId = op.track ?? DEFAULT_AUDIO_TRACK;
+      const existing = draft.tracks.find(t => t.id === trackId);
+      if (existing && existing.kind !== 'audio') fail(`track ${trackId} is a ${existing.kind} track; audio clips go on audio tracks`);
+      const changes: string[] = [];
+      if (draft.tracks.length || op.track) ensureTrack(draft, trackId, 'audio', changes);
+      unlocked(draft, trackId, fail);
+      const from = op.from ?? 0;
+      const to = op.to ?? media.duration ?? fail(`the length of ${file} is unknown; give to (seconds into the file)`);
+      if (to <= from) fail(`to (${fmt(to)}) must be after from (${fmt(from)})`);
+      const c: AudioClip = { id: nextId('au', draft.audio.map(x => x.id)), file, from: r4(from), to: r4(to), start: r4(op.start), volume: op.volume ?? 1, track: trackId };
+      checkPlacement(draft, c, context, fail, 'audio');
+      draft.audio.push(c);
+      return [...changes, `+ audio clip ${clipLabel(c)} (file ${fmt(c.from)}–${fmt(c.to)}, track ${trackId})`];
+    }
+    case 'audio_split': {
+      const c = sound(op.id);
+      unlocked(draft, trackOf(c, 'audio'), fail);
+      if (op.at <= c.start + MIN_CLIP - EPS || op.at >= clipEnd(c) - MIN_CLIP + EPS) fail(`${fmt(op.at)} is not inside ${clipLabel(c)}`);
+      const cut = r4(c.from + op.at - c.start);
+      const second: AudioClip = { ...c, id: nextId('au', draft.audio.map(x => x.id)), from: cut, start: r4(op.at) };
+      c.to = cut;
+      draft.audio.splice(draft.audio.indexOf(c) + 1, 0, second);
+      return [`✂ ${c.id} split at ${fmt(op.at)}: ${clipLabel(c)} + ${clipLabel(second)}`];
+    }
+    case 'audio_move': {
+      const c = sound(op.id), before = clipLabel(c), from = trackOf(c, 'audio');
+      unlocked(draft, from, fail);
+      if (op.track !== undefined && op.track !== from) {
+        const t = track(op.track);
+        if (t.kind !== 'audio') fail(`track ${t.id} is a ${t.kind} track; audio clips go on audio tracks`);
+        unlocked(draft, t.id, fail);
+        c.track = t.id;
+      }
+      c.start = r4(op.start);
+      checkPlacement(draft, c, context, fail, 'audio');
+      return [`~ ${before} → ${clipLabel(c)}${c.track !== from ? ` on track ${c.track}` : ''}`];
+    }
+    case 'audio_trim': {
+      const c = sound(op.id), before = clipLabel(c);
+      unlocked(draft, trackOf(c, 'audio'), fail);
+      if (op.edge === 'in') {
+        const shift = op.to - c.start;
+        if (c.from + shift < -EPS) fail(`${c.id} cannot start before ${fmt(c.start - c.from)}: that is the start of ${c.file}`);
+        c.from = r4(c.from + shift); c.start = r4(op.to);
+      } else {
+        c.to = r4(c.from + op.to - c.start);
+      }
+      if (c.to - c.from < MIN_CLIP - EPS) fail(`${c.id} would be shorter than one frame`);
+      checkPlacement(draft, c, context, fail, 'audio');
+      return [`~ ${before} → ${clipLabel(c)}`];
+    }
+    case 'audio_delete': {
+      const c = sound(op.id), trackId = trackOf(c, 'audio');
+      unlocked(draft, trackId, fail);
+      draft.audio = draft.audio.filter(x => x !== c);
+      const length = clipEnd(c) - c.start;
+      const moved = op.ripple === false ? [] : draft.audio.filter(x => trackOf(x, 'audio') === trackId && x.start >= clipEnd(c) - EPS);
+      for (const x of moved) x.start = r4(Math.max(0, x.start - length));
+      return [`- audio clip ${clipLabel(c)}${moved.length ? `; ${moved.map(x => x.id).join(', ')} moved ${fmt(length)} earlier` : ''}`];
+    }
+    case 'audio_volume': {
+      const c = sound(op.id), before = c.volume;
+      unlocked(draft, trackOf(c, 'audio'), fail);
+      c.volume = op.volume;
+      return [`~ ${c.id} volume ${before} → ${c.volume}`];
+    }
     case 'track_add': {
       const t: Track = { id: nextId(KIND_PREFIX[op.kind], draft.tracks.map(x => x.id)), kind: op.kind, name: '', order: 0 };
       t.name = op.name ?? `${KIND_NAME[op.kind]} ${t.id.slice(1)}`;
@@ -481,9 +570,10 @@ function applyOne(draft: Draft, op: TimelineOp, context: TimelineContext, fail: 
     case 'track_delete': {
       const t = track(op.id);
       if (t.locked) fail(`track ${t.id} is locked`);
-      const clips = draft.video.filter(c => trackOf(c) === t.id);
+      const clips = [...draft.video.filter(c => trackOf(c) === t.id), ...draft.audio.filter(c => trackOf(c, 'audio') === t.id)];
       if (clips.length && op.confirm !== true) fail(`track ${t.id} holds ${clips.length} clip(s) (${clips.map(c => c.id).join(', ')}) that would be removed with it; ask the person, then send confirm: true`);
       draft.video = draft.video.filter(c => trackOf(c) !== t.id);
+      draft.audio = draft.audio.filter(c => trackOf(c, 'audio') !== t.id);
       draft.tracks = draft.tracks.filter(x => x !== t);
       renumber(draft.tracks);
       return [`- track ${t.id} "${t.name}"${clips.length ? ` and clips ${clips.map(c => c.id).join(', ')}` : ''}`];
