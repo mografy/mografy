@@ -6,7 +6,8 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, stop } from 'esbuild';
 import type { BuildOptions, Plugin } from 'esbuild';
-import { checkSceneSource, clipSchema, extraForImport } from '@mografy/core';
+import { checkSceneSource, clipSchema, extraForImport, normalizeTimeline, PART_DIR } from '@mografy/core';
+import type { Part } from '@mografy/core';
 import type { Clip, SceneProject } from '@mografy/core';
 
 export interface SceneBuild {
@@ -83,6 +84,16 @@ async function assetDigest(file: string, path: string) {
 }
 
 /** The clips in the timeline file, checked; a broken file has none (the scene itself reports its problems). */
+/** Built-in components placed on the film; each component's module must be in scenes/parts/. */
+async function timelineParts(file: string, overrides: Map<string, string>, root: string): Promise<Part[]> {
+  let parts: Part[];
+  try { parts = normalizeTimeline(JSON.parse(overrides.get(file) ?? await readFile(file, 'utf8'))).parts ?? []; } catch { return []; }
+  for (const component of new Set(parts.map(p => p.component))) {
+    const abs = resolve(root, PART_DIR, `${component}.ts`);
+    if (!overrides.has(abs) && !await stat(abs).then(x => x.isFile(), () => false)) throw new SceneBuildError(`Missing component: ${PART_DIR}/${component}.ts (add it again from the editor's components)`);
+  }
+  return parts;
+}
 async function timelineClips(file: string, overrides: Map<string, string>, root: string): Promise<Clip[]> {
   try {
     const raw = JSON.parse(overrides.get(file) ?? await readFile(file, 'utf8')) as { clips?: unknown };
@@ -175,9 +186,32 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     `import { motionClip } from '@mografy/motion/scene';`,
     ...clips.map((c, i) => `import clip${i} from ${JSON.stringify(resolve(root, c.file))};`),
     `const clips = [${clips.map((c, i) => `motionClip(clip${i}, ${JSON.stringify({ start: c.start, x: c.x, y: c.y, w: c.w, h: c.h, loop: c.loop, hidden: c.hidden })})`).join(', ')}];`,
-    'export async function setup(ctx) { if (scene.setup) await scene.setup(ctx); for (const c of clips) await c.setup(ctx); }',
+    'const setupClips = async ctx => { for (const c of clips) await c.setup(ctx); };',
     'const drawClips = (ctx, time) => { const native = ctx.canvas.canvas.getContext(\'2d\'); for (const c of clips) c.draw(native, time); };',
-  ] : ['const drawClips = () => {};'];
+  ] : ['const drawClips = () => {};', 'const setupClips = async () => {};'];
+  // Parts: built-in components placed on the film, one layer each, drawn over the scene (under Motion clips).
+  const parts = motion || !hasTimeline ? [] : await timelineParts(timelineFile, overrideFiles, root);
+  const components = [...new Set(parts.map(p => p.component))];
+  const partLines = parts.length ? [
+    `import { timeline as partTimeline } from '@mografy/runtime';`,
+    ...components.map((c, i) => `import * as part${i} from ${JSON.stringify(resolve(root, PART_DIR, `${c}.ts`))};`),
+    `const partModules = { ${components.map((c, i) => `${JSON.stringify(c)}: part${i}`).join(', ')} };`,
+    `const partList = ${JSON.stringify(parts)};`,
+    `const partOf = new Map(partList.map(p => [p.id, p]));`,
+    `const parts = partTimeline(partList.map(p => ({ id: p.id, name: p.name, in: p.in, out: p.out, colour: '#c58a3e' })), edits, { file: ${JSON.stringify(TIMELINE_FILE)} });`,
+    // A component reads its accent and speed, plus its own params; the defaults are what it shows in the library.
+    `const partParams = new Map(Object.entries(partModules).map(([k, m]) => [k, { accent: '#12b5a5', speed: 1, ...Object.fromEntries(Object.entries(m.params ?? {}).map(([n, v]) => [n, v && typeof v === 'object' ? v.default : v])) }]));`,
+    'const drawParts = (ctx, time) => {',
+    '  for (const { layer, look } of [...parts.visible(time)].reverse()) {',
+    '    const p = partOf.get(layer.base), m = p && partModules[p.component]; if (!m) continue;',
+    '    ctx.canvas.save(); ctx.canvas.globalAlpha *= look.opacity;',
+    '    m.renderFrame(ctx, look.local, partParams.get(p.component));',
+    '    ctx.canvas.restore();',
+    '  }',
+    '};',
+    'const withParts = m => m.layers ? { ...m, layers: { ...m.layers, layers: [...parts.meta.layers, ...m.layers.layers] } } : { ...m, layers: parts.meta };',
+    'const setupParts = async ctx => { for (const m of Object.values(partModules)) if (m.setup) await m.setup(ctx); };',
+  ] : ['const drawParts = () => {};', 'const withParts = m => m;', 'const setupParts = async () => {};'];
   const wrapper = motion ? [
     // The document is mografy.json itself: Motion's renderer draws it, Google fonts of text layers load in setup.
     `import { motionScene, readMotion } from '@mografy/motion/scene';`,
@@ -190,13 +224,16 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     `export * from ${JSON.stringify(entry)};`,
     `const shots = scene.meta.layers ? [] : scene.meta.shots ?? ${JSON.stringify(legacyShots(project))};`,
     `const seq = shotSequence(shots, scene.meta.duration, edits, { file: ${JSON.stringify(TIMELINE_FILE)} });`,
-    'export const meta = seq ? { ...scene.meta, duration: seq.duration, shots: seq.shots, layers: seq.layers } : scene.meta;',
     ...clipLines,
+    ...partLines,
+    'export const meta = withParts(seq ? { ...scene.meta, duration: seq.duration, shots: seq.shots, layers: seq.layers } : scene.meta);',
+    ...(clips.length || parts.length ? ['export async function setup(ctx) { if (scene.setup) await scene.setup(ctx); await setupParts(ctx); await setupClips(ctx); }'] : []),
     'export function renderFrame(ctx, time, params) {',
-    '  if (!seq) { scene.renderFrame(ctx, time, params); drawClips(ctx, time); return; }',
+    '  if (!seq) { scene.renderFrame(ctx, time, params); drawParts(ctx, time); drawClips(ctx, time); return; }',
     '  const f = seq.at(time);',
-    '  if (!f) { ctx.canvas.fillStyle = scene.meta.background; ctx.canvas.fillRect(0, 0, ctx.width, ctx.height); drawClips(ctx, time); return; }',
+    '  if (!f) { ctx.canvas.fillStyle = scene.meta.background; ctx.canvas.fillRect(0, 0, ctx.width, ctx.height); drawParts(ctx, time); drawClips(ctx, time); return; }',
     '  drawShot(ctx, scene.meta.background, f.look, () => scene.renderFrame(ctx, f.sceneTime, params));',
+    '  drawParts(ctx, time);',
     '  drawClips(ctx, time);',
     '}',
   ].join('\n');

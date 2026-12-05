@@ -86,3 +86,15 @@ test('by shot: one segment per shot, a layer goes to the shot it starts in', () 
   const made = createShotSegments(state(), list, null);
   assert.deepEqual(childSegments(made.state, null).map(x => [x.name, x.in, x.out]), [['S01 Open', 0, 6], ['S02', 2, 5], ['S03', 4, 6]]);
 });
+
+test('a component placed from the left rail is a part and a segment holding its layer, kept inside the film', async () => {
+  const { withPart, PART_LENGTH } = await import('../src/parts.ts');
+  const first = withPart(state(), 'like-burst', 'Like burst', 4, 6);
+  assert.equal(first.id, 'like-burst-1');
+  assert.deepEqual(first.state.edits.parts, [{ id: 'like-burst-1', component: 'like-burst', name: 'Like burst', in: 6 - PART_LENGTH, out: 6 }]);
+  assert.deepEqual(first.state.edits.segments, [{ id: 'seg1', name: 'Like burst', layers: ['like-burst-1'], in: 2, out: 6 }]);
+  assert.doesNotThrow(() => timelineEditsSchema.parse(first.state.edits));
+  assert.deepEqual(first.state.edits.clips, EDITS.clips, 'other edits stay');
+  const second = withPart(first.state, 'like-burst', 'Like burst', 0, 6);
+  assert.deepEqual([second.id, second.state.edits.segments?.at(-1)?.id], ['like-burst-2', 'seg2']);
+});

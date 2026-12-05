@@ -59,8 +59,23 @@ export interface Track {
    */
   under?: string[] | undefined;
 }
-/** The segment, video and track part of the timeline file. */
+/**
+ * A built-in component (元件) placed on the film: its scene module, copied to scenes/parts/<component>.ts, draws
+ * over the film as one layer `id` from `in` to `out` (the layer's own edits move and trim it). See render's build.
+ */
+export interface Part {
+  id: string;
+  component: string;
+  name: string;
+  in: number;
+  out: number;
+}
+export const PART_DIR = 'scenes/parts';
+const COMPONENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const isComponentId = (v: unknown): v is string => typeof v === 'string' && COMPONENT_ID.test(v);
+/** The segment, video, track and part part of the timeline file. */
 export interface TimelineMedia {
+  parts?: Part[] | undefined;
   segments?: Segment[] | undefined;
   video?: VideoClip[] | undefined;
   tracks?: Track[] | undefined;
@@ -68,7 +83,7 @@ export interface TimelineMedia {
 
 const ID = /^[\w-]{1,64}$/;
 const MAX_SECONDS = 3600;
-export const TIMELINE_LIMITS = { segments: 200, video: 200, tracks: 32, segmentLayers: 400 } as const;
+export const TIMELINE_LIMITS = { segments: 200, video: 200, tracks: 32, segmentLayers: 400, parts: 64 } as const;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 const secs = (v: unknown) => { const n = num(v); return n === undefined ? undefined : Math.min(MAX_SECONDS, Math.max(0, n)); };
@@ -105,7 +120,11 @@ export function timelineIssues(media: TimelineMedia): string[] {
     const seen = new Set<string>();
     for (const x of list ?? []) { if (seen.has(x.id)) issues.push(`two ${what} are called "${x.id}"`); seen.add(x.id); }
   };
-  unique(media.segments, 'segments'); unique(media.video, 'video clips'); unique(media.tracks, 'tracks');
+  unique(media.segments, 'segments'); unique(media.video, 'video clips'); unique(media.tracks, 'tracks'); unique(media.parts, 'parts');
+  for (const p of media.parts ?? []) {
+    if (!(p.out > p.in)) issues.push(`part "${p.id}" ends at ${p.out}, before it starts (${p.in})`);
+    if (!isComponentId(p.component)) issues.push(`part "${p.id}" names no component`);
+  }
   const segments = media.segments ?? [], depths = segmentDepths(segments);
   for (const s of segments) {
     if (!(s.out > s.in)) issues.push(`segment "${s.id}" ends at ${s.out}, before it starts (${s.in})`);
@@ -145,6 +164,17 @@ export function sortTracks<T extends Pick<Track, 'id' | 'kind' | 'order'>>(track
  */
 export function normalizeTimeline(input: unknown): TimelineMedia {
   const raw = isRecord(input) ? input : {}, out: TimelineMedia = {};
+  if (Array.isArray(raw.parts)) {
+    const seen = new Set<string>();
+    const parts = raw.parts.flatMap(value => {
+      if (!isRecord(value) || typeof value.id !== 'string' || !ID.test(value.id) || seen.has(value.id) || !isComponentId(value.component)) return [];
+      const start = secs(value.in), end = secs(value.out);
+      if (start === undefined || end === undefined || !(end > start)) return [];
+      seen.add(value.id);
+      return [{ id: value.id, component: value.component, name: name(value.name) ?? value.component, in: start, out: end }];
+    }).slice(0, TIMELINE_LIMITS.parts);
+    if (parts.length) out.parts = parts;
+  }
   if (Array.isArray(raw.segments)) {
     const seen = new Set<string>();
     let list: Segment[] = raw.segments.flatMap(value => {

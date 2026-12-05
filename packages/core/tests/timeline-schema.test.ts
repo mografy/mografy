@@ -73,3 +73,15 @@ test('parent loops, repeated ids, bad clips and stray layouts are reported', () 
   assert.deepEqual(timelineIssues({ tracks: [{ id: 'v3', kind: 'video', name: 'V3', order: 0, layout: 'tl' }, { id: 'v2', kind: 'video', name: 'V2', order: 1, layout: 'full' }, { id: 'v1', kind: 'video', name: 'V1', order: 2 }] }), []);
   assert.throws(() => timelineEditsSchema.parse({ video: [{ id: 'v', file: 'clips/a.mp4', from: 0, to: 2, start: 0, volume: 1, track: 'v1' }] }), /assets/);
 });
+
+test('parts: a built-in component on the film keeps its window; bad ones are refused by both validators', () => {
+  const part = { id: 'like-burst-1', component: 'like-burst', name: 'Like burst', in: 1, out: 5 };
+  assert.deepEqual(normalizeTimeline({ parts: [part] }).parts, [part]);
+  assert.deepEqual(timelineEditsSchema.parse({ parts: [part] }).parts, [part]);
+  assert.deepEqual(parseSceneMeta({ width: 10, height: 10, duration: 6, fps: 30, background: '#000000', layers: { file: 'scenes/timeline.json', layers: [], edits: { parts: [part] } } }).layers?.edits?.parts, [part]);
+  for (const bad of [{ ...part, component: '../x' }, { ...part, out: 1 }]) {
+    assert.ok(timelineIssues({ parts: [bad] }).length, JSON.stringify(bad));
+    assert.throws(() => timelineEditsSchema.parse({ parts: [bad] }));
+  }
+  assert.ok(timelineIssues({ parts: [part, part] }).length, 'ids are unique');
+});

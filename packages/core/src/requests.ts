@@ -41,6 +41,7 @@ export const queueRequestSchema = z.strictObject({
 });
 export type QueueRequest = z.input<typeof queueRequestSchema>;
 export const queueCancelSchema = z.strictObject({ id: z.string().min(1).optional() });
+export const partRequestSchema = z.strictObject({ component: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) });
 export const newProjectRequestSchema = z.strictObject({ name: z.string().trim().min(1).max(80), aspectRatio: aspectRatioSchema.optional() });
 export const sourceRequestSchema = z.strictObject({ files: z.record(z.string(), z.string().max(1_000_000)).refine(files => Object.keys(files).length > 0, 'No files submitted') });
 /** style.md, written whole from the editor's design panel. */

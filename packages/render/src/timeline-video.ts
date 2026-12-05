@@ -13,15 +13,23 @@ export const VIDEO_EXTENSIONS = ['.mp4', '.m4v', '.mov', '.webm', '.mkv', '.avi'
 export const isVideoFile = (name: string) => VIDEO_EXTENSIONS.some(ext => name.toLowerCase().endsWith(ext));
 
 /** Length, size, frame rate, codec and whether there is sound, from FFmpeg's own report (no ffprobe needed). */
-export async function probeVideo(file: string): Promise<VideoInfo> {
+async function ffmpegInfo(file: string) {
   await ensureFfmpeg();
-  const text = await new Promise<string>((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const child = spawn(ffmpegPath(), ['-hide_banner', '-nostdin', '-i', file], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     let err = '';
     child.stderr!.on('data', (c: Buffer) => { err += c.toString(); });
     child.once('error', reject);
     child.once('close', () => resolve(err));
   });
+}
+/** A media file's length in seconds (audio or video), or undefined when FFmpeg cannot read it. */
+export async function mediaDuration(file: string): Promise<number | undefined> {
+  const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(await ffmpegInfo(file).catch(() => ''));
+  return d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : undefined;
+}
+export async function probeVideo(file: string): Promise<VideoInfo> {
+  const text = await ffmpegInfo(file);
   const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(text);
   const v = /Stream #[^\n]*Video:\s*(\w+)[^\n]*?(\d{2,5})x(\d{2,5})[^\n]*/.exec(text);
   if (!d || !v) throw new Error(`Not a video FFmpeg can read: ${file}`);

@@ -27,6 +27,9 @@ import type { SegmentResult, ShotSegment } from './segments.js';
 import { addClip, clipsOf, moveClip, rippleDelete, setClipVolume, splitClip, trimClip } from './video-edit.js';
 import { setOpMedia } from './timeline-ops.js';
 import { ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
+import { SEGMENT_EVENT } from './LeftRail.js';
+import type { SegmentRequest } from './LeftRail.js';
+import { COMPONENT_DRAG, placeComponent } from './parts.js';
 import type { AssetVideo } from './VideoTrack.js';
 import type { Track as EditTrack, TrackKind, TrackLayout, VideoClip } from '@mografy/core';
 import { canHaveLayout, DEFAULT_VIDEO_TRACK, TRACK_LAYOUTS } from '@mografy/core/browser';
@@ -634,16 +637,40 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       editor.flash(t.clipAdded(name));
     } catch (error) { editor.flash(t.clipFailed(error instanceof Error ? error.message : String(error)), true); }
   };
-  const hasFiles = (e: React.DragEvent) => [...e.dataTransfer.types].includes('Files');
+  const hasFiles = (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; return types.includes('Files') || types.includes(COMPONENT_DRAG); };
   const dropProps = {
     onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); },
     onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); },
     onDrop: (e: React.DragEvent) => {
       setDropping(false);
+      // A built-in component from the left rail: it becomes a segment holding the component's layer, starting where it was dropped.
+      const component = e.dataTransfer.getData(COMPONENT_DRAG);
+      if (component) {
+        e.preventDefault();
+        const { id, name } = JSON.parse(component) as { id: string; name: string };
+        if (animLocked) { editor.flash(t.trackLocked); return; }
+        void placeComponent(editor, snapshot.projectDir, id, name, area.current ? at(e.clientX) : view.t, duration)
+          .then(() => editor.flash(t.railComponentAdded(name)), (error: Error) => editor.flash(t.railComponentFailed(error.message), true));
+        return;
+      }
       const files = [...e.dataTransfer.files].filter(f => /\.mografy$/i.test(f.name)); if (!files.length) return;
       e.preventDefault(); void files.reduce((p, f) => p.then(() => dropClip(f)), Promise.resolve());
     },
   };
+  // The left rail's 分段 tab drives the same segment actions as the timeline's own rows.
+  const segRef = useRef({ segAct, allSegments }); segRef.current = { segAct, allSegments };
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<SegmentRequest>).detail, { segAct: act, allSegments: all } = segRef.current;
+      if (d.action === 'create') { setSegDialog(true); return; }
+      const x = all.find(v => v.id === d.id); if (!x) return;
+      if (d.action === 'enter') { act.enter(d.id); return; }
+      setScope(x.parent ?? null); act.pick(d.id, false);
+      if (d.action === 'menu') setSegMenu({ id: d.id, x: d.x, y: d.y });
+    };
+    window.addEventListener(SEGMENT_EVENT, on);
+    return () => window.removeEventListener(SEGMENT_EVENT, on);
+  }, []);
   useEffect(() => {
     if (!clipMenu) return;
     const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) setClipMenu(null); };
@@ -1013,7 +1040,10 @@ function SegmentDialog({ state, scope, picked, shots, onClose, onPicked, onBySho
   const [names, setNames] = useState(() => initial.map(x => x.name));
   const list = initial.map((x, i) => ({ ...x, name: names[i]?.trim() || x.name }));
   const close = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
-  return <div className="keys-dialog seg-dialog" role="dialog" aria-modal="true" aria-label={t.segmentCreateTitle} onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={close}>
+  // Take focus when opened (also from the left rail's 分段 tab), so Escape closes it.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!box.current?.contains(document.activeElement)) box.current?.focus(); }, []);
+  return <div ref={box} tabIndex={-1} className="keys-dialog seg-dialog" role="dialog" aria-modal="true" aria-label={t.segmentCreateTitle} onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={close}>
     <form className="keys-card seg-card" onSubmit={e => { e.preventDefault(); if (mode === 'picked') onPicked(name.trim() || nextSegmentName(state, t.segmentPrefix)); else onByShot(list); }}>
       <header><h2>{t.segmentCreateTitle}</h2><button type="button" className="text-button" onClick={onClose}>{t.close}</button></header>
       <div className="segmented seg-modes" role="radiogroup" aria-label={t.segmentCreateTitle}>

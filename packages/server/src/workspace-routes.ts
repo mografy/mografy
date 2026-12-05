@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { newProjectRequestSchema, openProjectRequestSchema } from '@mografy/core';
 import { ApiError } from './errors.js';
-import { body, json } from './http-io.js';
+import { body, json, rawBody } from './http-io.js';
+import { projectFromVideo } from './rail.js';
 import { sha256 } from './files.js';
 import { createInLibrary } from './workspace.js';
 import type { ProjectSession } from './project-session.js';
@@ -28,6 +29,11 @@ export async function handleWorkspaceRequest(session: ProjectSession, request: I
     }
     case 'POST /projects/open': {
       const { dir } = await body(request, openProjectRequestSchema);
+      return json(response, 200, await session.switchProject(dir));
+    }
+    case 'POST /projects/from-video': {
+      // 從影片開始: a new project whose film is the video on v1, as long and as large as the video.
+      const dir = await projectFromVideo(url.searchParams.get('name') ?? '', await rawBody(request, 1024 * 1024 * 1024));
       return json(response, 200, await session.switchProject(dir));
     }
     case 'POST /projects/new': {

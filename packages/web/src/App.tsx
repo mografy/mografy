@@ -8,6 +8,7 @@ import { useEffects } from './useEffects.js';
 import { useScenePlayer } from './useScenePlayer.js';
 import { usePlayerShortcuts } from './usePlayerShortcuts.js';
 import { Projects } from './Projects.js';
+import { LeftRail } from './LeftRail.js';
 import { Welcome } from './Welcome.js';
 import { exportPanelReducer, INITIAL_EXPORT_PANEL } from './export-state.js';
 import { ExportDialog } from './ExportDialog.js';
@@ -59,12 +60,19 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const seekTo = useCallback((time: number) => { scene.player?.pause(); scene.player?.seek(time); }, [scene.player]);
   const view = usePlayerView(scene.player, 'status');
   const [guides, setGuides] = useState(false);
-  const [showProjects, setShowProjects] = useState(() => readLocal('mografy.projects') !== 'hidden');
+  const [savedProjects, setShowProjects] = useState(() => readLocal('mografy.projects') !== 'hidden');
   const toggleGuides = useCallback(() => setGuides(value => !value), []);
-  const toggleProjects = useCallback(() => setShowProjects(value => !value), []);
+  // With the left rail on, the projects toggle (top bar, P) opens and closes the rail's panel instead.
+  const rail = settings.rail;
+  const showProjects = rail ? settings.railOpen : savedProjects;
+  const latest = useRef({ settings, onSettings }); latest.current = { settings, onSettings };
+  const toggleProjects = useCallback(() => {
+    const { settings: s, onSettings: save } = latest.current;
+    if (s.rail) save({ ...s, railOpen: !s.railOpen }); else setShowProjects(value => !value);
+  }, []);
   const viewport = useViewport(stage, snapshot?.scene?.meta.width, false, scene.player, view.playing);
   const seekBy = usePlayerShortcuts(scene.player, snapshot?.project?.audio, toggleGuides, toggleProjects, viewport, !settingsOpen);
-  useEffect(() => { writeLocal('mografy.projects', showProjects ? 'shown' : 'hidden'); }, [showProjects]);
+  useEffect(() => { writeLocal('mografy.projects', savedProjects ? 'shown' : 'hidden'); }, [savedProjects]);
   const [exportPanel, dispatchExport] = useReducer(exportPanelReducer, INITIAL_EXPORT_PANEL);
   const exportOpen = exportPanel.mode === 'settings' || exportPanel.mode === 'job';
   useEffect(() => { dispatchExport({ type: 'reset' }); }, [projectDir]);
@@ -72,6 +80,7 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const [batchOpen, setBatchOpen] = useState(false);
   const showBatch = () => { scene.player?.pause(); if (exportOpen) dispatchExport({ type: 'close', keepJob: snapshot?.render?.state === 'running' }); setBatchOpen(true); };
   const playerError = view.error;
+  const projectsKey = `${projectDir}|${welcome}|${snapshot?.scene?.version ?? ''}|${snapshot?.project?.name ?? ''}|${snapshot?.thumbnail ?? ''}`;
   const spot = useSpotlight({ snapshot, player: scene.player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides,
     openDesign: () => setDesignRequest(n => n + 1), openSettings: () => setSettingsOpen(true), openBatch: showBatch });
 
@@ -79,10 +88,12 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
     <TopBar session={session} view={view} showProjects={showProjects} onToggleProjects={toggleProjects} onExport={showExport} onBatch={showBatch} onSettings={() => setSettingsOpen(true)} />
     <Notices snapshot={snapshot} stopped={scene.error || playerError || ''} />
 
-    <main className={`workspace ${showProjects ? 'with-projects' : ''}`} style={{ '--left-w': `${leftPanel.width}px`, '--right-w': `${rightPanel.width}px` } as CSSProperties}>
-      {showProjects ? <PanelHandle side="left" panel={leftPanel} label={t.resizeProjects} /> : null}
+    <main className={`workspace ${showProjects || rail ? 'with-projects' : ''} ${rail ? 'with-rail' : ''}`} style={{ '--left-w': rail ? `${settings.railOpen ? 64 + 250 : 64}px` : `${leftPanel.width}px`, '--right-w': `${rightPanel.width}px` } as CSSProperties}>
+      {showProjects && !rail ? <PanelHandle side="left" panel={leftPanel} label={t.resizeProjects} /> : null}
       <PanelHandle side="right" panel={rightPanel} label={t.resizeInspector} />
-      {showProjects ? <Projects current={projectDir} welcome={welcome} refreshKey={`${projectDir}|${welcome}|${snapshot?.scene?.version ?? ''}|${snapshot?.project?.name ?? ''}|${snapshot?.thumbnail ?? ''}`} /> : null}
+      {rail ? <LeftRail settings={settings} onSettings={onSettings} snapshot={snapshot} session={session} editor={timeline} onSeek={seekTo} time={() => scene.player?.t ?? 0} sound={view.sound}
+        current={projectDir} welcome={welcome} refreshKey={projectsKey} />
+        : showProjects ? <Projects current={projectDir} welcome={welcome} refreshKey={projectsKey} /> : null}
       <Playback player={scene.player} snapshot={snapshot} stage={stage} guides={guides} onGuides={toggleGuides} viewport={viewport}
         seekBy={seekBy} toast={parameters.error || scene.message} reportPlayhead={session.reportPlayhead}
         editor={timeline} onTransitions={transitions => session.patchProject({ review: { transitions } })} />

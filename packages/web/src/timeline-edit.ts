@@ -134,6 +134,7 @@ export function clean(edits: TimelineEdits): TimelineEdits {
   if (edits.segments?.length) out.segments = edits.segments;
   if (edits.video?.length) out.video = edits.video;
   if (edits.tracks?.length) out.tracks = edits.tracks;
+  if (edits.parts?.length) out.parts = edits.parts;
   return out;
 }
 

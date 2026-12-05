@@ -24,8 +24,15 @@ export interface Settings {
   segments: boolean;
   /** The video track: import videos, place clips, cut, trim and set their volume; the player plays them under the film. */
   video: boolean;
+  /** The left icon rail (media, segments, music, components, projects). Off: the projects panel as before. */
+  rail: boolean;
+  /** The rail's open tab, and whether its panel is open (⌘B). */
+  railTab: RailTab;
+  railOpen: boolean;
 }
-export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, segments: true, video: true };
+export const RAIL_TABS = ['media', 'segments', 'music', 'components', 'projects'] as const;
+export type RailTab = typeof RAIL_TABS[number];
+export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, segments: true, video: true, rail: true, railTab: 'projects', railOpen: true };
 export const TEXT_SCALES = [0.9, 1, 1.1, 1.25] as const;
 const KEY = 'mografy.settings';
 
@@ -41,6 +48,7 @@ export function loadSettings(lang: Lang): Settings {
       textScale: TEXT_SCALES.includes(saved.textScale as typeof TEXT_SCALES[number]) ? saved.textScale! : 1,
       timeFormat: saved.timeFormat === 'seconds' || saved.timeFormat === 'frames' ? saved.timeFormat : 'timecode',
       loop: saved.loop !== false, beats: saved.beats !== false, reduceMotion: saved.reduceMotion === true, segments: saved.segments !== false, video: saved.video !== false,
+      rail: saved.rail !== false, railTab: (RAIL_TABS as readonly unknown[]).includes(saved.railTab) ? saved.railTab! : 'projects', railOpen: saved.railOpen !== false,
     };
   } catch { return base; }
 }

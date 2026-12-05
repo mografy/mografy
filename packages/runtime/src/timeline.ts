@@ -145,6 +145,7 @@ export function cleanEdits(input: unknown): TimelineEdits {
   if (media.segments?.length) out.segments = media.segments;
   if (media.video?.length) out.video = media.video;
   if (media.tracks?.length) out.tracks = media.tracks;
+  if (media.parts?.length) out.parts = media.parts;
   return out;
 }
 
