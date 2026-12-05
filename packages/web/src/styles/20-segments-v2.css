@@ -51,8 +51,8 @@
 .tl-row.segment .solid.segment-clip span { color: #fff; font-weight: 600; }
 
 /* Shy switch on each row */
-.tl-names .tl-shy { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-right: 2px; background: none; border-radius: 6px; color: var(--faint); opacity: 0; }
-.tl-names li:hover .tl-shy, .tl-names li.current .tl-shy, .tl-names .tl-shy:focus-visible, .tl-names .tl-shy.on, .tl-names li.track-head .tl-shy { opacity: 1; }
+.tl-names .tl-shy { flex: none;  display: grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-right: 2px; background: none; border-radius: 6px; color: var(--faint); opacity: 0; }
+.tl-names li:hover .tl-shy, .tl-names li.current .tl-shy, .tl-names .tl-shy:focus-visible, .tl-names .tl-shy.on { opacity: 1; }
 .tl-names .tl-shy.on { color: var(--signal-text); }
 .tl-names .tl-shy:hover { color: var(--text); background: var(--ui-hover); }
 
@@ -96,3 +96,9 @@
 .seg-panel-sub { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .seg-colours .swatch { position: relative; }
 .seg-colours .swatch.on::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+
+/* Names come first: a row's name keeps its room; the "分段 · N" badge and a track's sub label shrink away first,
+   and the fold switch shows only on hover, on the picked row, or while it is on. */
+.tl-names button.tl-name > span, .tl-names li.track-head .track-name > span { flex: 0 0 auto; max-width: 100%; min-width: 2em; }
+.tl-names button.tl-name > .tl-sub, .tl-names li.track-head .track-name > .tl-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.tl-names li:not(:hover):not(.current) .tl-shy:not(.on):not(:focus-visible) { display: none; }

@@ -147,7 +147,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const [renaming, setRenaming] = useState<string | null>(null);
   const [keysOpen, setKeysOpen] = useState(false);
   // The layer-name column, as wide as the viewer drags it.
-  const namesPanel = usePanelWidth('mografy.timeline.names', 220, 140, 420);
+  const namesPanel = usePanelWidth('mografy.timeline.names', 280, 160, 560);
   const drag = useRef<Drag | null>(null);
   const [reorder, setReorder] = useState<Reorder | null>(null);
   const names = useRef<HTMLUListElement>(null);
