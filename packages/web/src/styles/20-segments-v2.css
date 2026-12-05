@@ -102,3 +102,28 @@
 .tl-names button.tl-name > span, .tl-names li.track-head .track-name > span { flex: 0 0 auto; max-width: 100%; min-width: 2em; }
 .tl-names button.tl-name > .tl-sub, .tl-names li.track-head .track-name > .tl-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 .tl-names li:not(:hover):not(.current) .tl-shy:not(.on):not(:focus-visible) { display: none; }
+
+/* Tidy pass: a quiet shot band, packed segment rows, icon tools. */
+.timeline { --marker: 16px; }
+.shot-markers { background: var(--canvas); border-bottom: 0; }
+.shot-marker { top: 2px; bottom: 2px; padding: 0 5px; border-radius: 3px; box-shadow: none; background: color-mix(in srgb, var(--c) 20%, var(--canvas)); }
+.shot-marker + .shot-marker { margin-left: 0; }
+.shot-marker span { font-size: 10px; font-weight: 600; line-height: 12px; color: color-mix(in srgb, var(--c) 45%, var(--muted)); text-overflow: clip; }
+.shot-marker:hover { background: color-mix(in srgb, var(--c) 30%, var(--canvas)); }
+.shot-marker.current { background: color-mix(in srgb, var(--c) 38%, var(--canvas)); }
+.shot-marker.current span { color: var(--text); }
+.shot-marker .shot-edge::after { top: 1px; bottom: 1px; right: 1px; }
+.tl-names li.tl-marker-gap > span { font-size: 10.5px; }
+.tl-names li.tl-marker-gap svg { display: none; }
+/* The playhead's time sits in the ruler row, below the shot band (and the segment's place strip). */
+.track-area:has(> .shot-markers) .playhead b { top: calc(var(--marker) + 4px); }
+.track-area:has(> .tl-pos) .playhead b { top: calc(var(--pos) + 4px); }
+.track-area:has(> .tl-pos):has(> .shot-markers) .playhead b { top: calc(var(--pos) + var(--marker) + 4px); }
+/* Packed segments: several clips on one row, 2px apart */
+.tl-row.segment .solid.segment-clip span { text-overflow: clip; }
+.tl-row.segment .solid.segment-clip .seg-rename { position: absolute; inset: 3px 6px; width: auto; height: auto; font-size: 12px; z-index: 2; }
+.tl-names li.segment .tl-sub { font-variant-numeric: tabular-nums; }
+/* Icon tools */
+.tl-tools-end { display: flex; align-items: center; gap: 2px; }
+.tl-tools-end .tl-sep { margin: 0 8px; }
+.tl-tools-end .tl-icon.on, .tl-tools-end .tl-icon[aria-expanded=true] { background: var(--sel-fill); color: var(--signal-text); }

@@ -237,7 +237,7 @@ export const en: Dict = {
   segmentTooDeep: 'Segments nest at most 3 deep.', segmentEmpty: 'Select at least one layer or segment first.', segmentLocked: 'A layer in this segment is locked, so it cannot move or be trimmed.',
   partDelete: 'Delete component…', partDeleteBody: 'The component and its segment will be deleted. ⌘Z undoes it.', partDeleted: (n: string) => `Deleted the component “${n}”. ⌘Z undoes it`, partNoDissolve: 'A component cannot be dissolved: this segment is the component itself. Rename it or delete the component.',
   segmentDeleteTitle: (n: string) => `Delete “${n}”?`, segmentDeleteBody: (n: number) => `The segment and the ${n} ${n === 1 ? 'layer' : 'layers'} in it will be deleted. ⌘Z brings them back.`, segmentDeleteButton: 'Delete',
-  segmentBadge: (n: number) => `Segment · ${n}`, segmentTabs: 'Timeline tabs', segmentCloseTab: (n: string) => `Close "${n}"`, segmentEscUp: 'Esc goes up', segmentWhere: 'In the main timeline',
+  segmentRow: 'Segments', segmentBadge: (n: number) => `Segment · ${n}`, segmentTabs: 'Timeline tabs', segmentCloseTab: (n: string) => `Close "${n}"`, segmentEscUp: 'Esc goes up', segmentWhere: 'In the main timeline',
   shotMarkers: 'Shots (markers)', shotMarkerHint: 'Click to jump to this shot; drag its right edge to change its time', shotMarkerDrag: (n: string) => `Drag to change where "${n}" ends`,
   shotMoved: (n: string, end: number) => `"${n}" now ends at ${end.toFixed(2)}s. ⌘Z undoes it`,
   // Fold out of the list (the field is called shy): every name is here, so a rename changes only these lines.

@@ -235,7 +235,7 @@ export const zh = {
   segmentTooDeep: '分段最多只能套 3 層。', segmentEmpty: '先選至少一個圖層或分段。', segmentLocked: '分段裡有鎖定的圖層，無法移動或修剪。',
   partDelete: '刪除元件…', partDeleteBody: '這個元件和它的分段都會刪掉。可以用 ⌘Z 復原。', partDeleted: (n: string) => `已刪除元件「${n}」，⌘Z 可以復原`, partNoDissolve: '元件無法解散：這個分段就是元件本身。可以改名或刪除元件。',
   segmentDeleteTitle: (n: string) => `刪除「${n}」？`, segmentDeleteBody: (n: number) => `分段和裡面的 ${n} 個圖層都會刪掉。可以用 ⌘Z 復原。`, segmentDeleteButton: '刪除',
-  segmentBadge: (n: number) => `分段 · ${n}`, segmentTabs: '時間軸分頁', segmentCloseTab: (n: string) => `關閉「${n}」`, segmentEscUp: 'Esc 回上一層', segmentWhere: '在主時間軸的位置',
+  segmentRow: '分段', segmentBadge: (n: number) => `分段 · ${n}`, segmentTabs: '時間軸分頁', segmentCloseTab: (n: string) => `關閉「${n}」`, segmentEscUp: 'Esc 回上一層', segmentWhere: '在主時間軸的位置',
   shotMarkers: '鏡頭（標記）', shotMarkerHint: '點一下跳到這個鏡頭；拖右邊界改鏡頭時間', shotMarkerDrag: (n: string) => `拖動改「${n}」的結束時間`,
   shotMoved: (n: string, end: number) => `「${n}」改到 ${end.toFixed(2)} 秒結束，⌘Z 可以復原`,
   // 從清單收起（內部欄位叫 shy）：名稱都在這幾行，改名只改這裡。

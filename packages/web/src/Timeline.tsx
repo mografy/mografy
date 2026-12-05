@@ -34,6 +34,7 @@ import type { AssetVideo } from './VideoTrack.js';
 import type { Track as EditTrack, TrackKind, TrackLayout, VideoClip } from '@mografy/core';
 import { canHaveLayout, DEFAULT_VIDEO_TRACK, TRACK_LAYOUTS } from '@mografy/core/browser';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { StackPlusIcon } from '@phosphor-icons/react/dist/csr/StackPlus';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
@@ -45,7 +46,7 @@ import { readLocal, writeLocal } from './storage.js';
 
 const SHY_KEY = 'mografy.timeline.hideShy';
 /** Fold out of the list (shy): a row tucking up into a line; filled when the row is folded. */
-const Shy = ({ on }: { on: boolean }) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const Shy = ({ on, size = 14 }: { on: boolean; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
   <path d="M4 5h16" /><rect x="5" y="10" width="14" height="9" rx="2" fill={on ? 'currentColor' : 'none'} /><path d="M9 14.5l3-2.5 3 2.5" stroke={on ? 'var(--ui)' : 'currentColor'} /></svg>;
 
 /** Track colours, in the order shots use them; muted so the scene's own colours read true. */
@@ -138,6 +139,16 @@ interface SegDrag { id: string; mode: 'move' | 'in' | 'out'; x0: number; before:
 interface Reorder { id: string; y0: number; from: number; to: number; moved: boolean; group: string[] }
 
 /** Multi-track timeline: a fixed column of track names beside a zoomable, scrollable lane area. Layers can be edited. */
+// Labels that fit: the full name, else the shot ID ("S05"), else nothing. Measured once per string and width.
+let measure: CanvasRenderingContext2D | null | undefined;
+const widths = new Map<string, number>();
+const textWidth = (text: string) => {
+  const hit = widths.get(text); if (hit !== undefined) return hit;
+  if (measure === undefined) { measure = document.createElement('canvas').getContext('2d'); if (measure) measure.font = `600 11px ${getComputedStyle(document.body).fontFamily}`; }
+  const w = measure ? measure.measureText(text).width : text.length * 6.5; widths.set(text, w); return w;
+};
+export const fitLabel = (full: string, id: string, room: number) => textWidth(full) <= room ? full : id && textWidth(id) <= room ? id : '';
+
 export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions, rows }: { rows: number; view: PlayerView; snapshot: Snapshot; audio: AudioTrack | undefined; onSeek(t: number): void; editor: TimelineEditor; onTransitions(list: Transition[]): Promise<void> }) {
   const t = useT(), settings = useSettings();
   const project = snapshot.project!, duration = view.duration || snapshot.scene?.meta.duration || 1;
@@ -152,6 +163,13 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const [reorder, setReorder] = useState<Reorder | null>(null);
   const names = useRef<HTMLUListElement>(null);
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
+  // The track area's width in pixels, for labels that show only when they fit.
+  const [areaWidth, setAreaWidth] = useState(0);
+  useEffect(() => {
+    const el = area.current; if (!el) return;
+    const observer = new ResizeObserver(() => setAreaWidth(el.clientWidth)); observer.observe(el); setAreaWidth(el.clientWidth);
+    return () => observer.disconnect();
+  }, []);
   const state = editor.state, layered = !!state;
   // ---------------------------------------------------------------- segments (分段), behind settings.segments
   const seg = settings.segments && layered;
@@ -175,7 +193,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const shotDrag = useRef<{ index: number; x0: number; ends: number[] } | null>(null);
   useEffect(() => { if (!shotDrag.current) setShotEdit(null); }, [snapshot.scene?.version]);
   const shotEndList = shotEdit ?? sceneShots.map(x => x.end);
-  const markers = sceneShots.map((x, i) => ({ i, title: x.title || `S${String(i + 1).padStart(2, '0')}`, start: i ? shotEndList[i - 1]! : 0, end: shotEndList[i]!, colour: shotColour(i + 1) }));
+  const markers = sceneShots.map((x, i) => ({ i, id: `S${String(i + 1).padStart(2, '0')}`, title: x.title || `S${String(i + 1).padStart(2, '0')}`, start: i ? shotEndList[i - 1]! : 0, end: shotEndList[i]!, colour: shotColour(i + 1) }));
   const segColour = (x: Segment) => segmentColour(x, sceneShots);
   // ---------------------------------------------------------------- shy (害羞): rows the list may hide; they still draw
   const shy = state ? shyOf(state) : new Set<string>();
@@ -799,25 +817,45 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // ---------------------------------------------------------------- rows: each has its name on the left and its lane on the right
   type Row = { name: React.ReactNode; lane: React.ReactNode };
   const animOff = vid && !!mainAnim?.hidden;
-  const segmentRow = (x: Segment): Row => ({
-    name: <li key={`s-${x.id}`} className={`segment ${pickedSegments.includes(x.id) ? 'current' : ''}`} data-segment={x.id} data-track={vid ? mainAnim?.id : undefined} style={{ '--lc': segColour(x) } as CSSProperties} onContextMenu={e => openSegMenu(e, x)}>
+  // Segments pack like clips on an edit track: ones that do not overlap in time share a row, so by-shot segments take one.
+  const segLabel = (x: Segment, px: number) => fitLabel(x.name, x.name.match(/^S\d+/)?.[0] ?? '', px - 12);
+  const segmentClip = (x: Segment) => {
+    const on = pickedSegments.includes(x.id), px = ((x.out - x.in) / duration) * areaWidth;
+    return <div key={x.id} className={`solid segment-clip ${on ? 'current' : ''}`} data-segment={x.id}
+      style={{ left: pct(x.in), width: `calc(${pct(Math.max(1e-6, x.out - x.in))} - 2px)`, '--c': segColour(x) } as CSSProperties}
+      title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.segmentLayerCount(x.layers.length)} · ${t.segmentHint}`}
+      onContextMenu={e => openSegMenu(e, x)}
+      onDoubleClick={e => { e.stopPropagation(); segAct.enter(x.id); }} {...segDragProps(x, 'move')}>
       {renamingSeg === x.id
-        ? <input className="tl-rename" type="text" autoFocus defaultValue={x.name} aria-label={t.rename} title={t.renameHint} maxLength={120}
+        ? <input className="tl-rename seg-rename" type="text" autoFocus defaultValue={x.name} aria-label={t.rename} title={t.renameHint} maxLength={120}
+            onPointerDown={e => e.stopPropagation()}
             onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = x.name; e.currentTarget.blur(); } }}
             onBlur={e => { const v = e.currentTarget.value.trim(); if (v && v !== x.name) segAct.rename(x.id, v); setRenamingSeg(null); }} />
-        : <button className="tl-name" onClick={e => segAct.pick(x.id, e.metaKey || e.ctrlKey || e.shiftKey)} onDoubleClick={() => segAct.enter(x.id)} title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.segmentHint}`}><i style={{ background: segColour(x) }} /><b className="tl-seg-icon" aria-hidden="true" /><span>{x.name}</span><em className="tl-sub">{t.segmentBadge(x.layers.length)}</em></button>}
-      {shyButton(x.id)}
-    </li>,
-    lane: <div key={`s-${x.id}`} className={`tl-row segment ${pickedSegments.includes(x.id) ? 'current' : ''} ${animOff ? 'anim-off' : ''}`} onContextMenu={e => openSegMenu(e, x)}>
-      <div className={`solid segment-clip ${pickedSegments.includes(x.id) ? 'current' : ''}`} data-segment={x.id}
-        style={{ left: pct(x.in), width: pct(Math.max(1e-6, x.out - x.in)), '--c': segColour(x) } as CSSProperties}
-        title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.segmentLayerCount(x.layers.length)} · ${t.segmentHint}`}
-        onDoubleClick={e => { e.stopPropagation(); segAct.enter(x.id); }} {...segDragProps(x, 'move')}>
-        <span>{x.name}</span>
-        <b className="handle in" {...segDragProps(x, 'in')} /><b className="handle out" {...segDragProps(x, 'out')} />
-      </div>
-    </div>,
-  });
+        : <span>{segLabel(x, px)}</span>}
+      <b className="handle in" {...segDragProps(x, 'in')} /><b className="handle out" {...segDragProps(x, 'out')} />
+    </div>;
+  };
+  const segmentRow = (row: Segment[], index: number): Row => {
+    const one = row.length === 1 ? row[0]! : undefined, on = row.some(x => pickedSegments.includes(x.id)), key = `s-${row[0]!.id}`;
+    const folded = row.every(x => shy.has(x.id));
+    return {
+      name: <li key={key} className={`segment ${on ? 'current' : ''}`} data-segment={one?.id} data-segments={row.map(x => x.id).join(' ')} data-track={vid ? mainAnim?.id : undefined} onContextMenu={e => { if (one) openSegMenu(e, one); else e.preventDefault(); }}>
+        <button className="tl-name" onClick={e => { const add = e.metaKey || e.ctrlKey || e.shiftKey, ids = row.map(x => x.id); if (!add) editor.select(null); setPicked(p => add ? { ...p, segments: [...new Set([...p.segments, ...ids])] } : { layers: [], segments: ids }); }} onDoubleClick={() => { if (one) segAct.enter(one.id); }}
+          title={`${row.map(x => x.name).join(' · ')} · ${t.segmentHint}`}><b className="tl-seg-icon" aria-hidden="true" /><span>{t.segmentRow}{index ? ` ${index + 1}` : ''}</span><em className="tl-sub">{row.length}</em></button>
+        <button className={`tl-shy ${folded ? 'on' : ''}`} aria-label={folded ? t.shyOff : t.shyOn} aria-pressed={folded} title={folded ? t.shyOff : t.shyOn}
+          onClick={e => { e.stopPropagation(); if (state) editor.commit(s => setShy(s, row.map(x => x.id), !folded)); }}><Shy on={folded} /></button>
+      </li>,
+      lane: <div key={key} className={`tl-row segment ${on ? 'current' : ''} ${animOff ? 'anim-off' : ''}`}>{row.map(segmentClip)}</div>,
+    };
+  };
+  const packSegments = (list: Segment[]) => {
+    const rows: Segment[][] = [];
+    for (const x of [...list].sort((a, b) => a.in - b.in || a.out - b.out)) {
+      const row = rows.find(r => r.every(y => x.in >= y.out - 1e-6 || x.out <= y.in + 1e-6));
+      if (row) row.push(x); else rows.push([x]);
+    }
+    return rows;
+  };
   const shyButton = (id: string) => <button className={`tl-shy ${shy.has(id) ? 'on' : ''}`} aria-label={shy.has(id) ? t.shyOff : t.shyOn} aria-pressed={shy.has(id)} title={shy.has(id) ? t.shyOff : t.shyOn} onClick={e => { e.stopPropagation(); toggleShy(id); }}><Shy on={shy.has(id)} /></button>;
   // A layer's properties (its timing and motions) fold under it, closed until its arrow opens them.
   const [openProps, setOpenProps] = useState<ReadonlySet<string>>(new Set());
@@ -942,7 +980,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   };
   const rowList: Row[] = [];
   // A segment is one row (a precomp); its layers show only in its own tab.
-  const segRows = scoped.segments.filter(x => !hides(x.id)).map(segmentRow);
+  const segRows = packSegments(scoped.segments.filter(x => !hides(x.id))).map(segmentRow);
   if (liveScope) rowList.push(...segRows, ...shown.flatMap(layerRows));
   else if (vid && state) {
     const over = shown.filter(l => !underRun.has(l.id)), under = shown.filter(l => underRun.has(l.id));
@@ -1012,11 +1050,13 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         <kbd>{t.segmentEscUp}</kbd>
       </nav> : <span className="tl-count">{layered ? t.layers(state.layers.length) : t.shots(markers.length)}{project.audio ? ` · ${t.music}` : ''}{editor.saving ? <span className="tl-saving"> · {t.saving}</span> : null}</span>}
       <div className="tl-tools-end">
-        {vid && !liveScope ? <span className="tl-media-wrap"><button className={`text-button tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen}>{t.videoMedia}</button>
+        {/* Icon tools, grouped: tracks and segments, then the list's fold switch. Media lives in the left rail; without the rail it stays here. */}
+        {vid && !liveScope && !settings.rail ? <span className="tl-media-wrap"><button className={`tl-icon tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen} aria-label={t.videoMedia} title={t.videoMedia}><FilmStripIcon size={17} /></button>
           {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
-        {vid && !liveScope ? <button className={`text-button tl-add-track ${addMenu ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={!!addMenu} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAddMenu(addMenu ? null : { x: r.left, y: r.bottom + 4 }); }}><PlusIcon size={13} />{t.trackAdd}</button> : null}
-        {layered ? <button className={`text-button tl-shy-toggle ${hideShy ? 'on' : ''}`} aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} title={t.shyHideHint}><Shy on={hideShy} />{t.shyHide}</button> : null}
-        {seg ? <><button className="text-button tl-seg-new" onClick={() => setSegDialog(true)} title={`${t.segmentCreate} (⌘G)`}>{t.segmentCreate}<kbd>⌘G</kbd></button><span className="tl-sep" aria-hidden="true" /></> : null}
+        {vid && !liveScope ? <button className={`tl-icon tl-add-track ${addMenu ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={!!addMenu} aria-label={t.trackAdd} title={t.trackAdd} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAddMenu(addMenu ? null : { x: r.left, y: r.bottom + 4 }); }}><PlusIcon size={17} /></button> : null}
+        {seg ? <button className="tl-icon tl-seg-new" onClick={() => setSegDialog(true)} aria-label={t.segmentCreate} title={`${t.segmentCreate}  ⌘G`}><StackPlusIcon size={17} /></button> : null}
+        {layered ? <><span className="tl-sep" aria-hidden="true" /><button className={`tl-icon tl-shy-toggle ${hideShy ? 'on' : ''}`} aria-pressed={hideShy} aria-label={t.shyHide} onClick={() => setHideShy(!hideShy)} title={`${t.shyHide}: ${t.shyHideHint}`}><Shy on={hideShy} size={17} /></button></> : null}
+        <span className="tl-sep" aria-hidden="true" />
         <button className="tl-icon" onClick={() => setKeysOpen(true)} aria-label={t.shortcuts} title={`${t.shortcuts} (?)`}><KeyboardIcon size={17} /></button>
         <span className="tl-sep" aria-hidden="true" />
         {/* A div, not a label: a label would pass the slider's click to the Fit button and undo the zoom. */}
@@ -1043,12 +1083,12 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         <div className="track-area" ref={area} style={{ width: `${zoom * 100}%` }} role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Number(view.t.toFixed(3))} aria-valuetext={`${view.t.toFixed(2)} s`} {...scrub}>
           {scopeSeg ? <div className="tl-pos" aria-label={t.segmentWhere}><b style={{ left: pct(scopeSeg.in), width: pct(Math.max(frame, scopeSeg.out - scopeSeg.in)), '--c': segColour(scopeSeg) } as CSSProperties} /></div> : null}
           {markers.length ? <div className="shot-markers" role="group" aria-label={t.shotMarkers}>
-            {markers.map(m => <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: pct(Math.max(0, Math.min(duration, m.end) - m.start)), '--c': m.colour } as CSSProperties}
+            {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
               title={`${m.title}: ${m.start.toFixed(2)}–${m.end.toFixed(2)}s · ${t.shotMarkerHint}`}
               onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); onSeek(m.start); }}>
-              <span>{m.title}</span>
+              <span>{fitLabel(m.title, m.id, (span / duration) * areaWidth - 10)}</span>
               {m.i < markers.length - 1 && state ? <b className="shot-edge" aria-label={t.shotMarkerDrag(m.title)} {...markerProps(m.i)} /> : null}
-            </div>)}
+            </div>; })}
           </div> : null}
           <div className="ruler">
             {frames <= 600 * zoom ? <div className="frame-ticks" style={{ backgroundSize: `${100 / frames}% 100%` }} /> : null}

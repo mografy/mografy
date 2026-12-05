@@ -202,10 +202,12 @@ test('video track: a media item goes on the track, S cuts at the playhead, Delet
   await page.locator('.tl-row.video-lane').waitFor();
   const video = async () => (await f.api('snapshot')).data.scene.meta.layers.edits.video as { id: string; from: number; to: number; start: number }[] | undefined;
   const settle = async (count: number) => { for (let i = 0; i < 80 && ((await video())?.length ?? 0) !== count; i++) await page.waitForTimeout(100); };
-  await page.locator('.timeline').getByRole('button', { name: 'Media', exact: true }).click();
-  await page.locator('.media-bin li', { hasText: 'clip.mp4' }).dblclick();
+  // Media lives in the left rail now: drag it onto the start of the track.
+  await page.locator('[data-rail="media"]').click();
+  await page.locator('.rail-asset.video', { hasText: 'clip.mp4' }).dragTo(page.locator('.tl-row.video-lane').first(), { targetPosition: { x: 12, y: 10 } });
+  await page.locator('[data-rail="projects"]').click();
   await settle(1);
-  assert.deepEqual((await video())?.map(c => [c.from, c.to, c.start]), [[0, 4, 0]]);
+  assert.deepEqual((await video())?.map(c => [c.from, c.to, c.start < .5]), [[0, 4, true]], JSON.stringify(await video()));
   // Playhead to 1 s (of 6), then S on the selected clip.
   const ruler = (await page.locator('.ruler').boundingBox())!;
   await page.mouse.click(ruler.x + ruler.width / 6, ruler.y + 5);
@@ -213,7 +215,7 @@ test('video track: a media item goes on the track, S cuts at the playhead, Delet
   await page.keyboard.press('s');
   await settle(2);
   const [first, second] = (await video())!;
-  assert.ok(Math.abs(first!.to - second!.from) < 1e-6 && Math.abs(second!.start - second!.from) < 1e-6 && first!.from === 0 && second!.to === 4, JSON.stringify(await video()));
+  assert.ok(Math.abs(first!.to - second!.from) < 1e-6 && Math.abs(second!.start - second!.from - first!.start) < 1e-6 && first!.from === 0 && second!.to === 4, JSON.stringify(await video()));
   // The second half is selected: Delete removes it.
   await page.keyboard.press('Delete');
   await settle(1);
@@ -263,17 +265,16 @@ test('tracks: add, reorder, hide, mute, lock, delete with a confirmation when th
   const flags = await until(t => !!t.tracks?.find(x => x.id === 'v2')?.locked);
   assert.deepEqual(flags.tracks!.map(x => [x.id, !!x.hidden, !!x.muted, !!x.locked]), [['v2', false, false, true], ['m1', true, false, false], ['v1', false, false, false], ['a1', false, true, false]]);
   // A locked track takes no clips.
-  await page.locator('.timeline').getByRole('button', { name: 'Media', exact: true }).click();
-  await page.locator('.media-bin li', { hasText: 'clip.mp4' }).dragTo(page.locator('.tl-row[data-lane="v2"]'), { targetPosition: { x: 30, y: 10 } });
+  await page.locator('[data-rail="media"]').click();
+  await page.locator('.rail-asset.video', { hasText: 'clip.mp4' }).dragTo(page.locator('.tl-row[data-lane="v2"]'), { targetPosition: { x: 30, y: 10 } });
   await page.waitForTimeout(800);
   assert.equal((await file()).video?.length ?? 0, 0);
   await page.locator('li.track-head[data-track="v2"] .tl-lock').click();
   await until(t => !t.tracks?.find(x => x.id === 'v2')?.locked);
-  if (!await page.locator('.media-bin').count()) await page.locator('.timeline').getByRole('button', { name: 'Media', exact: true }).click();
-  await page.locator('.media-bin li', { hasText: 'clip.mp4' }).dragTo(page.locator('.tl-row[data-lane="v2"]'), { targetPosition: { x: 30, y: 10 } });
+  await page.locator('.rail-asset.video', { hasText: 'clip.mp4' }).dragTo(page.locator('.tl-row[data-lane="v2"]'), { targetPosition: { x: 30, y: 10 } });
   await until(t => (t.video?.length ?? 0) === 1);
   assert.deepEqual((await file()).video!.map(c => c.track), ['v2']);
-  await page.locator('.timeline').getByRole('button', { name: 'Media', exact: true }).click();
+  await page.locator('[data-rail="projects"]').click();
   // Deleting a track with a clip asks first; Cancel keeps it, Delete removes both.
   await page.locator('li.track-head[data-track="v2"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete track…' }).click();
@@ -348,7 +349,7 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   assert.ok((await f.api('snapshot')).data.scene.meta.layers.layers.some((l: { id: string }) => l.id === placed.parts![0]!.id), 'the component is a layer of the film');
   // The component's own segment: Dissolve is disabled, Delete deletes the component (one ⌘Z brings it back).
   const own = placed.segments!.find(x => x.layers.includes(placed.parts![0]!.id))!;
-  const row = page.locator(`.tl-names li.segment[data-segment="${own.id}"]`);
+  const row = page.locator(`.solid.segment-clip[data-segment="${own.id}"]`);
   await row.scrollIntoViewIfNeeded();
   await row.click({ button: 'right' });
   assert.equal(await page.getByRole('menuitem', { name: /Dissolve/ }).isDisabled(), true);
