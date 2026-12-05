@@ -9,7 +9,7 @@
 .tl-row.segment .solid.segment-clip.current { background-color: color-mix(in srgb, var(--c) 72%, var(--ui)); border-color: transparent; filter: brightness(1.15); }
 .tl-row.video-lane .solid.video-clip.current { background: color-mix(in srgb, #3f7fbf 40%, #1d2a38); box-shadow: inset 0 0 0 1px color-mix(in srgb, #7fb4ea 80%, transparent); filter: brightness(1.15); }
 .tl-row.video-lane .solid.video-clip.current .clip-thumbs { opacity: 1; }
-.solid.current span { color: #fff; font-weight: 700; }
+.solid.current span { color: #fff; font-weight: 700; padding-left: 14px; } /* 6px more room after the in handle; the clip itself does not change */
 
 /* Trim handles: a short white pill at each end of a picked clip (and on hover). */
 .solid .handle::after { top: 28%; bottom: 28%; width: 3px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
