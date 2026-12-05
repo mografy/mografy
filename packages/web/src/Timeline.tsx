@@ -193,7 +193,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const shotDrag = useRef<{ index: number; x0: number; ends: number[] } | null>(null);
   useEffect(() => { if (!shotDrag.current) setShotEdit(null); }, [snapshot.scene?.version]);
   const shotEndList = shotEdit ?? sceneShots.map(x => x.end);
-  const markers = sceneShots.map((x, i) => ({ i, id: `S${String(i + 1).padStart(2, '0')}`, title: x.title || `S${String(i + 1).padStart(2, '0')}`, start: i ? shotEndList[i - 1]! : 0, end: shotEndList[i]!, colour: shotColour(i + 1) }));
+  // The short label is the title's own shot ID ("S05 後台" → S05), so a film whose shot list was trimmed keeps its IDs.
+  const markers = sceneShots.map((x, i) => ({ i, id: /^S\d+/.exec(x.title ?? '')?.[0] ?? `S${String(i + 1).padStart(2, '0')}`, title: x.title || `S${String(i + 1).padStart(2, '0')}`, start: i ? shotEndList[i - 1]! : 0, end: shotEndList[i]!, colour: shotColour(i + 1) }));
   const segColour = (x: Segment) => segmentColour(x, sceneShots);
   // ---------------------------------------------------------------- shy (害羞): rows the list may hide; they still draw
   const shy = state ? shyOf(state) : new Set<string>();
@@ -250,8 +251,11 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // Shots of a film without its own layers move like any layer: only the dragged one changes; a gap shows the
   // background and an overlap shows the shot that starts later.
   const sequence = false;
-  // Shots are markers above the ruler now, not rows; transitions keep their row.
-  const tracks: Track[] = [], transitions = allTracks.filter(x => x.kind === 'transition');
+  // Shots are the band above the ruler, not rows; transitions sit on that band, on their cuts.
+  const tracks: Track[] = [], cutList = allTracks.find(x => x.kind === 'transition')?.solids ?? [];
+  // The transition picked on the shots band: a fill, and later the right panel's subject.
+  const [trPick, setTrPick] = useState<number | null>(null);
+  useEffect(() => { setTrPick(null); }, [snapshot.projectDir]);
   const grid = project.audio ?? snapshot.scene?.meta.tempo;
   const beats = useMemo(() => {
     if (!grid) return [];
@@ -457,7 +461,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.key === 'Escape') {
       if (menu || trMenu || segMenu || vMenu || trackMenu || addMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); setVMenu(null); setTrackMenu(null); setAddMenu(null); }
       else if (crumbs.length) { setScope(crumbs.at(-2)?.id ?? null); setPicked({ layers: [], segments: [] }); editor.select(null); }
-      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); }
+      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); setTrPick(null); }
       return;
     }
     if (vid && selClip && !mod && !e.altKey && (e.code === 'KeyS' || e.code === 'Delete' || e.code === 'Backspace')) {
@@ -620,7 +624,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
 
   const startSpan = (e: ReactPointerEvent<HTMLElement>, index: number, mode: 'move' | 'in' | 'out') => {
     if (e.button !== 0) return;
-    e.stopPropagation(); setTrMenu(null);
+    e.stopPropagation(); setTrMenu(null); setTrPick(index);
     e.currentTarget.setPointerCapture(e.pointerId);
     span.current = { index, mode, x0: e.clientX, trs: structuredClone(snapshot.project?.review.transitions ?? []) };
   };
@@ -656,7 +660,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); }
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); setTrPick(null); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
@@ -902,7 +906,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     ...tracks.map(track => ({ track, name: <li key={`t-${track.id}`} className={`${track.kind} ${currentShot === track.id ? 'current' : ''}`}>
       <button onClick={() => onSeek(track.solids[0]!.start)} title={track.name}><i style={{ background: track.colour }} /><span>{track.name}</span></button>
     </li> })),
-    ...transitions.map(track => ({ track, name: <li key={`t-${track.id}`} className="transition" data-track={vid ? mainAnim?.id : undefined}><span><i />{track.name}</span></li> })),
   ].map(({ track, name }) => ({ name, lane: <div key={`t-${track.id}`} className={`tl-row ${track.kind}`}>
     {track.solids.map((solid, i) => {
       const editable = track.kind === 'transition';
@@ -1080,7 +1083,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     <div className="tl-body">
       <ul className="tl-names" ref={names} aria-label={t.timeline}>
         {scopeSeg ? <li className="tl-pos-gap"><span>{t.segmentWhere}</span></li> : null}
-        {markers.length ? <li className="tl-marker-gap"><span><MapPinIcon size={12} />{t.shotMarkers}</span></li> : null}
+        {markers.length || cutList.length ? <li className="tl-marker-gap"><span><MapPinIcon size={12} />{t.shotMarkers}</span></li> : null}
         <li className="tl-ruler-gap"><span>{layered ? t.layer : t.shotsHeading}</span></li>
         {rowList.map(r => r.name)}
         {!layered && !markers.length ? <li className="tl-empty">{t.noShots}</li> : null}
@@ -1088,13 +1091,19 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <div className="tl-scroll" ref={scroller}>
         <div className="track-area" ref={area} style={{ width: `${zoom * 100}%` }} role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Number(view.t.toFixed(3))} aria-valuetext={`${view.t.toFixed(2)} s`} {...scrub}>
           {scopeSeg ? <div className="tl-pos" aria-label={t.segmentWhere}><b style={{ left: pct(scopeSeg.in), width: pct(Math.max(frame, scopeSeg.out - scopeSeg.in)), '--c': segColour(scopeSeg) } as CSSProperties} /></div> : null}
-          {markers.length ? <div className="shot-markers" role="group" aria-label={t.shotMarkers}>
+          {markers.length || cutList.length ? <div className="shot-markers" role="group" aria-label={t.shotMarkers}>
             {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
               title={`${m.title}: ${m.start.toFixed(2)}–${m.end.toFixed(2)}s · ${t.shotMarkerHint}`}
               onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); onSeek(m.start); }}>
               <span>{fitLabel(m.title, m.id, (span / duration) * areaWidth - 10)}</span>
               {m.i < markers.length - 1 && state ? <b className="shot-edge" aria-label={t.shotMarkerDrag(m.title)} {...markerProps(m.i)} /> : null}
             </div>; })}
+            {/* Transitions sit on the cuts, as in an editor: as wide as they last, drag to move, ends to stretch, right-click for more. */}
+            {cutList.map((s, i) => <div key={`tr-${i}`} className={`shot-tr ${trPick === i ? 'on' : ''}`} data-transition={i} style={{ left: pct(s.start), width: pct(Math.max(frame, s.end - s.start)) }}
+              title={`${t.transitions} ${s.name}: ${s.start.toFixed(2)}–${s.end.toFixed(2)}s · ${t.dragTransition}`} {...spanProps(i, 'move')}
+              onContextMenu={e => { e.preventDefault(); setTrMenu({ index: i, x: e.clientX, y: e.clientY }); }}>
+              <b className="handle in" {...spanProps(i, 'in')} /><b className="handle out" {...spanProps(i, 'out')} />
+            </div>)}
           </div> : null}
           <div className="ruler">
             {frames <= 600 * zoom ? <div className="frame-ticks" style={{ backgroundSize: `${100 / frames}% 100%` }} /> : null}

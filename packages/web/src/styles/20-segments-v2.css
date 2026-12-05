@@ -134,3 +134,12 @@
 .tl-names li.segment .tl-caret.open svg { transform: rotate(90deg); }
 .tl-names li.segment .tl-caret + .tl-name { padding-left: 4px; }
 .tl-names li.in-comp { padding-left: calc(var(--depth, 1) * 16px); background: color-mix(in srgb, var(--text) 3%, transparent); }
+
+/* Transitions on the shots band, on their cuts: a short bar as long as the transition, filled when picked. */
+.timeline { --marker: 20px; }
+.shot-tr { position: absolute; top: 5px; bottom: 5px; min-width: 6px; border-radius: 3px; z-index: 2; cursor: grab; touch-action: none;
+  background: color-mix(in srgb, var(--text) 55%, transparent); box-shadow: 0 0 0 1.5px var(--canvas); }
+.shot-tr:hover { background: color-mix(in srgb, var(--text) 80%, transparent); }
+.shot-tr.on { background: var(--signal); }
+.shot-tr .handle { position: absolute; top: -3px; bottom: -3px; width: 5px; cursor: ew-resize; }
+.shot-tr .handle.in { left: -3px; } .shot-tr .handle.out { right: -3px; }
