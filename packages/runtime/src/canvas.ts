@@ -1,11 +1,11 @@
-import { beatAt, parseExportSize, parseParameterDefinitions, resolveParams, sceneMetaForAspect, parseSceneMeta } from '@mografy/core/browser';
-import type { AspectRatio } from '@mografy/core';
+import { beatAt, parseExportSize, parseParameterDefinitions, resolveParams, sceneMetaForAspect, parseSceneMeta, videoRect, videoUnder } from '@mografy/core/browser';
+import type { AspectRatio, TrackLayout } from '@mografy/core';
 import type { BeatGrid, BeatPosition, ExportSize, SceneMeta, ParameterDefinitions, ParameterValues } from '@mografy/core';
 import { hashNoise, seededRandom } from './math.js';
 import { createDrawing } from './draw.js';
 import type { DrawingApi } from './draw.js';
 import { FILM_FRAME, type FilmFrame } from './film.js';
-import { SOLO } from './timeline.js';
+import { SOLO, VIDEO } from './timeline.js';
 import { COLOR_PROPS, colorSwap, swappedGradient, type ColorSwaps } from './colors.js';
 
 export interface SetupContext {
@@ -55,14 +55,17 @@ export interface SceneRuntime {
   /** Replace the project's colour swaps; the next render draws with them. */
   setColors(swaps: ColorSwaps | undefined): void;
   /**
-   * The timeline's video for the next renders (the player's video element, or an export's decoded frame): drawn to
-   * fill the frame over the background fill and under everything the scene draws. Undefined: none (a gap).
+   * The timeline's video tracks for the next renders, bottom first (the player's video elements, or an export's
+   * decoded frames); empty or undefined: none (a gap). Each covers its rect (videoRect of its layout). A track under
+   * the animation draws over the background fill and the layers under v1 (videoUnder), under every other layer; a
+   * track `above` the animation draws over the whole scene. A scene without timeline layers draws over all of them.
    */
-  setVideo(source: CanvasImageSource | undefined, width?: number, height?: number): void;
+  setVideo(frames: readonly TrackVideo[] | undefined): void;
   /** Costs counted during the last render, for `mografy check`. */
   stats(): FrameStats;
   dispose(): void;
 }
+export interface TrackVideo { source: CanvasImageSource; width?: number | undefined; height?: number | undefined; layout?: TrackLayout | undefined; above?: boolean | undefined }
 export interface FrameStats {
   /** Filters set on the frame's own context (ctx.canvas.filter, ctx.blur): each one blurs every later draw separately. */
   filters: number;
@@ -132,7 +135,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
         ctx.drawImage(source, (size.width - width) / 2, (size.height - height) / 2, width, height);
       },
       setColors(swaps) { swap.set(swaps); runtime.setColors(swaps); },
-      setVideo(source, w, h) { runtime.setVideo(source, w, h); },
+      setVideo(frames) { runtime.setVideo(frames); },
       stats: () => runtime.stats(),
       dispose() { runtime.dispose(); source.width = source.height = 0; },
     };
@@ -225,13 +228,16 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
     },
   };
 
-  // The timeline's video: covers the frame, under the scene (see setVideo).
-  let video: { source: CanvasImageSource; width: number; height: number } | undefined;
-  const drawVideo = () => {
-    if (!video || !video.width || !video.height) return;
-    const k = Math.max(meta.width / video.width, meta.height / video.height), w = video.width * k, h = video.height * k;
-    ctx.save(); ctx.setTransform(base); ctx.imageSmoothingQuality = 'high';
-    try { ctx.drawImage(video.source, (meta.width - w) / 2, (meta.height - h) / 2, w, h); } catch { /* not decoded yet */ }
+  // The timeline's video tracks (see setVideo). Layers under v1 are the film's background.
+  let videos: { source: CanvasImageSource; width: number; height: number; layout: TrackLayout | undefined; above: boolean }[] = [];
+  const under = new Set(meta.layers ? videoUnder(meta.layers.edits.tracks, meta.layers.layers, meta.duration) : []);
+  const drawVideo = (v: typeof videos[number]) => {
+    if (!v.width || !v.height) return;
+    const r = videoRect(v.layout, meta.width, meta.height);
+    const k = Math.max(r.w / v.width, r.h / v.height), w = v.width * k, h = v.height * k;
+    ctx.save(); ctx.setTransform(base); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.shadowColor = 'transparent'; ctx.imageSmoothingQuality = 'high';
+    if (w > r.w + .5 || h > r.h + .5) { ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip(); }
+    try { ctx.drawImage(v.source, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h); } catch { /* not decoded yet */ }
     ctx.restore();
   };
 
@@ -246,7 +252,12 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       const resolved = resolveParams(definitions, values);
       // reset() also discards clip regions and unbalanced save stacks from the previous call.
       ctx.reset(); ctx.setTransform(base);
-      if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); drawVideo(); }
+      if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); }
+      const below = only ? [] : videos.filter(v => !v.above), above = only ? [] : videos.filter(v => v.above);
+      // Without timeline layers the video sits under the whole scene; with them, timeline.ts draws it just before
+      // the first layer that is not under v1 (or, when none draws, after the scene).
+      const hook = { under, pending: below.length > 0 && !!meta.layers, draw() { if (!this.pending) return; this.pending = false; for (const v of below) drawVideo(v); } };
+      if (!meta.layers) for (const v of below) drawVideo(v);
       drawing.reset(); filters = 0;
       // The scene's own globals: in an iframe they differ from this module's.
       const { Math: math, Date: date, performance: perf } = win;
@@ -254,15 +265,21 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       if (saved) { math.random = blocked('Math.random'); date.now = blocked('Date.now'); perf.now = blocked('performance.now'); }
       const solo = win as unknown as Record<symbol, ReadonlySet<string> | undefined>;
       if (only) solo[SOLO] = new Set(only.layers);
+      const hooks = win as unknown as Record<symbol, typeof hook | undefined>;
+      if (hook.pending) hooks[VIDEO] = hook;
       let result: unknown;
       try { result = scene.renderFrame(frame, time, resolved); }
-      finally { delete solo[SOLO]; if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
+      finally { delete solo[SOLO]; delete hooks[VIDEO]; if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
+      hook.draw();
+      for (const v of above) drawVideo(v);
       if (result instanceof Promise) throw new Error('renderFrame must be synchronous');
     },
     setColors(swaps) { swap.set(swaps); },
-    setVideo(source, w, h) {
-      const size = source as { videoWidth?: number; videoHeight?: number; width?: number | { baseVal?: unknown }; height?: unknown } | undefined;
-      video = source ? { source, width: w ?? size?.videoWidth ?? Number(size?.width ?? 0), height: h ?? size?.videoHeight ?? Number(size?.height ?? 0) } : undefined;
+    setVideo(frames) {
+      videos = (frames ?? []).map(f => {
+        const size = f.source as { videoWidth?: number; videoHeight?: number; width?: unknown; height?: unknown };
+        return { source: f.source, width: f.width ?? size.videoWidth ?? Number(size.width ?? 0), height: f.height ?? size.videoHeight ?? Number(size.height ?? 0), layout: f.layout, above: !!f.above };
+      });
     },
     stats: () => ({ filters }),
     dispose() {

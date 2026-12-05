@@ -8,7 +8,7 @@ import { Browser, locateBrowser } from './cdp.js';
 import type { BrowserContext, Page } from './cdp.js';
 import { installChromiumShell } from './chromium.js';
 import { parameterDefinitionsSchema, resolveParams, sceneMetaForAspect, sceneMetaSchema } from '@mografy/core';
-import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject } from '@mografy/core';
+import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject, TrackLayout } from '@mografy/core';
 import type { Cell, HostApi, LoadSpec, SheetSpec } from './host-page.js';
 import type { SceneBuild } from './build.js';
 import { handleHostRequest } from './host-server.js';
@@ -112,11 +112,17 @@ export class HostPage {
     this.held.k = k;
     return this.held.data;
   }
-  /** Give the page the timeline's video for output frame k (RGBA, `width` × `height`), or null for none; frame k then draws it. */
-  async video(k: number, rgba: Buffer | null, width: number, height: number) {
-    const token = rgba ? this.host.offer(rgba) : null;
-    try { await this.bounded(this.page.evaluate(([k, token, w, h]) => window.mografyHost.video(k, token, w, h), [k, token, width, height] as const)); }
-    catch (error) { if (token) this.host.withdraw(token); throw cleanError(error); }
+  /** Give the page video track frames for one still of a review sheet (raw time `t` or output frame `k`). */
+  async stillVideo(at: { t: number } | { k: number }, frames: readonly { rgba: Buffer; width: number; height: number; layout: TrackLayout | undefined; above: boolean }[]) {
+    const list = frames.map(f => ({ token: this.host.offer(f.rgba), width: f.width, height: f.height, layout: f.layout ?? null, above: f.above }));
+    try { await this.bounded(this.page.evaluate(([at, list]) => window.mografyHost.stillVideo(at, list), [at, list] as const)); }
+    catch (error) { for (const f of list) this.host.withdraw(f.token); throw cleanError(error); }
+  }
+  /** Give the page the timeline's video tracks for output frame k (RGBA each, bottom first; empty: none); frame k then draws them. */
+  async video(k: number, frames: readonly { rgba: Buffer; width: number; height: number; layout: TrackLayout | undefined; above: boolean }[]) {
+    const list = frames.map(f => ({ token: this.host.offer(f.rgba), width: f.width, height: f.height, layout: f.layout ?? null, above: f.above }));
+    try { await this.bounded(this.page.evaluate(([k, list]) => window.mografyHost.video(k, list), [k, list] as const)); }
+    catch (error) { for (const f of list) this.host.withdraw(f.token); throw cleanError(error); }
   }
   png(cell: Cell, settings: OutputSettings) { return this.receive(token => this.page.evaluate(([c, s, token]) => window.mografyHost.png(c, s, token), [cell, settings, token] as const)); }
   /** Greyscale frames `width` wide at each time, concatenated (see host-page motion). */

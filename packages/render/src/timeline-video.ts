@@ -3,8 +3,8 @@
 import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { clipLength, mainVideoTrack, videoAt } from '@mografy/core';
-import type { Track, VideoClip } from '@mografy/core';
+import { clipLength, videoAt, videoRect, videoTracks } from '@mografy/core';
+import type { Track, TrackLayout, VideoClip } from '@mografy/core';
 import { ensureFfmpeg, ffmpegOutput, ffmpegPath, runFfmpeg } from './ffmpeg.js';
 
 export interface VideoInfo { duration: number; width: number; height: number; fps: number; audio: boolean; codec: string }
@@ -85,50 +85,77 @@ export async function videoThumbs(file: string, from: number, to: number, count:
 }
 
 const ft = (n: number) => n.toFixed(4);
-/** The clips that draw: on the main video track, in the film. */
-export function exportedClips(clips: readonly VideoClip[] | undefined, tracks: readonly Track[] | undefined, duration: number) {
-  const track = mainVideoTrack(tracks), hidden = tracks?.find(t => t.id === track)?.hidden;
-  return hidden ? [] : (clips ?? []).filter(c => c.track === track && c.start < duration && clipLength(c) > 0);
-}
+/** The clips of one drawn video track that are in the film. */
+const inFilm = (clips: readonly VideoClip[] | undefined, track: string, duration: number) =>
+  (clips ?? []).filter(c => c.track === track && c.start < duration && clipLength(c) > 0);
+
+/** One video track as an export draws it: a film-length video at its rect's size, and which frames show a clip. */
+export interface TrackPicture { id: string; layout: TrackLayout | undefined; above: boolean; video: string; width: number; height: number; shows(k: number): boolean }
 
 /**
- * Write what an export draws from: the main video track as one film-length video at the output size (clips cover
- * the frame; black in the gaps, where nothing is drawn) as intra-only MJPEG, and the sound of every clip at its
- * volume, mixed, as WAV. The sound of a muted track is left out.
+ * Write what an export draws from: every drawn video track (videoTracks) as one film-length video at the size of
+ * its rect (videoRect: the full frame, or its picture-in-picture corner), clips covering it and black in the gaps
+ * (where nothing is drawn), as intra-only MJPEG; and the sound of every clip on the tracks that are not muted, at
+ * its volume, mixed, as WAV. Hidden tracks give neither picture nor sound.
  */
-export async function timelineVideoTrack(projectDir: string, clips: readonly VideoClip[], tracks: readonly Track[] | undefined, work: string, width: number, height: number, fps: number, duration: number, signal?: AbortSignal) {
-  const list = exportedClips(clips, tracks, duration);
-  if (!list.length) return undefined;
-  const files = [...new Set(list.map(c => c.file))], infos = new Map<string, VideoInfo>();
-  for (const f of files) {
+export async function timelineVideoTracks(projectDir: string, clips: readonly VideoClip[], tracks: readonly Track[] | undefined, work: string, width: number, height: number, fps: number, duration: number, signal?: AbortSignal) {
+  const drawn = videoTracks(tracks).map(t => ({ ...t, clips: inFilm(clips, t.id, duration) })).filter(t => t.clips.length);
+  if (!drawn.length) return undefined;
+  const infos = new Map<string, VideoInfo>();
+  for (const f of new Set(drawn.flatMap(t => t.clips.map(c => c.file)))) {
     await stat(join(projectDir, f)).catch(() => { throw new Error(`Video not found: ${f}`); });
     infos.set(f, await probeVideo(join(projectDir, f)));
   }
-  const inputs = list.flatMap(c => ['-i', join(projectDir, c.file)]);
-  const fill = `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1`;
-  const graph = [`color=c=black:s=${width}x${height}:r=${fps}:d=${ft(duration)},format=yuv444p[b0]`];
-  // Later starts cover earlier ones, as in the player.
-  const order = list.map((c, i) => ({ c, i })).sort((a, b) => a.c.start - b.c.start);
-  order.forEach(({ c, i }, n) => {
-    const len = Math.min(clipLength(c), duration - c.start);
-    graph.push(`[${i}:v]trim=start=${ft(c.from)}:duration=${ft(len)},setpts=PTS-STARTPTS+${ft(c.start)}/TB,fps=${fps},${fill},format=yuv444p[c${n}]`);
-    graph.push(`[b${n}][c${n}]overlay=eof_action=pass:enable='between(t,${ft(c.start)},${ft(c.start + len - 1e-4)})'[b${n + 1}]`);
-  });
-  graph.push(`[b${order.length}]format=yuvj444p[v]`);
-  const muted = tracks?.find(t => t.id === mainVideoTrack(tracks))?.muted;
-  const sounding = muted ? [] : list.map((c, i) => ({ c, i })).filter(({ c }) => infos.get(c.file)!.audio && c.volume > 0);
-  for (const [n, { c, i }] of sounding.entries()) {
-    const len = Math.min(clipLength(c), duration - c.start), delay = Math.round(c.start * 1000);
-    graph.push(`[${i}:a]atrim=start=${ft(c.from)}:duration=${ft(len)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${c.volume},adelay=${delay}|${delay}[a${n}]`);
+  const pictures: TrackPicture[] = [];
+  for (const t of drawn) {
+    const r = videoRect(t.layout, width, height), w = Math.max(2, Math.round(r.w / 2) * 2), h = Math.max(2, Math.round(r.h / 2) * 2);
+    const fill = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1`;
+    const graph = [`color=c=black:s=${w}x${h}:r=${fps}:d=${ft(duration)},format=yuv444p[b0]`];
+    // Later starts cover earlier ones, as in the player.
+    const order = [...t.clips].sort((a, b) => a.start - b.start);
+    order.forEach((c, n) => {
+      const len = Math.min(clipLength(c), duration - c.start);
+      graph.push(`[${n}:v]trim=start=${ft(c.from)}:duration=${ft(len)},setpts=PTS-STARTPTS+${ft(c.start)}/TB,fps=${fps},${fill},format=yuv444p[c${n}]`);
+      graph.push(`[b${n}][c${n}]overlay=eof_action=pass:enable='between(t,${ft(c.start)},${ft(c.start + len - 1e-4)})'[b${n + 1}]`);
+    });
+    graph.push(`[b${order.length}]format=yuvj444p[v]`);
+    const video = join(work, `timeline-${t.id}.mkv`);
+    await runFfmpeg([...order.flatMap(c => ['-i', join(projectDir, c.file)]), '-filter_complex', graph.join(';'), '-map', '[v]', '-c:v', 'mjpeg', '-q:v', '2', '-t', ft(duration), '-y', video], signal);
+    pictures.push({ id: t.id, layout: t.layout, above: t.above, video, width: w, height: h, shows: k => !!videoAt(order, k / fps) });
   }
-  if (sounding.length) graph.push(`${sounding.map((_, n) => `[a${n}]`).join('')}amix=inputs=${sounding.length}:duration=longest:normalize=0,apad,atrim=0:${ft(duration)}[a]`);
-  const video = join(work, 'timeline-video.mkv'), sound = sounding.length ? join(work, 'timeline-video.wav') : undefined;
-  await runFfmpeg([...inputs, '-filter_complex', graph.join(';'), '-map', '[v]', '-c:v', 'mjpeg', '-q:v', '2', '-t', ft(duration), video,
-    ...(sound ? ['-map', '[a]', '-c:a', 'pcm_s16le', '-ar', '48000', sound] : []), '-y'], signal);
-  /** Whether output frame k shows a clip (gaps draw nothing, so the scene's background shows). */
-  const shows = (k: number) => !!videoAt(list, k / fps);
-  return { video, sound, shows };
+  const sounding = drawn.filter(t => !t.muted).flatMap(t => t.clips).filter(c => infos.get(c.file)!.audio && c.volume > 0);
+  let sound: string | undefined;
+  if (sounding.length) {
+    const graph = sounding.map((c, n) => {
+      const len = Math.min(clipLength(c), duration - c.start), delay = Math.round(c.start * 1000);
+      return `[${n}:a]atrim=start=${ft(c.from)}:duration=${ft(len)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${c.volume},adelay=${delay}|${delay}[a${n}]`;
+    });
+    graph.push(`${sounding.map((_, n) => `[a${n}]`).join('')}amix=inputs=${sounding.length}:duration=longest:normalize=0,apad,atrim=0:${ft(duration)}[a]`);
+    sound = join(work, 'timeline-sound.wav');
+    await runFfmpeg([...sounding.flatMap(c => ['-i', join(projectDir, c.file)]), '-filter_complex', graph.join(';'), '-map', '[a]', '-c:a', 'pcm_s16le', '-ar', '48000', '-y', sound], signal);
+  }
+  return { pictures, sound };
 }
+
+/**
+ * The picture of every drawn video track at film time `t`, for a single still (review sheets): one frame of the
+ * clip each track plays then, at its rect's size, RGBA, bottom first. Tracks in a gap give none.
+ */
+export async function trackFramesAt(projectDir: string, clips: readonly VideoClip[] | undefined, tracks: readonly Track[] | undefined, t: number, width: number, height: number) {
+  const out: { rgba: Buffer; width: number; height: number; layout: TrackLayout | undefined; above: boolean }[] = [];
+  for (const track of videoTracks(tracks)) {
+    const at = videoAt((clips ?? []).filter(c => c.track === track.id), t);
+    if (!at) continue;
+    const r = videoRect(track.layout, width, height), w = Math.max(2, Math.round(r.w)), h = Math.max(2, Math.round(r.h));
+    const rgba = await ffmpegOutput(['-ss', Math.max(0, at.time).toFixed(4), '-i', join(projectDir, at.clip.file), '-frames:v', '1',
+      '-vf', `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1`, '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
+    if (rgba.length === w * h * 4) out.push({ rgba, width: w, height: h, layout: track.layout, above: track.above });
+  }
+  return out;
+}
+
+/** Whether the project's music is muted on the timeline (its audio track's speaker). */
+export const musicMuted = (tracks: readonly Track[] | undefined) => !!tracks?.some(t => t.kind === 'audio' && t.muted);
 
 /** Decode frames of a film-length video from output frame `start` on, as RGBA, one buffer per frame, in order. */
 export function decodeFrames(video: string, width: number, height: number, fps: number, start: number) {

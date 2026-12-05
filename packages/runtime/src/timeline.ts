@@ -177,6 +177,16 @@ function apply(look: LayerLook, motion: Motion, p: number) {
 export const SOLO = Symbol.for('mografy.solo');
 /** While a list sits under this global key, every layer that gets drawn adds its id to it: the order the scene really draws in. */
 export const DRAWN = Symbol.for('mografy.drawn');
+/**
+ * While a frame renders with timeline video under the animation, this global holds the hook that draws it: the first
+ * layer to draw that is not under v1 (the film's background) draws it first, so the video sits over the background
+ * and under the rest.
+ */
+export const VIDEO = Symbol.for('mografy.video');
+const videoBefore = (layerId: string) => {
+  const hook = (globalThis as unknown as Record<symbol, { pending: boolean; under: ReadonlySet<string>; draw(): void } | undefined>)[VIDEO];
+  if (hook?.pending && !hook.under.has(layerId)) hook.draw();
+};
 const soloShows = (id: string) => { const only = (globalThis as unknown as Record<symbol, ReadonlySet<string> | undefined>)[SOLO]; return !only || only.has(id); };
 
 export function timeline(declarations: readonly LayerDeclaration[], edits: unknown = {}, options: { file?: string; size?: readonly [number, number] } = {}): Timeline {
@@ -221,9 +231,11 @@ export function timeline(declarations: readonly LayerDeclaration[], edits: unkno
   }
   Object.freeze(list);
   const byId = new Map(list.map(l => [l.id, l]));
+  // A hidden animation track hides every layer (the editor's eye on that track).
+  const off = !!clean.tracks?.some(t => t.kind === 'anim' && t.hidden);
   const look = (layerId: string, time: number): LayerLook | null => {
     const l = byId.get(layerId);
-    if (!l || l.hidden || time < l.in || time >= l.out || !soloShows(l.id)) return null;
+    if (!l || off || l.hidden || time < l.in || time >= l.out || !soloShows(l.id)) return null;
     const result: LayerLook = { opacity: 1, y: 0, scale: 1, blur: 0, reveal: 1, local: time - l.in, progress: clamp((time - l.in) / (l.out - l.in)) };
     const ph = layerPhases(l);
     if (ph.enter > 0 && time < l.in + ph.enter) apply(result, l.enter, (time - l.in) / ph.enter);
@@ -232,8 +244,9 @@ export function timeline(declarations: readonly LayerDeclaration[], edits: unkno
   };
   const ownTime = (layerId: string, time: number) => {
     const l = byId.get(layerId), d = l && declared.get(l.base);
-    if (!l || !d || l.hidden || time < l.in || time >= l.out || !soloShows(l.id)) return null;
+    if (!l || !d || off || l.hidden || time < l.in || time >= l.out || !soloShows(l.id)) return null;
     (globalThis as unknown as Record<symbol, string[] | undefined>)[DRAWN]?.push(l.id);
+    videoBefore(l.id);
     return d.in + (time - l.in) * (d.out - d.in) / (l.out - l.in);
   };
   const size = options.size ?? [1920, 1080];

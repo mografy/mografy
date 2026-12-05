@@ -57,6 +57,7 @@ export const videoClipSchema = z.strictObject({
 export const trackSchema = z.strictObject({
   id: layerId, kind: z.enum(TRACK_KINDS), name: z.string().trim().min(1).max(120), order: z.number().finite(),
   hidden: z.boolean().optional(), muted: z.boolean().optional(), locked: z.boolean().optional(), layout: z.enum(TRACK_LAYOUTS).optional(),
+  under: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers).optional(),
 }) satisfies z.ZodType<Track>;
 /** What the timeline editor writes to the scene's timeline file. Animation stays in the scene; this holds only changes. */
 export const timelineEditsSchema = z.strictObject({

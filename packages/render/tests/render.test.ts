@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { validateSceneProject } from '@mografy/core';
-import { buildScene, missingExtraHint, SceneHost, hostTimeouts, renderVideo, renderReview, ffmpegOutput, ffmpegPath, runFfmpeg } from '../src/index.js';
+import { buildScene, missingExtraHint, SceneHost, hostTimeouts, renderVideo, renderReview, ffmpegOutput, ffmpegPath, runFfmpeg, trackFramesAt } from '../src/index.js';
+import { videoRect } from '@mografy/core';
 
 const template = resolve(fileURLToPath(import.meta.url), '../../../server/template');
 let dir: string, host: SceneHost;
@@ -294,6 +295,68 @@ export function renderFrame(ctx, t) { TL.draw(ctx.canvas, t, { mark: c => { c.fi
   assert.ok(Math.abs(samples.length / 8000 - 2) < 0.1, `audio is 2 s, got ${samples.length / 8000}`);
   assert.ok(peak(0.2, 0.8) > 0.25 && peak(0.2, 0.8) < 0.5, `tone at half volume, peak ${peak(0.2, 0.8)}`);
   assert.ok(peak(1.2, 1.9) < 0.01, `silent after the clip, peak ${peak(1.2, 1.9)}`);
+});
+
+test('video tracks: background under v1, order against the animation, picture-in-picture corners, hidden and muted tracks, review stills', { timeout: 300_000 }, async () => {
+  const p = await project();
+  p.render = { ...p.render, scale: 1, fps: 10, workers: 1 };
+  delete (p as { audio?: unknown }).audio;
+  for (const [name, colour, tone] of [['red', 'red', 440], ['blue', 'blue', 660]] as const)
+    await ffmpegOutput(['-f', 'lavfi', '-i', `color=c=${colour}:s=160x90:r=30:d=2`, '-f', 'lavfi', '-i', `sine=frequency=${tone}:duration=2,volume=6`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-f', 'mp4', '-y', join(dir, `assets/${name}.mp4`)]);
+  // A green background for the whole film, and a white mark in the bottom-right corner.
+  const scene = `import { timeline } from '@mografy/runtime';
+import edits from './timeline.json';
+const TL = timeline([{ id: 'mark', name: 'Mark', in: 0, out: 1 }, { id: 'bg', name: 'Background', in: 0, out: 1 }], edits, { size: [160, 90] });
+export const meta = { width: 160, height: 90, duration: 1, fps: 30, background: '#000000', layers: TL.meta };
+export const params = {}; export function setup() {}
+export function renderFrame(ctx, t) { TL.draw(ctx.canvas, t, { bg: c => { c.fillStyle = '#00ff00'; c.fillRect(0, 0, 160, 90); }, mark: c => { c.fillStyle = '#ffffff'; c.fillRect(140, 74, 12, 10); } }); }`;
+  const red = { id: 'c1', file: 'assets/red.mp4', from: 0, to: 1, start: 0, volume: 1, track: 'v1' };
+  const blue = { id: 'c2', file: 'assets/blue.mp4', from: 0, to: 1, start: 0, volume: 1, track: 'v2' };
+  const tracks = (v2: object, extra: object[] = []) => [{ id: 'v2', kind: 'video', name: 'V2', order: 0, layout: 'br', ...v2 }, { id: 'm1', kind: 'anim', name: 'Animation', order: 1 }, { id: 'v1', kind: 'video', name: 'V1', order: 2 }, ...extra];
+  const near = (a: number[], b: readonly number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 40);
+  let n = 0;
+  const film = async (edits: object) => {
+    const build = await buildScene(dir, p, { 'scenes/main.ts': scene, 'scenes/timeline.json': JSON.stringify(edits) });
+    const output = join(dir, `renders/tracks-${n++}.mp4`);
+    await renderVideo({ format: 'mp4', projectDir: dir, project: p, build, output, host, overwrite: true });
+    const rgb = await ffmpegOutput(['-i', output, '-vf', 'select=eq(n\\,5)', '-vsync', '0', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
+    const pcm = await ffmpegOutput(['-i', output, '-vn', '-f', 's16le', '-ac', '1', '-ar', '8000', 'pipe:1']).catch(() => Buffer.alloc(0));
+    const samples = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length >> 1);
+    return { px: (x: number, y: number) => [...rgb.subarray((y * 160 + x) * 3, (y * 160 + x) * 3 + 3)], peak: samples.length ? Math.max(...samples.subarray(800, 7200).map(Math.abs)) / 32768 : 0, build };
+  };
+  const pip = videoRect('br', 160, 90);
+  const inPip = [pip.x + 4, pip.y + 4] as const;
+  // v1 alone: the full-length bottom layer is the background, under the video; the mark stays on top.
+  const a = await film({ video: [red] });
+  assert.ok(near(a.px(40, 30), [255, 0, 0]), `v1 over the background: ${a.px(40, 30)}`);
+  assert.ok(near(a.px(145, 78), [255, 255, 255]), 'the mark over v1');
+  // An explicit empty list puts the background over the video again.
+  const b = await film({ video: [red], tracks: [{ id: 'v1', kind: 'video', name: 'V1', order: 2, under: [] }] });
+  assert.ok(near(b.px(40, 30), [0, 255, 0]), `background over v1: ${b.px(40, 30)}`);
+  // v2 above the animation, in the bottom-right corner: over the mark; outside its corner, v1 shows.
+  const c = await film({ video: [red, blue], tracks: tracks({}) });
+  assert.ok(near(c.px(...inPip), [0, 0, 255]) && near(c.px(145, 78), [0, 0, 255]), `v2 in its corner over the mark: ${c.px(145, 78)}`);
+  assert.ok(near(c.px(pip.x - 4, pip.y + 4), [255, 0, 0]) && near(c.px(20, 20), [255, 0, 0]), 'v1 elsewhere');
+  // Under the animation, the mark is drawn over v2; top-left corner goes there.
+  const d = await film({ video: [red, { ...blue }], tracks: [{ id: 'm1', kind: 'anim', name: 'Animation', order: 0 }, { id: 'v2', kind: 'video', name: 'V2', order: 1, layout: 'tl' }, { id: 'v1', kind: 'video', name: 'V1', order: 2 }] });
+  const tl = videoRect('tl', 160, 90);
+  assert.ok(near(d.px(tl.x + 4, tl.y + 4), [0, 0, 255]) && near(d.px(145, 78), [255, 255, 255]) && near(d.px(pip.x + 4, pip.y + 4), [255, 0, 0]), 'v2 in the top-left corner, under the mark');
+  // Hidden: no picture and no sound; muted: the picture, no sound.
+  const e = await film({ video: [red, blue], tracks: tracks({ hidden: true }) });
+  assert.ok(near(e.px(...inPip), [255, 0, 0]), 'a hidden track draws nothing');
+  const f = await film({ video: [red, blue], tracks: tracks({ muted: true }, []).map(t => t.id === 'v1' ? { ...t, muted: true } : t) });
+  assert.ok(near(f.px(...inPip), [0, 0, 255]), 'a muted track still draws');
+  assert.ok(c.peak > 0.3 && f.peak < 0.01, `sound from both tracks (${c.peak}); none when both are muted (${f.peak})`);
+  // A hidden animation track hides every layer: only the video.
+  const g = await film({ video: [red], tracks: [{ id: 'm1', kind: 'anim', name: 'Animation', order: 0, hidden: true }] });
+  assert.ok(near(g.px(145, 78), [255, 0, 0]), 'no mark when the animation track is hidden');
+  // Review stills: the same frames as the export.
+  const page = await host.open(c.build, p, { renderScale: 1 });
+  try {
+    await page.stillVideo({ t: 0.5 }, await trackFramesAt(dir, [red, blue] as never, tracks({}) as never, 0.5, 160, 90));
+    const raw = await page.raw(0.5), at = (x: number, y: number) => [...raw.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+    assert.ok(near(at(20, 20), [255, 0, 0]) && near(at(...inPip), [0, 0, 255]), `review still shows both tracks: ${at(20, 20)} ${at(...inPip)}`);
+  } finally { await page.close(); }
 });
 
 test('host: dirty-rectangle frames patch to exactly the full output frames', async () => {

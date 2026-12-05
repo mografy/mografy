@@ -53,6 +53,11 @@ export interface Track {
   locked?: boolean | undefined;
   /** Only for a video track other than v1 (the base, always the lowest video track): where it sits over v1. */
   layout?: TrackLayout | undefined;
+  /**
+   * Only for v1: the scene's layers drawn under the video (its background), bottom of the layer stack. Unset: the
+   * bottom layer when it lasts the whole film (see videoUnder).
+   */
+  under?: string[] | undefined;
 }
 /** The segment, video and track part of the timeline file. */
 export interface TimelineMedia {
@@ -117,6 +122,7 @@ export function timelineIssues(media: TimelineMedia): string[] {
       const k = kind.get(v.track);
       if (k !== undefined && k !== 'video') issues.push(`video clip "${v.id}" is on "${v.track}", which is not a video track`);
     }
+    for (const t of tracks) if (t.under !== undefined && !(t.kind === 'video' && t.id === DEFAULT_VIDEO_TRACK)) issues.push(`track "${t.id}" lists layers under it; only ${DEFAULT_VIDEO_TRACK} can`);
     for (const t of tracks) if (t.layout !== undefined && !canHaveLayout(t)) issues.push(`track "${t.id}" has a layout; only a video track other than ${DEFAULT_VIDEO_TRACK} (an overlay) can have one`);
   }
   return issues;
@@ -183,6 +189,7 @@ export function normalizeTimeline(input: unknown): TimelineMedia {
       const t: Track = { id: value.id, kind: value.kind as TrackKind, name: name(value.name) ?? value.id, order: num(value.order) ?? i };
       for (const key of ['hidden', 'muted', 'locked'] as const) if (typeof value[key] === 'boolean') t[key] = value[key] as boolean;
       if ((TRACK_LAYOUTS as readonly unknown[]).includes(value.layout)) t.layout = value.layout as TrackLayout;
+      if (Array.isArray(value.under) && t.id === DEFAULT_VIDEO_TRACK && t.kind === 'video') t.under = [...new Set(value.under.filter((x): x is string => typeof x === 'string' && ID.test(x)))].slice(0, TIMELINE_LIMITS.segmentLayers);
       return [t];
     }).slice(0, TIMELINE_LIMITS.tracks);
     for (const t of tracks) if (t.layout !== undefined && !canHaveLayout(t)) delete t.layout;
@@ -213,8 +220,39 @@ export function videoAt(clips: readonly VideoClip[] | undefined, t: number, trac
   }
   return best ? { clip: best, time: best.from + (t - best.start) } : undefined;
 }
-/**
- * The base video track the player and exports draw under the film: always v1, the lowest video track. Overlay
- * tracks (any other video track) are not drawn yet. Takes `tracks` so callers stay the same when they are.
- */
+/** The base video track: always v1, the lowest video track. */
 export const mainVideoTrack = (_tracks?: readonly Track[] | undefined) => DEFAULT_VIDEO_TRACK;
+
+export interface DrawnVideoTrack { id: string; layout: TrackLayout | undefined; muted: boolean; above: boolean }
+/**
+ * The video tracks that draw, bottom first. A track listed above the animation track draws over every layer
+ * (`above`); the others draw over the layers under v1 and under the rest. Without an animation track, every video
+ * track sits under the animation. v1 draws even when the file lists no tracks. Hidden tracks are left out.
+ */
+export function videoTracks(tracks: readonly Track[] | undefined): DrawnVideoTrack[] {
+  const sorted = sortTracks(tracks ?? []), anim = sorted.findIndex(t => t.kind === 'anim');
+  const list = sorted.flatMap((t, i) => t.kind === 'video' ? [{ id: t.id, layout: t.id === DEFAULT_VIDEO_TRACK ? undefined : t.layout, muted: !!t.muted, above: anim >= 0 && i < anim, hidden: !!t.hidden }] : []);
+  if (!list.some(t => t.id === DEFAULT_VIDEO_TRACK)) list.push({ id: DEFAULT_VIDEO_TRACK, layout: undefined, muted: false, above: false, hidden: false });
+  return list.reverse().filter(t => !t.hidden).map(({ hidden: _, ...t }) => t);
+}
+
+/**
+ * The scene layers drawn under the base video track (v1): the track's `under` list, or else the bottom layer when it
+ * lasts the whole film and others sit on it (a background). `layers` is the stack top first, as meta.layers.layers
+ * lists it.
+ */
+export function videoUnder(tracks: readonly Track[] | undefined, layers: readonly { id: string; in: number; out: number }[], duration: number): string[] {
+  const base = tracks?.find(t => t.id === DEFAULT_VIDEO_TRACK && t.kind === 'video');
+  if (base?.under) return base.under;
+  const bottom = layers.at(-1);
+  return layers.length > 1 && bottom && bottom.in <= 1e-3 && bottom.out >= duration - 1e-3 ? [bottom.id] : [];
+}
+
+/** Where a video track's picture goes, in film pixels: the full frame, or a corner picture-in-picture a third wide. */
+export function videoRect(layout: TrackLayout | undefined, width: number, height: number) {
+  if (!layout || layout === 'full') return { x: 0, y: 0, w: width, h: height };
+  const w = Math.round(width * PIP_SCALE / 2) * 2, h = Math.round(height * PIP_SCALE / 2) * 2, m = Math.round(Math.min(width, height) * PIP_MARGIN);
+  return { x: layout.endsWith('l') ? m : width - m - w, y: layout.startsWith('t') ? m : height - m - h, w, h };
+}
+/** A corner picture-in-picture is this share of the film's width and height, this share of its short side from the edges. */
+export const PIP_SCALE = 1 / 3, PIP_MARGIN = 0.04;

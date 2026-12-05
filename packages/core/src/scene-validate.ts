@@ -114,6 +114,7 @@ const timelineEdits = refine(object<TimelineEdits>({
   tracks: opt(array(object<Track>({
     id: layerId, kind: oneOf(TRACK_KINDS), name: string({ trim: true, min: 1, max: 120 }), order: number(),
     hidden: opt(boolean), muted: opt(boolean), locked: opt(boolean), layout: opt(oneOf(TRACK_LAYOUTS)),
+    under: opt(array(layerId, { max: TIMELINE_LIMITS.segmentLayers })),
   }), { max: TIMELINE_LIMITS.tracks })),
 }), e => !timelineIssues(e).length, 'invalid segments, video or tracks');
 const timelineLayer = object<TimelineLayer>({

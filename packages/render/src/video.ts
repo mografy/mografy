@@ -13,7 +13,7 @@ import { LOSSLESS, concatList, planCodec, segmentArgs } from './codecs.js';
 import type { CodecPlan } from './codecs.js';
 import { ensureFfmpeg, runFfmpeg, startFfmpeg } from './ffmpeg.js';
 import { SceneHost, gpuCanvasAvailable } from './host.js';
-import { decodeFrames, timelineVideoTrack } from './timeline-video.js';
+import { decodeFrames, musicMuted, timelineVideoTracks } from './timeline-video.js';
 import type { CanvasBacking } from './host.js';
 
 export interface VideoJob {
@@ -48,15 +48,20 @@ const nullDevice = process.platform === 'win32' ? 'NUL' : '/dev/null';
 async function exists(path: string) { return access(path).then(() => true, () => false); }
 
 /** Capture output frames [start, end) into one segment file, encoded with `video` arguments. */
-type TimelineVideo = NonNullable<Awaited<ReturnType<typeof timelineVideoTrack>>>;
+type TimelineVideo = NonNullable<Awaited<ReturnType<typeof timelineVideoTracks>>>;
 async function captureSegment(host: SceneHost, job: VideoJob, plan: CodecPlan, canvas: CanvasBacking, start: number, end: number, video: string[], work: string, file: string, onFrame: () => void, clips?: TimelineVideo) {
   const { project } = job, settings = project.render;
   const page = await host.open(job.build, project, { renderScale: settings.scale, outputSize: job.size, canvas });
   const { width, height } = page.scene;
   const ffmpeg = startFfmpeg(segmentArgs(width, height, settings.fps, plan, video, file), true, undefined, work);
   // The timeline's video, decoded from this segment's first frame; each frame reaches the page before it is drawn.
-  const decoded = clips ? decodeFrames(clips.video, width, height, settings.fps, start) : undefined;
-  const send = async (k: number) => { if (!decoded || !clips) return; const rgba = await decoded.next(); await page.video(k, clips.shows(k) ? rgba : null, width, height); };
+  const decoded = (clips?.pictures ?? []).map(p => ({ p, frames: decodeFrames(p.video, p.width, p.height, settings.fps, start) }));
+  const send = async (k: number) => {
+    if (!decoded.length) return;
+    const list = [];
+    for (const { p, frames } of decoded) { const rgba = await frames.next(); if (p.shows(k)) list.push({ rgba, width: p.width, height: p.height, layout: p.layout, above: p.above }); }
+    await page.video(k, list);
+  };
   try {
     await send(start);
     // A GPU page's first draw after load can differ from later ones (shader and buffer warm-up): draw once, unused.
@@ -71,7 +76,7 @@ async function captureSegment(host: SceneHost, job: VideoJob, plan: CodecPlan, c
     }
     await ffmpeg.end();
   } catch (error) { ffmpeg.kill(); await ffmpeg.done.catch(() => {}); throw error; }
-  finally { decoded?.close(); await page.close(); }
+  finally { for (const d of decoded) d.frames.close(); await page.close(); }
 }
 
 /** Refuse a two-pass master that would not fit: FFV1 of motion graphics is rarely above a byte per pixel. */
@@ -105,7 +110,7 @@ export async function renderVideo(job: VideoJob): Promise<VideoResult> {
   if (!job.overwrite && await exists(output)) throw new Error(`Output already exists: ${output}`);
   await ensureFfmpeg({ onProgress: (received, total) => job.onProgress?.(received, total, 'download'), signal: job.signal });
   const plan = await planCodec(format, settings);
-  const audioPath = project.audio && settings.includeAudio ? resolve(job.projectDir, project.audio.path) : undefined;
+  let audioPath = project.audio && settings.includeAudio ? resolve(job.projectDir, project.audio.path) : undefined;
   if (audioPath && !await exists(audioPath)) throw new Error(`Audio not found: ${project.audio!.path}`);
   const canvas: CanvasBacking = settings.canvas === 'gpu' && gpuCanvasAvailable() ? 'gpu' : 'cpu';
   const ownHost = !job.host, host = job.host ?? await SceneHost.start(job.projectDir);
@@ -122,8 +127,10 @@ export async function renderVideo(job: VideoJob): Promise<VideoResult> {
     const frames = outputFrameCount(meta.duration, settings.fps), length = frames / settings.fps;
     // Video clips on the timeline: cut once at the output size; every segment decodes its own part.
     const edits = meta.layers?.edits;
-    const clips = edits?.video?.length ? await timelineVideoTrack(job.projectDir, edits.video, edits.tracks, work, width, height, settings.fps, length, job.signal) : undefined;
+    const clips = edits?.video?.length ? await timelineVideoTracks(job.projectDir, edits.video, edits.tracks, work, width, height, settings.fps, length, job.signal) : undefined;
     const clipSound = settings.includeAudio ? clips?.sound : undefined;
+    // The music's track on the timeline can be muted.
+    if (musicMuted(edits?.tracks)) audioPath = undefined;
     if (plan.mode === 'master') await checkSpace(work, frames, width, height);
     const segments = segmentFrames(frames, exportWorkers({ ...settings, canvas }, availableParallelism(), { total: totalmem(), pixels: width * height }));
     let done = 0;
