@@ -40,19 +40,6 @@
 .shot-tr:hover { background: color-mix(in srgb, var(--text) 60%, transparent); }
 .shot-tr.on { background: var(--signal); }
 
-/* The subtitle row: filled boxes for the editor's subtitles, hollow ones for the scene's own; a picked one fills with the signal colour. */
-.tl-row.caption-lane { cursor: copy; }
-.caption-lane .solid.cap { top: 3px; bottom: 3px; border-radius: 4px; background: #3a4145; box-shadow: none; cursor: grab; }
-.caption-lane .solid.cap span { color: #dfe3e1; }
-.caption-lane .solid.cap:active { cursor: grabbing; }
-.caption-lane .solid.cap.current { background: var(--signal); }
-.caption-lane .solid.cap.current span { color: #06201d; }
-.caption-lane .solid.cap.scene { cursor: pointer; }
-.caption-lane .solid.cap.editing { overflow: visible; min-width: 140px; z-index: 3; cursor: text; }
-.cap-input { position: absolute; inset: 0; width: 100%; min-width: 140px; box-sizing: border-box; border: 0; border-radius: 4px; padding: 0 8px; font: inherit; font-size: 11.5px;
-  color: #06201d; background: var(--signal); outline: none; }
-.insp-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 7px; background: #0b0d0e; color: var(--text); font: inherit; font-size: 15px; line-height: 1.45; }
-.insp-text:focus { outline: none; background: #111416; }
 /* A picked shot fills with the signal colour, like every other picked thing. */
 .shot-marker.on, .shot-marker.on.current { background: var(--signal); }
 .shot-marker.on span { color: #06201d; }
@@ -102,5 +89,3 @@
 .tl-zoom input[type=range] { width: 110px; accent-color: var(--signal); }
 
 /* W3: audio clips on audio tracks (a sound dropped on the timeline), and where a dragged file would land. */
-/* W6: an empty subtitle row says how subtitles get there. */
-.caption-lane .cap-empty { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 11.5px; white-space: nowrap; pointer-events: none; }

@@ -74,7 +74,7 @@ Music for the whole film is `audio` in `mografy.json` ([music.md](music.md)) on 
 
 ## Subtitles
 
-Every subtitle is in `captions` in `scenes/timeline.json` (`{ id, text, in, out }`), drawn over everything in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2), the same in the player and every export. The editor has no subtitle row: it groups each subtitle under the shot its `in` falls in, the person edits the wording by selecting that shot, and the style is on the whole-film page.
+Every subtitle is in `captions` in `scenes/timeline.json` (`{ id, text, in, out }`), drawn over everything in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2), the same in the player and every export. The editor has no subtitle row: each subtitle belongs to the shot its `in` falls in, and each shot marker counts its subtitles. The shot's panel lists them, where the person edits the text in place, deletes a line or types a new one (＋ 加字幕 or T types one into the shot at the playhead); a film without shots lists them on its own panel. Their times change only through `timeline_edit`, and the one style is on the film's panel.
 
 - Write them from the script, the scene's own text or text the person pastes; with none, ask. Once the person edits them, they are the person's words.
 - Add a film's subtitles in one `timeline_edit` call, one `caption_add` per subtitle. Take the times from the script or the shots, and **keep each subtitle inside one shot**: a sentence that crosses a cut becomes two subtitles. When you move a shot's end, check the subtitles around it.

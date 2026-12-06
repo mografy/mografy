@@ -56,6 +56,17 @@ test('projects: create in the library, remember, list without duplicates', async
     assert.equal(new Set(await ensureComponentProjects()).size, 16);
     for (const dir of await ensureComponentProjects()) {
       assert.equal(JSON.parse(await readFile(join(dir, 'mografy.json'), 'utf8')).aspectRatio, '9:16');
+      // A new project copies only the modules its entry imports: each component project gets its helpers.
+      const queue = ['main.ts'], seen = new Set(queue);
+      while (queue.length) {
+        const text = await readFile(join(dir, 'scenes', queue.pop()!), 'utf8');
+        for (const [, name] of text.matchAll(/from\s+['"]\.\/([\w-]+)\.js['"]/g)) {
+          if (seen.has(`${name}.ts`)) continue;
+          await access(join(dir, 'scenes', `${name}.ts`));
+          seen.add(`${name}.ts`); queue.push(`${name}.ts`);
+        }
+      }
+      assert.ok(seen.size > 1, `${dir} imports its component helpers`);
       const png = await readFile(join(dir, '.mografy/thumb.png'));
       assert.equal(png.readUInt32BE(20), Math.round(png.readUInt32BE(16) * 16 / 9), 'bundled preview shows the full portrait canvas');
     }

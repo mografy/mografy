@@ -115,7 +115,7 @@ export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, to
           </div>
           {/* Beside the timecode: add a subtitle at the playhead. */}
           {snapshot?.project && editor.state ? <div className="tc-tools">
-            <button className="tl-icon" aria-label={t.captionAdd} title={`${t.captionAdd}  T`} onClick={() => editor.request('caption')}><TextTIcon size={17} /></button>
+            <button className="tl-icon" aria-label={t.captionAdd} title={`${t.captionAdd}  T`} onClick={() => editor.request('caption', view.t)}><TextTIcon size={17} /></button>
           </div> : null}
           <div className="toggles">
             {view.sound !== 'none' ? <button className={`sound ${view.sound}`} onClick={() => { if (view.sound === 'locked') void player?.enableSound(); else if (view.sound === 'on' || view.sound === 'muted') player?.setMuted(view.sound === 'on'); }} aria-label={t.pbSoundLabel[view.sound]} title={t.pbSoundLabel[view.sound]}>
