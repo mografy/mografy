@@ -1,6 +1,6 @@
-// The subtitle row: subtitles the editor places in scenes/timeline.json (`captions`), edited with core's caption
+// Subtitles: the ones placed in scenes/timeline.json (`captions`), edited from each shot's panel with core's caption
 // ops, the same ones the MCP's timeline_edit uses. A failed op leaves the state as it was and says why.
-import type { Caption, CaptionStyle } from '@mografy/core';
+import type { Caption, CaptionStyle, ParameterValues, Snapshot, TimelineLayer } from '@mografy/core';
 import { runOps } from './timeline-ops.js';
 import type { OpResult } from './timeline-ops.js';
 import type { TimelineState } from './timeline-edit.js';
@@ -25,20 +25,6 @@ export const deleteCaption = (s: TimelineState, id: string) => runOps(s, [{ op: 
 export const styleCaptions = (s: TimelineState, change: Partial<CaptionStyle>) => runOps(s, [{ op: 'caption_style', ...change }]);
 
 /**
- * Enter while typing: the text before the caret stays, the rest becomes the next subtitle. Time splits in the same
- * proportion as the text, so each half keeps about as long per character.
- */
-export function splitCaption(s: TimelineState, id: string, text: string, caret: number): OpResult & { id?: string | undefined } {
-  const c = captionsOf(s).find(x => x.id === id);
-  const head = text.slice(0, caret).trim(), tail = text.slice(caret).trim();
-  if (!c || !head || !tail) return { state: s, changes: [], error: 'nothing to split' };
-  const at = Math.round((c.in + (c.out - c.in) * Math.min(.9, Math.max(.1, caret / text.length))) * 1e4) / 1e4;
-  const before = new Set(captionsOf(s).map(x => x.id));
-  const r = runOps(s, [{ op: 'caption_set', id, text: head }, { op: 'caption_split', id, at, text: tail }]);
-  return { ...r, id: captionsOf(r.state).find(x => !before.has(x.id))?.id };
-}
-
-/**
  * Paste several lines: one subtitle per line, spread evenly over `span` (the shot being typed in), replacing the
  * subtitles already inside it. Empty lines are skipped.
  */
@@ -51,4 +37,43 @@ export function pasteCaptions(s: TimelineState, lines: readonly string[], span: 
     ...inside.map(c => ({ op: 'caption_delete', id: c.id })),
     ...list.map((text, i) => ({ op: 'caption_add', text, in: Math.round((span.in + step * i) * 1e4) / 1e4, out: Math.round((span.in + step * (i + 1)) * 1e4) / 1e4 })),
   ]);
+}
+
+/**
+ * The shot a time belongs to, by the shots' end times: the first shot that ends after it, or the last shot for a
+ * time past every cut. -1 when the film has no shots. A subtitle belongs to the shot its start falls in, so one that
+ * crosses a cut stays with the shot it starts in.
+ */
+export function shotIndexAt(ends: readonly number[], time: number): number {
+  if (!ends.length) return -1;
+  const i = ends.findIndex(e => time < e - 1e-6);
+  return i < 0 ? ends.length - 1 : i;
+}
+
+/** Shot `index`'s subtitles in time order (with no shots, index -1 holds them all). */
+export const captionsInShot = (captions: readonly Caption[], ends: readonly number[], index: number): Caption[] =>
+  captions.filter(c => shotIndexAt(ends, c.in) === index).sort((a, b) => a.in - b.in);
+
+/**
+ * Where a new subtitle typed into a shot starts: at `at` when that is inside the shot and no subtitle plays there,
+ * else right after the shot's last subtitle, else at the shot's start. null when the shot has no room left.
+ */
+export function freeTimeIn(captions: readonly Caption[], span: { in: number; out: number }, at?: number): number | null {
+  const busy = (x: number) => captions.some(c => x >= c.in - 1e-6 && x < c.out - 1e-6) || captions.some(c => c.in > x && c.in - x < MIN);
+  const mine = captions.filter(c => c.in >= span.in - 1e-6 && c.in < span.out - 1e-6);
+  const after = mine.length ? Math.max(...mine.map(c => c.out)) : undefined;
+  for (const x of [at, after, span.in]) {
+    if (x === undefined || x < span.in - 1e-6 || x > span.out - MIN) continue;
+    const v = Math.round(x * 1e4) / 1e4;
+    if (!busy(v)) return v;
+  }
+  return null;
+}
+
+/** The scene's own subtitles (string parameters with the subtitle role), timed by the layer that shows each. */
+export function sceneSubtitles(snapshot: Snapshot | null, layers: readonly TimelineLayer[], values: ParameterValues) {
+  return Object.entries(snapshot?.scene?.params ?? {}).filter(([, d]) => d.type === 'string' && d.role === 'subtitle').flatMap(([id, d]) => {
+    const l = layers.find(x => x.base === x.id && x.subtitles.includes(id)) ?? layers.find(x => x.subtitles.includes(id));
+    return l ? [{ id, name: d.name, in: l.in, out: l.out, text: String(values[id] ?? d.default ?? ''), def: String(d.default ?? '') }] : [];
+  }).sort((a, b) => a.in - b.in);
 }

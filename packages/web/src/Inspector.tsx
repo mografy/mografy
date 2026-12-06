@@ -12,14 +12,13 @@ import { Subtitles } from './Subtitles.js';
 import { DesignPanel, useColourCount } from './DesignSystem.js';
 import { basename, transitionName } from './format.js';
 import { useT } from './i18n.js';
-import { captionsOf, deleteCaption, setCaption, splitCaption, styleCaptions } from './captions.js';
+import { addCaption, captionsInShot, captionsOf, deleteCaption, freeTimeIn, pasteCaptions, sceneSubtitles, setCaption, shotIndexAt, styleCaptions } from './captions.js';
 import { setShotEnd } from './shots.js';
 import { deleteClip, setClipVolume } from './video-edit.js';
 import { removeSound, setSoundVolume } from './audio-edit.js';
 import { captionStyleOf } from '@mografy/core/browser';
-import type { CaptionStyle } from '@mografy/core';
+import type { Caption, CaptionStyle } from '@mografy/core';
 import type { TimelineEditor } from './useTimeline.js';
-import { SCENE_CAPTION } from './useTimeline.js';
 import type { TimelineState } from './timeline-edit.js';
 import type { ScenePlayer } from './player.js';
 import { Block, Choices, secs, Stepper, TimeBar, Toggle } from './PanelControls.js';
@@ -53,18 +52,22 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   // In a film whose layers are its shots, a moved cut shows here before the new scene version carries it.
   const [seqEnds, setSeqEnds] = useState<{ version: string; ends: number[] } | null>(null);
   const drag = useRef<TimelineState | null>(null);
-  // Where the caret was in the subtitle's text box, for "split at the cursor".
-  const [caret, setCaret] = useState<{ id: string; at: number; text: string } | null>(null);
-  const clear = () => { editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); editor.selectMedia(null); };
+  // A subtitle being typed into the picked shot (or the film, without shots): where it starts.
+  const [typing, setTyping] = useState<{ shot: number; at: number; n: number } | null>(null);
+  useEffect(() => { setTyping(null); }, [snapshot?.projectDir]);
+  const clear = () => { editor.selectTransition(null); editor.selectShot(null); editor.selectMedia(null); };
   const open = (p: Page, colour?: string) => { setFocusColour(colour); setPage(p); };
   // ⌘K "design system" opens the design page.
   useEffect(() => { if (designRequest) { clear(); open('design'); } }, [designRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking something on the timeline shows it; the film's page is left.
-  const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.media ? `media:${editor.media.id}` : null;
+  const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.transition !== null ? `tr:${editor.transition}` : editor.media ? `media:${editor.media.id}` : null;
   const [lastPicked, setLastPicked] = useState(picked);
   if (lastPicked !== picked) { setLastPicked(picked); if (picked) setPage(null); }
   useEffect(() => { setPage(null); }, [snapshot?.projectDir]);
 
+  // T or the transport's button asks for a subtitle; the handler is set below, once the shots are known.
+  const onAsk = useRef<(() => void) | null>(null);
+  useEffect(() => { onAsk.current?.(); }, [editor.ask]);
   if (!snapshot) return <aside className="inspector" />;
   const meta = snapshot.scene?.meta, version = snapshot.scene?.version ?? '';
   const duration = meta?.duration ?? 0;
@@ -85,8 +88,25 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const mediaKind = editor.media?.kind;
   const clip = mediaKind ? (mediaKind === 'video' ? state?.edits.video : state?.edits.audio)?.find(c => c.id === editor.media!.id) : undefined;
   const pageLabel: Record<Page, string> = { design: t.tabDesign, effects: t.effects, audio: t.audio, controls: t.xSceneControls };
-  const caps = captionsOf(state), cap = caps.find(c => c.id === editor.caption);
-  const shotAt = (time: number) => { const i = shots.findIndex(s => time < s.end - 1e-6); return i < 0 ? shots.length - 1 : i; };
+  const caps = captionsOf(state);
+  const sceneSubs = sceneSubtitles(snapshot, state?.layers ?? [], values);
+  // T or the transport's button: type a subtitle into the shot at the playhead (the film, without shots), here.
+  onAsk.current = () => {
+    if (editor.ask?.what !== 'caption' || !state) return;
+    const time = editor.ask.at ?? 0, i = shotIndexAt(ends, time);
+    const span = i < 0 ? { in: 0, out: duration } : { in: i ? ends[i - 1]! : 0, out: ends[i]! };
+    const at = freeTimeIn(caps, span, time);
+    if (at === null) { editor.flash(t.captionNoRoom, true); return; }
+    onCollapse?.(false); setPage(null);
+    if (i >= 0) editor.selectShot(i); else clear();
+    setTyping(x => ({ shot: i, at, n: (x?.n ?? 0) + 1 }));
+  };
+  /** One shot's subtitles (or the film's, `index` -1, when it has no shots), edited in place. */
+  const captionBlock = (index: number, span: { in: number; out: number }) => state ? <ShotCaptions key={`${index}`}
+    lines={captionsInShot(caps, ends, index)} scene={sceneSubs.filter(x => shotIndexAt(ends, x.in) === index)}
+    state={state} span={span} duration={duration} editor={editor} onSeek={onSeek} onParam={onParam} empty={index < 0 ? t.xFilmNoCaptions : t.xShotNoCaptions}
+    typing={typing?.shot === index ? typing : null} onType={next => setTyping(next && { ...next, shot: index })}
+    onAdd={() => { const at = freeTimeIn(caps, span, span.in); if (at === null) editor.flash(t.captionNoRoom, true); else setTyping(x => ({ shot: index, at, n: (x?.n ?? 0) + 1 })); }} /> : null;
   const shotName = (i: number) => [shotId(shots, i), shots[i]?.title?.replace(/^S\d+\s*/, '')].filter(Boolean).join(' ');
 
   /** Move the cut at the end of shot `index` (core's shot_set: the next shot takes up the difference). */
@@ -120,7 +140,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     const i = editor.shot, n = shots.length, start = startOf(i), end = shotPick.end, len = end - start;
     const prevStart = i ? startOf(i - 1) : start, nextEnd = i < n - 1 ? shots[i + 1]!.end : end;
     const last = i === n - 1, only = n < 2;
-    const mine = caps.filter(c => c.in >= start - 1e-6 && c.in < end - 1e-6);
     kind = `${t.inspShot} · ${t.xShotNth(Number(shotId(shots, i).match(/\d+/)?.[0] ?? i + 1))}`; titleText = shotName(i); brief = `${t.inspShot} · ${t.xSecs(secs(len))}`;
     // The length moves one cut: this shot's end, or for the last shot (which ends with the film) its start.
     const setLength = (v: number) => last ? commitCut(i - 1, r4(end - v)) : commitCut(i, r4(start + v));
@@ -139,55 +158,8 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
           <span className="x-faint">{t.xStartAt(secs(start))}</span>
         </div>
       </Block>
-      <Block label={t.xShotCaptions} aside={mine.length ? t.xCount(mine.length) : null}>
-        {mine.length ? <ul className="x-caps">{mine.map(c => <li key={c.id}>
-          <CaptionLine text={c.text} label={t.captionText} onSave={text => { const r = setCaption(state, c.id, { text }); if (!r.error) editor.commit(() => r.state); }} />
-          <button className="x-faint x-time" title={t.jump} onClick={() => { editor.selectCaption(c.id); onSeek(c.in); }}>{c.in.toFixed(1)}</button>
-        </li>)}</ul> : null}
-        <button className="x-add" onClick={() => editor.request('caption', start)}>＋ {t.captionAdd}</button>
-      </Block>
+      {captionBlock(i, { in: start, out: end })}
     </>;
-  } else if (editor.caption?.startsWith(SCENE_CAPTION) && snapshot.scene?.params[editor.caption.slice(SCENE_CAPTION.length)]) {
-    // One of the scene's own subtitles (a subtitle parameter): its text is the parameter's value, its time its layer's.
-    const id = editor.caption.slice(SCENE_CAPTION.length), def = snapshot.scene.params[id]!;
-    kind = t.captionKind; titleText = t.captionSceneTitle; brief = t.captionKind;
-    body = <div className="insp-props">
-      <div className="insp-group"><h3>{t.captionTextLabel}</h3>
-        <CaptionText key={id} text={String(values[id] ?? def.default ?? '')} label={t.captionText} onSave={text => onParam(id, text)} />
-      </div>
-      {values[id] !== undefined && values[id] !== def.default ? <button className="insp-quiet" onClick={() => onReset(id)}>{t.revert}</button> : null}
-    </div>;
-  } else if (cap && state) {
-    const s = shotAt(cap.in), len = cap.out - cap.in;
-    const lo = Math.min(cap.in, shots.length ? startOf(s) : 0), hi = Math.max(cap.out, shots.length ? shots[s]!.end : duration);
-    const where = caret?.id === cap.id ? caret : null;
-    const canSplit = !!where && where.at > 0 && where.at < where.text.length && !!where.text.slice(0, where.at).trim() && !!where.text.slice(where.at).trim();
-    const change = (c: { text?: string; in?: number; out?: number }) => { const r = setCaption(state, cap.id, c); if (r.error) { editor.flash(r.error, true); return; } editor.commit(() => r.state); };
-    // The timeline's Enter split: the text before the caret stays, the rest becomes the next subtitle.
-    const split = (text: string, at: number) => {
-      const r = splitCaption(state, cap.id, text, at);
-      if (r.error || !r.id) return;
-      editor.commit(() => r.state); editor.selectCaption(r.id); setCaret(null);
-    };
-    kind = shots.length ? `${t.captionKind} · ${shotName(s)}` : t.captionKind; titleText = cap.text; brief = `${t.captionKind} · ${t.xSecs(secs(len))}`;
-    body = <>
-      <CaptionText key={cap.id} text={cap.text} label={t.captionText} big
-        onCaret={(at, text) => setCaret({ id: cap.id, at, text })} onSplit={split}
-        onSave={text => { if (text.trim()) change({ text }); }} />
-      <Block label={t.xCaptionTime} aside={t.xDragEnds}>
-        <TimeBar lo={lo} hi={hi} className="x-bar-thin" blocks={[{ from: cap.in, to: cap.out, on: true }]} handles={[
-          dragHandle(cap.in, 0, cap.out - 0.1, t.xCaptionEdge.in, (from, time) => { const r = setCaption(from, cap.id, { in: time }); return r.error ? null : r.state; }),
-          dragHandle(cap.out, cap.in + 0.1, duration, t.xCaptionEdge.out, (from, time) => { const r = setCaption(from, cap.id, { out: time }); return r.error ? null : r.state; }),
-        ]} />
-        <div className="x-pair"><span>{t.inspStart}</span><Stepper value={r4(cap.in)} label={t.inspStart} unit={t.xSecUnit} min={0} max={r4(duration - len)} onChange={v => change({ in: v, out: r4(v + len) })} /></div>
-        <div className="x-pair"><span>{t.xCaptionHold}</span><Stepper value={r4(len)} label={t.xCaptionHold} unit={t.xSecUnit} min={0.1} max={r4(duration - cap.in)} onChange={v => change({ out: r4(cap.in + v) })} /></div>
-      </Block>
-      <div className="x-actions">
-        <button className="x-pill" disabled={!canSplit} title={t.captionTypeHint} onMouseDown={e => e.preventDefault()} onClick={() => where && split(where.text, where.at)}>{t.xSplitAtCaret} <kbd>↵</kbd></button>
-        <button className="x-pill" onClick={() => { const r = deleteCaption(state, cap.id); if (r.error) return; editor.commit(() => r.state); editor.selectCaption(null); editor.flash(t.captionDeleted, false, true); }}>{t.captionDelete}</button>
-      </div>
-    </>;
-    foot = <button className="x-foot" onClick={clear}>{t.xStyleWholeFilm} ›</button>;
   } else if (tr && editor.transition !== null) {
     const cut = shots.findIndex((s, i) => i < shots.length - 1 && s.end >= tr.start - 1e-6 && s.end <= tr.end + 1e-6);
     kind = cut >= 0 ? `${t.inspTransition} · ${shotId(shots, cut)} → ${shotId(shots, cut + 1)}` : t.inspTransition;
@@ -205,7 +177,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       <div className="x-actions"><button className="x-pill" onClick={() => { onSeek(tr.start); player?.play(); }}>{t.jumpPlay}</button></div>
     </>;
   } else if (clip && mediaKind && state) {
-    const len = clip.to - clip.from, s = shotAt(clip.start);
+    const len = clip.to - clip.from, s = Math.max(0, shotIndexAt(ends, clip.start));
     const setVolume = (from: TimelineState, v: number) => mediaKind === 'video' ? setClipVolume(from, clip.id, v) : setSoundVolume(from, clip.id, v);
     kind = shots.length ? `${t.railKinds[mediaKind]} · ${shotName(s)}` : t.railKinds[mediaKind];
     titleText = basename(clip.file); brief = `${t.railKinds[mediaKind]} · ${t.xSecs(secs(len))}`;
@@ -269,13 +241,14 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         </div>
         <p className="insp-note">{t.xCaptionScreenHint}</p>
       </Block> : null}
+      {!shots.length ? captionBlock(-1, { in: 0, out: duration }) : null}
       {snapshot.project?.audio ? <Block label={t.xMusicVolume}><MusicVolume key={snapshot.projectDir} snapshot={snapshot} session={session} label={t.xMusicVolume} /></Block> : null}
     </>;
     foot = <nav className="insp-pages x-foot-links" aria-label={film}>
       {(['effects', 'controls', 'audio'] as Page[]).map((p, k) => <span key={p}>{k ? <span aria-hidden="true">{t.xListSep}</span> : null}<button className="x-foot" onClick={() => open(p)}>{pageLabel[p]}</button></span>)}<span aria-hidden="true">&nbsp;›</span>
     </nav>;
   }
-  const picking = !!(shotPick || cap || tr || editor.caption || clip);
+  const picking = !!(shotPick || tr || clip);
   if (collapsed) return <aside className="inspector collapsed">
     <button className="x-strip" aria-label={t.xExpand} title={`${t.xExpand} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse?.(false)}>
       <span className="x-strip-cue">{t.xExpandShort}</span>
@@ -304,39 +277,89 @@ function shotId(shots: readonly { title?: string | undefined }[], i: number) {
   return /^S\d+/.exec(shots[i]?.title ?? '')?.[0] ?? `S${String(i + 1).padStart(2, '0')}`;
 }
 
-/** One subtitle's text in a list: saved when the field is left or Enter is pressed. */
-function CaptionLine({ text, label, onSave }: { text: string; label: string; onSave(text: string): void }) {
-  const [value, setValue] = useState(text);
-  useEffect(() => { setValue(text); }, [text]);
-  return <input className="x-cap-input" value={value} maxLength={500} aria-label={label} onChange={e => setValue(e.currentTarget.value)}
-    onBlur={() => { if (value.trim() && value.trim() !== text) onSave(value.trim()); else setValue(text); }}
-    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); if (e.key === 'Escape') { setValue(text); e.currentTarget.blur(); } }} />;
+type SceneSub = ReturnType<typeof sceneSubtitles>[number];
+
+/**
+ * A shot's subtitles: each line's text edited in place (the preview follows as you type; leaving the field saves it as
+ * one undo step), its time, and 刪除. Enter in the last line, or ＋, types a new line after it; several pasted lines
+ * spread over the shot. The scene's own subtitles (written in its code) are edited the same way, as parameters.
+ */
+function ShotCaptions({ lines, scene, state, span, duration, editor, onSeek, onParam, empty, typing, onType, onAdd }: {
+  lines: Caption[]; scene: SceneSub[]; state: TimelineState; span: { in: number; out: number }; duration: number;
+  editor: TimelineEditor; onSeek(t: number): void; onParam(id: string, value: ParameterValue): void; empty: string;
+  typing: { at: number; n: number } | null; onType(next: { at: number; n: number } | null): void; onAdd(): void;
+}) {
+  const t = useT();
+  const count = lines.length + scene.length;
+  // The state before the line being typed in changed: leaving the field saves from it as one undo step.
+  const before = useRef<TimelineState | null>(null);
+  const preview = (id: string, text: string) => { before.current ??= state; const r = setCaption(before.current, id, { text }); if (!r.error) editor.preview(r.state); };
+  const done = (id: string, text: string) => {
+    const from = before.current; before.current = null;
+    if (text.trim()) { if (from) editor.endDrag(from); return; }
+    const r = deleteCaption(from ?? state, id); if (r.error) return;
+    editor.preview(r.state); editor.endDrag(from ?? state); editor.flash(t.captionDeleted, false, true);
+  };
+  const remove = (id: string) => { const r = deleteCaption(state, id); if (r.error) return; editor.commit(() => r.state); editor.flash(t.captionDeleted, false, true); };
+  const add = (text: string) => {
+    if (!typing) return;
+    const r = addCaption(state, typing.at, duration, text);
+    if (r.error) { editor.flash(t.captionNoRoom, true); onType(null); return; }
+    editor.commit(() => r.state);
+    // Keep typing: the next line goes right after this one, while the shot has room.
+    const made = captionsOf(r.state).find(c => c.id === r.id), at = made ? freeTimeIn(captionsOf(r.state), { in: made.out, out: span.out }, made.out) : null;
+    onType(at === null ? null : { at, n: typing.n + 1 });
+  };
+  const paste = (text: string) => {
+    const r = pasteCaptions(state, text.split(/\r?\n/), span); onType(null);
+    if (r.error) { editor.flash(r.error, true); return; }
+    editor.commit(() => r.state); editor.flash(t.captionPasted(text.split(/\r?\n/).filter(x => x.trim()).length));
+  };
+  return <Block label={t.xShotCaptions} aside={count ? t.xCount(count) : null}>
+    {count ? <ul className="x-caps">
+      {[...scene.map(x => ({ kind: 'scene' as const, at: x.in, x })), ...lines.map(c => ({ kind: 'line' as const, at: c.in, c }))].sort((a, b) => a.at - b.at).map(row => row.kind === 'line'
+        ? <li key={row.c.id} data-caption={row.c.id}>
+          <CaptionLine text={row.c.text} label={t.captionText}
+            onPreview={text => preview(row.c.id, text)} onDone={text => done(row.c.id, text)} />
+          <button className="x-faint x-time" title={t.jump} onClick={() => onSeek(row.c.in)}>{secs(row.c.in)}–{secs(row.c.out)}s</button>
+          <button className="text-button x-cap-delete" onClick={() => remove(row.c.id)}>{t.captionDelete}</button>
+        </li>
+        : <li key={`scene-${row.x.id}`} data-param-caption={row.x.id} title={t.xSceneCaption}>
+          <CaptionLine text={row.x.text} label={row.x.name} keep onPreview={text => onParam(row.x.id, text)} />
+          <button className="x-faint x-time" title={t.jump} onClick={() => onSeek(row.x.in)}>{secs(row.x.in)}–{secs(row.x.out)}s</button>
+          <span className="x-faint x-cap-scene">{t.xSceneCaptionShort}</span>
+        </li>)}
+    </ul> : typing ? null : <p className="insp-note x-caps-empty">{empty}</p>}
+    {typing ? <input key={typing.n} className="x-cap-input x-cap-new" autoFocus maxLength={500} aria-label={t.captionNew} placeholder={t.captionNew}
+      onKeyDown={e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); onType(null); }
+        else if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); const v = e.currentTarget.value.trim(); if (v) add(v); else onType(null); }
+      }}
+      onPaste={e => { const text = e.clipboardData.getData('text'); if (/\r?\n/.test(text.trim())) { e.preventDefault(); paste(text); } }}
+      onBlur={e => { const v = e.currentTarget.value.trim(); if (v) add(v); else onType(null); }} />
+      : <button className="text-button x-add" onClick={onAdd}>＋ {t.captionAdd}</button>}
+  </Block>;
 }
 
 /**
- * A subtitle's text: saved when the field is left or ⌘Enter is pressed. With `onSplit`, Enter with the caret inside
- * the text splits it there, as on the timeline: the text before stays, the rest becomes the next subtitle.
+ * One subtitle's text: the preview follows each keystroke; leaving the field or Enter ends the edit. An emptied line
+ * is deleted, or with `keep` (a subtitle written in the scene) goes back to its text.
  */
-function CaptionText({ text, label, onSave, onSplit, onCaret, big = false }: { text: string; label: string; onSave(text: string): void; onSplit?(text: string, caret: number): void; onCaret?(at: number, text: string): void; big?: boolean }) {
+function CaptionLine({ text, label, onPreview, onDone, keep = false }: { text: string; label: string; onPreview(text: string): void; onDone?(text: string): void; keep?: boolean }) {
   const [value, setValue] = useState(text);
-  useEffect(() => { setValue(text); }, [text]);
-  const report = (el: HTMLTextAreaElement) => onCaret?.(el.selectionStart ?? el.value.length, el.value);
-  return <textarea className={`insp-text ${big ? 'x-text' : ''}`} rows={2} maxLength={500} aria-label={label} value={value}
-    onChange={e => { setValue(e.currentTarget.value); report(e.currentTarget); }}
-    onSelect={e => report(e.currentTarget)}
-    onBlur={() => { if (value.trim() && value.trim() !== text) onSave(value.trim()); else setValue(text); }}
-    onKeyDown={e => {
-      e.stopPropagation();
-      const el = e.currentTarget;
-      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); el.blur(); return; }
-      if (e.key === 'Enter' && onSplit && !e.shiftKey && !e.nativeEvent.isComposing) {
-        e.preventDefault();
-        const at = el.selectionStart ?? el.value.length;
-        if (at > 0 && at < el.value.length && el.value.slice(0, at).trim() && el.value.slice(at).trim()) onSplit(el.value, at); else el.blur();
-        return;
-      }
-      if (e.key === 'Escape') { setValue(text); el.blur(); }
-    }} />;
+  const editing = useRef(false);
+  useEffect(() => { if (!editing.current) setValue(text); }, [text]);
+  const finish = () => {
+    if (!editing.current) return;
+    editing.current = false;
+    if (!value.trim() && keep) { setValue(text); return; }
+    onDone?.(value.trim());
+  };
+  return <input className="x-cap-input" value={value} maxLength={500} aria-label={label}
+    onChange={e => { const v = e.currentTarget.value; editing.current = true; setValue(v); if (v.trim()) onPreview(v.trim()); }}
+    onBlur={finish}
+    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />;
 }
 
 /**

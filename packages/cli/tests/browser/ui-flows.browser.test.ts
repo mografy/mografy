@@ -71,7 +71,7 @@ test('open a project from the sidebar: the player switches to it', { timeout: 90
   assert.equal((await f.stage()).t, 0, 'a project opens at 0 s');
 });
 
-test('a film with declared layers lists no layer rows: shots, subtitles, AI clips and music only', { timeout: 90_000 }, async () => {
+test('a film with declared layers lists no layer rows: shots, AI clips and music only', { timeout: 90_000 }, async () => {
   const f = fixture!, { page } = f;
   await openLayered(f);
   await page.locator('.shot-marker').first().waitFor();
@@ -345,57 +345,66 @@ test('shot row: a click picks one shot, nothing else; an older file\'s merged sh
   assert.deepEqual((await fileOf()).segments.map((x: { layers: string[] }) => x.layers), [['shot-1', 'shot-2']], 'the old segment is kept as it was');
 });
 
-test('subtitle row: T adds at the playhead, Enter splits, the panel edits the film-wide style, Delete removes', { timeout: 150_000 }, async () => {
+test('subtitles live on their shot: no subtitle row; the shot panel edits the text, T types a line into the shot at the playhead', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'subtitled');
   await createProject(dir, 'Subtitled film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
-  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  // As timeline_edit writes them: one in S01, one that starts in S01 and crosses the cut at 2 s, one in S02.
+  await writeFile(join(dir, 'scenes/timeline.json'), `${JSON.stringify({ captions: [
+    { id: 't1', text: 'Hello', in: .5, out: 1.5 }, { id: 't2', text: 'Across the cut', in: 1.6, out: 2.6 }, { id: 't3', text: 'Second shot', in: 3, out: 4 },
+  ] })}\n`);
   const before = (await f.stage()).version;
   await page.reload();
   await page.getByRole('button', { name: /Subtitled film/ }).first().click();
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
-  const lane = page.locator('.caption-lane');
-  await lane.waitFor();
-  // An empty subtitle row says how subtitles get there.
-  assert.equal(await page.locator('.caption-lane .cap-empty').innerText(), 'Ask Claude to add subtitles, or press T to type one');
+  await page.locator('.shot-marker').first().waitFor();
   const edits = async () => (await f.api('snapshot')).data.scene.meta.layers.edits;
-  await f.api('seek', 'POST', { t: 1 });
-  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.time) === 1);
+  const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
+  // No subtitle row; each shot's marker counts the subtitles that start in it.
+  assert.equal(await page.locator('.caption-lane, .tl-names li.captions, .solid.cap').count(), 0, 'no subtitle row');
+  assert.deepEqual(await page.locator('.shot-marker').evaluateAll(els => els.map(e => e.querySelector('.shot-caps')?.textContent ?? '')), ['2', '1', '']);
+  // S01's panel lists its two, the one across the cut included; S03's says to ask Claude.
+  await page.locator('.shot-marker').nth(0).click();
+  const lines = () => page.locator('.inspector .x-caps li[data-caption] input').evaluateAll(els => els.map(e => (e as HTMLInputElement).value));
+  assert.deepEqual(await lines(), ['Hello', 'Across the cut']);
+  assert.match(await page.locator('.inspector .x-caps li').first().innerText(), /0\.5–1\.5s/);
+  // Typing changes the text; leaving the field saves it to captions, and one ⌘Z takes it back.
+  const first = page.locator('.inspector .x-caps li[data-caption="t1"] input');
+  await first.fill('Hello there');
+  await first.press('Enter');
+  await waitFor(async () => (await file()).captions?.[0]?.text === 'Hello there', 'the new text is written to captions');
+  await page.locator('.track-area').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await waitFor(async () => (await file()).captions?.[0]?.text === 'Hello', 'undo brings the old text back');
+  // 刪除 removes a line.
+  await page.locator('.inspector .x-caps li[data-caption="t2"]').getByRole('button', { name: 'Delete' }).click();
+  await waitFor(async () => (await file()).captions?.length === 2, 'the line is deleted');
+  await page.locator('.shot-marker').nth(2).click();
+  assert.equal(await page.locator('.inspector .x-caps-empty').innerText(), 'This shot has no subtitles yet. Ask Claude to add them.');
+  // T at 5 s picks S03 and types a line there; Enter adds it and opens the next one.
+  await page.locator('.shot-marker').nth(0).click();
+  await f.api('seek', 'POST', { t: 5 });
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.time) === 5);
   await page.locator('.track-area').focus();
   await page.keyboard.press('t');
-  await page.locator('.cap-input').waitFor();
-  await page.keyboard.type('Hello world');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+  await page.locator('.inspector .x-cap-new').waitFor();
+  assert.match(await page.locator('.inspector .insp-title').innerText(), /^S03\b/);
+  await page.keyboard.type('Last words');
   await page.keyboard.press('Enter');
+  await waitFor(async () => (await file()).captions?.some((c: { text: string; in: number }) => c.text === 'Last words' && c.in === 5), 'T adds a line at the playhead in S03');
+  // S03 is full now, so no next line opens; Esc lets go of the shot. The film's panel keeps the one style for all of them.
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelectorAll('.caption-lane .solid.cap').length === 2);
-  await waitFor(async () => (await edits()).captions?.length === 2, 'the two subtitles are saved');
-  const saved = (await edits()).captions;
-  assert.deepEqual(saved.map((c: { text: string }) => c.text), ['Hello', 'world']);
-  assert.equal(saved[0].in, 1); assert.equal(saved[1].out, 3); assert.equal(saved[0].out, saved[1].in);
-  // Picking one shows it in the right panel; the film's panel holds the one style for all of them.
-  await lane.locator('.solid.cap').first().click();
-  assert.match(await page.locator('.inspector .insp-kind').innerText().then(x => x.split('\n')[0]), /^Subtitle · S01 Open/);
-  assert.equal(await page.locator('.inspector .insp-title').innerText(), 'Hello');
-  await page.keyboard.press('Delete');
-  await waitFor(async () => (await edits()).captions?.length === 1, 'Delete removes the picked subtitle');
-  // A shot picked on the band shows its times, its transitions and its subtitles, with a way to add one at its start.
-  await page.locator('.shot-marker').nth(1).click();
-  assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], 'Shot · no. 2');
-  assert.match(await page.locator('.inspector .insp-title').innerText(), /^S02\b/);
-  assert.deepEqual(await page.locator('.inspector .x-caps input').evaluateAll(els => els.map(e => (e as HTMLInputElement).value)), ['world']);
-  await page.locator('.inspector').getByRole('button', { name: '＋ Add subtitle' }).click();
-  await page.locator('.cap-input').waitFor();
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  await page.locator('.inspector .insp-title').filter({ hasText: 'Whole film' }).waitFor();
   await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
   await waitFor(async () => (await edits()).captionStyle?.position === 'top', 'the style is saved');
   assert.equal(await f.banner(), 0);
-  // Subtitles written from outside (as the MCP does) show at once.
+  // Subtitles written from outside (as the MCP does) show at once, on their shot.
   await new Promise(r => setTimeout(r, 1500));
-  const current = JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
-  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ ...current, captions: [...current.captions, { id: 'c9', text: 'From Claude', in: 4.6, out: 5.5 }] }, null, 2) + '\n');
-  await page.locator('.caption-lane .solid.cap', { hasText: 'From Claude' }).waitFor({ timeout: 20_000 });
+  const current = await file();
+  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ ...current, captions: [...current.captions, { id: 'c9', text: 'From Claude', in: 2.6, out: 3 }] }, null, 2) + '\n');
+  await page.locator('.shot-marker').nth(1).locator('.shot-caps', { hasText: '2' }).waitFor({ timeout: 20_000 });
+  await page.locator('.shot-marker').nth(1).click();
+  assert.deepEqual(await lines(), ['From Claude', 'Second shot']);
 });
 
 test('right panel: the small screen sets the subtitle position, the length stepper moves the shot\'s cut, the panel folds and stays folded', { timeout: 150_000 }, async () => {
@@ -407,7 +416,7 @@ test('right panel: the small screen sets the subtitle position, the length stepp
   await page.reload();
   await page.getByRole('button', { name: /Panel film/ }).first().click();
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
-  await page.locator('.caption-lane').waitFor();
+  await page.locator('.shot-marker').first().waitFor();
   const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   const until = async (check: (x: any) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await file())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await file())}`); };
   // Nothing picked: the film's panel. Its small screen's top and bottom set the film-wide subtitle position.

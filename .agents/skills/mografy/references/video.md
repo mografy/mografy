@@ -44,7 +44,7 @@ Music for the whole film stays `audio` in `mografy.json` ([music.md](https://git
 
 ## Subtitles
 
-The editor's subtitle row holds every subtitle of the film (`captions` in `scenes/timeline.json`), drawn in one film-wide style ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md#subtitle-row)).
+The subtitle row (`captions` in `scenes/timeline.json`) holds every subtitle of the film, drawn in one film-wide style; the editor shows each on its shot's panel ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md#subtitle-row)).
 
 - Write the words from the script, the scene's own text, or text the person pastes. If there is none, ask for it. Never derive them from the speech.
 - Add a film's subtitles in one `timeline_edit` call with one `caption_add {text, in, out}` op per subtitle. The call is one write, so the person undoes it with one ⌘Z in the editor. Take the times from the script or the shots (`timeline_read` lists their times); when the timing is unclear, ask the person first.
