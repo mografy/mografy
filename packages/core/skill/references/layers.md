@@ -1,6 +1,6 @@
 # Layers
 
-A layer is one part of the film the user may want to retime, hide, copy, rename, lock or reorder in the timeline: a title, a card, a background, a subtitle. Declare the parts with `timeline(...)` from `@mografy/runtime`. The editor never edits scene code: it writes only its changes (the **edits**) to `scenes/timeline.json`, and the server compiles and trial-renders them like any other edit, so the player, review sheets and exports agree.
+A layer is one part of the film the user may want to retime, hide, copy, rename, lock or reorder in the timeline: a title, a card, a background. Declare the parts with `timeline(...)` from `@mografy/runtime`. The editor never edits scene code: it writes only its changes (the **edits**) to `scenes/timeline.json`, and the server compiles and trial-renders them like any other edit, so the player, review sheets and exports agree.
 
 ## Declare from the beat table
 
@@ -26,7 +26,7 @@ export const meta = { /* width, height, duration, fps, background */ shots: BEAT
 - `enter` / `exit`: `none`, `fade`, `fade-up`, `pop`, `blur-in`, `wipe` (see [motion-design.md](motion-design.md)). Each motion has a fixed length; lengthening a layer lengthens only its hold.
 - `locked: true` keeps the editor from moving it (a background, a camera bed). `hidden: true` starts it hidden.
 - `still: true` for a part that does not change with time while at rest (a background, a static panel): it is drawn once and its pixels are reused; its motions still apply.
-- `subtitles`: the `role: 'subtitle'` parameters the layer shows, so the subtitle list can jump to it.
+- `subtitles`: in older films only, the `role: 'subtitle'` parameters the layer shows. New films put subtitles on the subtitle row (**Subtitle row**).
 - `colour`: the layer's tag colour in the editor's timeline (not the film). Always set it; see **Tag colours**.
 
 ## Tag colours
@@ -62,30 +62,27 @@ Give every declared layer a `colour` before handing the film over, so the user c
 
 A scene that declares no layers still gets editable layers: the build splits it into one layer per shot (from `meta.shots`, else the older `slides.shots` some `mografy.json` files still carry), and the editor can retime, reorder, copy and give each shot an enter and exit motion. Old projects get this without any change. When a multi-shot film has no `meta.shots`, add them from the beat table (`shots: BEATS.shots`, beat titles starting `S01`, `S02`, …) so the timeline shows its shots. Declare real layers when the user wants to adjust parts inside a shot.
 
-## Segments
+## Shots and rows
 
-Shots are layers. The first row of the editor's list is the shots: markers above the ruler, one per shot of the beat table. In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame.
+The editor's timeline lists one row per layer. Above them, the shot row holds the shots of the beat table; in a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. Video and audio clips sit on their own track rows, and subtitles on the subtitle row.
 
-A segment (分段) groups layers into one row on the timeline, like a precomp in After Effects: one striped row in its shot's colour, named after it; a click lists its layers under it. It only groups for editing and never changes a frame; splitting it leaves its layers exactly as they were. Segments live in `scenes/timeline.json` `segments` (`{ id, name, layers, in, out, fixed?, colour? }`; `in`/`out` follow the span of its layers unless `fixed`; `colour` is its label colour, default the colour of the shot it starts in).
-
-- In the editor ⌘G merges the picked layers into one segment and ⇧⌘G splits a segment back into its layers. With the MCP, merging is `timeline_edit` `segment_create {layers: [ids]}` and splitting is `segment_dissolve {id}`; read the ids with `timeline_read` (segments are `seg1`, `seg2`, …).
-- Segments are one level. Merge only layers that are in no segment; a segment is never merged again. To regroup, split it first. Shot layers merge only with neighbouring shots (S02 with S03, not S02 with S04). The MCP refuses anything else, as the editor does.
-- Name a segment by its shot IDs (`S02–S03 Pricing`) when it matches them.
-- `segment_dissolve` keeps the layers; `segment_delete` also removes them, so ask the person first and send `confirm: true` only after they agree.
-- Segments are the user's editing structure: do not merge or split ones they made unless they ask. A scene change that removes or renames a layer drops it from its segments.
-- When the user turns 設定 → 分段 off, the timeline is one row per layer; segments stay in the file but are not drawn.
-- Dragging the edge between two shot markers moves that shot's end (`timeline_edit` `shot_set {index, end}`): it writes every shot end to `shots` in `scenes/timeline.json`, which moves `meta.shots` (markers, stop frames, review); no layer moves. In a film without layers the edge moves the two shot layers instead.
+- Dragging the edge between two shots moves that shot's end (`timeline_edit` `shot_set {index, end}`): it writes every shot end to `shots` in `scenes/timeline.json`, which moves `meta.shots` (markers, stop frames, review); no layer moves. In a film without layers the edge moves the two shot layers instead.
 - Transitions between shots are drawn by the scene code and listed in `mografy.json` `review.transitions`; `timeline_read` lists them, and `timeline_edit` does not change them. To change how a transition looks, change the scene.
-- Rows can be folded out of the editor's list (從清單收起; `shy` in `scenes/timeline.json`, ids of layers, segments or tracks, `timeline_edit` `shy_set`). A folded row draws and plays exactly as before; the editor only hides it from the list while its 隱藏收起的圖層 switch is on.
-- A built-in component the user drops from the editor's left rail (元件) is a part: `scenes/timeline.json` `parts` (`{ id, component, name, in, out }`), its module copied into `scenes/parts/`, drawn by the build over the scene as one layer with that id, inside a segment of its own. Its own segment cannot be split; rename it, or delete the component with `timeline_edit` `part_delete` (ask first). Leave the part and its files alone unless the user asks; to make it the film's own, rebuild that motion in the scene and then delete the part.
+- Rows can be folded out of the editor's list (從清單收起; `shy` in `scenes/timeline.json`, ids of layers or tracks, `timeline_edit` `shy_set`). A folded row draws and plays exactly as before; the editor only hides it from the list while its 隱藏收起的圖層 switch is on.
+- A built-in component the user drops from the editor's left rail (元件) is a part: one ordinary layer, listed in `scenes/timeline.json` `parts` (`{ id, component, name, in, out }`), its module copied into `scenes/parts/`, drawn by the build over the scene. Leave the part and its files alone unless the user asks; delete it with `timeline_edit` `part_delete` (ask first). To make it the film's own, rebuild that motion in the scene and then delete the part.
+- Older files may still hold `segments` (groups of layers from an earlier editor). They still open; the field is ignored and changes nothing in the film.
 
 ## Subtitle row
 
-The editor's subtitle row (字幕列) holds the film's subtitles: `captions` in `scenes/timeline.json` (`{ id, text, in, out }`, ids `t1`, `t2`, …), drawn by the build over everything else in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2). The player and every export draw them the same way. A new film that needs subtitles puts them here, not in scene code. Write them from the script, the scene's own text or text the person pastes; never transcribe speech ([video.md](video.md#subtitles)). Change them only through `timeline_edit`; once the person has edited them, they are the person's words. A scene's own subtitle parameters (`role: 'subtitle'`) stay in the scene and show on that row as hollow boxes; do not copy them into `captions`, or the film shows both.
+The subtitle row (字幕列) is the only place for a film's subtitles: `captions` in `scenes/timeline.json` (`{ id, text, in, out }`, ids `t1`, `t2`, …), drawn by the build over everything else in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2). The player and every export draw them the same way.
+
+- You add them, with `timeline_edit`: one `caption_add {text, in, out}` per subtitle, all in one call, so the person undoes the whole set with one ⌘Z. Write them from the script, the scene's own text or text the person pastes; never transcribe speech ([video.md](video.md#subtitles)). Once the person has edited them, they are the person's words.
+- New films never draw subtitles in scene code and declare no `role: 'subtitle'` params.
+- An older film that draws its subtitles in the scene (`role: 'subtitle'` params, which the row shows as hollow boxes, or caption text in the scene's code) shows both if you also add `captions`. Move them only with the person's OK: read each subtitle's text and its time from the scene, add them to the row in one `timeline_edit` call, then remove or turn off the scene's own subtitle drawing with `write_source`, and check that each one now shows once.
 
 ## Edits are the user's
 
-- Never write `timeline.json` by hand. Change the declarations to animate; change segments, subtitles, video and audio clips and tracks only through `timeline_edit` (or let the user do it in the editor), which checks every op and writes nothing when one fails.
+- Never write `timeline.json` by hand. Change the declarations to animate; change subtitles, video and audio clips, tracks, shot ends and folded rows only through `timeline_edit` (or let the user do it in the editor), which checks every op and writes nothing when one fails.
 - An edit wins over the declaration. When the user asks you to change a time they already dragged, the declaration alone will not show; say so, and tell them they can revert that layer in the editor.
 - Read `scenes/timeline.json` before changing a layered film, so you know what the user has adjusted.
 
