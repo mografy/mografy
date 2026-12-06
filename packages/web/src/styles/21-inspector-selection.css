@@ -158,3 +158,18 @@
 /* Renaming a shot: the input may be wider than its shot. */
 .shot-marker:has(.shot-rename) { overflow: visible; z-index: 6; }
 .shot-marker .shot-rename { min-width: 160px; }
+
+/* R1: the timeline's zoom shows only when the pointer reaches its top-right corner. */
+.timeline { position: relative; }
+.tl-zoom-zone { position: absolute; top: 0; right: 0; z-index: 30; height: 30px; display: flex; align-items: center; padding-right: 8px; pointer-events: none; }
+.tl-zoom { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--ui-raised); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.tl-zoom-zone.near .tl-zoom, .tl-zoom:focus-within { opacity: 1; pointer-events: auto; }
+.tl-zoom button { background: none; border: 0; color: var(--muted); padding: 2px 6px; font-size: 13px; cursor: pointer; }
+.tl-zoom button:hover:not(:disabled) { color: var(--text); }
+.tl-zoom button:disabled { color: var(--faint); cursor: default; }
+.tl-zoom input[type=range] { width: 110px; accent-color: var(--signal); }
+.tl-zoom .tl-zoom-fit { font-size: 12px; }
+/* R1: layer and segment rows behave as tracks do: their switches show on hover; one that is on stays visible. */
+.tl-names li:is(.layer, .segment) :is(.tl-lock, .tl-eye, .tl-shy) { opacity: 0; transition: opacity .12s ease; }
+.tl-names li:is(.layer, .segment):is(:hover, :focus-within) :is(.tl-lock, .tl-eye, .tl-shy),
+.tl-names li:is(.layer, .segment) :is(.tl-lock, .tl-shy).on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }

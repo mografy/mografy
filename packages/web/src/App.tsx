@@ -81,7 +81,7 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const showBatch = () => { scene.player?.pause(); if (exportOpen) dispatchExport({ type: 'close', keepJob: snapshot?.render?.state === 'running' }); setBatchOpen(true); };
   const playerError = view.error;
   const projectsKey = `${projectDir}|${welcome}|${snapshot?.scene?.version ?? ''}|${snapshot?.project?.name ?? ''}|${snapshot?.thumbnail ?? ''}`;
-  const spot = useSpotlight({ snapshot, player: scene.player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides,
+  const spot = useSpotlight({ snapshot, player: scene.player, view, timeline, tracks: settings.video, showProjects, seekTo, showExport, toggleProjects, toggleGuides,
     openDesign: () => setDesignRequest(n => n + 1), openSettings: () => setSettingsOpen(true), openBatch: showBatch });
 
   return <div className="app">

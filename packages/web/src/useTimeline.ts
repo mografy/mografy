@@ -5,6 +5,8 @@ import type { Session } from './session.js';
 import { History, stateOf } from './timeline-edit.js';
 /** A selected subtitle that is one of the scene's own (a subtitle parameter): `scene:<parameter id>`. */
 export const SCENE_CAPTION = 'scene:';
+/** What other parts of the editor (the transport, the panel, ⌘K) ask the timeline to do. */
+export type TimelineAsk = 'group' | 'caption' | 'expand' | 'track-video' | 'track-audio' | 'track-anim' | 'shy' | 'keys';
 import type { HistoryAction } from './timeline-edit.js';
 import type { TimelineState } from './timeline-edit.js';
 
@@ -41,12 +43,13 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const pickShots = useCallback((list: readonly number[], focus: number | null) => { setShotOne(list.length ? focus : null); setShots(list); if (list.length) { setSelected(null); selectSegment(null); setTransition(null); setCaption(null); } }, []);
   // The transport's two buttons beside the timecode ask the timeline to act: merge into a segment, add a subtitle.
   // A subtitle request may name where it goes (the shot panel's "add subtitle" puts it at the shot's start).
-  const [ask, setAsk] = useState<{ what: 'group' | 'caption'; n: number; at?: number | undefined } | null>(null);
-  const request = useCallback((what: 'group' | 'caption', at?: number) => setAsk(a => ({ what, n: (a?.n ?? 0) + 1, at })), []);
+  const [ask, setAsk] = useState<{ what: TimelineAsk; n: number; at?: number | undefined; id?: string | undefined } | null>(null);
+  const request = useCallback((what: TimelineAsk, at?: number) => setAsk(a => ({ what, n: (a?.n ?? 0) + 1, at })), []);
   const selectTransition = useCallback((i: number | null) => { setTransition(i); if (i !== null) { setSelected(null); selectSegment(null); setCaption(null); setShot(null); } }, []);
   const [nav, setNav] = useState<{ tabs: string[]; scope: string | null }>({ tabs: [], scope: null });
   /** Open a segment in its own tab (or switch to it). */
-  const enter = useCallback((id: string) => { setNav(n => ({ tabs: n.tabs.includes(id) ? n.tabs : [...n.tabs, id], scope: id })); selectSegment(null); setSelected(null); }, []);
+  // Opening a segment shows its layers in place on the timeline (there are no tabs).
+  const enter = useCallback((id: string) => setAsk(a => ({ what: 'expand', n: (a?.n ?? 0) + 1, id })), []);
   /** Show another level: a segment (opened as a tab when it is not one yet) or the main timeline (null). */
   const show = useCallback((id: string | null) => { setNav(n => ({ tabs: id && !n.tabs.includes(id) ? [...n.tabs, id] : n.tabs, scope: id })); selectSegment(null); setSelected(null); }, []);
   /** Close a tab; closing the one shown returns to the main timeline. */
