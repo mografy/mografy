@@ -18,7 +18,7 @@ the other ratio. The sources live in [templates/](__REPOSITORY__/templates), wit
 Reach for a template when a brief needs a standard beat of a demo video (an opening hook, subtitles, a phone or laptop
 screen, a callout on a feature, a before/after, numbers, testimonials, a closing card). Start from the template, then
 adapt its copy, colours and timing to the brief. Build new motion from scratch only when no template fits, or when the
-film needs its own visual concept. Use one look per film: the editorial templates for a 9:16 post, the montage templates for
+film needs its own visual concept. The caption templates are designed type beats; a film's running subtitles go on the subtitle row ([layers.md](layers.md#subtitle-row)). Use one look per film: the editorial templates for a 9:16 post, the montage templates for
 a 16:9 film.
 
 ## Add templates
