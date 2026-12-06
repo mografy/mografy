@@ -14,17 +14,22 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ## Mografy Triangulum v0.1.6 — 2026-12-06
 
+### Changed
+
+- **A simpler timeline** — segments (分段) are gone. The timeline is the shot row (with its transitions; click a shot, drag a cut), the subtitle row, the layers and the music. Old files that hold segments still open; the field is ignored.
+- **Video and audio are added by the AI** — the editor no longer imports files or cuts clips by hand. Ask the AI to place a video or sound: it shows as a row like a layer, where you can select it, see its name, times and volume, and delete it (later clips do not move up).
+- **Layer colours follow the shots** — each layer takes its shot's colour on a colour strip, as before; the selected bar brightens and the others dim, without an outline. The colour pickers are gone.
+- **Timeline header** — "N layers" and the zoom slider are back; folding rows out of the list and expanding a layer's properties are gone.
+- **The right panel shows what is selected** — the whole film, a shot, a subtitle, a layer, or a video or audio clip. ⌘⌥B folds it.
+- **Subtitles look the same everywhere** — subtitles a scene draws itself look the same as those on the subtitle row. Subtitles sit at the top or the bottom.
+- **Left icon rail** — kept; the segments tab is gone, the media tab only shows the files, and "Start from a video" is gone.
+
 ### Added
 
-- **Subtitle row (字幕列)** — the one place for a film's subtitles, on its own row of the timeline, in one style for the whole film (position, size, band or outline, one or two lines), drawn the same in the player and every export. The AI adds them from the script, the scene's text or text you paste, all in one step you can undo at once; Mografy never transcribes speech. They live in `scenes/timeline.json` `captions` and `captionStyle`.
-- **Video and audio editing by the AI (影片剪輯、音訊片段)** — put a video or sound file in the project's `assets/` (or give Claude its path) and ask: the AI places it on the timeline, splits, trims, moves, removes and sets its volume, asking you first which part to cut. Each clip shows in the editor as a row like any layer, and players and every export play it in sync with the film, mixed with the music.
-- **Tracks (軌道)** — video, audio and animation tracks in order, with hide, mute and lock. `v1` is the base video; the film's background can sit under it, and other video tracks are overlays drawn full frame or as a picture-in-picture corner.
-- **Shot row** — the shots of the beat table sit above the layers; drag the edge between two shots to move a shot's end. Transitions show on their cuts and come from the scene code.
-- **Left icon rail (左側圖示細欄)** — media, music, components and projects behind a narrow icon column; ⌘B folds the panel. A built-in component dropped on the timeline becomes one ordinary layer.
-- **The right panel follows the selection** — a layer, shot, clip or subtitle opens its own controls directly, without tabs, and the panel folds to a strip.
-- **MCP `timeline_read` and `timeline_edit`** — an agent reads the tracks, shots, transitions (read only), layers, subtitles, parts, video and audio clips and the media in `assets/`, and changes them in one checked, all-or-nothing write (`dryRun` previews it): `caption_*`, `video_*`, `audio_*`, `track_*`, shot ends and folded rows.
+- **Subtitle row (字幕列)** — the one place for a film's subtitles, drawn the same in the player and every export (`captions` and `captionStyle` in `scenes/timeline.json`). The AI adds them from the script, the scene's text or text you paste, all in one step you can undo at once; Mografy never transcribes speech.
+- **MCP `timeline_read` and `timeline_edit`** — an agent reads the tracks, shots, transitions (read only), layers, subtitles, parts, video and audio clips and the media in `assets/`, and changes them in one checked, all-or-nothing write (`dryRun` previews it): `caption_*`, `video_*`, `audio_*`, `track_*`, shot ends and parts. Segment and fold-out ops are refused.
 - **MCP `asset_import`** — copies a local video or sound into the project's `assets/` without overwriting anything, converts a video a browser cannot play everywhere (MOV, HEVC, WebM, …) to H.264 MP4, and returns its path, kind and length, ready for `timeline_edit`.
-- **Skill** — `references/layers.md` covers the shot row and the subtitle row (and moving an older film's scene-drawn subtitles onto it); `references/video.md` covers getting files into `assets/`, subtitles, video and audio clips and tracks, and asking before cutting footage the AI cannot see.
+- **Skill** — `references/layers.md` covers the shot row and the subtitle row (and moving an older film's scene-drawn subtitles onto it, with the person's OK); `references/video.md` covers `asset_import`, subtitles, video and audio clips and tracks, and asking before cutting footage the AI cannot see.
 
 ## Mografy Triangulum v0.1.5 — 2026-12-02
 

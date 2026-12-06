@@ -163,14 +163,18 @@ async function timelineState(dir: string, snapshot: Snapshot) {
   return { path, file, context, duration: meta?.duration, error: snapshot.error?.message, transitions: snapshot.project?.review?.transitions ?? [] };
 }
 
-/** Op names timeline_edit takes: core's ops without the segment ones (segments were removed from the editor). */
-const EDIT_OPS = TIMELINE_OPS.filter(op => !op.startsWith('segment_'));
+/** Core ops the editor no longer has: segments (分段) and folding rows out of the list (從清單收起, shy). Old files keep the fields. */
+const REMOVED = (op: string) => op.startsWith('segment_') ? 'segments (分段) were removed from Mografy. Layers stay one row each; old segments in the file are ignored.'
+  : op === 'shy_set' ? 'folding rows out of the list (從清單收起) was removed from the editor; every row shows.' : undefined;
+/** Op names timeline_edit takes: core's ops without the removed ones. */
+const EDIT_OPS = TIMELINE_OPS.filter(op => !REMOVED(op));
 
-/** Refuses segment ops before core sees them: segments (分段) are gone; old files keep the field, which is ignored. */
-export function refuseSegmentOps(ops: readonly unknown[]) {
+/** Refuses removed ops before core sees them, so nothing is written. */
+export function refuseRemovedOps(ops: readonly unknown[]) {
   ops.forEach((raw, i) => {
     const op = (raw as { op?: unknown } | null)?.op;
-    if (typeof op === 'string' && op.startsWith('segment_')) throw new Error(`Op ${i + 1}: ${op} is gone: segments (分段) were removed from Mografy. Layers stay one row each; old segments in the file are ignored.`);
+    const why = typeof op === 'string' ? REMOVED(op) : undefined;
+    if (why) throw new Error(`Op ${i + 1}: ${op} is gone: ${why}`);
   });
 }
 
@@ -179,11 +183,10 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   const media = normalizeTimeline(file);
   const tracks = sortTracks(media.tracks ?? []);
   const animTrack = tracks.find(t => t.kind === 'anim')?.id ?? 'anim';
-  const video = media.video ?? [], audio = media.audio ?? [], shy = new Set(media.shy ?? []);
-  const folded = (id: string) => shy.has(id) ? ' · folded out of the list (從清單收起, shy; still drawn)' : '';
+  const video = media.video ?? [], audio = media.audio ?? [];
   const lines = [`Timeline file: ${state.path}${state.duration !== undefined ? ` · film ${sec(state.duration)}` : ''}${state.error ? ` · ! scene error: ${state.error}` : ''}`];
   lines.push('', `Tracks (top to bottom; audio stays at the bottom)${tracks.length ? '' : ': none stored (clips use v1, layers the animation row)'}`);
-  tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}${t.under ? ` under: ${t.under.length ? t.under.join(', ') : '(none)'}` : ''}${folded(t.id)}`));
+  tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}${t.under ? ` under: ${t.under.length ? t.under.join(', ') : '(none)'}` : ''}`));
   const shots = context.shots ?? [];
   lines.push('', `Shots (${shots.length}; markers above the ruler, moved with shot_set {index, end}${Array.isArray((file as { shots?: unknown } | null)?.shots) ? '; ends set in the timeline file' : ''})`);
   shots.forEach((s, i) => lines.push(`${i}. ${s.title ?? `S${String(i + 1).padStart(2, '0')}`} ${sec(i ? shots[i - 1]!.end : 0)}–${sec(s.end)}`));
@@ -192,7 +195,7 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   lines.push('', `Transitions (${transitions.length}; read only: drawn by the scene code, listed in mografy.json review.transitions)`);
   transitions.forEach((t, i) => lines.push(`${i + 1}. ${t.name ? `"${t.name}" ` : ''}${sec(t.start)}–${sec(t.end)}`));
   lines.push('', `Layers (${context.layers.length}, track ${animTrack})`);
-  context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}${folded(l.id)}`));
+  context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}`));
   const parts = media.parts ?? [];
   lines.push('', `Parts (${parts.length}; built-in components placed in the editor; only part_delete changes them)`);
   parts.forEach((p, i) => lines.push(`${i + 1}. ${p.id} ${p.component} "${p.name}" ${sec(p.in)}–${sec(p.out)}`));
@@ -209,7 +212,7 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}${m.duration !== undefined ? ` ${sec(m.duration)}` : m.kind === 'video' ? ' (length unreadable: give to)' : ''}`));
   const end = Math.max(state.duration ?? 0, ...video.map(clipEnd), ...audio.map(clipEnd));
   lines.push('', `Total: ${sec(end)}`);
-  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), video, audio, captions, captionStyle: style, transitions, tracks, parts, shots, shy: [...shy], media: context.media } };
+  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), video, audio, captions, captionStyle: style, transitions, tracks, parts, shots, media: context.media } };
 }
 
 const guideFiles = () => sharedSkillFiles().mografy as Record<string, string>;
@@ -411,7 +414,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'timeline_read', title: 'Read the timeline',
-      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, shot markers, transitions (read only), rows folded out of the list (從清單收起), component parts, subtitles with their style, video and audio clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, shot markers, transitions (read only), component parts, subtitles with their style, video and audio clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -425,12 +428,12 @@ export function tools(hosts: Hosts): Tool[] {
     {
       name: 'timeline_edit', title: 'Edit the timeline',
       description: [
-        'Edit shot markers, shy marks, subtitles (字幕), video and audio clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing, and the whole call is one write (the editor undoes it in one step). The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read. Transitions are read only: the scene code draws them.',
-        'Ops: shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; the last shot ends with the film) · shy_set {ids: [layer or track ids], shy} (從清單收起: folds rows out of the editor\'s list when the person turns on hiding; they still draw) · part_delete {id, confirm: true} (removes a component placed in the editor, which is one layer: ask first) ·',
+        'Edit shot markers, subtitles (字幕), video and audio clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing, and the whole call is one write (the editor undoes it in one step). The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read. Transitions are read only: the scene code draws them.',
+        'Ops: shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; the last shot ends with the film) · part_delete {id, confirm: true} (removes a component placed in the editor, which is one layer: ask first) ·',
         'Subtitle row: caption_add {text, in, out} (to subtitle a film, send one caption_add per subtitle in a single call: one write, undone in one step) · caption_set {id, text?, in?, out?} · caption_split {id, at, text? (the second half\'s text; default the same)} · caption_delete {id} · caption_style {position?: bottom|top, size?: s|m|l, background?: true (a dark band) | false (outlined), lines?: 1|2} (one style for every subtitle). Write subtitles from the script, the scene\'s text or text the person gives you; never transcribe speech ·',
         'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} · audio_add, audio_split, audio_move {id, start, track?}, audio_trim, audio_delete, audio_volume (the same for sound files on audio tracks, default a1) ·',
         'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br), under? (v1 only: layer ids drawn under the video, [] for none)}.',
-        'The editor has no import or cut controls: video and audio reach the timeline only through these ops, from files in assets/. You cannot see or hear video or audio: ask the person which part to cut before splitting, trimming or deleting. Segments (分段) were removed; segment ops are refused.',
+        'The editor has no import or cut controls: video and audio reach the timeline only through these ops, from files in assets/. You cannot see or hear video or audio: ask the person which part to cut before splitting, trimming or deleting. Segments (分段) and folding rows out of the list (shy_set) were removed; those ops are refused.',
       ].join(' '),
       inputSchema: {
         type: 'object', properties: {
@@ -448,7 +451,7 @@ export function tools(hosts: Hosts): Tool[] {
         const dryRun = args.dryRun === true;
         return hosts.with(dir, async host => {
           const state = await timelineState(dir, await host.snapshot());
-          refuseSegmentOps(args.ops as unknown[]);
+          refuseRemovedOps(args.ops as unknown[]);
           const { edits, changes } = applyTimelineOps(state.file, args.ops as unknown[], state.context);
           if (dryRun) return done([`Dry run: ${state.path} unchanged. These ${changes.length} change(s) would apply:`, ...changes], { dryRun: true, changes, edits });
           const result = await host.writeTimeline(edits);

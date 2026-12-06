@@ -64,11 +64,10 @@ A scene that declares no layers still gets editable layers: the build splits it 
 
 ## Shots and rows
 
-The editor's timeline lists one row per layer. Above them, the shot row holds the shots of the beat table; in a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. Video and audio clips sit on their own track rows, and subtitles on the subtitle row.
+The editor's timeline has the shot row (the shots of the beat table, with their transitions), the subtitle row, one row per layer and the music. In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. Video and audio clips the AI places show as rows like layers: the person can select one, see its name, times and volume, and delete it.
 
 - Dragging the edge between two shots moves that shot's end (`timeline_edit` `shot_set {index, end}`): it writes every shot end to `shots` in `scenes/timeline.json`, which moves `meta.shots` (markers, stop frames, review); no layer moves. In a film without layers the edge moves the two shot layers instead.
 - Transitions between shots are drawn by the scene code and listed in `mografy.json` `review.transitions`; `timeline_read` lists them, and `timeline_edit` does not change them. To change how a transition looks, change the scene.
-- Rows can be folded out of the editor's list (從清單收起; `shy` in `scenes/timeline.json`, ids of layers or tracks, `timeline_edit` `shy_set`). A folded row draws and plays exactly as before; the editor only hides it from the list while its 隱藏收起的圖層 switch is on.
 - A built-in component the user drops from the editor's left rail (元件) is a part: one ordinary layer, listed in `scenes/timeline.json` `parts` (`{ id, component, name, in, out }`), its module copied into `scenes/parts/`, drawn by the build over the scene. Leave the part and its files alone unless the user asks; delete it with `timeline_edit` `part_delete` (ask first). To make it the film's own, rebuild that motion in the scene and then delete the part.
 - Older files may still hold `segments` (groups of layers from an earlier editor). They still open; the field is ignored and changes nothing in the film.
 
@@ -78,18 +77,18 @@ The subtitle row (字幕列) is the only place for a film's subtitles: `captions
 
 - You add them, with `timeline_edit`: one `caption_add {text, in, out}` per subtitle, all in one call, so the person undoes the whole set with one ⌘Z. Write them from the script, the scene's own text or text the person pastes; never transcribe speech ([video.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/video.md#subtitles)). Once the person has edited them, they are the person's words.
 - New films never draw subtitles in scene code and declare no `role: 'subtitle'` params.
-- An older film that draws its subtitles in the scene (`role: 'subtitle'` params, which the row shows as hollow boxes, or caption text in the scene's code) shows both if you also add `captions`. Move them only with the person's OK: read each subtitle's text and its time from the scene, add them to the row in one `timeline_edit` call, then remove or turn off the scene's own subtitle drawing with `write_source`, and check that each one now shows once.
+- An older film that draws its subtitles in the scene (`role: 'subtitle'` params, or caption text drawn in the scene's code) shows both if you also add `captions`. Move them only with the person's OK: read each subtitle's text and its time from the scene, add them to the row in one `timeline_edit` call, then remove or turn off the scene's own subtitle drawing with `write_source`, and check that each one now shows once.
 
 ## Edits are the user's
 
-- Never write `timeline.json` by hand. Change the declarations to animate; change subtitles, video and audio clips, tracks, shot ends and folded rows only through `timeline_edit` (or let the user do it in the editor), which checks every op and writes nothing when one fails.
+- Never write `timeline.json` by hand. Change the declarations to animate; change subtitles, video and audio clips, tracks and shot ends only through `timeline_edit` (or let the user do it in the editor), which checks every op and writes nothing when one fails.
 - An edit wins over the declaration. When the user asks you to change a time they already dragged, the declaration alone will not show; say so, and tell them they can revert that layer in the editor.
 - Read `scenes/timeline.json` before changing a layered film, so you know what the user has adjusted.
 
 ## Colours the user changed
 
-The editor's **Design** tab (設計, in the right panel) shows the colours of the shot under the playhead and can swap any colour the film draws for another, without touching scene code. The swaps live in `mografy.json` as `"colors": { "#12b5a5": "#e05d44" }` (from → to, `#rrggbb`) and apply in the player, review sheets and every export. Alpha is kept, and gradients and shadows follow.
+The editor's **Design** page (設計; with the whole film selected, the right panel shows its colours and opens it) shows the colours of the shot under the playhead and can swap any colour the film draws for another, without touching scene code. The swaps live in `mografy.json` as `"colors": { "#12b5a5": "#e05d44" }` (from → to, `#rrggbb`) and apply in the player, review sheets and every export. Alpha is kept, and gradients and shadows follow.
 
 - Read `colors` before changing a film's palette. A swap wins over the scene: when you change a colour the user already swapped, tell them, and leave the swap alone unless they ask you to fold it into the scene (then write the new value in the scene's tokens and delete that key).
 - Keep palette values as tokens in one place in the scene and in `style.md`, so each shot lists a short, clean palette.
-- The same tab edits `style.md` in place, and its **Open design system** page (設計系統) gathers the film's motions, colours, fonts and `timeline.json` in one view. Everything else the user decides about the look (motion, timing, type, rules) goes there, not into editor controls: read `style.md` again before every change, because the user may have edited it since your last turn, and apply new rules to the scene code.
+- The same page edits `style.md` in place, and its **Open design system** page (設計系統) gathers the film's motions, colours, fonts and `timeline.json` in one view. Everything else the user decides about the look (motion, timing, type, rules) goes there, not into editor controls: read `style.md` again before every change, because the user may have edited it since your last turn, and apply new rules to the scene code.

@@ -43,7 +43,7 @@ Find the job, read its references, start where it says. When a request fits more
 | **Product film** from an app's screens | The row in **Product films** below | As that row says |
 | **Craft** a specific look or medium | The row in **Craft** below | As that row says |
 | **Round trip with the editor**: the user changed the timeline, colours or subtitles, or wants a film made editable; 圖層、時間軸、設計、設計系統 | [layers.md](references/layers.md) | `scenes/timeline.json`, `colors` in `mografy.json`, `style.md` |
-| **Shot markers, subtitles, simple video and audio editing, tracks**: move a shot's end, fold rows out of the list, subtitle a film from its script (the subtitle row is the only place for subtitles), place, cut, trim or remove a video or sound from `assets/`, its volume, track order; 分鏡標記、從清單收起、字幕列、剪輯、剪片、音訊、軌道、音量 | [layers.md](references/layers.md#shots-and-rows), [video.md](references/video.md) | `timeline_read`, then `timeline_edit` |
+| **Shot markers, subtitles, simple video and audio editing, tracks**: move a shot's end, subtitle a film from its script (the subtitle row is the only place for subtitles), place, cut, trim or remove a video or sound from `assets/`, its volume, track order; 分鏡標記、字幕列、剪輯、剪片、音訊、軌道、音量 | [layers.md](references/layers.md#shots-and-rows), [video.md](references/video.md) | `timeline_read`, then `timeline_edit` |
 | **Output and speed** | The row in **Output and speed** below | As that row says |
 | **Setup**: install, update, workspace folders, where projects or renders go, environment variables; 安裝、更新、資料夾 | [configuration.md](references/configuration.md) | `npx mografy@latest init` |
 | **Changing Mografy itself** | [project.md](references/project.md) | The current checkout |
