@@ -54,15 +54,11 @@ export function useSpotlight({ snapshot, player, view, timeline, showProjects, s
       const start = i ? shots[i - 1]!.end : 0;
       return { id: `s-${i}`, group: 'shot', label: `${i + 1}. ${shot.title ?? `Shot ${i + 1}`}`, hint: `${clock(start)}–${clock(Math.min(shot.end, duration))}`, icon: <FilmSlateIcon size={16} />, run: () => seekTo(start) };
     });
-    const layers = (timeline.state?.layers ?? []).map((l): SpotItem => ({
-      id: `l-${l.id}`, group: 'layer', label: l.name, keywords: l.id, hint: `${clock(l.in)}–${clock(l.out)}`,
-      icon: <i className="spot-swatch" style={{ background: l.colour ?? '#8a8f98' }} />, run: () => { timeline.select(l.id); seekTo(l.in); },
-    }));
     const projects = (projectList?.projects ?? []).filter(p => p.dir !== projectDir).map((p): SpotItem => ({
       id: `p-${p.dir}`, group: 'project', label: p.name, keywords: basename(p.dir), hint: t.groups[p.kind], icon: p.kind === 'component' ? <StackIcon size={16} /> : <FolderSimpleIcon size={16} />,
       run: () => { void callApi('projects/open', 'POST', { dir: p.dir }).catch(() => {}); },
     }));
-    return [...commands, ...slides, ...layers, ...projects];
+    return [...commands, ...slides, ...projects];
   };
   const spotTime = useCallback((seconds: number): SpotItem | null => {
     const duration = meta?.duration ?? 0;

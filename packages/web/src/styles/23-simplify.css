@@ -26,13 +26,8 @@
 
 /* Tag colours (shotColour by shot, grey for whole-film parts): a colour bar left of every name. A picked clip keeps
    its tag colour and gets brighter while the others dim; its row gets a faint fill. No outline anywhere. */
-.tl-names li.layer::before, .tl-names li.layer.current::before { display: block; top: 6px; bottom: 6px; border-radius: 0 2px 2px 0; opacity: .9; }
-.tl-row.layer .solid { background: color-mix(in srgb, var(--c) 62%, var(--canvas)); }
-.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked) { background: color-mix(in srgb, var(--c) 78%, #fff); filter: none; outline: 0; box-shadow: none; }
-.tl-row.layer .solid.current span { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
-.tl-body:has(.tl-row.layer .solid.current) .tl-row.layer .solid:not(.current) { filter: brightness(.7) saturate(.8); }
-.tl-names li.layer.current, .tl-names li.media-row.current, .tl-row.layer.current { background: color-mix(in srgb, var(--signal) 7%, transparent); }
-.tl-names li.layer.current button.tl-name, .tl-names li.media-row.current button.tl-name { color: var(--text); font-weight: 600; }
+.tl-names li.media-row.current { background: color-mix(in srgb, var(--signal) 7%, transparent); }
+.tl-names li.media-row.current button.tl-name { color: var(--text); font-weight: 600; }
 /* A picked shot keeps its colour, brighter; the others dim. A picked subtitle turns light. */
 .shot-marker.on, .shot-marker.on.current { background: color-mix(in srgb, var(--c) 80%, #fff); }
 .shot-marker.on span { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
@@ -48,3 +43,16 @@
 .tl-names li.tl-marker-gap > span, .tl-names li.captions > span { gap: 8px; }
 /* The timeline keeps to its column when the transport is wider than it (a narrow window with the left panel open). */
 .viewer { grid-template-columns: minmax(0, 1fr); }
+
+/* The right panel speaks in words, not icons: its fold, the strip, back, reset, open and the frame review say what
+   they do; picked things fill with the accent. */
+.x-collapse { width: auto; padding: 0 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--ui-raised); }
+.x-strip-cue { flex: none; writing-mode: vertical-rl; padding: 8px 3px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--signal); background: color-mix(in srgb, var(--signal) 14%, transparent); }
+.insp-back { color: var(--signal); font-weight: 600; }
+.dsp-entry { grid-template-columns: minmax(0, 1fr) auto; }
+.dsp-entry-open { grid-column: 2; grid-row: 1; font-size: 12px; font-weight: 600; color: var(--signal); }
+.effect-reset { font-size: 12px; }
+.inspector-footer .review-tools > summary { justify-content: space-between; }
+.inspector-footer .review-tools > summary::before { content: none; }
+.inspector-footer .review-tools > summary::after { content: attr(data-show); font-size: 12px; font-weight: 600; color: var(--signal); }
+.inspector-footer .review-tools[open] > summary::after { content: attr(data-hide); }

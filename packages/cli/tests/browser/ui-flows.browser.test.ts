@@ -71,41 +71,42 @@ test('open a project from the sidebar: the player switches to it', { timeout: 90
   assert.equal((await f.stage()).t, 0, 'a project opens at 0 s');
 });
 
-test('timeline shows the scene\'s shots and declared layers', { timeout: 90_000 }, async () => {
+test('a film with declared layers lists no layer rows: shots, subtitles, AI clips and music only', { timeout: 90_000 }, async () => {
   const f = fixture!, { page } = f;
   await openLayered(f);
-  const names = page.locator('.tl-names li.layer');
-  await names.first().waitFor();
-  assert.deepEqual((await names.allInnerTexts()).map(s => s.trim().split('\n')[0]), ['S01 Title', 'S02 Card']);
-  // Each layer has one bar on its track, placed by its in and out times.
-  const bars = page.locator('.tl-row.layer .solid');
-  assert.equal(await bars.count(), 2);
-  const [a, b] = [await bars.nth(0).boundingBox(), await bars.nth(1).boundingBox()];
-  assert.ok(a && b && a.x < b.x, 'S01 starts before S02');
-  assert.ok(Math.abs((b!.width / a!.width) - 2.5 / 2) < 0.1, `bar widths follow durations (${a!.width} : ${b!.width})`);
-  // The shots reach the player too: the snapshot carries all three, and the review sheet would show their stop frames.
+  await page.locator('.shot-marker').first().waitFor();
+  // The scene declares two layers; the editor shows none of them, and nothing selects one.
+  assert.equal((await f.api('snapshot')).data.scene.meta.layers.layers.length, 2, 'the scene declares two layers');
+  assert.equal(await page.locator('.tl-names li.layer, .tl-row.layer, [data-layer]').count(), 0, 'no layer rows or bars');
+  assert.equal(await page.locator('.layer-panel, .tl-eye, .tl-lock, .tl-grip').count(), 0, 'no layer page or switches');
+  // The shots reach the player: the snapshot carries all three, as markers above the ruler.
   const meta = (await f.api('snapshot')).data.scene.meta;
   assert.deepEqual(meta.shots.map((s: { title: string }) => s.title), ['S01 Open', 'S02 Card', 'S03 End']);
-  // The header counts the layers, as in v0.1.5, beside the zoom slider; no row folds open.
-  assert.equal(await page.locator('.tl-tools .tl-count').innerText(), '2 layers');
+  assert.deepEqual(await page.locator('.shot-marker').allInnerTexts(), ['S01 Open', 'S02 Card', 'S03 End']);
+  // The header counts shots, beside the zoom slider.
+  assert.equal(await page.locator('.tl-tools .tl-count').innerText(), '3 shots');
   await page.locator('.tl-tools .tl-zoom input[type=range]').waitFor();
-  assert.equal(await page.locator('.tl-names .tl-caret, .tl-names .tl-shy, li.prop').count(), 0, 'no 展開屬性 and no 從清單收起');
+  // ⌘K lists no layers.
+  await page.keyboard.press('Meta+k');
+  await page.locator('.spot-input input').fill('Title');
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('.spot [role=option]', { hasText: 'S01 Title' }).count(), 0, 'no layer in search');
+  await page.keyboard.press('Escape');
 });
 
 test('shot markers move shot times; an older file\'s segments and shy marks are ignored and kept', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'precomp');
   await createProject(dir, 'Precomp film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
-  // A file from an earlier version holds a segment: it still opens, and the editor shows plain layer rows.
+  // A file from an earlier version holds a segment: it still opens, with no layer rows and no segment UI.
   const old = { id: 'seg1', name: 'Segment 1', layers: ['S01-title', 'S02-card'], in: 0, out: 4.5 };
   await writeFile(join(dir, 'scenes/timeline.json'), `${JSON.stringify({ segments: [old] })}\n`);
   let before = (await f.stage()).version;
   await page.reload();
   await page.getByRole('button', { name: /Precomp film/ }).first().click();
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
-  const names = page.locator('.tl-names li.layer .tl-name');
-  await names.first().waitFor();
-  assert.equal(await names.count(), 2, 'one row per layer');
+  await page.locator('.shot-marker').first().waitFor();
+  assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'no layer rows');
   assert.equal(await page.locator('.tl-names li.segment, .solid.segment-clip, .shot-seg, .tl-crumbs').count(), 0, 'no segment UI');
   const snap = async () => (await f.api('snapshot')).data.scene.meta;
   const newVersion = async (v: string) => page.waitForFunction(x => document.querySelector<HTMLElement>('[data-testid=stage]')?.dataset.version !== x, v, { timeout: 30_000 });
@@ -131,13 +132,13 @@ test('shot markers move shot times; an older file\'s segments and shy marks are 
   assert.ok(Math.abs(shots[0]!.end - 2.5) < .1, `S01 now ends near 2.5 s (${shots[0]!.end})`);
   assert.deepEqual(shots.map(x => x.title), ['S01 Open', 'S02 Card', 'S03 End']);
   assert.deepEqual((await snap()).layers.layers.map((l: { in: number }) => l.in), [0, 2], 'layers stay where they were');
-  // An older file's shy marks hide nothing: every layer keeps its row.
+  // An older file's shy marks are kept and change nothing in the editor.
   const kept = JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   before = (await f.stage()).version;
   await writeFile(join(dir, 'scenes/timeline.json'), `${JSON.stringify({ ...kept, shy: ['S02-card'] })}\n`);
   await newVersion(before);
   assert.deepEqual((await snap()).layers.edits.shy, ['S02-card']);
-  assert.equal(await page.locator('.tl-names li.layer').count(), 2);
+  assert.equal(await page.locator('.tl-names li.layer').count(), 0);
   await page.locator('.tl-ruler-gap').click({ button: 'right' });
   assert.equal(await page.getByRole('menuitemcheckbox').count(), 0, 'no fold switch in the menu');
   await page.keyboard.press('Escape');
@@ -167,9 +168,9 @@ test('AI-placed clips: a video and a sound clip in the timeline file are rows li
   await rows.first().waitFor();
   assert.deepEqual((await rows.allInnerTexts()).map(x => x.trim()), ['clip.mp4', 'tone.wav']);
   assert.deepEqual(await rows.evaluateAll(els => els.map(e => e.classList.contains('video') ? 'video' : 'audio')), ['video', 'audio']);
-  // They come after the layers, and nothing of the old tracks shows: no headers, no switches, no handles.
+  // No layer rows come before them, and nothing of the old tracks shows: no headers, no switches, no handles.
   const order = await page.locator('.tl-names > li').evaluateAll(els => els.map(e => e.classList.contains('media-row') ? 'm' : e.classList.contains('layer') ? 'l' : '').filter(Boolean).join(''));
-  assert.equal(order, 'llmm');
+  assert.equal(order, 'mm');
   assert.equal(await page.locator('.tl-names li.track-head, .solid.media-clip .handle, .tl-shy, .tl-mute').count(), 0);
   // The video plays in the preview, as in the export.
   const ruler = (await page.locator('.ruler').boundingBox())!;
@@ -196,7 +197,7 @@ test('AI-placed clips: a video and a sound clip in the timeline file are rows li
   await until(x => x.audio?.length === 1, 'undo brings the sound back');
 });
 
-test('left rail: ⌘B and the icons open and close the panel, media is listed to look at only, a component becomes a layer', { timeout: 180_000 }, async () => {
+test('left rail: ⌘B and the icons open and close the panel, media is listed to look at only, a component is added without a row', { timeout: 180_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'with-rail');
   // The scene imports its timeline file, as a real film does, so the editor reads parts back after a reload.
@@ -237,7 +238,7 @@ test('left rail: ⌘B and the icons open and close the panel, media is listed to
   await item.dblclick();
   await page.waitForTimeout(500);
   assert.equal((await file()).video, undefined, 'a double-click places nothing');
-  // 元件: Add places a part, drawn as one layer; the component's module is copied into the project.
+  // 元件: Add places a part, a layer of the film; the component's module is copied into the project.
   await page.locator('[data-rail="components"]').click();
   await page.locator('.rail-components li[data-component="like-burst"]').getByRole('button', { name: 'Add' }).click();
   const placed = await until(t => !!t.parts?.length);
@@ -246,16 +247,11 @@ test('left rail: ⌘B and the icons open and close the panel, media is listed to
   await readFile(join(dir, 'scenes/parts/like-burst.ts'), 'utf8');
   for (let i = 0; i < 100 && !(await f.api('snapshot')).data.scene?.meta.layers?.layers?.some((l: { id: string }) => l.id === placed.parts![0]!.id); i++) await page.waitForTimeout(100);
   assert.ok((await f.api('snapshot')).data.scene.meta.layers.layers.some((l: { id: string }) => l.id === placed.parts![0]!.id), 'the component is a layer of the film');
-  // A plain layer row, deleted from its menu; one ⌘Z brings it back.
-  const partRow = page.locator('.tl-names li.layer', { hasText: /like/i }).first();
-  await partRow.waitFor();
-  assert.equal(await page.locator('.tl-names li.segment, .solid.segment-clip').count(), 0);
-  await partRow.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete component' }).click();
-  assert.equal((await until(t => !t.parts?.length)).parts, undefined, 'deleted from the layer menu');
+  // It gets no row of its own (layers are adjusted by asking the AI); one ⌘Z takes the add back.
+  assert.equal(await page.locator('.tl-names li.layer, .tl-names li.segment, .solid.segment-clip').count(), 0);
   await page.locator('.tl-ruler, .ruler').first().click();
   await page.keyboard.press('ControlOrMeta+z');
-  assert.equal((await until(t => !!t.parts?.length)).parts?.length, 1, 'undo brings the component back');
+  assert.equal((await until(t => !t.parts?.length)).parts, undefined, 'undo takes the component out');
   // 專案: the project list and 新專案; no 從影片開始.
   assert.equal(await page.locator('[data-rail="segments"]').count(), 0, 'no 分段 tab in the rail');
   await page.locator('[data-rail="projects"]').click();
@@ -439,22 +435,19 @@ test('right panel: the small screen sets the subtitle position, the length stepp
   await page.locator('.track-area').focus();
   await page.keyboard.press('ControlOrMeta+z');
   await until(x => JSON.stringify(x.shots) === JSON.stringify([2, 4, 6]), 'undo');
-  // A layer: its time, its entrance and exit as choices, no colour swatches; a choice saves and ⌘Z takes it back.
-  await page.locator('.tl-row.layer .solid[data-layer="S01-title"]').click();
-  await page.locator('.inspector .insp-title').filter({ hasText: 'S01 Title' }).waitFor();
-  assert.equal(await page.locator('.inspector .x-swatch, .inspector input[type=color]').count(), 0, 'no recolouring');
-  await page.getByRole('radiogroup', { name: 'Enter' }).getByRole('radio', { name: 'Pop' }).click();
-  await until(x => x.layers?.['S01-title']?.enter === 'pop', 'the entrance is saved');
-  await page.locator('.track-area').focus();
-  await page.keyboard.press('ControlOrMeta+z');
-  await until(x => !x.layers?.['S01-title']?.enter, 'undo');
+  // No layer page: the panel has no layer entries, and the timeline has nothing that picks one.
+  assert.equal(await page.locator('[data-layer], .tl-names li.layer').count(), 0);
+  assert.equal(await page.getByRole('radiogroup', { name: 'Enter' }).count(), 0, 'no entrance and exit choices');
+  // The panel has no icons: its buttons are words.
+  assert.equal(await page.locator('.inspector .insp-head svg, .inspector .x-strip svg').count(), 0, 'no icons in the panel head');
   await page.locator('.shot-marker').nth(2).click();
   // Fold the panel: a strip names the selection; it stays folded after a reload; one click opens it; ⌘⌥B folds it.
   const workspace = page.locator('main.workspace');
   const wide = (await page.locator('[data-testid=stage]').boundingBox())!.width;
+  assert.equal(await page.getByRole('button', { name: 'Collapse panel' }).innerText(), 'Hide');
   await page.getByRole('button', { name: 'Collapse panel' }).click();
   await page.locator('.inspector.collapsed').waitFor();
-  assert.match(await page.locator('.x-strip').innerText(), /S03/);
+  assert.match(await page.locator('.x-strip').innerText(), /Show[\s\S]*S03/);
   await waitFor(async () => (await page.locator('[data-testid=stage]').boundingBox())!.width > wide, 'the preview widens');
   assert.equal(await workspace.evaluate(el => getComputedStyle(el).getPropertyValue('--right-w').trim()), '44px');
   await page.reload();

@@ -4,8 +4,7 @@
 .timeline { --tl-sel: color-mix(in srgb, var(--signal) 14%, transparent); }
 
 /* Clips: no outline or ring, only fill and brightness. */
-.solid.current, .tl-row.layer .solid.current { outline: none; box-shadow: none; }
-.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked) { background: color-mix(in srgb, var(--c) 88%, #fff); filter: brightness(1.12) saturate(1.08); }
+.solid.current { outline: none; box-shadow: none; }
 .solid.current span { color: #fff; font-weight: 700; padding-left: 14px; } /* 6px more room after the in handle; the clip itself does not change */
 
 /* Trim handles: a short white pill at each end of a picked clip (and on hover). */
@@ -16,10 +15,5 @@
 .solid.current .handle::after { opacity: 1; }
 
 /* While a clip is picked, the others step back. */
-.tl-body:has(.tl-row.layer .solid.current) .tl-row.layer .solid:not(.current) { filter: brightness(.78) saturate(.85); }
 
 /* Names column: fill and accent text, no bar or border. */
-.tl-names li.layer.current { background: var(--tl-sel); box-shadow: none; }
-.tl-names li.layer.current::before { display: none; }
-.tl-names li.layer.current button.tl-name { color: var(--signal-text); font-weight: 600; box-shadow: none; background: none; }
-.tl-row.layer.current { background: color-mix(in srgb, var(--signal) 6%, transparent); }

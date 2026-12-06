@@ -55,5 +55,3 @@
 /* Reduce interface motion: panels, dialogs and toasts appear without moving. */
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 /* the selected layer only lights up: no edge bar, no inset lines on its buttons */
-.tl-names li.layer button, .tl-names li.layer.current button { box-shadow: none; }
-.tl-names li.layer.current .tl-lock, .tl-names li.layer.current .tl-eye { background: none; }
