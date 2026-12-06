@@ -1,16 +1,16 @@
 # Simple video editing
 
-Mografy can place video files from the project's `assets/` on the film's timeline and make simple cuts: split, trim, delete, volume, and the order of tracks. It is not a full video editor. The clips live in `scenes/timeline.json` `video` (`{ id, file: "assets/<name>", from, to, start, volume, track }`: seconds `from`–`to` of the file play at `start` on the timeline) and the rows in `tracks` (`{ id, kind: "video" | "audio" | "anim", name, order, hidden?, muted?, locked?, layout?, under? }`). The person edits them in the editor; you edit them only with the MCP's `timeline_edit`, never by writing the file.
+Mografy can place video and sound files from the project's `assets/` on the film's timeline and make simple cuts: split, trim, delete, volume, and the order of tracks; it also holds the film's subtitles on one row. It is not a full video editor. The clips live in `scenes/timeline.json` `video` (`{ id, file: "assets/<name>", from, to, start, volume, track }`: seconds `from`–`to` of the file play at `start` on the timeline) and the rows in `tracks` (`{ id, kind: "video" | "audio" | "anim", name, order, hidden?, muted?, locked?, layout?, under? }`). The person edits them in the editor; you edit them only with the MCP's `timeline_edit`, never by writing the file.
 
 ## You cannot see or hear the video
 
 You do not know what a video shows or says. Before you split, trim or delete, **ask the person which part to cut**, in timeline seconds or as "from 0:12 to 0:18 of talk.mp4", and repeat the times back before you apply them. Never guess cut points from a file name, its length or a thumbnail.
 
-Never transcribe, and never make subtitles, captions or a 逐字稿 from the speech: no Whisper or any other speech-to-text, no audio analysis. When the person wants subtitles, they type the words; subtitles are layers in the scene ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md)).
+Never transcribe, and never make subtitles, captions or a 逐字稿 from the speech: no Whisper or any other speech-to-text, no audio analysis. Subtitles come from words someone wrote ([Subtitles](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/video.md#subtitles)).
 
 ## Steps
 
-1. `timeline_read`: tracks top to bottom, shot markers, layers, segments, rows folded out of the list (從清單收起; they still draw), clips with their file ranges and timeline times, the files in `assets/` with each video's length, the total length. Ids are short and stable: clips `c1`, `c2`, …, segments `seg1`, …, tracks `v1` (the base video), `v2`, …, `a1`, `m1`. When a video's length cannot be read, `timeline_read` says so; then give `to` yourself.
+1. `timeline_read`: tracks top to bottom, shot markers, transitions (read only), layers, segments, subtitles with their style, audio clips, rows folded out of the list (從清單收起; they still draw), clips with their file ranges and timeline times, the files in `assets/` with each video's length, the total length. Ids are short and stable: video clips `c1`, `c2`, …, audio clips `au1`, …, subtitles `t1`, …, segments `seg1`, …, tracks `v1` (the base video), `v2`, …, `a1`, `m1`. When a video's length cannot be read, `timeline_read` says so; then give `to` yourself.
 2. Ask what to change, in seconds. Put the video in `assets/` first if it is not there (copy the file the person names).
 3. `timeline_edit` with `dryRun: true`, show the person the change lines, then the same ops without `dryRun`.
 4. `timeline_read` again, and tell the person what changed (clip ids, new times, anything that moved).
@@ -38,6 +38,16 @@ Clips on one track never overlap, times are never negative, and a clip is at lea
 `v1` is the base video and always the lowest video track; every other video track is an overlay drawn above it, and only overlays take a `layout`.
 
 Music for the whole film stays `audio` in `mografy.json` ([music.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/music.md)) and plays on the bottom audio track; video clips go on video tracks, and other sounds (effects, a voice-over the person supplies) are audio clips in `scenes/timeline.json` `audio` (`{ id, file, from, to, start, volume, track }`) on audio tracks. A new audio track goes above the bottom one. Exports mix the music, the video clips' sound and the audio clips, each at its own volume; a muted audio track is silent.
+
+## Subtitles
+
+The editor's subtitle row holds every subtitle of the film (`captions` in `scenes/timeline.json`), drawn in one film-wide style ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md#subtitle-row)).
+
+- Write the words from the script, the scene's own text, or text the person pastes. If there is none, ask for it. Never derive them from the speech.
+- Add a film's subtitles in one `timeline_edit` call with one `caption_add {text, in, out}` op per subtitle. The call is one write, so the person undoes it with one ⌘Z in the editor. Take the times from the script or the shots (`timeline_read` lists their times); when the timing is unclear, ask the person first.
+- Keep each subtitle to one sentence or phrase on screen long enough to read (the hold times in [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md)), and inside `captionStyle.lines` lines.
+- Fix one subtitle with `caption_set`, `caption_split` or `caption_delete`; change the look for all of them with `caption_style` (`position`, `size`, `background`, `lines`). There is one style; never style a single subtitle.
+- Show the person the `dryRun` change lines before writing a batch over subtitles they already have.
 
 ## How tracks draw
 

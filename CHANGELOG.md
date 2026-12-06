@@ -12,6 +12,21 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Mografy Triangulum v0.1.6 — 2026-12-06
+
+### Added
+
+- **Segments (分段)** — select layers and press ⌘G to merge them into one segment: one row on the timeline in its shot's label colour, which lists its layers on a click. ⇧⌘G splits it back into its layers. Shots are layers: in a film without its own layers, neighbouring shots merge into one segment. Segments are one level and only group for editing; they never change a frame. They live in `scenes/timeline.json` `segments`.
+- **Shot markers** — the shots are the first row of the timeline's list. Drag the edge between two shots to move a shot's end; the shot panel shows its ID, times and transitions. Transitions sit on their cuts in the shots row.
+- **Video editing (影片剪輯)** — import a video into `assets/` and drag it onto a video track; split, trim, move, delete (closing the gap) and set its volume. Players and every export play it in sync with the film.
+- **Tracks (軌道)** — add, reorder, resize, hide, mute, lock and delete video, audio and animation tracks. `v1` is the base video; the film's background can sit under it, and other video tracks are overlays drawn full frame or as a picture-in-picture corner.
+- **Subtitle row (字幕列)** — the film's subtitles on one row of the timeline: T adds one at the playhead, double-click types, Enter splits, and pasting several lines adds one subtitle per line. One style for the whole film (position, size, band or outline, one or two lines), drawn the same in the player and every export. They live in `scenes/timeline.json` `captions` and `captionStyle`.
+- **Audio clips (音訊片段)** — place sound files from `assets/` on audio tracks next to the music; split, trim, move and set the volume. Exports mix the music, the video's sound and the audio clips.
+- **Left icon rail (左側圖示細欄)** — media, segments, music, components and projects behind a narrow icon column; ⌥1–⌥5 opens each panel and ⌘B folds it. Drop a built-in component on the timeline to add it as a part, and delete it from its layer menu.
+- **The right panel follows the selection** — a layer, segment, shot, clip or subtitle opens its own controls, without tabs.
+- **MCP `timeline_read` and `timeline_edit`** — an agent reads the tracks, shots, transitions (read only), layers, segments, subtitles, parts, video and audio clips and the media in `assets/`, and changes them in one checked, all-or-nothing write (`dryRun` previews it): `segment_create` merges layers or neighbouring shots and `segment_dissolve` splits them; a film's subtitles go in as `caption_add` ops in one call, so the editor undoes them in one step; `video_*`, `audio_*` and `track_*` edit clips and tracks. Subtitles are written from the script, the scene's text or text the person gives; Mografy never transcribes speech.
+- **Skill** — `references/layers.md` covers segments, shot markers and the subtitle row; `references/video.md` covers subtitles, video and audio clips and tracks; asking the person before cutting footage they cannot see.
+
 ## Mografy Triangulum v0.1.5 — 2026-12-02
 
 ### Added
