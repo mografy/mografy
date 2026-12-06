@@ -393,11 +393,10 @@ test('subtitles live on their shot: no subtitle row; the shot panel edits the te
   await page.keyboard.press('Enter');
   await waitFor(async () => (await file()).captions?.some((c: { text: string; in: number }) => c.text === 'Last words' && c.in === 5), 'T adds a line at the playhead in S03');
   // S03 is full now, so no next line opens; Esc lets go of the shot, and the shot tab shows the one under the playhead.
-  // The film's tab keeps the one style for all of them.
+  // Under its subtitles, the one style for every shot.
   await page.keyboard.press('Escape');
   await page.locator('.inspector .insp-title').filter({ hasText: /^S03/ }).waitFor();
-  await page.locator('.inspector').getByRole('tab', { name: 'Film' }).click();
-  await page.locator('.inspector .insp-title').filter({ hasText: 'Whole film' }).waitFor();
+  assert.match(await page.locator('.inspector').getByText('Applies to every shot').innerText(), /every shot/);
   await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
   await waitFor(async () => (await edits()).captionStyle?.position === 'top', 'the style is saved');
   assert.equal(await f.banner(), 0);
@@ -422,10 +421,13 @@ test('right panel: the small screen sets the subtitle position, the length stepp
   await page.locator('.shot-marker').first().waitFor();
   const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   const until = async (check: (x: any) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await file())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await file())}`); };
-  // Nothing picked: the film's panel. Its small screen's top and bottom set the film-wide subtitle position.
+  // Nothing picked: the film's panel. The shot tab's small screen sets the film-wide subtitle position.
   // As in the design: the size, length and frame rate small above, 整部影片 as the title.
   await page.locator('.inspector .insp-title').filter({ hasText: 'Whole film' }).waitFor();
   assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], '640 × 360 · 0:06 · 30 fps');
+  // The subtitle style sits on the shot tab, under the shot's subtitles; it applies to every shot.
+  assert.equal(await page.getByRole('radio', { name: 'Subtitles at the top' }).count(), 0, 'not on the film tab');
+  await page.locator('.inspector').getByRole('tab', { name: 'Shot' }).click();
   await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
   await until(x => x.captionStyle?.position === 'top', 'the top of the small screen puts the subtitles at the top');
   assert.equal(await page.getByRole('radio', { name: 'Subtitles at the top' }).getAttribute('aria-checked'), 'true');

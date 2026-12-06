@@ -115,6 +115,19 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     state={state} span={span} duration={duration} editor={editor} onSeek={onSeek} onParam={onParam} empty={index < 0 ? t.xFilmNoCaptions : t.xShotNoCaptions}
     typing={typing?.shot === index ? typing : null} onType={next => setTyping(next && { ...next, shot: index })}
     onAdd={() => { const at = freeTimeIn(caps, span, span.in); if (at === null) editor.flash(t.captionNoRoom, true); else setTyping(x => ({ shot: index, at, n: (x?.n ?? 0) + 1 })); }} /> : null;
+  // The subtitle style: one for the whole film, set under a shot's subtitles (the film's page when it has no shots).
+  const style = state ? captionStyleOf(state.edits.captionStyle) : null;
+  const setStyle = (change: Partial<CaptionStyle>) => { if (!state) return; const r = styleCaptions(state, change); if (!r.error) editor.commit(() => r.state); };
+  const styleBlock = style ? <Block label={t.xCaptionStyle} aside={shots.length ? t.xCaptionStyleAll : null}>
+        <div className="x-capstyle">
+          <CaptionScreen width={meta?.width ?? 16} height={meta?.height ?? 9} style={style} onPosition={position => setStyle({ position })} />
+          <div className="x-capstyle-controls">
+            <div className="x-switchrow"><span>{t.captionBackground}</span><Toggle label={`${t.captionStyleTitle} ${t.captionBackground}`} on={style.background} onChange={background => setStyle({ background })} /></div>
+            <Choices label={`${t.captionStyleTitle} ${t.captionLines}`} value={style.lines} onChange={lines => setStyle({ lines })} options={[[1, t.captionLineCount(1)], [2, t.captionLineCount(2)]]} />
+          </div>
+        </div>
+        <p className="insp-note">{t.xCaptionAskClaude}<br />{t.xCaptionScreenHint}</p>
+  </Block> : null;
   const shotName = (i: number) => [shotId(shots, i), shots[i]?.title?.replace(/^S\d+\s*/, '')].filter(Boolean).join(' ');
 
   /** Move the cut at the end of shot `index` (core's shot_set: the next shot takes up the difference). */
@@ -171,6 +184,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         </div>
       </Block>
       {captionBlock(i, { in: start, out: end })}
+      {styleBlock}
     </>;
   } else if (tab === 'shot' && tr && editor.transition !== null) {
     const cut = shots.findIndex((s, i) => i < shots.length - 1 && s.end >= tr.start - 1e-6 && s.end <= tr.end + 1e-6);
@@ -240,8 +254,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     kind = meta ? `${meta.width} × ${meta.height} · ${length} · ${meta.fps} fps` : film; titleText = t.xFilm;
     brief = `${t.xFilm} · ${length}`;
     const swaps = snapshot.project?.colors ?? {};
-    const style = state ? captionStyleOf(state.edits.captionStyle) : null;
-    const setStyle = (change: Partial<CaptionStyle>) => { if (!state) return; const r = styleCaptions(state, change); if (!r.error) editor.commit(() => r.state); };
     body = <>
       {snapshot.scene && snapshot.project ? <Block label={t.xColours} aside={<button className="x-link" aria-label={`${t.tabDesign} · ${colourCount ? t.xColoursAll(colourCount) : t.xColoursAllPlain}`} onClick={() => open('design')}>{colourCount ? t.xColoursAll(colourCount) : t.xColoursAllPlain} ›</button>}>
         <div className="x-swatches">
@@ -249,17 +261,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
             : colourCount === null ? <span className="x-faint">{t.dsScanning}</span> : null}
         </div>
       </Block> : null}
-      {style ? <Block label={t.xCaptionStyle}>
-        <div className="x-capstyle">
-          <CaptionScreen width={meta?.width ?? 16} height={meta?.height ?? 9} style={style} onPosition={position => setStyle({ position })} />
-          <div className="x-capstyle-controls">
-            <Choices label={`${t.captionStyleTitle} ${t.captionSize}`} value={style.size} onChange={size => setStyle({ size })} options={[['s', t.captionSizes.s], ['m', t.captionSizes.m], ['l', t.captionSizes.l]]} />
-            <div className="x-switchrow"><span>{t.captionBackground}</span><Toggle label={`${t.captionStyleTitle} ${t.captionBackground}`} on={style.background} onChange={background => setStyle({ background })} /></div>
-            <Choices label={`${t.captionStyleTitle} ${t.captionLines}`} value={style.lines} onChange={lines => setStyle({ lines })} options={[[1, t.captionLineCount(1)], [2, t.captionLineCount(2)]]} />
-          </div>
-        </div>
-        <p className="insp-note">{t.xCaptionScreenHint}</p>
-      </Block> : null}
+      {!shots.length ? styleBlock : null}
       {!shots.length ? captionBlock(-1, { in: 0, out: duration }) : null}
       <Subtitles snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} layers={state?.layers ?? []} player={player} onSeek={onSeek} unbound />
       {snapshot.project?.audio ? <Block label={t.xMusicVolume}><MusicVolume key={snapshot.projectDir} snapshot={snapshot} session={session} label={t.xMusicVolume} /></Block> : null}
@@ -392,7 +394,7 @@ function CaptionScreen({ width, height, style, onPosition }: { width: number; he
   const aspect = width / height, w = aspect >= 1 ? 120 : Math.round(150 * aspect), h = aspect >= 1 ? Math.round(120 / aspect) : 150;
   const zone = (position: CaptionStyle['position']) => <button type="button" role="radio" aria-checked={style.position === position} aria-label={t.xCaptionZone[position]} title={t.xCaptionZone[position]}
     className={`x-zone ${position} ${style.position === position ? 'on' : ''}`} onClick={() => onPosition(position)}>
-    {style.position === position ? <span className={`x-sample ${style.size} ${style.background ? 'band' : ''}`}>{t.xCaptionSample}</span> : <i />}
+    {style.position === position ? <span className={`x-sample ${style.background ? 'band' : ''}`}>{t.xCaptionSample}</span> : <i />}
   </button>;
   return <div className="x-screen" role="radiogroup" aria-label={`${t.captionStyleTitle} ${t.captionPosition}`} style={{ width: w, height: h }}>
     {zone('top')}<div className="x-zone-mid" aria-hidden="true" />{zone('bottom')}
