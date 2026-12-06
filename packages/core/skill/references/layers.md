@@ -26,7 +26,7 @@ export const meta = { /* width, height, duration, fps, background */ shots: BEAT
 - `enter` / `exit`: `none`, `fade`, `fade-up`, `pop`, `blur-in`, `wipe` (see [motion-design.md](motion-design.md)). Each motion has a fixed length; lengthening a layer lengthens only its hold.
 - `locked: true` marks it as fixed (a background, a camera bed); older editors would not move it. `hidden: true` starts it hidden.
 - `still: true` for a part that does not change with time while at rest (a background, a static panel): it is drawn once and its pixels are reused; its motions still apply.
-- `subtitles`: in older films only, the `role: 'subtitle'` parameters the layer shows. New films put subtitles on the subtitle row (**Subtitle row**).
+- `subtitles`: in older films only, the `role: 'subtitle'` parameters the layer shows. New films put subtitles in `captions` (**Subtitles**).
 - `colour`: the layer's tag colour (not the film), shown wherever the layer is listed, such as `timeline_read`. Always set it; see **Tag colours**.
 
 ## Tag colours
@@ -64,20 +64,23 @@ A scene that declares no layers still gets editable layers: the build splits it 
 
 ## Shots and rows
 
-The editor's timeline has only these rows: the shot row (鏡頭: the shots of the beat table, with their transitions), the subtitle row (字幕), the video and audio clips you place, and the music (配樂). It shows no layers: a person who wants a part retimed, hidden, copied or reordered asks you, and you change the scene's declarations (`timeline_read` still lists the layers and any older edits to them). In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. The person can select a clip you placed, see its name, times and volume, and delete it.
+The editor's timeline has only these rows: the shot row (鏡頭: the shots of the beat table, with their transitions, each holding the subtitles that start in it), the video and audio clips you place, and the music (配樂). There is no separate subtitle row. It shows no layers: a person who wants a part retimed, hidden, copied or reordered asks you, and you change the scene's declarations (`timeline_read` still lists the layers and any older edits to them). In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. The person can select a clip you placed, see its name, times and volume, and delete it.
 
 - Dragging the edge between two shots moves that shot's end (`timeline_edit` `shot_set {index, end}`): it writes every shot end to `shots` in `scenes/timeline.json`, which moves `meta.shots` (markers, stop frames, review); no layer moves. In a film without layers the edge moves the two shot layers instead.
 - Transitions between shots are drawn by the scene code and listed in `mografy.json` `review.transitions`; `timeline_read` lists them, and `timeline_edit` does not change them. To change how a transition looks, change the scene.
 - A built-in component the user drops from the editor's left rail (元件) is a part: one ordinary layer, listed in `scenes/timeline.json` `parts` (`{ id, component, name, in, out }`), its module copied into `scenes/parts/`, drawn by the build over the scene. Leave the part and its files alone unless the user asks; delete it with `timeline_edit` `part_delete` (ask first). To make it the film's own, rebuild that motion in the scene and then delete the part.
 - Older files may still hold `segments` (groups of layers from an earlier editor). They still open; the field is ignored and changes nothing in the film.
 
-## Subtitle row
+## Subtitles
 
-The subtitle row (字幕列) is the only place for a film's subtitles: `captions` in `scenes/timeline.json` (`{ id, text, in, out }`, ids `t1`, `t2`, …), drawn by the build over everything else in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2). The player and every export draw them the same way.
+A film's subtitles (字幕) live only in `captions` in `scenes/timeline.json` (`{ id, text, in, out }`, ids `t1`, `t2`, …), drawn by the build over everything else in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2). The player and every export draw them the same way.
+
+- Subtitles belong to shots: the editor groups each one under the shot its `in` falls in. The person selects a shot to see its subtitles, edit their wording or delete one; the style is on the whole-film page.
+- Keep every subtitle inside one shot's time range (`timeline_read` lists the shot times): never let one cross a cut. A sentence that spans a cut becomes two subtitles, one per shot. When you move a shot's end, check the subtitles around it.
 
 - You add them, with `timeline_edit`: one `caption_add {text, in, out}` per subtitle, all in one call, so the person undoes the whole set with one ⌘Z. Write them from the script, the scene's own text or text the person pastes; never transcribe speech ([video.md](video.md#subtitles)). Once the person has edited them, they are the person's words.
 - New films never draw subtitles in scene code and declare no `role: 'subtitle'` params.
-- An older film that draws its subtitles in the scene (`role: 'subtitle'` params, or caption text drawn in the scene's code) shows both if you also add `captions`. Move them only with the person's OK: read each subtitle's text and its time from the scene, add them to the row in one `timeline_edit` call, then remove or turn off the scene's own subtitle drawing with `write_source`, and check that each one now shows once.
+- An older film that draws its subtitles in the scene (`role: 'subtitle'` params, or caption text drawn in the scene's code) shows both if you also add `captions`. Move them only with the person's OK: read each subtitle's text and its time from the scene, add them in one `timeline_edit` call, then remove or turn off the scene's own subtitle drawing with `write_source`, and check that each one now shows once.
 
 ## Edits are the user's
 

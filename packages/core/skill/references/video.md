@@ -44,10 +44,10 @@ Music for the whole film stays `audio` in `mografy.json` ([music.md](music.md)) 
 
 ## Subtitles
 
-The editor's subtitle row holds every subtitle of the film (`captions` in `scenes/timeline.json`), drawn in one film-wide style ([layers.md](layers.md#subtitle-row)).
+Every subtitle of the film is in `captions` in `scenes/timeline.json`, drawn in one film-wide style. The editor has no subtitle row: it groups each subtitle under the shot it starts in, and the person edits the wording by selecting that shot ([layers.md](layers.md#subtitles)).
 
 - Write the words from the script, the scene's own text, or text the person pastes. If there is none, ask for it. Never derive them from the speech.
-- Add a film's subtitles in one `timeline_edit` call with one `caption_add {text, in, out}` op per subtitle. The call is one write, so the person undoes it with one ⌘Z in the editor. Take the times from the script or the shots (`timeline_read` lists their times); when the timing is unclear, ask the person first.
+- Add a film's subtitles in one `timeline_edit` call with one `caption_add {text, in, out}` op per subtitle. The call is one write, so the person undoes it with one ⌘Z in the editor. Take the times from the script or the shots (`timeline_read` lists their times) and keep each subtitle inside one shot: split a sentence that crosses a cut into one subtitle per shot. When the timing is unclear, ask the person first.
 - Keep each subtitle to one sentence or phrase on screen long enough to read (the hold times in [taste.md](taste.md)), and inside `captionStyle.lines` lines.
 - Fix one subtitle with `caption_set`, `caption_split` or `caption_delete`; change the look for all of them with `caption_style` (`position`, `size`, `background`, `lines`). There is one style; never style a single subtitle.
 - Show the person the `dryRun` change lines before writing a batch over subtitles they already have.
