@@ -3,9 +3,6 @@
 :root { --sel-fill: color-mix(in srgb, var(--signal) 14%, transparent); }
 
 /* The 場景 / 設計 / 效果 / 音訊 tab strip. */
-.inspector-head .inspector-tabs { border: 0; }
-.inspector-tabs button[aria-selected=true] { background: var(--sel-fill); color: var(--signal-text); font-weight: 600; box-shadow: none; }
-.inspector-tabs button:hover:not([aria-selected=true]) { background: color-mix(in srgb, var(--text) 6%, transparent); }
 
 /* Cards and grouped controls in the tabs. */
 .section-card, .inspector-footer .review-button, .dsp-card, .dsp-entry, .section-card .segmented, .section-card .audio-file { border: 0; }

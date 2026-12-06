@@ -32,7 +32,6 @@
 .rail-text small { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .rail-used { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--signal-tint); color: var(--signal-text); font-size: 10.5px; font-style: normal; }
 .rail-play { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
-.rail-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
 .rail-audio { padding-top: 6px; border-top: 1px solid var(--line); }
 /* The original projects panel, embedded as the 專案 tab: the rail draws the border. */
 .rail-projects { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -46,7 +45,6 @@
 .left-rail button:focus-visible, .left-rail [draggable]:focus-visible { outline: none; box-shadow: var(--rail-focus); }
 .left-rail button:focus:not(:focus-visible) { outline: none; }
 @media (max-width: 960px) { .left-rail { display: none; } }
-.seg-dialog:focus { outline: none; }
 
 /* Icons only, 52px: names show as a tooltip on hover or keyboard focus, so no language is cut. */
 .left-rail { grid-template-columns: 52px minmax(0, 1fr); overflow: visible; position: relative; z-index: 5; }

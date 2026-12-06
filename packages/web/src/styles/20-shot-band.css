@@ -3,7 +3,6 @@
 .timeline { --marker: 24px; }
 
 /* The note of what the shy switch hides */
-.tl-shy-note { display: flex; align-items: center; gap: 8px; padding: 8px 4px 0; font-size: 12px; color: var(--faint); }
 
 /* Shot markers */
 .tl-names li.tl-marker-gap { height: var(--marker); }
@@ -19,29 +18,13 @@
 .shot-marker:hover .shot-edge::after, .shot-marker .shot-edge:active::after { opacity: 1; }
 
 /* Shy switch on each row */
-.tl-names .tl-shy { flex: none;  display: grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-right: 2px; background: none; border-radius: 6px; color: var(--faint); opacity: 0; }
-.tl-names li:hover .tl-shy, .tl-names li.current .tl-shy, .tl-names .tl-shy:focus-visible, .tl-names .tl-shy.on { opacity: 1; }
-.tl-names .tl-shy.on { color: var(--signal-text); }
-.tl-names .tl-shy:hover { color: var(--text); background: var(--ui-hover); }
 
 /* Layer properties: an arrow opens them under the layer */
-.tl-names li.layer .tl-caret { flex: none; display: grid; place-items: center; width: 18px; height: 100%; padding: 0 0 0 4px; background: none; color: var(--faint); }
-.tl-names li.layer .tl-caret svg { transition: transform .12s ease; }
-.tl-names li.layer .tl-caret.open svg { transform: rotate(90deg); }
-.tl-names li.layer .tl-caret + .tl-name { padding-left: 4px; }
-.tl-names li.prop { height: var(--row); }
-.tl-names li.prop > span { padding-left: 40px; font-size: 11.5px; color: var(--faint); }
-.tl-names li.prop > span i { width: 5px; height: 5px; border-radius: 50%; background: var(--lc); flex: none; }
-.tl-row.prop { height: var(--row); }
-.tl-row.prop .prop-bar { position: absolute; top: 9px; bottom: 9px; border-radius: 3px; background: color-mix(in srgb, var(--c) 34%, var(--ui)); }
-.tl-row.prop .prop-bar.time { background: color-mix(in srgb, var(--c) 16%, var(--ui)); }
-.tl-row.prop .prop-none { position: absolute; top: 50%; transform: translateY(-50%); padding-left: 6px; font-size: 11px; color: var(--faint); }
 
 /* Names come first: a row's name keeps its room; a badge and a track's sub label shrink away first,
    and the fold switch shows only on hover, on the picked row, or while it is on. */
-.tl-names button.tl-name > span, .tl-names li.track-head .track-name > span { flex: 0 0 auto; max-width: 100%; min-width: 2em; }
-.tl-names button.tl-name > .tl-sub, .tl-names li.track-head .track-name > .tl-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
-.tl-names li:not(:hover):not(.current) .tl-shy:not(.on):not(:focus-visible) { display: none; }
+.tl-names button.tl-name > span { flex: 0 0 auto; max-width: 100%; min-width: 2em; }
+.tl-names button.tl-name > .tl-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 
 /* Tidy pass: a quiet shot band, icon tools. */
 .timeline { --marker: 16px; }
@@ -58,10 +41,6 @@
 /* The playhead's time sits in the ruler row, below the shot band. */
 .track-area:has(> .shot-markers) .playhead b { top: calc(var(--marker) + 4px); }
 /* Icon tools */
-.tl-tools-end { display: flex; flex: none; align-items: center; gap: 2px; }
-.tl-tools-end kbd { margin-left: 6px; font: inherit; font-size: 11px; color: var(--faint); }
-.tl-tools-end .tl-sep { margin: 0 8px; }
-.tl-tools-end .tl-icon.on, .tl-tools-end .tl-icon[aria-expanded=true] { background: var(--sel-fill); color: var(--signal-text); }
 
 /* Transitions on the shots band, on their cuts: a short bar as long as the transition, filled when picked. */
 .timeline { --marker: 20px; }

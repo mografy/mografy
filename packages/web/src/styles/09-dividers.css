@@ -41,6 +41,5 @@ body.row-resizing iframe { pointer-events: none; }
 .tl-row.layer:hover { background: rgba(255, 255, 255, .02); }
 /* a narrow viewer keeps the clock and the sound button on one line; the selection summary gives way first */
 .transport .tc, .transport .tc-total, .transport .sound, .transport .sound span { white-space: nowrap; }
-.transport .sel-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-width: 640px) { .transport .sound span { display: none; } }
 @media (max-width: 1280px) { .transport .sound span { display: none; } }

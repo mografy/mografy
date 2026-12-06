@@ -2,21 +2,20 @@
 export const zh = {
   export: '匯出', exporting: '匯出中…', cancelling: '取消中…', lastExport: '上次匯出', exportFailed: '匯出失敗', exportCancelled: '匯出已取消',
   live: '已連線', connecting: '連線中', reconnecting: '重新連線中', reconnectingDots: '重新連線中…', opening: '正在開啟專案…',
-  language: '介面語言', langOther: 'EN', langSwitch: 'Switch the interface to English',
+  language: '介面語言',
   projects: '專案', showProjects: '顯示專案', hideProjects: '隱藏專案',
   scene: '場景', effects: '效果', audio: '音訊', inspector: '檢視器',
-  goStart: '到開頭', goStartHelp: '到開頭（Home）', prevFrame: '上一格', prevFrameHelp: '上一格（←）', play: '播放', pause: '暫停', playHelp: '播放或暫停（空白鍵）', nextFrame: '下一格', nextFrameHelp: '下一格（→）', goEnd: '到結尾', goEndHelp: '到結尾（End）',
-  loop: '循環', loopHelp: '循環（L）', guides: '安全框', guidesHelp: '顯示安全框（G）', currentTime: '目前時間', timeline: '時間軸', seconds: (s: string) => `${s} 秒`,
-  addMusic: '在音訊面板加入音樂，這裡就會顯示節拍。', bpm: (bpm: number, per: number) => `${bpm} BPM，每小節 ${per} 拍`, loadingMusic: '正在載入音樂…', musicFailed: '音樂載入失敗',
-  shotMark: (n: number, title: string, at: number) => `鏡頭 ${n}：${title} · 停在 ${at} 秒`, shotMarkAria: (n: number, at: number) => `鏡頭 ${n}，停在 ${at} 秒`, transition: '轉場', transitionNamed: (n: string, a: number, b: number) => `${n}：${a}–${b} 秒`, transitionN: (i: number) => `轉場 ${i}`, reviewAt: (t: number) => `檢查影格 ${t} 秒`,
-  keyPlay: '播放', keyFrame: '逐格', keyBeat: '節拍', keySecond: '秒', keyLoop: '循環', keyGuides: '安全框', keyProjects: '專案', keyFull: '全螢幕',
+  goStart: '到開頭', prevFrame: '上一格', play: '播放', pause: '暫停', nextFrame: '下一格', goEnd: '到結尾',
+  loop: '循環', guides: '安全框', currentTime: '目前時間', timeline: '時間軸', seconds: (s: string) => `${s} 秒`,
+  bpm: (bpm: number, per: number) => `${bpm} BPM，每小節 ${per} 拍`, loadingMusic: '正在載入音樂…', musicFailed: '音樂載入失敗',
+  transition: '轉場',
   pbSoundLabel: { loading: '載入音樂中', locked: '開啟聲音', on: '靜音', muted: '取消靜音', error: '音樂無法載入' } as Record<string, string>,
   pbSoundText: { loading: '載入中', locked: '聲音關閉', on: '聲音', muted: '已靜音', error: '沒有聲音' } as Record<string, string>,
   pbCompiling: '正在編譯並試算場景…',
 
-  zoomLabel: '預覽縮放', zoomIn: '放大預覽（+）', zoomOut: '縮小預覽（-）', zoomFit: '符合視窗', fullscreen: '全螢幕（F）', exitFullscreen: '離開全螢幕（Esc）', resizeStage: '拖曳調整預覽大小', resizeTimeline: '拖曳調整時間軸高度，往下拖可收起，雙擊還原', resizeProjects: '拖曳調整專案欄寬度，雙擊還原', resizeInspector: '拖曳調整檢視器寬度，雙擊還原',
+  zoomLabel: '預覽縮放', zoomIn: '放大預覽（+）', zoomOut: '縮小預覽（-）', zoomFit: '符合視窗', fullscreen: '全螢幕（F）', exitFullscreen: '離開全螢幕（Esc）', resizeStage: '拖曳調整預覽大小', resizeInspector: '拖曳調整檢視器寬度，雙擊還原',
 
-  apLastExport: '查看上次匯出', apActiveExport: '查看進行中的匯出', apPublished: (time: string, reason: string) => `發布於 ${time}（${reason}）`, apUpdated: (v: string) => `已更新到 ${v}`,
+  apLastExport: '查看上次匯出', apActiveExport: '查看進行中的匯出',
   apNotApplied: '最新的修改沒有套用。', apStillPrevious: '播放器還在顯示上一版。', apNoVersion: '目前還沒有可以顯示的版本。', apFixBelow: '修正下面的檔案，或請 Claude 修正。', apStopped: '場景在繪製時停止了。', apSettingsUpdated: '場景設定已更新。', apCleared: '不相容的已存值已清除：',
   apIssue: { removed: '已從場景移除', 'type-changed': '類型改變', 'out-of-range': '超出範圍' } as Record<string, string>,
   apDismissSettings: '關閉設定通知', apDismiss: '知道了',
@@ -31,7 +30,7 @@ export const zh = {
 
   frTitle: '影格檢查', frHelp: '產生關鍵影格的總覽圖，用來檢查動畫。', frMaking: '產生中…', frCreate: '產生檢查圖',
 
-  paReset: '重設', paResetHelp: '回到場景的預設值', subtitles: '字幕', autoSave: '自動儲存', askAiText: '其他文字請 AI 修改。', colours: '顏色', controls: '控制項', sceneSettings: '場景設定', sceneEmpty: '這個場景沒有可以調整的設定。請 AI 修改內容。',
+  paReset: '重設', paResetHelp: '回到場景的預設值', subtitles: '字幕', colours: '顏色', controls: '控制項', sceneSettings: '場景設定', sceneEmpty: '這個場景沒有可以調整的設定。請 AI 修改內容。',
 
   newProject: '新增專案', projectName: '專案名稱', newProjectName: '新專案名稱', create: '建立', creating: '建立中…', openingShort: '開啟中…', savedIn: (p: string) => `會存在 ${p}`, needsFix: 'mografy.json 需要修正', openNow: '目前開啟', readyMade: '即用動畫', justNow: '剛剛', minAgo: (n: number) => `${n} 分鐘前`, hAgo: (n: number) => `${n} 小時前`,
   groups: { component: '內建元件', recent: '最近開啟', library: '專案資料夾', example: '範例', showcase: 'Showcase' } as Record<string, string>,
@@ -56,6 +55,6 @@ export const zh = {
   xsIncludeAudio: '包含聲音', xsNoAudio: '還沒有加入音軌。', xsSummary: (d: string, f: string) => `${d} 秒 · ${f} 影格`, xsExport: (f: string) => `匯出 ${f}`,
 
   films: (n: number) => `${n} 部影片`, bxSpecs: { Web: '網頁', App: 'App' } as Record<string, string>, bxOwn: '各自設定', bxOwnSize: '原尺寸', bxEncoderShare: '分享 · H.264', bxEncoderHigh: '高畫質 · H.265', bxEncoderFast: '快速 · GPU',
-  bxExportingOf: (i: number, n: number) => `匯出中 · 第 ${i} 部，共 ${n} 部`, bxFrame: (d: number, t: number) => `影格 ${d} / ${t}`, bxPercent: (n: number) => `百分之 ${n}`, bxLeft: (t: string) => `約剩 ${t}`, bxWaiting: (f: string) => `${f}等待中`, bxDone: (f: string) => `${f}完成`, bxNothing: '沒有匯出任何影片', bxFailed: (n: number) => `${n} 部失敗。`, bxSaved: '存在各專案的 renders 資料夾', bxQueue: '佇列', bxClose: '關閉批次匯出', bxJobWaiting: '等待中', bxJobCancelled: '已取消', bxJobFailed: '失敗', bxCancelName: (n: string) => `取消 ${n}`, bxEmpty: '佇列裡沒有影片。', bxNote: '可以關閉這個視窗繼續工作。', bxToGo: (f: string) => `剩 ${f}`, bxCancelAll: '全部取消', bxClear: '清除', bxAddFilms: '加入影片', bxBackground: '在背景執行', bxPicker: '要匯出的影片', bxChoose: '選擇影片', bxLoading: '正在載入專案…', bxNoProjects: '還沒有專案，請先建立一個。', bxProjects: (n: number) => `${n} 個專案`, bxSelectNone: '全部取消選取', bxSelectAll: '全選', bxFormat: '格式', bxQueueLink: (n: number) => n ? `佇列 · 剩 ${n} 部` : '佇列', bxLowMemory: '減少記憶體用量', bxIncludeMusic: '包含音樂', bxAdvanced: '進階', bxYoullGet: '輸出內容', bxOutput: (n: number, f: string) => `${n} 個 ${f} · 存在各專案的 renders 資料夾`, bxMore: (n: number) => `還有 ${n} 部`, bxTick: '在左邊勾選影片。', bxOneAfter: (f: string) => `${f}，依序匯出`, bxNone: '沒有選擇影片', bxAdding: '加入中…', bxExportFilms: (f: string | null) => `匯出 ${f ?? '影片'}`, bxProgress: '批次匯出進度', bxOf: (i: number, n: number) => `第 ${i} 部，共 ${n} 部`, bxFrameLc: (d: number, t: number) => `影格 ${d} / ${t}`, bxNext: '下一部：', bxLast: '最後一部', bxOpenQueue: '開啟佇列',
+  bxExportingOf: (i: number, n: number) => `匯出中 · 第 ${i} 部，共 ${n} 部`, bxFrame: (d: number, t: number) => `影格 ${d} / ${t}`, bxPercent: (n: number) => `百分之 ${n}`, bxLeft: (t: string) => `約剩 ${t}`, bxWaiting: (f: string) => `${f}等待中`, bxDone: (f: string) => `${f}完成`, bxNothing: '沒有匯出任何影片', bxFailed: (n: number) => `${n} 部失敗。`, bxSaved: '存在各專案的 renders 資料夾', bxQueue: '佇列', bxClose: '關閉批次匯出', bxJobWaiting: '等待中', bxJobCancelled: '已取消', bxJobFailed: '失敗', bxCancelName: (n: string) => `取消 ${n}`, bxEmpty: '佇列裡沒有影片。', bxNote: '可以關閉這個視窗繼續工作。', bxToGo: (f: string) => `剩 ${f}`, bxCancelAll: '全部取消', bxClear: '清除', bxAddFilms: '加入影片', bxBackground: '在背景執行', bxPicker: '要匯出的影片', bxChoose: '選擇影片', bxLoading: '正在載入專案…', bxNoProjects: '還沒有專案，請先建立一個。', bxProjects: (n: number) => `${n} 個專案`, bxSelectNone: '全部取消選取', bxSelectAll: '全選', bxQueueLink: (n: number) => n ? `佇列 · 剩 ${n} 部` : '佇列', bxLowMemory: '減少記憶體用量', bxIncludeMusic: '包含音樂', bxAdvanced: '進階', bxYoullGet: '輸出內容', bxOutput: (n: number, f: string) => `${n} 個 ${f} · 存在各專案的 renders 資料夾`, bxMore: (n: number) => `還有 ${n} 部`, bxTick: '在左邊勾選影片。', bxOneAfter: (f: string) => `${f}，依序匯出`, bxNone: '沒有選擇影片', bxAdding: '加入中…', bxExportFilms: (f: string | null) => `匯出 ${f ?? '影片'}`, bxProgress: '批次匯出進度', bxOf: (i: number, n: number) => `第 ${i} 部，共 ${n} 部`, bxFrameLc: (d: number, t: number) => `影格 ${d} / ${t}`, bxNext: '下一部：', bxLast: '最後一部', bxOpenQueue: '開啟佇列',
 };
 export type Dict = typeof zh;

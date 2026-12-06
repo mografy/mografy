@@ -6,21 +6,20 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const en: Dict = {
   export: 'Export', exporting: 'Exporting…', cancelling: 'Cancelling…', lastExport: 'Last export', exportFailed: 'Export failed', exportCancelled: 'Export cancelled',
   live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting', reconnectingDots: 'Reconnecting…', opening: 'Opening project…',
-  language: 'Interface language', langOther: '繁中', langSwitch: '將介面切換為繁體中文',
+  language: 'Interface language',
   projects: 'Projects', showProjects: 'Show projects', hideProjects: 'Hide projects',
   scene: 'Scene', effects: 'Effects', audio: 'Audio', inspector: 'Inspector',
-  goStart: 'Go to start', goStartHelp: 'Start (Home)', prevFrame: 'Previous frame', prevFrameHelp: 'Previous frame (←)', play: 'Play', pause: 'Pause', playHelp: 'Play or pause (Space)', nextFrame: 'Next frame', nextFrameHelp: 'Next frame (→)', goEnd: 'Go to end', goEndHelp: 'End (End)',
-  loop: 'Loop', loopHelp: 'Loop (L)', guides: 'Guides', guidesHelp: 'Show safe areas (G)', currentTime: 'Current time', timeline: 'Timeline', seconds: s => `${s} seconds`,
-  addMusic: 'Add music in the Audio panel to see beats here', bpm: (bpm, per) => `${bpm} BPM, ${per} beats per bar`, loadingMusic: 'Loading music…', musicFailed: 'Music could not load',
-  shotMark: (n, title, at) => `Shot ${n}: ${title} · stops at ${at}s`, shotMarkAria: (n, at) => `Shot ${n}, stops at ${at} seconds`, transition: 'Transition', transitionNamed: (n, a, b) => `${n}: ${a}–${b}s`, transitionN: i => `Transition ${i}`, reviewAt: t => `Review frame at ${t}s`,
-  keyPlay: 'play', keyFrame: 'frame', keyBeat: 'beat', keySecond: 'second', keyLoop: 'loop', keyGuides: 'guides', keyProjects: 'projects', keyFull: 'full screen',
+  goStart: 'Go to start', prevFrame: 'Previous frame', play: 'Play', pause: 'Pause', nextFrame: 'Next frame', goEnd: 'Go to end',
+  loop: 'Loop', guides: 'Guides', currentTime: 'Current time', timeline: 'Timeline', seconds: s => `${s} seconds`,
+  bpm: (bpm, per) => `${bpm} BPM, ${per} beats per bar`, loadingMusic: 'Loading music…', musicFailed: 'Music could not load',
+  transition: 'Transition',
   pbSoundLabel: { loading: 'Loading music', locked: 'Turn on sound', on: 'Mute', muted: 'Unmute', error: 'Music could not load' },
   pbSoundText: { loading: 'Loading', locked: 'Sound off', on: 'Sound', muted: 'Muted', error: 'No sound' },
   pbCompiling: 'Compiling and test-rendering the scene…',
 
-  zoomLabel: 'Preview zoom', zoomIn: 'Zoom in (+)', zoomOut: 'Zoom out (-)', zoomFit: 'Fit', fullscreen: 'Full screen (F)', exitFullscreen: 'Exit full screen (Esc)', resizeStage: 'Drag to resize the preview', resizeTimeline: 'Drag to resize the timeline, down to fold it away; double-click to restore', resizeProjects: 'Drag to resize the projects panel; double-click to restore', resizeInspector: 'Drag to resize the inspector; double-click to restore',
+  zoomLabel: 'Preview zoom', zoomIn: 'Zoom in (+)', zoomOut: 'Zoom out (-)', zoomFit: 'Fit', fullscreen: 'Full screen (F)', exitFullscreen: 'Exit full screen (Esc)', resizeStage: 'Drag to resize the preview', resizeInspector: 'Drag to resize the inspector; double-click to restore',
 
-  apLastExport: 'View last export', apActiveExport: 'View active export', apPublished: (time, reason) => `Published ${time} (${reason})`, apUpdated: v => `Updated to ${v}`,
+  apLastExport: 'View last export', apActiveExport: 'View active export',
   apNotApplied: "Your latest change didn't apply.", apStillPrevious: 'The player is still showing the previous version.', apNoVersion: 'There is no working version to show yet.', apFixBelow: 'Fix the file below, or ask Claude to fix it.', apStopped: 'The scene stopped while drawing.', apSettingsUpdated: 'Scene settings updated.', apCleared: 'Incompatible saved values were cleared:',
   apIssue: { removed: 'removed from the scene', 'type-changed': 'changed type', 'out-of-range': 'out of range' },
   apDismissSettings: 'Dismiss settings notice', apDismiss: 'Dismiss',
@@ -35,7 +34,7 @@ export const en: Dict = {
 
   frTitle: 'Frame review', frHelp: 'Create sheets of key frames to check the animation.', frMaking: 'Making sheets…', frCreate: 'Create review sheets',
 
-  paReset: 'Reset', paResetHelp: "Back to the scene's default", subtitles: 'Subtitles', autoSave: 'Auto-save', askAiText: 'Ask AI to change other text.', colours: 'Colors', controls: 'Controls', sceneSettings: 'Scene settings', sceneEmpty: 'This scene has no adjustable settings. Ask AI to change its content.',
+  paReset: 'Reset', paResetHelp: "Back to the scene's default", subtitles: 'Subtitles', colours: 'Colors', controls: 'Controls', sceneSettings: 'Scene settings', sceneEmpty: 'This scene has no adjustable settings. Ask AI to change its content.',
 
   newProject: 'New project', projectName: 'Project name', newProjectName: 'New project name', create: 'Create', creating: 'Creating…', openingShort: 'Opening…', savedIn: p => `Saved in ${p}`, needsFix: 'mografy.json needs fixing', openNow: 'Open now', readyMade: 'Ready-to-use animation', justNow: 'just now', minAgo: n => `${n} min ago`, hAgo: n => `${n} h ago`,
   groups: { component: 'Built-in components', recent: 'Recent', library: 'Projects folder', example: 'Examples', showcase: 'Showcase' },
@@ -60,5 +59,5 @@ export const en: Dict = {
   xsIncludeAudio: 'Include audio', xsNoAudio: 'No audio track added.', xsSummary: (d, f) => `${d} seconds · ${f} frames`, xsExport: f => `Export ${f}`,
 
   films: n => plural(n, 'film'), bxSpecs: {}, bxOwn: 'Own', bxOwnSize: 'own size', bxEncoderShare: 'Share · H.264', bxEncoderHigh: 'High · H.265', bxEncoderFast: 'Fast · GPU',
-  bxExportingOf: (i, n) => `Exporting · ${i} of ${n}`, bxFrame: (d, t) => `Frame ${d} / ${t}`, bxPercent: n => `${n} percent`, bxLeft: t => `~${t} left`, bxWaiting: f => `${f} waiting`, bxDone: f => `${f} done`, bxNothing: 'Nothing exported', bxFailed: n => `${n} failed. `, bxSaved: "Saved in each project's renders folder", bxQueue: 'Queue', bxClose: 'Close batch export', bxJobWaiting: 'Waiting', bxJobCancelled: 'Cancelled', bxJobFailed: 'Failed', bxCancelName: n => `Cancel ${n}`, bxEmpty: 'Nothing in the queue.', bxNote: 'You can close this and keep working.', bxToGo: f => `${f} to go`, bxCancelAll: 'Cancel all', bxClear: 'Clear', bxAddFilms: 'Add films', bxBackground: 'Run in background', bxPicker: 'Films to export', bxChoose: 'Choose films', bxLoading: 'Loading projects…', bxNoProjects: 'No projects yet. Create one first.', bxProjects: n => `${n} projects`, bxSelectNone: 'Select none', bxSelectAll: 'Select all', bxFormat: 'Format', bxQueueLink: n => n ? `Queue · ${n} to go` : 'Queue', bxLowMemory: 'Use less memory', bxIncludeMusic: 'Include music', bxAdvanced: 'Advanced', bxYoullGet: "You'll get", bxOutput: (n, f) => `${n} ${f} · saved in each project's renders folder`, bxMore: n => `+ ${n} more`, bxTick: 'Tick films on the left.', bxOneAfter: f => `${f}, one after another`, bxNone: 'No films selected', bxAdding: 'Adding…', bxExportFilms: f => `Export ${f ?? 'films'}`, bxProgress: 'Batch export progress', bxOf: (i, n) => `${i} of ${n}`, bxFrameLc: (d, t) => `frame ${d} / ${t}`, bxNext: 'Next: ', bxLast: 'Last one', bxOpenQueue: 'Open queue',
+  bxExportingOf: (i, n) => `Exporting · ${i} of ${n}`, bxFrame: (d, t) => `Frame ${d} / ${t}`, bxPercent: n => `${n} percent`, bxLeft: t => `~${t} left`, bxWaiting: f => `${f} waiting`, bxDone: f => `${f} done`, bxNothing: 'Nothing exported', bxFailed: n => `${n} failed. `, bxSaved: "Saved in each project's renders folder", bxQueue: 'Queue', bxClose: 'Close batch export', bxJobWaiting: 'Waiting', bxJobCancelled: 'Cancelled', bxJobFailed: 'Failed', bxCancelName: n => `Cancel ${n}`, bxEmpty: 'Nothing in the queue.', bxNote: 'You can close this and keep working.', bxToGo: f => `${f} to go`, bxCancelAll: 'Cancel all', bxClear: 'Clear', bxAddFilms: 'Add films', bxBackground: 'Run in background', bxPicker: 'Films to export', bxChoose: 'Choose films', bxLoading: 'Loading projects…', bxNoProjects: 'No projects yet. Create one first.', bxProjects: n => `${n} projects`, bxSelectNone: 'Select none', bxSelectAll: 'Select all', bxQueueLink: n => n ? `Queue · ${n} to go` : 'Queue', bxLowMemory: 'Use less memory', bxIncludeMusic: 'Include music', bxAdvanced: 'Advanced', bxYoullGet: "You'll get", bxOutput: (n, f) => `${n} ${f} · saved in each project's renders folder`, bxMore: n => `+ ${n} more`, bxTick: 'Tick films on the left.', bxOneAfter: f => `${f}, one after another`, bxNone: 'No films selected', bxAdding: 'Adding…', bxExportFilms: f => `Export ${f ?? 'films'}`, bxProgress: 'Batch export progress', bxOf: (i, n) => `${i} of ${n}`, bxFrameLc: (d, t) => `frame ${d} / ${t}`, bxNext: 'Next: ', bxLast: 'Last one', bxOpenQueue: 'Open queue',
 };

@@ -20,23 +20,13 @@
 .insp-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--faint); }
 
 .insp-pages { display: flex; flex-direction: column; margin: 0 -8px; }
-.insp-page { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.insp-page:hover { background: var(--ui-raised); }
-.insp-page span { flex: none; }
-.insp-page small { margin-left: auto; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.insp-page svg { flex: none; color: var(--faint); }
-.insp-actions { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .insp-quiet[aria-pressed=true] { color: var(--text); }
 .insp-quiet:disabled { opacity: .45; cursor: default; }
 .insp-quiet kbd { font: inherit; font-size: 11px; color: var(--faint); margin-left: 4px; }
 .insp-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
-.insp-list { list-style: none; margin: 0; padding: 0; }
-.insp-list li { min-height: 28px; display: flex; align-items: center; }
-.insp-swatch { width: 18px; height: 18px; border-radius: 5px; border: 0; padding: 0; cursor: pointer; display: block; }
-.insp-props .lp-palette { margin-top: -8px; }
 
 /* Subtraction, as in the design: no colour marks in the names column, no boxed cards in the right panel. */
-.tl-names .track-kind, .tl-names li.layer::before { display: none; }
+.tl-names li.layer::before { display: none; }
 .inspector .section-card { background: none; border: 0; border-radius: 0; padding: 0; }
 .inspector .section > header h2 { font-size: 12px; font-weight: 500; color: var(--faint); }
 .inspector .section-card .param + .param { border-top: 0; padding-top: 4px; }
@@ -64,29 +54,13 @@
   color: #06201d; background: var(--signal); outline: none; }
 .insp-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 7px; background: #0b0d0e; color: var(--text); font: inherit; font-size: 15px; line-height: 1.45; }
 .insp-text:focus { outline: none; background: #111416; }
-.insp-select { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--text); text-align: right; text-align-last: right; cursor: pointer; }
-.insp-select:hover { color: var(--signal); }
 /* A picked shot fills with the signal colour, like every other picked thing. */
 .shot-marker.on, .shot-marker.on.current { background: var(--signal); }
 .shot-marker.on span { color: #06201d; }
-.insp-list { margin: 0; padding: 0; list-style: none; }
-.insp-list li { display: flex; justify-content: space-between; gap: 12px; min-height: 30px; align-items: center; }
-.insp-list li span:last-child { color: var(--faint); font-variant-numeric: tabular-nums; }
 /* No toolbar row: the few timeline tools sit, small and faint, in the corner above the names (the ruler's row). */
 .tl-names li.tl-ruler-gap { padding: 0 6px; justify-content: flex-end; }
-.tl-corner { gap: 0; }
-.tl-corner .tl-icon { width: 24px; height: 24px; border-radius: 6px; color: var(--faint); opacity: .7; }
-.tl-corner .tl-icon:hover, .tl-corner .tl-icon.on { opacity: 1; color: var(--text); }
-.tl-corner .tl-icon svg { width: 14px; height: 14px; }
-.tl-corner .tl-sep { display: none; }
-.tl-corner .tl-zoom { gap: 0; }
 .tl-saving { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); margin-right: 6px; animation: tl-saving 1s ease-in-out infinite alternate; }
 @keyframes tl-saving { from { opacity: .3; } to { opacity: 1; } }
-.insp-cap { color: var(--text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.tl-names .tl-corner { display: flex; align-items: center; margin-left: auto; }
-.tl-names .tl-corner .tl-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; }
-.tl-names .tl-corner .tl-zoom { display: flex; align-items: center; }
-.insp-list .insp-cap { align-self: center; }
 
 /* The shots row sits under the ruler as the first row of the list, as in the design: solid chips, transitions as pills on the cuts. */
 .timeline { --marker: 38px; --shot-row: 24px; }
@@ -103,21 +77,7 @@
 .shot-tr { top: 13px; bottom: 13px; }
 .tl-names li.tl-marker-gap { height: var(--marker); }
 .tl-names li.tl-marker-gap > span { font-size: 12.5px; color: var(--muted); padding: 0 12px 0 6px; gap: 4px; }
-.tl-names li.tl-marker-gap .tl-caret { width: 18px; height: 18px; padding: 0; flex: none; justify-content: center; color: var(--faint); }
-.tl-names li.tl-marker-gap .tl-caret.open svg { transform: rotate(90deg); }
-.tl-names li.tl-shot-row { height: var(--shot-row); }
-.tl-names li.tl-shot-row > span { padding-left: 34px; font-size: 11.5px; color: var(--faint); }
-.tl-names li.tl-shot-row.on > span { color: var(--text); }
-.shot-rows .shot-row { position: relative; height: var(--shot-row); border-bottom: 1px solid var(--line); }
-.shot-rows .shot-row b { position: absolute; top: 4px; bottom: 4px; border-radius: 3px; background: color-mix(in srgb, var(--c) 72%, var(--canvas)); cursor: pointer; }
-.shot-rows .shot-row b.on { background: var(--signal); }
-.tl-names li.tl-marker-gap .tl-caret svg { display: block; transition: transform .12s ease; }
 /* Track switches appear on hover or focus; one that is on (muted, locked, hidden) stays as a marker. */
-.tl-names li.track-head .tl-lock, .tl-names li.track-head .tl-eye, .tl-names li.track-head .tl-mute, .tl-names li.track-head .tl-shy { opacity: 0; transition: opacity .12s ease; }
-.tl-names li.track-head:hover :is(.tl-lock, .tl-eye, .tl-mute, .tl-shy), .tl-names li.track-head:focus-within :is(.tl-lock, .tl-eye, .tl-mute, .tl-shy), .tl-names li.track-head :is(.tl-lock, .tl-eye, .tl-mute, .tl-shy).on { opacity: 1; }
-.tl-names li.track-head { background: none; }
-.tl-names li.track-head .track-name { font-weight: 500; color: var(--muted); }
-.tl-names li.track-head .track-kind { display: none; }
 /* "Show the whole film" stays out of the way until the header is hovered; Esc or a click on empty timeline does the same. */
 .insp-head .insp-clear { opacity: 0; font-size: 11.5px; transition: opacity .12s ease; }
 .insp-head:hover .insp-clear, .insp-head .insp-clear:focus-visible { opacity: 1; }
@@ -127,41 +87,28 @@
 .beat.bar { background: rgba(255, 255, 255, .03); }
 .insp-kind { font-size: 11.5px; }
 .insp-title { font-size: 18px; line-height: 1.3; }
-.tl-names li, .tl-row, .shot-markers, .shot-rows .shot-row { border-bottom-color: color-mix(in srgb, var(--line) 35%, transparent); }
+.tl-names li, .tl-row, .shot-markers { border-bottom-color: color-mix(in srgb, var(--line) 35%, transparent); }
 /* A menu's labelled choice (a track's height or layout). */
-.layer-menu .menu-choice { display: grid; gap: 6px; padding: 6px 10px; font-size: 12.5px; color: var(--muted); }
 /* As in the design, a picked layer or video clip fills with the signal colour, like shots, transitions and subtitles. */
-.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked), .tl-row.video-lane .solid.video-clip.current { background: var(--signal); background-image: none; filter: none; outline: 0; box-shadow: none; }
-:is(.tl-row.layer, .tl-row.video-lane) .solid.current span { color: #06201d; }
+.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked) { background: var(--signal); background-image: none; filter: none; outline: 0; box-shadow: none; }
+.tl-row.layer .solid.current span { color: #06201d; }
 .tl-row.layer .solid.current .phase { opacity: 0; }
-.shot-marker .shot-rename { width: 100%; min-width: 0; height: 22px; padding: 0 4px; border: 0; border-radius: 3px; background: var(--canvas); color: var(--text); font: 500 11.5px/22px inherit; outline: none; }
 
 /* Renaming a shot: the input may be wider than its shot. */
-.shot-marker:has(.shot-rename) { overflow: visible; z-index: 6; }
-.shot-marker .shot-rename { min-width: 160px; }
 
 /* R1: the timeline's zoom shows only when the pointer reaches its top-right corner. */
 .timeline { position: relative; }
-.tl-zoom-zone { position: absolute; top: 0; right: 0; z-index: 30; height: 30px; display: flex; align-items: center; padding-right: 8px; pointer-events: none; }
 .tl-zoom { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--ui-raised); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .12s; }
-.tl-zoom-zone.near .tl-zoom, .tl-zoom:focus-within { opacity: 1; pointer-events: auto; }
+.tl-zoom:focus-within { opacity: 1; pointer-events: auto; }
 .tl-zoom button { background: none; border: 0; color: var(--muted); padding: 2px 6px; font-size: 13px; cursor: pointer; }
 .tl-zoom button:hover:not(:disabled) { color: var(--text); }
 .tl-zoom button:disabled { color: var(--faint); cursor: default; }
 .tl-zoom input[type=range] { width: 110px; accent-color: var(--signal); }
-.tl-zoom .tl-zoom-fit { font-size: 12px; }
 /* R1: layer rows behave as tracks do: their switches show on hover; one that is on stays visible. */
-.tl-names li.layer :is(.tl-lock, .tl-eye, .tl-shy) { opacity: 0; transition: opacity .12s ease; }
-.tl-names li.layer:is(:hover, :focus-within) :is(.tl-lock, .tl-eye, .tl-shy),
-.tl-names li.layer :is(.tl-lock, .tl-shy).on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }
+.tl-names li.layer :is(.tl-lock, .tl-eye) { opacity: 0; transition: opacity .12s ease; }
+.tl-names li.layer:is(:hover, :focus-within) :is(.tl-lock, .tl-eye),
+.tl-names li.layer .tl-lock.on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }
 
 /* W3: audio clips on audio tracks (a sound dropped on the timeline), and where a dragged file would land. */
-.tl-row.track-lane .solid.audio-clip { top: 4px; bottom: 4px; cursor: pointer; overflow: hidden; background: color-mix(in srgb, #3f9f7f 28%, var(--canvas)); }
-.tl-row.track-lane .solid.audio-clip.current { background: var(--signal); outline: 0; }
-.tl-row.track-lane .solid.audio-clip.current span { color: #06201d; }
-.solid.audio-clip .clip-wave { position: absolute; left: 0; right: 0; bottom: 0; top: 16px; width: 100%; height: calc(100% - 16px); background: none; opacity: .7; pointer-events: none; }
-.solid.audio-clip span { position: relative; font-size: 11px; }
-.drop-guide { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--signal); pointer-events: none; z-index: 4; }
-.drop-guide span { position: absolute; top: 3px; left: 6px; padding: 0 6px; border-radius: 4px; background: var(--signal); color: #06201d; font-size: 11px; line-height: 16px; white-space: nowrap; }
 /* W6: an empty subtitle row says how subtitles get there. */
 .caption-lane .cap-empty { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 11.5px; white-space: nowrap; pointer-events: none; }

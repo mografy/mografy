@@ -46,5 +46,4 @@
 .solid.current, .tl-row.layer .solid.current { outline: 2px solid var(--signal); outline-offset: 1px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--signal) 18%, transparent); }
 .solid .handle::after { content: ""; position: absolute; left: 3px; width: 2px; border-radius: 1px; opacity: 0; transition: opacity .12s; top: 7px; bottom: 7px; background: rgba(255,255,255,.8); }
 .timeline-foot { padding: 0 4px; }
-@media (max-width: 1500px) { .transport .sel-summary { display: none; } }
 .transport .toggles { justify-self: end; width: max-content; }
