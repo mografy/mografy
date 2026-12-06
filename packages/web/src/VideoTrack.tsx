@@ -58,7 +58,8 @@ export function ClipPicture({ clip, widthPx, dir }: { clip: VideoClip; widthPx: 
 }
 
 const peakCache = new Map<string, Promise<{ perSecond: number; peaks: number[] }>>();
-function ClipWave({ clip, dir }: { clip: VideoClip; dir: string | undefined }) {
+/** A clip's waveform (a video's sound, or an audio clip's). */
+export function ClipWave({ clip, dir }: { clip: Pick<VideoClip, 'file' | 'from' | 'to' | 'volume'>; dir: string | undefined }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [data, setData] = useState<{ perSecond: number; peaks: number[] } | null>(null);
   useEffect(() => {

@@ -17,8 +17,9 @@ const remember = <T>(cache: Map<string, Promise<T>>, key: string, make: () => Pr
   if (!hit) { hit = make(); cache.set(key, hit); hit.catch(() => cache.delete(key)); if (cache.size > 300) cache.delete(cache.keys().next().value!); }
   return hit;
 };
-async function versioned(dir: string, path: string) {
-  if (!isAssetPath(path) || !isVideoFile(path)) throw new ApiError(400, 'INVALID', `Not a video in assets/: ${path}`);
+const SOUND = /\.(mp3|wav|m4a|aac|ogg|oga|flac)$/i;
+async function versioned(dir: string, path: string, sound = false) {
+  if (!isAssetPath(path) || !(isVideoFile(path) || (sound && SOUND.test(path)))) throw new ApiError(400, 'INVALID', `Not a video in assets/: ${path}`);
   const file = await projectFile(dir, path).catch(() => { throw new ApiError(404, 'NOT_FOUND', `No such video: ${path}`); });
   const s = await stat(file);
   return { file, key: `${file}|${s.size}|${s.mtimeMs}`, size: s.size };
@@ -64,7 +65,8 @@ export async function prepareVideoUpload(name: string, data: Buffer): Promise<{ 
 }
 
 export async function clipPeaks(dir: string, path: string) {
-  const v = await versioned(dir, path);
+  // Audio clips on the timeline's audio tracks draw their waveform from the same peaks.
+  const v = await versioned(dir, path, true);
   return { perSecond: 50, peaks: await remember(peaks, v.key, () => videoPeaks(v.file, 50)) };
 }
 export async function clipThumbs(dir: string, path: string, from: number, to: number, count: number, height: number) {

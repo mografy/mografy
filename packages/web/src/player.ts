@@ -5,7 +5,7 @@ import { apiPath } from './api.js';
 import { createSceneRuntime, renderOutputFrame } from '@mografy/runtime';
 import { musicMuted, sceneRuntimeKey, videoAt, videoTracks } from '@mografy/core/browser';
 import type { SceneRuntime, TrackVideo } from '@mografy/runtime';
-import type { ParameterValues, SceneProject, Track, VideoClip } from '@mografy/core';
+import type { AudioClip, ParameterValues, SceneProject, Track, VideoClip } from '@mografy/core';
 import { AudioTrack } from './audio.js';
 import { openSceneFrame } from './scene-frame.js';
 import type { SceneFrame } from './scene-frame.js';
@@ -63,6 +63,9 @@ export class ScenePlayer {
   /** The timeline's video clips (the editor's live state), played by hidden video elements, one per file. */
   private clips: { list: readonly VideoClip[]; tracks: readonly Track[] | undefined } = { list: [], tracks: undefined };
   private videos = new Map<string, HTMLVideoElement>();
+  /** The timeline's audio clips, played by hidden audio elements, one per track and file. */
+  private sounds: readonly AudioClip[] = [];
+  private soundEls = new Map<string, HTMLAudioElement>();
   private muted = false;
 
   constructor(private container: HTMLElement, private sources: PlayerSources = SERVER) {
@@ -247,6 +250,35 @@ export class ScenePlayer {
     for (const [key, video] of this.videos) if (!this.clips.list.some(c => `${c.track}|${c.file}` === key)) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); this.videos.delete(key); }
     if (!this.playing) this.draw();
   }
+  /** The audio clips to play with the film (timeline.json `audio`, as the editor shows them now). */
+  setAudioClips(list: readonly AudioClip[] | undefined) {
+    this.sounds = list ?? [];
+    for (const [key, el] of this.soundEls) if (!this.sounds.some(c => `${c.track}|${c.file}` === key)) { el.pause(); el.removeAttribute('src'); el.load(); this.soundEls.delete(key); }
+    if (!this.playing) this.syncSound();
+  }
+  /** Each audio clip under the playhead plays at its source time with its volume; silent when its track is muted. */
+  private syncSound() {
+    const active = new Set<HTMLAudioElement>(), tracks = this.clips.tracks ?? [];
+    for (const c of this.sounds) {
+      if (this.t < c.start || this.t >= c.start + (c.to - c.from)) continue;
+      const key = `${c.track}|${c.file}`;
+      let el = this.soundEls.get(key);
+      if (!el) {
+        el = new Audio(); el.preload = 'auto';
+        const tag = this.projectDir ? `?project=${projectTag(this.projectDir)}` : '';
+        el.src = this.sources.assetUrls?.[c.file] ?? `${this.sources.assetBase}${c.file.split('/').map(encodeURIComponent).join('/')}${tag}`;
+        this.soundEls.set(key, el);
+      }
+      active.add(el);
+      const time = c.from + (this.t - c.start), track = tracks.find(x => x.id === c.track);
+      el.volume = Math.min(1, Math.max(0, c.volume)); el.muted = this.muted || !!track?.muted || !!track?.hidden;
+      if (this.playing) {
+        if (el.paused) { el.currentTime = time; void el.play().catch(() => {}); }
+        else if (Math.abs(el.currentTime - time) > 0.2) el.currentTime = time;
+      } else { if (!el.paused) el.pause(); if (Math.abs(el.currentTime - time) > 0.05) el.currentTime = time; }
+    }
+    for (const el of this.soundEls.values()) if (!active.has(el) && !el.paused) el.pause();
+  }
   /** One element per track and file, so two tracks can play the same file at different times. */
   private videoElement(track: string, file: string) {
     const key = `${track}|${file}`;
@@ -294,7 +326,7 @@ export class ScenePlayer {
     const runtime = this.runtime, canvas = this.canvas;
     if (!runtime || !canvas) return;
     try {
-      this.syncVideo();
+      this.syncVideo(); this.syncSound();
       const t = Math.min(Math.max(0, this.t), runtime.meta.duration);
       if (this.previewEffects && !this.playing && this.project) {
         const settings = { ...this.project.render, ...this.effects };
@@ -349,6 +381,7 @@ export class ScenePlayer {
     this.playing = false; cancelAnimationFrame(this.frame);
     this.audio.stop();
     for (const video of this.videos.values()) video.pause();
+    for (const el of this.soundEls.values()) el.pause();
     this.draw(); this.notify();
   }
   toggle() { if (this.playing) this.pause(); else this.play(); }

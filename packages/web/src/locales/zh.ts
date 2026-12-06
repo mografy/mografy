@@ -250,6 +250,8 @@ export const zh = {
   inspFilm: '影片', jumpPlay: '跳到這裡播放', inspStart: '開始', inspOff: '關', inspNone: '沒有', inspShowFilm: '看整部影片', inspBack: (n: string) => `回到「${n}」`,
   shotJump: '跳到這個鏡頭', shotAddCaption: '在這個鏡頭加字幕', captionCount: (n: number) => `${n} 則`, layerCount: (n: number) => `${n} 個圖層`,
   tlZoom: '時間軸縮放', tlZoomIn: '放大時間軸', tlZoomOut: '縮小時間軸',
+  soundAdded: (n: string) => `已把「${n}」放進新的音訊軌道`, soundDeleted: '已刪除音訊片段', soundHint: '點一下選取，Delete 刪除', soundNeedsTracks: '要先在設定裡打開軌道，才能放音訊片段。', soundUnreadable: (n: string) => `讀不到「${n}」的長度`,
+  captionEmptyHint: '請 Claude 加字幕，或按 T 自己打',
   shotsCount: (n: number) => `${n} 個鏡頭`, shotsMerge: '合併成分段', shotsNotAdjacent: '要選相連的鏡頭。', shotsMergeInScene: '這部片的鏡頭寫在場景的分鏡表裡，請選圖層合併成分段。', segmentWholeFilm: '整部片', shotSegHint: '點一下展開，右鍵改名、換顏色或拆開', shotsPickedHint: '⇧ 點選連續的鏡頭，⌘ 加選或取消',
   shotMarkers: '鏡頭', shotRename: '鏡頭名稱', shotRenameInScene: '這部片的鏡頭名稱寫在場景的分鏡表裡，請在場景裡改。', shotRowsToggle: '展開鏡頭', shotMarkerHint: '點一下跳到這個鏡頭；拖右邊界改鏡頭時間', shotMarkerDrag: (n: string) => `拖動改「${n}」的結束時間`,
   shotMoved: (n: string, end: number) => `「${n}」改到 ${end.toFixed(2)} 秒結束，⌘Z 可以復原`,

@@ -467,6 +467,54 @@ test('transitions: the panel jumps there and plays, a length change undoes and r
   await page.waitForFunction(x => Number(document.querySelector('.playhead b')?.textContent) > x + .3, t0, { timeout: 10_000 });
 });
 
+test('audio drop: a sound dropped on the timeline gets an audio track of its own and a clip where it landed; Delete and ⌘Z', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'with-sound');
+  await createProject(dir, 'Sound film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
+  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  const tone = join(dir, 'tone.wav');
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=1.5', '-y', tone]);
+  await page.reload();
+  await page.getByRole('button', { name: /Sound film/ }).first().click();
+  await page.locator('.tl-names li.track-head').first().waitFor({ timeout: 30_000 });
+  const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8')) as { tracks?: { id: string; kind: string }[]; audio?: { file: string; start: number; to: number; track: string }[] };
+  const until = async (check: (x: Awaited<ReturnType<typeof file>>) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await file())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await file())}`); };
+  // An empty subtitle row says how subtitles get there.
+  assert.equal(await page.locator('.caption-lane .cap-empty').innerText(), 'Ask Claude to add subtitles, or press T to type one');
+  const audioTracks = await page.locator('.tl-names li.track-head.audio').count();
+  // Drag the file over the timeline: a guide marks where it lands; drop it at 1 s.
+  const bytes = (await readFile(tone)).toString('base64');
+  const area = (await page.locator('.track-area').boundingBox())!;
+  await page.evaluate(({ bytes, x, y }) => {
+    const data = Uint8Array.from(atob(bytes), c => c.charCodeAt(0));
+    const dt = new DataTransfer(); dt.items.add(new File([data], 'tone.wav', { type: 'audio/wav' }));
+    const target = document.elementFromPoint(x, y)!;
+    for (const type of ['dragenter', 'dragover']) target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+    (window as unknown as { dropDt: DataTransfer }).dropDt = dt;
+  }, { bytes, x: area.x + area.width / 6, y: area.y + 40 });
+  await page.locator('.drop-guide').waitFor();
+  await page.evaluate(({ x, y }) => {
+    const dt = (window as unknown as { dropDt: DataTransfer }).dropDt;
+    document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+  }, { x: area.x + area.width / 6, y: area.y + 40 });
+  await page.locator('.solid.audio-clip').waitFor({ timeout: 20_000 });
+  assert.equal(await page.locator('.drop-guide').count(), 0, 'the guide goes when the file lands');
+  assert.equal(await page.locator('.tl-names li.track-head.audio').count(), audioTracks + 1, 'a new audio track');
+  await until(x => x.audio?.length === 1 && Math.abs(x.audio[0]!.start - 1) < .1 && Math.abs(x.audio[0]!.to - 1.5) < .05 && x.audio[0]!.file === 'assets/tone.wav', 'the clip is saved where it landed');
+  // Select it, Delete removes it, ⌘Z brings it back.
+  await page.locator('.solid.audio-clip').click();
+  await page.keyboard.press('Delete');
+  await until(x => !x.audio?.length, 'Delete removes the clip');
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(x => x.audio?.length === 1, 'undo brings it back');
+  // Subtitles written from outside (as the MCP does) show at once, and the hint goes.
+  await new Promise(r => setTimeout(r, 1500));
+  const current = await file();
+  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ ...current, captions: [{ id: 'c1', text: 'From Claude', in: 0.5, out: 1.5 }] }, null, 2) + '\n');
+  await page.locator('.caption-lane .solid.cap', { hasText: 'From Claude' }).waitFor({ timeout: 20_000 });
+  assert.equal(await page.locator('.caption-lane .cap-empty').count(), 0);
+});
+
 test('shots merge in place: ⇧ picks a range, ⌘G makes one block on the shot row, a click opens it, ⇧⌘G dissolves; side by side only, never a segment again', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'shots-merge');

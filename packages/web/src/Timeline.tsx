@@ -24,7 +24,8 @@ import type { SegmentResult, ShotSegment } from './segments.js';
 import { addClip, clipsOf, moveClip, rippleDelete, setClipVolume, splitClip, trimClip } from './video-edit.js';
 import { setOpMedia } from './timeline-ops.js';
 import { addCaption, captionsOf, deleteCaption, pasteCaptions, setCaption, splitCaption } from './captions.js';
-import { ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
+import { addSound, audioOf, removeSound, soundFiles, soundLength } from './audio-edit.js';
+import { ClipWave, ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
 import { SEGMENT_EVENT } from './LeftRail.js';
 import type { SegmentRequest } from './LeftRail.js';
 import { COMPONENT_DRAG, deletePart, partOfSegment, placeComponent } from './parts.js';
@@ -252,6 +253,9 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const trackOfId = (id: string) => trackList.find(x => x.id === id);
   const [busy, setBusy] = useState<string | null>(null);
   const [selClip, setSelClip] = useState<string | null>(null);
+  // The picked audio clip, and where a file being dragged over the timeline would land.
+  const [selSound, setSelSound] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
   const [vMenu, setVMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [videoDrop, setVideoDrop] = useState<string | null>(null);
   const vDrag = useRef<{ id: string; mode: 'move' | 'in' | 'out'; x0: number; before: TimelineState; clip: VideoClip } | null>(null);
@@ -403,6 +407,29 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       setBusy(null);
     },
   };
+  const soundAct = {
+    /** Upload each sound into assets/ and lay it on the timeline from `at`, one after another. */
+    importFiles: async (files: File[], at: number, track?: string) => {
+      if (!vid) { editor.flash(t.soundNeedsTracks, true); return; }
+      if (track && trackOfId(track)?.locked) { editor.flash(t.trackLocked); return; }
+      for (const file of files) {
+        setBusy(t.videoImporting(file.name));
+        try {
+          const [length, response] = await Promise.all([soundLength(file), fetch(apiPath(`assets?name=${encodeURIComponent(file.name)}`), { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...projectHeaders(snapshot.projectDir) }, body: file })]);
+          const { path } = await readApiResponse<{ path: string }>(response);
+          if (!length) throw new Error(t.soundUnreadable(file.name));
+          let made: ReturnType<typeof addSound> | undefined;
+          editor.commit(s => { made = addSound(s, trackNames, path, at, length, track); return made.state; });
+          if (made?.error) throw new Error(made.error);
+          setSelSound(made?.id ?? null); setSelClip(null); editor.select(null);
+          editor.flash(t.soundAdded(basename(path)), false, true);
+          at += length;
+        } catch (error) { editor.flash(t.videoImportFailed(error instanceof Error ? error.message : String(error)), true); }
+      }
+      setBusy(null);
+    },
+    remove: (id: string) => { editor.commit(s => removeSound(s, id)); setSelSound(null); editor.flash(t.soundDeleted, false, true); },
+  };
   const startClipDrag = (e: ReactPointerEvent<HTMLElement>, c: VideoClip, mode: 'move' | 'in' | 'out') => {
     if (e.button !== 0 || !state) return;
     e.stopPropagation(); setVMenu(null); setSelClip(c.id); editor.select(null); setPicked({ layers: [], segments: [] });
@@ -482,9 +509,10 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.key === 'Escape') {
       if (menu || trMenu || segMenu || vMenu || trackMenu || addMenu || shotMenu) { setMenu(null); setTrMenu(null); setSegMenu(null); setVMenu(null); setTrackMenu(null); setAddMenu(null); setShotMenu(null); }
       else if (crumbs.length) { setScope(crumbs.at(-2)?.id ?? null); setPicked({ layers: [], segments: [] }); editor.select(null); }
-      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
+      else { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); setSelSound(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
       return;
     }
+    if (vid && selSound && !mod && !e.altKey && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); soundAct.remove(selSound); return; }
     if (vid && selClip && !mod && !e.altKey && (e.code === 'KeyS' || e.code === 'Delete' || e.code === 'Backspace')) {
       e.preventDefault();
       if (e.code === 'KeyS') clipAct.split(selClip); else clipAct.remove(selClip);
@@ -793,6 +821,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const captionRow = (): Row[] => state ? [{
     name: <li key="captions" className="captions" title={`${t.captionRow} · ${t.captionCount(captions.length + sceneSubs.length)} · ${t.captionRowHint}`}><span>{t.captionRow}</span></li>,
     lane: <div key="captions" className="tl-row caption-lane" onDoubleClick={e => { if ((e.target as HTMLElement).closest('.solid')) return; const time = at(e.clientX); onSeek(time); if (!captions.some(c => time >= c.in && time < c.out)) setCapEdit({ id: null, at: Math.round(time * 1e4) / 1e4 }); }}>
+      {!captions.length && !sceneSubs.length && !capEdit ? <span className="cap-empty">{t.captionEmptyHint}</span> : null}
       {sceneSubs.map(x => <div key={`s-${x.id}`} className={`solid cap scene ${editor.caption === SCENE_CAPTION + x.id ? 'current' : ''}`} data-param-caption={x.id} style={{ left: pct(x.in), width: pct(x.out - x.in) }} title={`${t.captionScene} · ${x.text}`}
         onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); editor.selectCaption(SCENE_CAPTION + x.id); onSeek(x.in); }}><span>{x.text}</span></div>)}
       {captions.map(c => {
@@ -813,7 +842,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setPicked({ layers: [], segments: [] }); setSelClip(null); setSelSound(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
@@ -861,13 +890,16 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const hasFiles = (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; return types.includes('Files') || types.includes(COMPONENT_DRAG) || types.includes(VIDEO_DRAG); };
   const dragDepth = useRef(0);
   const dropProps = {
-    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); },
+    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); if (area.current) setDropAt(at(e.clientX)); },
     // Enter and leave come in pairs for every element crossed (rows appear while dragging, and Chromium often gives no
     // relatedTarget or position), so the drag has left the timeline when the count is back to zero.
     onDragEnter: (e: React.DragEvent) => { if (!hasFiles(e)) return; dragDepth.current++; setDropping(true); },
-    onDragLeave: (e: React.DragEvent) => { if (!hasFiles(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDropping(false); },
+    onDragLeave: (e: React.DragEvent) => { if (!hasFiles(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) { setDropping(false); setDropAt(null); } },
     onDrop: (e: React.DragEvent) => {
-      setDropping(false); dragDepth.current = 0;
+      setDropping(false); setDropAt(null); dragDepth.current = 0;
+      // A sound file: a new audio track above the music, with the sound starting where it was dropped.
+      const sounds = soundFiles(e.dataTransfer.files);
+      if (sounds.length) { e.preventDefault(); void soundAct.importFiles(sounds, area.current ? at(e.clientX) : view.t); return; }
       // A built-in component from the left rail: it becomes a segment holding the component's layer, starting where it was dropped.
       const component = e.dataTransfer.getData(COMPONENT_DRAG);
       if (component) {
@@ -1137,12 +1169,24 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       </div>,
     };
   };
+  const sounds = vid && state ? audioOf(state) : [];
   const audioRow = (tr: EditTrack): Row => {
     const music = tr === mainAudio && project.audio;
     return {
       // The file's name is in the tooltip; the switches show on hover (or while on), so the row reads as the design's: a name and a waveform.
       name: trackHead(tr, null, music ? basename(project.audio!.path) : undefined),
-      lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, music ? 'music-lane' : 'track-lane')} style={{ height: heightOf(tr) }}>{music ? musicLane() : emptyLane}</div>,
+      lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, music ? 'music-lane' : 'track-lane')} style={{ height: heightOf(tr) }}
+        onDragOver={music ? undefined : e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }}
+        onDrop={music ? undefined : e => { const files = soundFiles(e.dataTransfer.files); if (!files.length) return; e.preventDefault(); e.stopPropagation(); setDropping(false); setDropAt(null); dragDepth.current = 0; void soundAct.importFiles(files, at(e.clientX), tr.id); }}>
+        {music ? musicLane() : null}
+        {sounds.filter(c => c.track === tr.id).map(c => <div key={c.id} className={`solid audio-clip ${selSound === c.id ? 'current' : ''}`} data-sound={c.id}
+          style={{ left: pct(c.start), width: pct(Math.max(frame, c.to - c.from)), '--c': '#3f9f7f' } as CSSProperties}
+          title={`${basename(c.file)}: ${c.start.toFixed(2)}–${(c.start + c.to - c.from).toFixed(2)}s · ${t.soundHint}`}
+          onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); setSelSound(c.id); setSelClip(null); editor.select(null); setPicked({ layers: [], segments: [] }); }}>
+          <ClipWave clip={c} dir={snapshot.projectDir} /><span>{basename(c.file)}</span>
+        </div>)}
+        {!music && !sounds.some(c => c.track === tr.id) ? emptyLane : null}
+      </div>,
     };
   };
   const rowList: Row[] = [];
@@ -1349,6 +1393,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
             {settings.beats ? beats.map(b => <i key={b.t} className={b.bar ? 'beat bar' : 'beat'} style={{ left: pct(b.t) }} />) : null}
             {rowList.map(r => r.lane)}
           </div>
+          {dropping && dropAt !== null ? <div className="drop-guide" style={{ left: pct(dropAt) }}><span>{dropAt.toFixed(2)}s</span></div> : null}
           {guide ? <div className="snap-guide" style={{ left: pct(guide.t) }}><span>{t.snap[guide.kind]} {guide.t.toFixed(2)}s</span></div> : null}
           <div className="playhead" style={{ left: pct(view.t) }}><b>{view.t.toFixed(2)}</b></div>
         </div>

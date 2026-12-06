@@ -135,7 +135,7 @@
 .layer-menu .menu-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .layer-menu .menu-swatches .swatch { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 0; }
 /* As in the design, a picked layer, segment or video clip fills with the signal colour, like shots, transitions and subtitles. */
-.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked), .tl-row.segment .solid.segment-clip.current, .tl-row.video-lane .solid.video-clip.current { background: var(--signal); background-image: none; filter: none; }
+.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked), .tl-row.segment .solid.segment-clip.current, .tl-row.video-lane .solid.video-clip.current { background: var(--signal); background-image: none; filter: none; outline: 0; box-shadow: none; }
 :is(.tl-row.layer, .tl-row.segment, .tl-row.video-lane) .solid.current span { color: #06201d; }
 .tl-row.layer .solid.current .phase { opacity: 0; }
 .shot-marker .shot-rename { width: 100%; min-width: 0; height: 22px; padding: 0 4px; border: 0; border-radius: 3px; background: var(--canvas); color: var(--text); font: 500 11.5px/22px inherit; outline: none; }
@@ -173,3 +173,14 @@
 .tl-names li:is(.layer, .segment) :is(.tl-lock, .tl-eye, .tl-shy) { opacity: 0; transition: opacity .12s ease; }
 .tl-names li:is(.layer, .segment):is(:hover, :focus-within) :is(.tl-lock, .tl-eye, .tl-shy),
 .tl-names li:is(.layer, .segment) :is(.tl-lock, .tl-shy).on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }
+
+/* W3: audio clips on audio tracks (a sound dropped on the timeline), and where a dragged file would land. */
+.tl-row.track-lane .solid.audio-clip { top: 4px; bottom: 4px; cursor: pointer; overflow: hidden; background: color-mix(in srgb, #3f9f7f 28%, var(--canvas)); }
+.tl-row.track-lane .solid.audio-clip.current { background: var(--signal); outline: 0; }
+.tl-row.track-lane .solid.audio-clip.current span { color: #06201d; }
+.solid.audio-clip .clip-wave { position: absolute; left: 0; right: 0; bottom: 0; top: 16px; width: 100%; height: calc(100% - 16px); background: none; opacity: .7; pointer-events: none; }
+.solid.audio-clip span { position: relative; font-size: 11px; }
+.drop-guide { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--signal); pointer-events: none; z-index: 4; }
+.drop-guide span { position: absolute; top: 3px; left: 6px; padding: 0 6px; border-radius: 4px; background: var(--signal); color: #06201d; font-size: 11px; line-height: 16px; white-space: nowrap; }
+/* W6: an empty subtitle row says how subtitles get there. */
+.caption-lane .cap-empty { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 11.5px; white-space: nowrap; pointer-events: none; }

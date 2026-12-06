@@ -252,6 +252,8 @@ export const en: Dict = {
   inspFilm: 'Film', jumpPlay: 'Play from here', inspStart: 'Start', inspOff: 'Off', inspNone: 'None', inspShowFilm: 'Show the film', inspBack: (n: string) => `Back to “${n}”`,
   shotJump: 'Jump to this shot', shotAddCaption: 'Add a subtitle in this shot', captionCount: (n: number) => `${n} subtitle${n === 1 ? '' : 's'}`, layerCount: (n: number) => `${n} layer${n === 1 ? '' : 's'}`,
   tlZoom: 'Timeline zoom', tlZoomIn: 'Zoom the timeline in', tlZoomOut: 'Zoom the timeline out',
+  soundAdded: (n: string) => `Added “${n}” on a new audio track`, soundDeleted: 'Deleted the audio clip', soundHint: 'Click to select, Delete removes it', soundNeedsTracks: 'Turn tracks on in settings first to place audio clips.', soundUnreadable: (n: string) => `Could not read the length of “${n}”`,
+  captionEmptyHint: 'Ask Claude to add subtitles, or press T to type one',
   shotsCount: (n: number) => `${n} shot${n === 1 ? '' : 's'}`, shotsMerge: 'Merge into a segment', shotsNotAdjacent: 'Pick shots that sit side by side.', shotsMergeInScene: 'This film names its shots in the scene\u2019s beat table: pick layers to merge into a segment.', segmentWholeFilm: 'Whole film', shotSegHint: 'Click to open; right-click to rename, recolour or dissolve', shotsPickedHint: '⇧-click for a range, ⌘-click to add or remove',
   shotMarkers: 'Shots', shotRename: 'Shot name', shotRenameInScene: 'This film names its shots in its scene (the beat table); rename them there.', shotRowsToggle: 'Show one row per shot', shotMarkerHint: 'Click to jump to this shot; drag its right edge to change its time', shotMarkerDrag: (n: string) => `Drag to change where "${n}" ends`,
   shotMoved: (n: string, end: number) => `"${n}" now ends at ${end.toFixed(2)}s. ⌘Z undoes it`,
