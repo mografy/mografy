@@ -217,6 +217,12 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const pickedSegments = picked.segments.filter(id => scoped.segments.some(x => x.id === id));
   const selectedSeg = pickedSegments.length === 1 && !pickedLayers.length ? pickedSegments[0]! : null;
   useEffect(() => { editor.selectSegment(selectedSeg); }, [selectedSeg]);
+  // ---------------------------------------------------------------- shots are layers (a film without its own layers)
+  // Each shot is a shot layer; the shot row stands for them, so they get no rows of their own, and a segment made of
+  // shots draws on the shot row as one block where those shots were (no extra row).
+  const shotIds = new Set(editor.meta?.sequence && state ? state.layers.filter(l => /^shot-\d+$/.test(l.base)).map(l => l.id) : []);
+  const shotSegs = allSegments.filter(x => !x.parent && x.layers.length > 0 && x.layers.every(id => shotIds.has(id)));
+  const shotSegIds = new Set(shotSegs.map(x => x.id));
   // ---------------------------------------------------------------- video track (片段), behind settings.video
   const vid = settings.video && layered;
   const media = useAssetVideos(snapshot.projectDir, vid);
@@ -322,6 +328,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // The transport's merge button: like ⌘G with something picked, else the New segment dialog (by shot, or picked).
   useEffect(() => {
     if (editor.ask?.what !== 'group' || !seg) return;
+    if (editor.shots.length) { shotAct.merge(); return; }
     if (pickedLayers.length + pickedSegments.length || editor.selected || editor.segment) segAct.group(); else setSegDialog(true);
   }, [editor.ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const segAct = {
@@ -354,7 +361,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     dissolve: (id: string) => {
       const x = allSegments.find(v => v.id === id); if (!x) return;
       if (state && partOfSegment(state, id)) { editor.flash(t.partNoDissolve, true); return; }
-      editor.commit(s => dissolveSegment(s, id)); setPicked({ layers: [], segments: [] });
+      editor.commit(s => dissolveSegment(s, id)); setPicked({ layers: [], segments: [] }); setOpenComps(v => { const n = new Set(v); n.delete(id); return n; });
       editor.flash(t.segmentDissolved(x.name));
     },
     remove: (id: string) => {
@@ -485,6 +492,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     }
     if (seg && mod && e.code === 'KeyG') {
       e.preventDefault();
+      if (!e.shiftKey && editor.shots.length) { shotAct.merge(); return; }
       if (e.shiftKey) { const id = selectedSeg ?? (pickedSegments.length ? pickedSegments.at(-1)! : null); if (id) segAct.dissolve(id); else editor.flash(t.segmentEmpty); }
       else segAct.group();
       return;
@@ -1140,11 +1148,12 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     const inKids = new Set(kids.flatMap(c => c.layers));
     return [nest(segmentRow([x]), depth), ...kids.flatMap(c => compRows(c, depth + 1)), ...state.layers.filter(l => x.layers.includes(l.id) && !inKids.has(l.id)).flatMap(layerRows).map(r => nest(r, depth + 1))];
   };
-  const segRows = [...scoped.segments].filter(x => !hides(x.id)).sort((a, b) => a.in - b.in || a.out - b.out).flatMap(x => compRows(x));
+  const segRows = [...scoped.segments].filter(x => !hides(x.id) && !shotSegIds.has(x.id)).sort((a, b) => a.in - b.in || a.out - b.out).flatMap(x => compRows(x));
   if (!liveScope) rowList.push(...captionRow());
-  if (liveScope) rowList.push(...segRows, ...shown.flatMap(layerRows));
+  const listed = liveScope ? shown : shown.filter(l => !shotIds.has(l.id));
+  if (liveScope) rowList.push(...segRows, ...listed.flatMap(layerRows));
   else if (vid && state) {
-    const over = shown.filter(l => !underRun.has(l.id)), under = shown.filter(l => underRun.has(l.id));
+    const over = listed.filter(l => !underRun.has(l.id)), under = listed.filter(l => underRun.has(l.id));
     for (const tr of trackList) {
       if (tr === mainAnim) {
         rowList.push(...segRows, ...over.flatMap(layerRows), ...shotRows(), ...motionClipRow());
@@ -1154,7 +1163,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       else rowList.push(audioRow(tr));
     }
   } else {
-    rowList.push(...segRows, ...(state ? shown.flatMap(layerRows) : []), ...shotRows(), ...motionClipRow());
+    rowList.push(...segRows, ...(state ? listed.flatMap(layerRows) : []), ...shotRows(), ...motionClipRow());
     if (project.audio) rowList.push({ name: <li key="music" className="music" title={project.audio.path}><span><i />{basename(project.audio.path)}</span></li>, lane: <div key="music" className="tl-row music-lane">{musicLane()}</div> });
   }
 
@@ -1170,7 +1179,34 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const [renamingShot, setRenamingShot] = useState<number | null>(null);
   const shotLayer = (i: number) => {
     const m = markers[i]; if (!m || !state) return undefined;
-    return state.layers.find(l => /^shot-\d+$/.test(l.base) && Math.abs(l.in - m.start) < 1e-3 && Math.abs(l.out - m.end) < 1e-3);
+    // By its end: a shot's start is the previous shot's end, but its layer may start later (the user trimmed it).
+    return state.layers.find(l => /^shot-\d+$/.test(l.base) && Math.abs(l.out - m.end) < 1e-3);
+  };
+  // Picking shots: a click picks one, ⇧ adds the range from the last one clicked, ⌘ adds or takes one away.
+  // A collapsed block hides the shots and the cuts inside it; the transitions there go with it.
+  const cutInBlock = (c: { start: number; end: number }) => shotSegs.some(x => { if (openComps.has(x.id)) return false; const ins = shotsOf(x); if (!ins.length) return false; const a = markers[ins[0]!]!.start, b = markers[ins.at(-1)!]!.end; return (c.start + c.end) / 2 > a + 1e-3 && (c.start + c.end) / 2 < b - 1e-3; });
+  const inBlock = (i: number) => shotSegs.some(x => !openComps.has(x.id) && shotsOf(x).includes(i));
+  const shotsOf = (x: Segment) => markers.filter(m => { const l = shotLayer(m.i); return !!l && x.layers.includes(l.id); }).map(m => m.i);
+  const shotAct = {
+    click: (e: ReactPointerEvent | ReactMouseEvent, i: number, group?: number[]) => {
+      const add = e.metaKey || e.ctrlKey, range = e.shiftKey && editor.shot !== null, own = group ?? [i];
+      setPicked({ layers: [], segments: [] });
+      if (range) { const a = Math.min(editor.shot!, ...own), b = Math.max(editor.shot!, ...own); editor.pickShots(markers.filter(m => m.i >= a && m.i <= b).map(m => m.i), editor.shot); return false; }
+      if (add) { const has = own.every(v => editor.shots.includes(v)); editor.pickShots(has ? editor.shots.filter(v => !own.includes(v)) : [...new Set([...editor.shots, ...own])].sort((a, b) => a - b), i); return false; }
+      editor.selectShot(i); return true;
+    },
+    /** ⌘G on picked shots: side by side, none in a segment yet → one segment, drawn as one block on the shot row. */
+    merge: () => {
+      if (!state) return;
+      const list = [...editor.shots].sort((a, b) => a - b);
+      const layers = list.map(i => shotLayer(i)?.id);
+      if (!editor.meta?.sequence || layers.some(id => !id)) { editor.flash(t.shotsMergeInScene, true); return; }
+      if (list.some((v, k) => k > 0 && v !== list[k - 1]! + 1)) { editor.flash(t.shotsNotAdjacent, true); return; }
+      if (layers.some(id => allSegments.some(x => x.layers.includes(id!)))) { editor.flash(t.segmentNoNest, true); return; }
+      const label = list.length === markers.length && markers.length > 1 ? t.segmentWholeFilm : nextSegmentName(state, t.segmentPrefix);
+      const result = createSegment(state, { layers: layers as string[], segments: [] }, null, label);
+      if (segAct.done(result, label)) { editor.pickShots([], null); if (result.id) { const id = result.id; setOpenComps(v => { const n = new Set(v); n.delete(id); return n; }); } }
+    },
   };
   const renameShot = {
     start: (i: number) => { if (editor.meta?.sequence && shotLayer(i)) setRenamingShot(i); else editor.flash(t.shotRenameInScene); },
@@ -1255,9 +1291,9 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
             {/* Slide stops and review marks belong to Present mode, not the video timeline. */}
           </div>
           {markers.length || cutList.length ? <div className="shot-markers" role="group" aria-label={t.shotMarkers}>
-            {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''} ${editor.shot === m.i ? 'on' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
+            {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''} ${editor.shots.includes(m.i) ? 'on' : ''} ${inBlock(m.i) ? 'in-block' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
               title={`${m.title}: ${m.start.toFixed(2)}–${m.end.toFixed(2)}s · ${t.shotMarkerHint}`}
-              onPointerDown={e => { if (e.button !== 0 || renamingShot === m.i) return; e.stopPropagation(); editor.selectShot(m.i); onSeek(m.start); }}
+              onPointerDown={e => { if (e.button !== 0 || renamingShot === m.i) return; e.stopPropagation(); if (shotAct.click(e, m.i)) onSeek(m.start); }}
               onDoubleClick={e => { e.stopPropagation(); renameShot.start(m.i); }}>
               {renamingShot === m.i ? <input className="shot-rename" autoFocus defaultValue={m.title} maxLength={120} aria-label={t.shotRename}
                 onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
@@ -1266,8 +1302,23 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
                 : <span>{fitLabel(m.title, m.id, (span / duration) * areaWidth - 10)}</span>}
               {m.i < markers.length - 1 && state ? <b className="shot-edge" aria-label={t.shotMarkerDrag(m.title)} {...markerProps(m.i)} /> : null}
             </div>; })}
+            {shotSegs.map(x => {
+              const inside = shotsOf(x).map(i => markers[i]!); if (!inside.length) return null;
+              const a = inside[0]!.start, b = inside.at(-1)!.end, open = openComps.has(x.id), on = pickedSegments.includes(x.id);
+              const strip = `linear-gradient(90deg, ${inside.map(m => `${m.colour} ${((m.start - a) / (b - a)) * 100}% ${((m.end - a) / (b - a)) * 100}%`).join(', ')})`;
+              return open
+                ? <button key={`sl-${x.id}`} className={`shot-seg-line ${on ? 'on' : ''}`} data-shot-segment={x.id} style={{ left: pct(a), width: pct(b - a) }} aria-label={`${x.name} · ${t.segmentCollapse}`} title={`${x.name} · ${t.segmentCollapse}`}
+                  onPointerDown={e => e.stopPropagation()} onClick={() => toggleComp(x.id)} onContextMenu={e => openSegMenu(e, x)} />
+                : <div key={`sb-${x.id}`} className={`shot-seg ${on ? 'on' : ''}`} data-shot-segment={x.id} style={{ left: pct(a), width: `calc(${pct(b - a)} - 1px)`, '--strip': strip } as CSSProperties}
+                  title={`${x.name} · ${t.shotsCount(inside.length)} · ${t.shotSegHint}`}
+                  onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) { shotAct.click(e, inside[0]!.i, inside.map(m => m.i)); return; } editor.pickShots([], null); segAct.pick(x.id, false); onSeek(a); }}
+                  onClick={e => { if (e.detail === 1 && !(e.shiftKey || e.metaKey || e.ctrlKey)) toggleComp(x.id); }}
+                  onContextMenu={e => openSegMenu(e, x)}>
+                  <span>{x.name} · {t.shotsCount(inside.length)}</span>
+                </div>;
+            })}
             {/* Transitions sit on the cuts, as in an editor: as wide as they last, drag to move, ends to stretch, right-click for more. */}
-            {cutList.map((s, i) => <div key={`tr-${i}`} className={`shot-tr ${trPick === i ? 'on' : ''}`} data-transition={i} style={{ left: pct(s.start), width: pct(Math.max(frame, s.end - s.start)) }}
+            {cutList.map((s, i) => cutInBlock(s) ? null : <div key={`tr-${i}`} className={`shot-tr ${trPick === i ? 'on' : ''}`} data-transition={i} style={{ left: pct(s.start), width: pct(Math.max(frame, s.end - s.start)) }}
               title={`${t.transitions} ${transitionName(s.name, t.trNames)}: ${s.start.toFixed(2)}–${s.end.toFixed(2)}s · ${t.dragTransition}`} {...spanProps(i, 'move')}
               onContextMenu={e => { e.preventDefault(); setTrMenu({ index: i, x: e.clientX, y: e.clientY }); }}>
               <b className="handle in" {...spanProps(i, 'in')} /><b className="handle out" {...spanProps(i, 'out')} />

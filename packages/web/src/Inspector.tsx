@@ -44,7 +44,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   // ⌘K "design system" opens the design page.
   useEffect(() => { if (designRequest) { clear(); setPage('design'); } }, [designRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking something on the timeline shows it; the film's page is left.
-  const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.segment ? `seg:${editor.segment}` : editor.selected ? `layer:${editor.selected}` : null;
+  const picked = editor.shots.length > 1 ? `shots:${editor.shots.join(',')}` : editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.segment ? `seg:${editor.segment}` : editor.selected ? `layer:${editor.selected}` : null;
   const [lastPicked, setLastPicked] = useState(picked);
   if (lastPicked !== picked) { setLastPicked(picked); if (picked) setPage(null); }
   useEffect(() => { setPage(null); }, [snapshot?.projectDir]);
@@ -66,7 +66,19 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   // The transition on the cut at `end` (a shot's end), if any.
   const trAt = (end: number) => trs.find(x => end >= x.start - 1e-6 && end <= x.end + 1e-6);
   const trLabel = (x: (typeof trs)[number] | undefined) => x ? `${transitionName(x.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || x.name || t.transitions, t.trNames)} ${(x.end - x.start).toFixed(2)}s` : t.inspTrNone;
-  if (shotPick && editor.shot !== null) {
+  if (editor.shots.length > 1) {
+    // Several shots picked on the shot row: how many, and the one thing to do with them.
+    const list = [...editor.shots].sort((a, b) => a - b), a = list[0]!, b = list.at(-1)!, from = a ? shots[a - 1]?.end ?? 0 : 0, to = shots[b]?.end ?? from;
+    kind = t.inspShot; title = t.shotsCount(list.length);
+    body = <div className="insp-props">
+      <dl className="insp-rows">
+        <div><dt>{t.shotMarkers}</dt><dd>{list.map(i => shotId(shots, i)).join(' ')}</dd></div>
+        <div><dt>{t.length}</dt><dd>{(to - from).toFixed(2)}s</dd></div>
+      </dl>
+      <button className="insp-primary" onClick={() => editor.request('group')}>{t.shotsMerge} <kbd>⌘G</kbd></button>
+      <p className="insp-note">{t.shotsPickedHint}</p>
+    </div>;
+  } else if (shotPick && editor.shot !== null) {
     const i = editor.shot, start = i ? shots[i - 1]!.end : 0, mine = caps.filter(c => c.in >= start - 1e-6 && c.in < shotPick.end - 1e-6);
     kind = t.inspShot; title = [shotId(shots, i), shotPick.title?.replace(/^S\d+\s*/, '')].filter(Boolean).join(' ');
     body = <div className="insp-props">
@@ -121,7 +133,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         <div><dt>{t.length}</dt><dd>{(tr.end - tr.start).toFixed(2)}s</dd></div>
       </dl>
       <button className="insp-quiet" onClick={() => { onSeek(tr.start); player?.play(); }}>{t.jumpPlay}</button>
-      <p className="insp-note">{t.inspTransitionNote}</p>
     </div>;
   } else if (segment || layer) {
     kind = segment ? t.segment : t.layer;

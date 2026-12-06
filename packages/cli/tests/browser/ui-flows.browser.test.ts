@@ -427,6 +427,99 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   assert.equal(await page.locator('.workspace > .projects').count(), 1, '⌘B does nothing without the rail');
 });
 
+test('transitions: the panel jumps there and plays, a length change undoes and redoes', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'transitions');
+  await createProject(dir, 'Transition film', SCENE);
+  const projectFile = join(dir, 'mografy.json');
+  const project = JSON.parse(await readFile(projectFile, 'utf8'));
+  project.review = { ...project.review, transitions: [{ name: 'fade', start: 1.8, end: 2.2 }] };
+  await writeFile(projectFile, JSON.stringify(project, null, 2) + '\n');
+  await page.reload();
+  await page.getByRole('button', { name: /Transition film/ }).first().click();
+  const tr = page.locator('.shot-tr').first();
+  await tr.waitFor({ timeout: 30_000 });
+  const ends = async () => (JSON.parse(await readFile(projectFile, 'utf8')).review.transitions as { end: number }[]).map(x => x.end);
+  const until = async (check: (x: number[]) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await ends())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${await ends()}`); };
+  // Stretch its end, then ⌘Z and ⇧⌘Z.
+  const box = (await tr.locator('.handle.out').boundingBox())!, perSecond = (await page.locator('.track-area').boundingBox())!.width / 6;
+  await page.mouse.move(box.x + 2, box.y + 4); await page.mouse.down();
+  await page.mouse.move(box.x + 2 + perSecond * .3, box.y + 4, { steps: 4 }); await page.mouse.move(box.x + 2 + perSecond * .6, box.y + 4, { steps: 4 }); await page.mouse.up();
+  await until(x => x[0]! > 2.5, 'the end moves');
+  const stretched = (await ends())[0]!;
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(x => Math.abs(x[0]! - 2.2) < 1e-6, 'undo restores the length');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await until(x => Math.abs(x[0]! - stretched) < 1e-6, 'redo stretches it again');
+  // The panel's button jumps to the transition and plays from there.
+  await page.locator('.shot-tr').first().click();
+  await page.getByRole('button', { name: 'Play from here' }).click();
+  const head = page.locator('.playhead b');
+  const t0 = Number(await head.innerText());
+  assert.ok(t0 >= 1.7 && t0 < 2.6, `jumped to the transition (${t0})`);
+  await page.waitForFunction(x => Number(document.querySelector('.playhead b')?.textContent) > x + .3, t0, { timeout: 10_000 });
+});
+
+test('shots merge in place: ⇧ picks a range, ⌘G makes one block on the shot row, a click opens it, ⇧⌘G dissolves; side by side only, never a segment again', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'shots-merge');
+  // A film without its own layers: each shot is a shot layer.
+  await createProject(dir, 'Shots film', SCENE.replace(/const tl = timeline\(\[[\s\S]*?\]\);\n/, '').replace('  layers: tl.meta,\n', '').replace(/  for \(const \{ layer, look \}[\s\S]*?\n  \}\n/, ''));
+  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  await setting(page, { segmentGroups: true });
+  await page.reload();
+  await page.getByRole('button', { name: /Shots film/ }).first().click();
+  const markers = page.locator('.shot-marker');
+  await page.waitForFunction(() => document.querySelectorAll('.shot-marker').length === 3, null, { timeout: 30_000 });
+  assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'shot layers have no rows of their own');
+  const segments = async () => (JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8')).segments ?? []) as { name: string; layers: string[] }[];
+  const toast = page.locator('.tl-toast');
+  const fileOf = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
+  const until = async (check: (x: any) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await fileOf())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(what); };
+  // Double-click a shot to rename it: the shot layer's name; ⌘Z takes it back.
+  await markers.nth(0).dblclick();
+  await page.locator('input.shot-rename').fill('S01 Hello'); await page.keyboard.press('Enter');
+  await until(x => x.layers?.['shot-1']?.name === 'S01 Hello', 'the new name is saved');
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(x => !x.layers?.['shot-1']?.name, 'undo takes the name back');
+  // ⇧ picks a range; the panel names how many.
+  await markers.nth(0).click(); await markers.nth(1).click({ modifiers: ['Shift'] });
+  assert.equal(await page.locator('.shot-marker.on').count(), 2);
+  await page.locator('.inspector .insp-title').filter({ hasText: '2 shots' }).first().waitFor();
+  await page.keyboard.press('ControlOrMeta+g');
+  const block = page.locator('.shot-seg');
+  await block.waitFor();
+  assert.match(await block.innerText(), /2 shots/);
+  assert.equal(await page.locator('.tl-names li.segment').count(), 0, 'no extra row');
+  for (let i = 0; i < 40 && !(await segments()).length; i++) await new Promise(r => setTimeout(r, 250));
+  assert.deepEqual((await segments()).map(x => x.layers), [['shot-1', 'shot-2']]);
+  // A click opens it in place: the shots again, a line under them; a click on the line closes it.
+  await block.click();
+  await page.locator('.shot-seg-line').waitFor();
+  assert.equal(await page.locator('.shot-marker.in-block').count(), 0);
+  await page.locator('.shot-seg-line').click();
+  await block.waitFor();
+  // Right-click: a colour from the menu.
+  await block.click({ button: 'right' });
+  await page.locator('.layer-menu .menu-swatches .swatch').nth(1).click();
+  await until(x => typeof x.segments?.[0]?.colour === 'string', 'the segment takes the colour');
+  // A segment in the pick cannot merge again.
+  await markers.nth(2).click(); await block.click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('ControlOrMeta+g');
+  await toast.filter({ hasText: 'cannot be merged again' }).waitFor();
+  // ⇧⌘G dissolves the selected block.
+  await block.click(); await page.keyboard.press('ControlOrMeta+Shift+g');
+  await page.waitForFunction(() => !document.querySelector('.shot-seg'));
+  // Shots that are not side by side do not merge.
+  await markers.nth(0).click(); await markers.nth(2).click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('ControlOrMeta+g');
+  await toast.filter({ hasText: 'side by side' }).waitFor();
+  // All of them: one block for the whole film.
+  await markers.nth(0).click(); await markers.nth(2).click({ modifiers: ['Shift'] });
+  await page.keyboard.press('ControlOrMeta+g');
+  await block.filter({ hasText: 'Whole film · 3 shots' }).waitFor();
+});
+
 test('subtitle row: T adds at the playhead, Enter splits, the panel edits the film-wide style, Delete removes', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'subtitled');

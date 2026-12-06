@@ -248,7 +248,7 @@ export const zh = {
   captionBackground: '底色', captionLines: '行數', captionPositions: { bottom: '下方', top: '上方' }, captionSizes: { s: '小', m: '中', l: '大' },
   captionOn: '開', captionOffLabel: '關', captionLineCount: (n: number) => `${n} 行`,
   inspFilm: '影片', jumpPlay: '跳到這裡播放', inspStart: '開始', inspOff: '關', inspNone: '沒有', inspShowFilm: '看整部影片', inspBack: (n: string) => `回到「${n}」`,
-  inspTransitionNote: '轉場是場景程式畫的；在鏡頭列上拖曳可以移動、拉兩端改長度。',
+  shotsCount: (n: number) => `${n} 個鏡頭`, shotsMerge: '合併成分段', shotsNotAdjacent: '要選相連的鏡頭。', shotsMergeInScene: '這部片的鏡頭寫在場景的分鏡表裡，請選圖層合併成分段。', segmentWholeFilm: '整部片', shotSegHint: '點一下展開，右鍵改名、換顏色或拆開', shotsPickedHint: '⇧ 點選連續的鏡頭，⌘ 加選或取消',
   shotMarkers: '鏡頭', shotRename: '鏡頭名稱', shotRenameInScene: '這部片的鏡頭名稱寫在場景的分鏡表裡，請在場景裡改。', shotRowsToggle: '展開鏡頭', shotMarkerHint: '點一下跳到這個鏡頭；拖右邊界改鏡頭時間', shotMarkerDrag: (n: string) => `拖動改「${n}」的結束時間`,
   shotMoved: (n: string, end: number) => `「${n}」改到 ${end.toFixed(2)} 秒結束，⌘Z 可以復原`,
   // 從清單收起（內部欄位叫 shy）：名稱都在這幾行，改名只改這裡。

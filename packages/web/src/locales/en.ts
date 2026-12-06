@@ -250,7 +250,7 @@ export const en: Dict = {
   captionBackground: 'Background', captionLines: 'Lines', captionPositions: { bottom: 'Bottom', top: 'Top' }, captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
   captionOn: 'On', captionOffLabel: 'Off', captionLineCount: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
   inspFilm: 'Film', jumpPlay: 'Play from here', inspStart: 'Start', inspOff: 'Off', inspNone: 'None', inspShowFilm: 'Show the film', inspBack: (n: string) => `Back to “${n}”`,
-  inspTransitionNote: 'The scene draws its transitions; drag one on the shots band to move it, drag its ends to change its length.',
+  shotsCount: (n: number) => `${n} shot${n === 1 ? '' : 's'}`, shotsMerge: 'Merge into a segment', shotsNotAdjacent: 'Pick shots that sit side by side.', shotsMergeInScene: 'This film names its shots in the scene\u2019s beat table: pick layers to merge into a segment.', segmentWholeFilm: 'Whole film', shotSegHint: 'Click to open; right-click to rename, recolour or dissolve', shotsPickedHint: '⇧-click for a range, ⌘-click to add or remove',
   shotMarkers: 'Shots', shotRename: 'Shot name', shotRenameInScene: 'This film names its shots in its scene (the beat table); rename them there.', shotRowsToggle: 'Show one row per shot', shotMarkerHint: 'Click to jump to this shot; drag its right edge to change its time', shotMarkerDrag: (n: string) => `Drag to change where "${n}" ends`,
   shotMoved: (n: string, end: number) => `"${n}" now ends at ${end.toFixed(2)}s. ⌘Z undoes it`,
   // Fold out of the list (the field is called shy): every name is here, so a rename changes only these lines.
