@@ -392,8 +392,11 @@ test('subtitles live on their shot: no subtitle row; the shot panel edits the te
   await page.keyboard.type('Last words');
   await page.keyboard.press('Enter');
   await waitFor(async () => (await file()).captions?.some((c: { text: string; in: number }) => c.text === 'Last words' && c.in === 5), 'T adds a line at the playhead in S03');
-  // S03 is full now, so no next line opens; Esc lets go of the shot. The film's panel keeps the one style for all of them.
+  // S03 is full now, so no next line opens; Esc lets go of the shot, and the shot tab shows the one under the playhead.
+  // The film's tab keeps the one style for all of them.
   await page.keyboard.press('Escape');
+  await page.locator('.inspector .insp-title').filter({ hasText: /^S03/ }).waitFor();
+  await page.locator('.inspector').getByRole('tab', { name: 'Film' }).click();
   await page.locator('.inspector .insp-title').filter({ hasText: 'Whole film' }).waitFor();
   await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
   await waitFor(async () => (await edits()).captionStyle?.position === 'top', 'the style is saved');
@@ -449,6 +452,15 @@ test('right panel: the small screen sets the subtitle position, the length stepp
   assert.equal(await page.getByRole('radiogroup', { name: 'Enter' }).count(), 0, 'no entrance and exit choices');
   // The panel has no icons: its buttons are words.
   assert.equal(await page.locator('.inspector .insp-head svg, .inspector .x-strip svg').count(), 0, 'no icons in the panel head');
+  // Three tabs: picking a shot chose 鏡頭; 進階 holds effects, the scene's controls, audio and frame review.
+  assert.deepEqual(await page.locator('.inspector').getByRole('tab').allInnerTexts(), ['Film', 'Shot', 'Advanced']);
+  assert.equal(await page.locator('.inspector').getByRole('tab', { name: 'Shot' }).getAttribute('aria-selected'), 'true');
+  await page.locator('.inspector').getByRole('tab', { name: 'Advanced' }).click();
+  await page.locator('.inspector .insp-title').filter({ hasText: 'Advanced' }).waitFor();
+  await page.locator('.inspector .inspector-content .review-tools').waitFor();
+  // With nothing picked, the shot tab shows the shot under the playhead.
+  await page.locator('.inspector').getByRole('tab', { name: 'Shot' }).click();
+  await page.locator('.inspector .insp-title').filter({ hasText: /^S0\d/ }).waitFor();
   await page.locator('.shot-marker').nth(2).click();
   // Fold the panel: a strip names the selection; it stays folded after a reload; one click opens it; ⌘⌥B folds it.
   const workspace = page.locator('main.workspace');
