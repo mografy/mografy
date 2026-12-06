@@ -11,10 +11,6 @@
 .transport-toggle.on { color: var(--signal); background: rgba(18,181,165,.1); }
 .transport-toggle.on:hover { background: rgba(18,181,165,.17); }
 .inspector { position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--ui); }
-.inspector-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); flex-shrink: 0; border-bottom: 1px solid var(--line); padding: 0 12px; gap: 4px; }
-.inspector-tabs button { background: none; color: var(--muted); padding: 15px 8px 13px; border-radius: 0; border: 0; border-bottom: 2px solid transparent; font-size: 13px; }
-.inspector-tabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--signal); }
-.inspector-tabs button:hover { background: none; color: var(--text); }
 .inspector-content { flex: 1; min-height: 0; overflow: auto; }
 .inspector-content > .section { padding: 20px; border-bottom: 1px solid var(--line); }
 .inspector-content > .section:last-child { border-bottom: 0; }

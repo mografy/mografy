@@ -1,0 +1,60 @@
+/* The left rail (settings.rail): a 64px column of tab icons, and a 250px panel beside it for the open tab. */
+.left-rail { --rail-sel: color-mix(in srgb, var(--signal) 14%, transparent); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); --rail-focus: inset 0 0 0 2px color-mix(in srgb, var(--signal) 60%, transparent); display: grid; grid-template-columns: 64px minmax(0, 1fr); min-height: 0; overflow: hidden; border-right: 1px solid var(--line); background: var(--ui); }
+.rail-icons { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 6px; border-right: 1px solid var(--line); min-height: 0; }
+.left-rail:not(.open) .rail-icons { border-right: 0; }
+.rail-icons button { position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 0 6px; border-radius: var(--radius-m); background: none; color: var(--muted); font-size: 10.5px; line-height: 1.1; }
+/* Selection is a soft fill, the accent colour and a 3px bar at the rail's left edge; never a border. */
+.rail-icons button:hover:not(:disabled) { background: var(--rail-hover); color: var(--text); }
+.rail-icons button.on, .rail-icons button.on:hover:not(:disabled) { background: var(--rail-sel); color: var(--signal-text); }
+.rail-icons button.on::before { content: ""; position: absolute; left: -6px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--signal); }
+.rail-icons button svg { width: 20px; height: 20px; }
+.rail-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; animation: panel-in-left .18s ease-out both; }
+.rail-panel > header { flex: none; display: flex; align-items: center; min-height: 22px; padding: 12px 14px 6px; }
+.rail-panel > header h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.rail-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 10px 20px; display: flex; flex-direction: column; gap: 10px; }
+.rail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rail-primary { color: var(--signal-text); font-weight: 600; }
+.rail-note { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.45; }
+.rail-note.ok { color: var(--muted); }
+.rail-group h3 { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 0 2px; font-size: 12px; font-weight: 500; color: var(--faint); }
+.rail-assets, .rail-components { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rail-asset, .rail-components li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; border-radius: 6px; }
+.rail-asset:hover, .rail-components li:hover { background: var(--rail-hover); }
+.rail-asset[draggable="true"], .rail-components li[draggable="true"] { cursor: grab; }
+.rail-asset.current { background: var(--rail-sel); }
+.rail-asset.current .rail-text b { color: var(--signal-text); }
+.rail-thumb { flex: none; display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 5px; background: var(--canvas); color: var(--muted); }
+.rail-thumb.wide { width: 54px; height: 34px; }
+.rail-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rail-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rail-text b, .rail-text small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rail-text b { font-size: 12.5px; font-weight: 500; }
+.rail-text small { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.rail-used { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--signal-tint); color: var(--signal-text); font-size: 10.5px; font-style: normal; }
+.rail-play { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+.rail-audio { padding-top: 6px; border-top: 1px solid var(--line); }
+/* The original projects panel, embedded as the 專案 tab: the rail draws the border. */
+.rail-projects { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rail-projects > .projects { flex: 1; min-height: 0; border-right: 0; animation: none; }
+.projects .rail-actions { padding: 0 6px; }
+.left-rail .project-row:hover:not(:disabled) { background: var(--rail-hover); }
+.left-rail .project-row.is-current, .left-rail .project-row.is-current:hover:not(:disabled) { background: var(--rail-sel); box-shadow: none; }
+.left-rail .project-row.is-current .project-name { color: var(--signal-text); }
+.left-rail .project-row.cursor { outline: none; background: var(--rail-hover); box-shadow: var(--rail-focus); }
+/* Keyboard focus stays visible as an inner glow; a mouse click shows none. */
+.left-rail button:focus-visible, .left-rail [draggable]:focus-visible { outline: none; box-shadow: var(--rail-focus); }
+.left-rail button:focus:not(:focus-visible) { outline: none; }
+@media (max-width: 960px) { .left-rail { display: none; } }
+
+/* Icons only, 52px: names show as a tooltip on hover or keyboard focus, so no language is cut. */
+.left-rail { grid-template-columns: 52px minmax(0, 1fr); overflow: visible; position: relative; z-index: 5; }
+.left-rail > .rail-panel { overflow: hidden; }
+.rail-icons { align-items: center; gap: 4px; padding: 8px 6px; }
+.rail-icons button { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
+.rail-icons button.on::before { display: none; }
+.rail-icons button svg { width: 20px; height: 20px; }
+.rail-tip { position: absolute; left: calc(100% + 8px); top: 50%; transform: translate(-4px, -50%); display: flex; align-items: center; gap: 10px; padding: 5px 9px; border-radius: 7px;
+  background: var(--ui-raised); color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease; z-index: 20; }
+.rail-tip kbd { font: inherit; font-size: 11px; color: var(--faint); }
+.rail-icons button:hover .rail-tip, .rail-icons button:focus-visible .rail-tip { opacity: 1; transform: translate(0, -50%); transition-delay: .25s; }

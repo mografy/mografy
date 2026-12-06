@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import { color, localPath } from './schema-parts.js';
 import { aspectSize } from './aspect.js';
+import { CAPTION_POSITIONS, CAPTION_SIZES, CAPTION_TEXT_MAX, TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, isComponentId, timelineIssues } from './timeline-schema.js';
+import type { AudioClip, Caption, CaptionStyle, Part, Segment, Track, VideoClip } from './timeline-schema.js';
 
 const shotSchema = z.strictObject({
   /** When the shot ends (the next one starts). */
@@ -43,17 +45,65 @@ export const clipSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
 });
 export type Clip = z.infer<typeof clipSchema>;
+/** A segment (分段): an editing group of layers; it never changes a frame. See timeline-schema.ts. */
+export const segmentSchema = z.strictObject({
+  id: layerId, name: z.string().trim().min(1).max(120), layers: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers), in: seconds, out: seconds, parent: layerId.optional(), fixed: z.boolean().optional(), colour: color.optional(),
+}) satisfies z.ZodType<Segment>;
+/** A source video placed on the timeline: `from`–`to` of `file` plays from `start`. */
+export const videoClipSchema = z.strictObject({
+  id: layerId, file: z.string().refine(isAssetPath, 'A video is a file in assets/'), from: seconds, to: seconds, start: seconds,
+  volume: z.number().finite().min(0).max(1), track: layerId,
+}) satisfies z.ZodType<VideoClip>;
+/** A sound file placed on an audio track: `from`–`to` of `file` plays from `start`, mixed with the music. */
+export const audioClipSchema = z.strictObject({
+  id: layerId, file: z.string().refine(isAssetPath, 'A sound is a file in assets/'), from: seconds, to: seconds, start: seconds,
+  volume: z.number().finite().min(0).max(1), track: layerId,
+}) satisfies z.ZodType<AudioClip>;
+/** A built-in component placed on the film as one layer (see timeline-schema.ts). */
+export const partSchema = z.strictObject({
+  id: layerId, component: z.string().refine(isComponentId, 'A component id'), name: z.string().trim().min(1).max(120), in: seconds, out: seconds,
+}) satisfies z.ZodType<Part>;
+/** A subtitle on the editor's subtitle row (see timeline-schema.ts). */
+export const captionSchema = z.strictObject({
+  id: layerId, text: z.string().trim().min(1).max(CAPTION_TEXT_MAX), in: seconds, out: seconds,
+}) satisfies z.ZodType<Caption>;
+export const captionStyleSchema = z.strictObject({
+  position: z.enum(CAPTION_POSITIONS), size: z.enum(CAPTION_SIZES), background: z.boolean(), lines: z.union([z.literal(1), z.literal(2)]),
+}) satisfies z.ZodType<CaptionStyle>;
+export const trackSchema = z.strictObject({
+  id: layerId, kind: z.enum(TRACK_KINDS), name: z.string().trim().min(1).max(120), order: z.number().finite(),
+  hidden: z.boolean().optional(), muted: z.boolean().optional(), locked: z.boolean().optional(), layout: z.enum(TRACK_LAYOUTS).optional(),
+  under: z.array(layerId).max(TIMELINE_LIMITS.segmentLayers).optional(),
+}) satisfies z.ZodType<Track>;
 /** What the timeline editor writes to the scene's timeline file. Animation stays in the scene; this holds only changes. */
 export const timelineEditsSchema = z.strictObject({
   layers: z.record(layerId, layerEditSchema).optional(),
   added: z.array(z.strictObject({ id: layerId, base: layerId })).max(200).optional(),
   removed: z.array(layerId).max(400).optional(),
   order: z.array(layerId).max(400).optional(),
-  /** New shot ends for a scene without layers; the scene's own time is stretched to fit (shotWarp in @mografy/runtime). */
+  /**
+   * New shot ends, one per shot of meta.shots, set by dragging the timeline's shot markers. They move the markers,
+   * shot stop frames and review only: no layer moves. Ignored when the count does not match the scene's shots.
+   */
   shots: z.array(z.number().finite().positive().max(3600)).min(1).max(200).refine(e => e.every((v, i) => i === 0 || v > e[i - 1]!), 'Shot ends must increase').optional(),
   /** Motion animations placed over the film. */
   clips: z.array(clipSchema).max(32).optional(),
-});
+  /** Shy layers, segments and tracks (ids): the editor may hide them from its list; they draw as before. */
+  shy: z.array(layerId).max(TIMELINE_LIMITS.shy).optional(),
+  /** Editing groups of layers (分段), nested at most three deep. */
+  segments: z.array(segmentSchema).max(TIMELINE_LIMITS.segments).optional(),
+  /** Source videos placed on the timeline. */
+  video: z.array(videoClipSchema).max(TIMELINE_LIMITS.video).optional(),
+  /** Sound files on audio tracks, mixed with the music. */
+  audio: z.array(audioClipSchema).max(TIMELINE_LIMITS.audio).optional(),
+  /** Video, audio and animation tracks: order, visibility, mute, lock, and the second video track's layout. */
+  tracks: z.array(trackSchema).max(TIMELINE_LIMITS.tracks).optional(),
+  /** Built-in components placed on the film, each drawn as one layer. */
+  parts: z.array(partSchema).max(TIMELINE_LIMITS.parts).optional(),
+  /** Subtitles on the editor's subtitle row, drawn over the whole film, and their one film-wide style. */
+  captions: z.array(captionSchema).max(TIMELINE_LIMITS.captions).optional(),
+  captionStyle: captionStyleSchema.optional(),
+}).superRefine((edits, ctx) => { for (const message of timelineIssues(edits)) ctx.addIssue({ code: 'custom', message }); });
 export type TimelineEdits = z.infer<typeof timelineEditsSchema>;
 export const timelineLayerSchema = z.strictObject({
   id: layerId, base: layerId, name: z.string().max(120), in: seconds, out: seconds,

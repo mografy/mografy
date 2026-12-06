@@ -1,0 +1,11 @@
+/* Right panel without borders: its areas are told apart by shades of the ground (canvas, ui, ui-raised), and the open
+   tab or a selected option is a soft accent fill with accent text. Keyboard focus keeps its visible ring (00-base). */
+:root { --sel-fill: color-mix(in srgb, var(--signal) 14%, transparent); }
+
+/* The 場景 / 設計 / 效果 / 音訊 tab strip. */
+
+/* Cards and grouped controls in the tabs. */
+.section-card, .inspector-footer .review-button, .dsp-card, .dsp-entry, .section-card .segmented, .section-card .audio-file { border: 0; }
+.section-card .segmented button.on, .bx-seg button.on { background: var(--sel-fill); color: var(--signal-text); box-shadow: none; }
+.dsp-shotchip, .dsp-shotchip[aria-current=true] { border-color: transparent; }
+.dsp-shotchip[aria-current=true] { background: var(--sel-fill); }

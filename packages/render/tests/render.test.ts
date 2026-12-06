@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { validateSceneProject } from '@mografy/core';
-import { buildScene, missingExtraHint, SceneHost, hostTimeouts, renderVideo, renderReview, ffmpegOutput, ffmpegPath, runFfmpeg } from '../src/index.js';
+import { buildScene, missingExtraHint, SceneHost, hostTimeouts, renderVideo, renderReview, ffmpegOutput, ffmpegPath, runFfmpeg, trackFramesAt } from '../src/index.js';
+import { videoRect } from '@mografy/core';
 
 const template = resolve(fileURLToPath(import.meta.url), '../../../server/template');
 let dir: string, host: SceneHost;
@@ -25,6 +26,8 @@ test('build: imports limited to the project and @mografy/runtime', async () => {
   const ok = await buildScene(dir, p);
   assert.match(ok.version, /^[\da-f]{16}$/); assert.ok(ok.sources.includes('scenes/main.ts')); assert.ok(ok.sources.includes('scenes/social-components.ts'));
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import fs from 'node:fs'; export const meta = fs;" }), /can only import/);
+  // The runtime reads the timeline schema from @mografy/core/timeline; a scene itself still cannot import core.
+  await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import { normalizeTimeline } from '@mografy/core/timeline'; export const meta = normalizeTimeline;" }), /can only import/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import x from '../../secret.ts'; export const meta = x;" }), /inside the project folder/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': 'export function renderFrame() { return Math.random(); }' }), /scenes\/main.ts:1 Math.random/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': 'export const = ;' }), /did not compile[\s\S]*main.ts:1/);
@@ -142,6 +145,39 @@ test('host: output frames are identical across separate browser contexts', async
   assert.equal(hashes[0], hashes[1]);
 });
 
+test('host: segments group layers for editing only; a frame with them is byte for byte the frame without', async () => {
+  const p = await project();
+  const scene = `import { timeline } from '@mografy/runtime';
+import edits from './timeline.json';
+const TL = timeline([
+  { id: 'title', name: 'Title', in: 0, out: 2, enter: 'fade' },
+  { id: 'card', name: 'Card', in: .5, out: 2, enter: 'pop' },
+  { id: 'bg', name: 'Background', in: 0, out: 2 },
+], edits, { size: [96, 64] });
+export const meta = { width: 96, height: 64, duration: 2, fps: 30, background: '#101418', layers: TL.meta };
+export const params = {}; export function setup() {}
+export function renderFrame(ctx, t) {
+  TL.draw(ctx.canvas, t, {
+    bg: c => { c.fillStyle = '#20303a'; c.fillRect(0, 0, 96, 64); },
+    card: (c, own) => { c.fillStyle = '#e8823a'; c.fillRect(20 + own * 10, 20, 40, 24); },
+    title: c => { c.fillStyle = '#ffffff'; c.fillRect(8, 6, 60, 8); },
+  });
+}`;
+  const plain = { layers: { card: { in: .4 } }, order: ['card', 'title', 'bg'] };
+  const grouped = { ...plain, segments: [{ id: 'seg-1', name: '分段 1', layers: ['card', 'title'], in: 0, out: 2 }, { id: 'seg-2', name: '分段 2', layers: ['card'], in: .4, out: 2, parent: 'seg-1' }] };
+  const frames = async (edits: object) => {
+    const build = await buildScene(dir, p, { 'scenes/main.ts': scene, 'scenes/timeline.json': JSON.stringify(edits) });
+    const page = await host.open(build, p, { renderScale: 1 });
+    try { return { meta: page.scene.meta, out: await Promise.all([0, 12, 27, 45].map(async f => createHash('sha256').update(await page.output(f, p.render)).digest('hex'))) }; }
+    finally { await page.close(); }
+  };
+  const a = await frames(plain), b = await frames(grouped);
+  assert.deepEqual(b.out, a.out);
+  // The runtime keeps the segments for the editor.
+  assert.deepEqual(b.meta.layers?.edits.segments, grouped.segments);
+  assert.equal(a.meta.layers?.edits.segments, undefined);
+});
+
 test('host: pipelined export frames match the single-frame output path byte for byte', async () => {
   const p = await project(), build = await buildScene(dir, p);
   const page = await host.open(build, p, { renderScale: 0.25 });
@@ -219,6 +255,108 @@ test('video + review: frame count, duration, audio, PSNR', { timeout: 300_000 },
   assert.equal(review.comparisons.length, 4);
   for (const c of review.comparisons) assert.ok(c.psnr > 30, `frame ${c.frame} PSNR ${c.psnr}`);
   console.log('PSNR', review.comparisons.map(c => `#${c.frame}:${c.psnr}`).join(' '));
+});
+
+test('video track: an exported MP4 shows each clip under the scene at its time, and plays its sound at its volume', { timeout: 300_000 }, async () => {
+  const p = await project();
+  p.render = { ...p.render, scale: 1, fps: 10, workers: 1 };
+  delete (p as { audio?: unknown }).audio;
+  // Red with a 440 Hz tone, and blue without sound.
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'color=c=red:s=160x90:r=30:d=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3,volume=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-f', 'mp4', '-y', join(dir, 'assets/red.mp4')]);
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'color=c=blue:s=160x90:r=30:d=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'mp4', '-y', join(dir, 'assets/blue.mp4')]);
+  const scene = `import { timeline } from '@mografy/runtime';
+import edits from './timeline.json';
+const TL = timeline([{ id: 'mark', name: 'Mark', in: 0, out: 2 }], edits, { size: [160, 90] });
+export const meta = { width: 160, height: 90, duration: 2, fps: 30, background: '#00ff00', layers: TL.meta };
+export const params = {}; export function setup() {}
+export function renderFrame(ctx, t) { TL.draw(ctx.canvas, t, { mark: c => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 16, 16); } }); }`;
+  const edits = { video: [
+    { id: 'c1', file: 'assets/red.mp4', from: 0.5, to: 1.5, start: 0, volume: 0.5, track: 'v1' },
+    { id: 'c2', file: 'assets/blue.mp4', from: 0, to: 0.5, start: 1.5, volume: 1, track: 'v1' },
+  ] };
+  const build = await buildScene(dir, p, { 'scenes/main.ts': scene, 'scenes/timeline.json': JSON.stringify(edits) });
+  const output = join(dir, 'renders/video-track.mp4');
+  const result = await renderVideo({ format: 'mp4', projectDir: dir, project: p, build, output, host, overwrite: true });
+  assert.equal(result.frames, 20);
+  assert.ok(result.audio, 'the clip sound makes an audio track');
+  const rgb = await ffmpegOutput(['-i', output, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
+  const frame = 160 * 90 * 3, px = (k: number, x: number, y: number) => [...rgb.subarray(k * frame + (y * 160 + x) * 3, k * frame + (y * 160 + x) * 3 + 3)];
+  const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 40);
+  assert.equal(rgb.length, 20 * frame);
+  for (const [k, colour] of [[2, [255, 0, 0]], [9, [255, 0, 0]], [12, [0, 255, 0]], [17, [0, 0, 255]]] as const) {
+    assert.ok(near(px(k, 100, 60), [...colour]), `frame ${k}: ${px(k, 100, 60)} should be ${colour}`);
+    // The scene draws over the clip.
+    assert.ok(near(px(k, 6, 6), [255, 255, 255]), `frame ${k}: the scene's mark stays on top`);
+  }
+  // Sound: the tone at half volume while the red clip plays, silence after it.
+  const pcm = await ffmpegOutput(['-i', output, '-vn', '-f', 's16le', '-ac', '1', '-ar', '8000', 'pipe:1']);
+  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length >> 1);
+  const peak = (a: number, b: number) => Math.max(...samples.subarray(Math.round(a * 8000), Math.round(b * 8000)).map(Math.abs)) / 32768;
+  assert.ok(Math.abs(samples.length / 8000 - 2) < 0.1, `audio is 2 s, got ${samples.length / 8000}`);
+  assert.ok(peak(0.2, 0.8) > 0.25 && peak(0.2, 0.8) < 0.5, `tone at half volume, peak ${peak(0.2, 0.8)}`);
+  assert.ok(peak(1.2, 1.9) < 0.01, `silent after the clip, peak ${peak(1.2, 1.9)}`);
+});
+
+test('video tracks: background under v1, order against the animation, picture-in-picture corners, hidden and muted tracks, review stills', { timeout: 300_000 }, async () => {
+  const p = await project();
+  p.render = { ...p.render, scale: 1, fps: 10, workers: 1 };
+  delete (p as { audio?: unknown }).audio;
+  for (const [name, colour, tone] of [['red', 'red', 440], ['blue', 'blue', 660]] as const)
+    await ffmpegOutput(['-f', 'lavfi', '-i', `color=c=${colour}:s=160x90:r=30:d=2`, '-f', 'lavfi', '-i', `sine=frequency=${tone}:duration=2,volume=6`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-f', 'mp4', '-y', join(dir, `assets/${name}.mp4`)]);
+  // A green background for the whole film, and a white mark in the bottom-right corner.
+  const scene = `import { timeline } from '@mografy/runtime';
+import edits from './timeline.json';
+const TL = timeline([{ id: 'mark', name: 'Mark', in: 0, out: 1 }, { id: 'bg', name: 'Background', in: 0, out: 1 }], edits, { size: [160, 90] });
+export const meta = { width: 160, height: 90, duration: 1, fps: 30, background: '#000000', layers: TL.meta };
+export const params = {}; export function setup() {}
+export function renderFrame(ctx, t) { TL.draw(ctx.canvas, t, { bg: c => { c.fillStyle = '#00ff00'; c.fillRect(0, 0, 160, 90); }, mark: c => { c.fillStyle = '#ffffff'; c.fillRect(140, 74, 12, 10); } }); }`;
+  const red = { id: 'c1', file: 'assets/red.mp4', from: 0, to: 1, start: 0, volume: 1, track: 'v1' };
+  const blue = { id: 'c2', file: 'assets/blue.mp4', from: 0, to: 1, start: 0, volume: 1, track: 'v2' };
+  const tracks = (v2: object, extra: object[] = []) => [{ id: 'v2', kind: 'video', name: 'V2', order: 0, layout: 'br', ...v2 }, { id: 'm1', kind: 'anim', name: 'Animation', order: 1 }, { id: 'v1', kind: 'video', name: 'V1', order: 2 }, ...extra];
+  const near = (a: number[], b: readonly number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 40);
+  let n = 0;
+  const film = async (edits: object) => {
+    const build = await buildScene(dir, p, { 'scenes/main.ts': scene, 'scenes/timeline.json': JSON.stringify(edits) });
+    const output = join(dir, `renders/tracks-${n++}.mp4`);
+    await renderVideo({ format: 'mp4', projectDir: dir, project: p, build, output, host, overwrite: true });
+    const rgb = await ffmpegOutput(['-i', output, '-vf', 'select=eq(n\\,5)', '-vsync', '0', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
+    const pcm = await ffmpegOutput(['-i', output, '-vn', '-f', 's16le', '-ac', '1', '-ar', '8000', 'pipe:1']).catch(() => Buffer.alloc(0));
+    const samples = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length >> 1);
+    return { px: (x: number, y: number) => [...rgb.subarray((y * 160 + x) * 3, (y * 160 + x) * 3 + 3)], peak: samples.length ? Math.max(...samples.subarray(800, 7200).map(Math.abs)) / 32768 : 0, build };
+  };
+  const pip = videoRect('br', 160, 90);
+  const inPip = [pip.x + 4, pip.y + 4] as const;
+  // v1 alone: the full-length bottom layer is the background, under the video; the mark stays on top.
+  const a = await film({ video: [red] });
+  assert.ok(near(a.px(40, 30), [255, 0, 0]), `v1 over the background: ${a.px(40, 30)}`);
+  assert.ok(near(a.px(145, 78), [255, 255, 255]), 'the mark over v1');
+  // An explicit empty list puts the background over the video again.
+  const b = await film({ video: [red], tracks: [{ id: 'v1', kind: 'video', name: 'V1', order: 2, under: [] }] });
+  assert.ok(near(b.px(40, 30), [0, 255, 0]), `background over v1: ${b.px(40, 30)}`);
+  // v2 above the animation, in the bottom-right corner: over the mark; outside its corner, v1 shows.
+  const c = await film({ video: [red, blue], tracks: tracks({}) });
+  assert.ok(near(c.px(...inPip), [0, 0, 255]) && near(c.px(145, 78), [0, 0, 255]), `v2 in its corner over the mark: ${c.px(145, 78)}`);
+  assert.ok(near(c.px(pip.x - 4, pip.y + 4), [255, 0, 0]) && near(c.px(20, 20), [255, 0, 0]), 'v1 elsewhere');
+  // Under the animation, the mark is drawn over v2; top-left corner goes there.
+  const d = await film({ video: [red, { ...blue }], tracks: [{ id: 'm1', kind: 'anim', name: 'Animation', order: 0 }, { id: 'v2', kind: 'video', name: 'V2', order: 1, layout: 'tl' }, { id: 'v1', kind: 'video', name: 'V1', order: 2 }] });
+  const tl = videoRect('tl', 160, 90);
+  assert.ok(near(d.px(tl.x + 4, tl.y + 4), [0, 0, 255]) && near(d.px(145, 78), [255, 255, 255]) && near(d.px(pip.x + 4, pip.y + 4), [255, 0, 0]), 'v2 in the top-left corner, under the mark');
+  // Hidden: no picture and no sound; muted: the picture, no sound.
+  const e = await film({ video: [red, blue], tracks: tracks({ hidden: true }) });
+  assert.ok(near(e.px(...inPip), [255, 0, 0]), 'a hidden track draws nothing');
+  const f = await film({ video: [red, blue], tracks: tracks({ muted: true }, []).map(t => t.id === 'v1' ? { ...t, muted: true } : t) });
+  assert.ok(near(f.px(...inPip), [0, 0, 255]), 'a muted track still draws');
+  assert.ok(c.peak > 0.3 && f.peak < 0.01, `sound from both tracks (${c.peak}); none when both are muted (${f.peak})`);
+  // A hidden animation track hides every layer: only the video.
+  const g = await film({ video: [red], tracks: [{ id: 'm1', kind: 'anim', name: 'Animation', order: 0, hidden: true }] });
+  assert.ok(near(g.px(145, 78), [255, 0, 0]), 'no mark when the animation track is hidden');
+  // Review stills: the same frames as the export.
+  const page = await host.open(c.build, p, { renderScale: 1 });
+  try {
+    await page.stillVideo({ t: 0.5 }, await trackFramesAt(dir, [red, blue] as never, tracks({}) as never, 0.5, 160, 90));
+    const raw = await page.raw(0.5), at = (x: number, y: number) => [...raw.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+    assert.ok(near(at(20, 20), [255, 0, 0]) && near(at(...inPip), [0, 0, 255]), `review still shows both tracks: ${at(20, 20)} ${at(...inPip)}`);
+  } finally { await page.close(); }
 });
 
 test('host: dirty-rectangle frames patch to exactly the full output frames', async () => {

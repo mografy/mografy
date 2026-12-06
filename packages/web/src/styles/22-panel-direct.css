@@ -1,0 +1,121 @@
+/* X1/X5: the right panel's direct controls (swatches, a small screen, a time bar with handles, − and ＋), at most three
+   sections a panel and one faint line at the bottom; and the panel folded to a 44 px strip. A picked thing always
+   fills; nothing is marked with a border, outline or ring. Part of styles.css: the files load in their numbered order. */
+.inspector .inspector-content { gap: 24px; padding: 6px 20px 20px; }
+.insp-head { position: relative; padding-right: 48px; }
+.insp-head .insp-title { font-size: 20px; }
+.x-collapse { position: absolute; top: 14px; right: 12px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--faint); cursor: pointer; }
+.x-collapse:hover { background: var(--ui-raised); color: var(--text); }
+.x-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+.x-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.x-block > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.x-block > header h3 { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.x-block > header > span { font-size: 12px; color: var(--faint); white-space: nowrap; }
+.x-faint { color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+button.x-faint { background: none; border: 0; padding: 0; cursor: pointer; }
+button.x-faint:hover { color: var(--text); background: none; }
+.x-link { background: none; border: 0; padding: 0; font: inherit; font-size: 12.5px; color: var(--faint); cursor: pointer; }
+.x-link:hover { color: var(--text); background: none; }
+
+/* Swatches: a picked one carries a check, not a ring. */
+.x-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.x-swatch { position: relative; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; cursor: pointer; box-shadow: none; }
+.x-swatch:hover { filter: brightness(1.12); }
+.x-swatch.on::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #06201d; }
+
+/* A row of choices; the picked one fills. */
+.x-choice { display: flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--canvas); }
+.x-choice button { flex: 1 0 auto; min-height: 30px; padding: 0 6px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.x-choice button:hover { color: var(--text); background: none; }
+.x-choice button.on { background: color-mix(in srgb, var(--signal) 24%, var(--ui-raised)); color: var(--signal); font-weight: 600; }
+
+/* A switch. */
+.x-toggle { position: relative; width: 38px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--ui-hover); cursor: pointer; transition: background .15s; }
+.x-toggle i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.x-toggle.on { background: var(--signal); }
+.x-toggle.on i { transform: translateX(16px); }
+.x-switchrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 13px; color: var(--muted); }
+
+/* The subtitle style: the small screen beside its three choices. */
+.x-capstyle { display: flex; align-items: flex-start; gap: 14px; }
+.x-capstyle-controls { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.x-screen { flex: none; display: flex; flex-direction: column; padding: 4px; gap: 3px; box-sizing: border-box; border-radius: 8px; background: linear-gradient(180deg, #2b2420, #15110f); }
+.x-zone { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 4px; border: 0; border-radius: 5px; background: rgba(255, 255, 255, .06); cursor: pointer; }
+.x-zone:hover { background: rgba(255, 255, 255, .13); }
+.x-zone.on { background: color-mix(in srgb, var(--signal) 16%, transparent); cursor: default; }
+.x-zone i { display: block; width: 60%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); }
+.x-zone-mid { flex: 1.4; }
+.x-sample { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; font-weight: 600; color: #fff; padding: 1px 2px; }
+.x-sample.s { font-size: 8px; }
+.x-sample.l { font-size: 10.5px; }
+.x-sample.band { padding: 2px 6px; border-radius: 4px; background: var(--signal); color: #06201d; }
+
+/* Music volume. */
+.x-volume { display: flex; align-items: center; gap: 12px; }
+.x-volume input { flex: 1; }
+.x-volume output { min-width: 38px; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text); }
+
+/* A small time bar: the picked block fills with the signal colour, white handles drag its ends. */
+.x-bar { position: relative; height: 32px; border-radius: 6px; background: var(--canvas); }
+.x-bar.x-bar-thin { height: 10px; border-radius: 5px; margin: 6px 0; }
+.x-bar-thin .x-bar-block { border-radius: 2px; }
+.x-bar-block { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; min-width: 2px; overflow: hidden; border-radius: 4px; background: var(--ui-hover); opacity: .55; }
+.x-bar-block.on { background: var(--signal); opacity: 1; }
+.x-bar-block span { padding: 0 6px; font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-bar-block.on span { color: #06201d; }
+.x-bar-handle { position: absolute; top: -4px; bottom: -4px; width: 6px; margin-left: -3px; z-index: 2; border-radius: 3px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .5); cursor: ew-resize; touch-action: none; }
+.x-bar-thin .x-bar-handle { top: -5px; bottom: -5px; }
+.x-bar-handle:focus { outline: none; }
+.x-bar-handle:focus-visible { background: var(--signal); }
+.x-bar-ends { display: flex; justify-content: space-between; gap: 8px; margin-top: -2px; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.x-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.x-pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+
+/* − number ＋ */
+.x-stepper { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 9px; background: var(--canvas); }
+.x-stepper button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
+.x-stepper button:hover:not(:disabled) { background: var(--ui-raised); color: var(--text); }
+.x-stepper button:disabled { opacity: .35; cursor: default; }
+.x-stepper label { display: inline-flex; align-items: baseline; gap: 2px; padding: 0 4px; }
+.x-stepper input { width: 52px; padding: 0; border: 0; background: none; color: var(--text); font: 600 17px/30px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; font-variant-numeric: tabular-nums; }
+.x-stepper input:focus { outline: none; color: var(--signal); }
+.x-stepper small { font-size: 11px; color: var(--faint); }
+.x-stepper.off { opacity: .5; }
+
+/* A shot's subtitles: each line's text typed over, its time on the right. */
+.x-caps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.x-caps li { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 2px; border-radius: 8px; background: var(--canvas); }
+.x-cap-input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; }
+.x-cap-input:focus { outline: none; }
+.x-caps li:focus-within { background: #0b0d0e; }
+.x-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.x-add { align-self: flex-start; padding: 4px 2px; border: 0; background: none; color: var(--signal); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.x-add:hover { background: none; filter: brightness(1.15); }
+
+/* The subtitle's own text box. */
+.insp-text.x-text { min-height: 64px; padding: 14px 16px; border-radius: 10px; font-size: 17px; }
+
+/* Actions as quiet pills. */
+.x-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.x-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.x-pill:hover:not(:disabled) { background: var(--ui-hover); }
+.x-pill:disabled { opacity: .4; cursor: default; }
+.x-pill[aria-pressed=true] { background: color-mix(in srgb, var(--signal) 24%, var(--ui-raised)); color: var(--signal); }
+.x-pill kbd { font: inherit; font-size: 12px; color: var(--faint); background: none; padding: 0; }
+
+/* The one faint line at the bottom. */
+.inspector-content .x-bottom { margin-top: auto; padding-top: 12px; }
+.x-foot { padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--faint); cursor: pointer; text-align: left; }
+.x-foot:hover { color: var(--text); background: none; }
+.x-foot-links, .insp-pages.x-foot-links { display: flex; flex-direction: row; margin: 0; align-items: center; flex-wrap: wrap; gap: 0; font-size: 12.5px; color: var(--faint); }
+
+/* X5: the panel folded to a strip that names what is picked; one click opens it. */
+.inspector.collapsed { overflow: hidden; }
+.x-strip { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; padding: 14px 0; border: 0; border-radius: 0; background: none; color: var(--text); cursor: pointer; }
+.x-strip:hover { background: var(--ui-raised); }
+.x-strip-icon { flex: none; display: grid; color: var(--faint); }
+.x-strip-text { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; overflow: hidden; }
+.x-strip-text b, .x-strip-text small { writing-mode: vertical-rl; text-orientation: mixed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-strip-text b { font-size: 13px; font-weight: 600; max-height: 45vh; }
+.x-strip-text small { font-size: 12px; color: var(--faint); max-height: 30vh; }

@@ -8,7 +8,7 @@ import { Browser, locateBrowser } from './cdp.js';
 import type { BrowserContext, Page } from './cdp.js';
 import { installChromiumShell } from './chromium.js';
 import { parameterDefinitionsSchema, resolveParams, sceneMetaForAspect, sceneMetaSchema } from '@mografy/core';
-import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject } from '@mografy/core';
+import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject, TrackLayout } from '@mografy/core';
 import type { Cell, HostApi, LoadSpec, SheetSpec } from './host-page.js';
 import type { SceneBuild } from './build.js';
 import { handleHostRequest } from './host-server.js';
@@ -112,6 +112,18 @@ export class HostPage {
     this.held.k = k;
     return this.held.data;
   }
+  /** Give the page video track frames for one still of a review sheet (raw time `t` or output frame `k`). */
+  async stillVideo(at: { t: number } | { k: number }, frames: readonly { rgba: Buffer; width: number; height: number; layout: TrackLayout | undefined; above: boolean }[]) {
+    const list = frames.map(f => ({ token: this.host.offer(f.rgba), width: f.width, height: f.height, layout: f.layout ?? null, above: f.above }));
+    try { await this.bounded(this.page.evaluate(([at, list]) => window.mografyHost.stillVideo(at, list), [at, list] as const)); }
+    catch (error) { for (const f of list) this.host.withdraw(f.token); throw cleanError(error); }
+  }
+  /** Give the page the timeline's video tracks for output frame k (RGBA each, bottom first; empty: none); frame k then draws them. */
+  async video(k: number, frames: readonly { rgba: Buffer; width: number; height: number; layout: TrackLayout | undefined; above: boolean }[]) {
+    const list = frames.map(f => ({ token: this.host.offer(f.rgba), width: f.width, height: f.height, layout: f.layout ?? null, above: f.above }));
+    try { await this.bounded(this.page.evaluate(([k, list]) => window.mografyHost.video(k, list), [k, list] as const)); }
+    catch (error) { for (const f of list) this.host.withdraw(f.token); throw cleanError(error); }
+  }
   png(cell: Cell, settings: OutputSettings) { return this.receive(token => this.page.evaluate(([c, s, token]) => window.mografyHost.png(c, s, token), [cell, settings, token] as const)); }
   /** Greyscale frames `width` wide at each time, concatenated (see host-page motion). */
   motion(times: number[], width: number) { return this.receive(token => this.page.evaluate(([t, w, token]) => window.mografyHost.motion(t, w, token), [times, width, token] as const)); }
@@ -163,6 +175,7 @@ export class SharedBrowsers {
 export class SceneHost {
   private builds = new Map<string, string>();
   private waiters = new Map<string, FrameWaiter>();
+  private outgoing = new Map<string, Buffer>();
   private browsers: Browsers;
   private constructor(readonly projectDir: string, private server: Server, readonly origin: string, private shared?: SharedBrowsers) {
     this.browsers = shared?.browsers ?? {};
@@ -170,7 +183,7 @@ export class SceneHost {
 
   static async start(projectDir: string, shared?: SharedBrowsers) {
     let host!: SceneHost;
-    const server = createServer((request, response) => { void handleHostRequest({ origin: host.origin, projectDir: host.projectDir, builds: host.builds, waiters: host.waiters }, request, response); });
+    const server = createServer((request, response) => { void handleHostRequest({ origin: host.origin, projectDir: host.projectDir, builds: host.builds, waiters: host.waiters, outgoing: host.outgoing }, request, response); });
     await new Promise<void>((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('Host server failed to start');
@@ -185,6 +198,9 @@ export class SceneHost {
     return { token, data };
   }
   cancel(token: string) { this.waiters.get(token)?.reject(new Error('cancelled')); this.waiters.delete(token); }
+  /** Offer bytes the page fetches once at /outgoing/<token>. */
+  offer(data: Buffer) { const token = randomUUID(); this.outgoing.set(token, data); return token; }
+  withdraw(token: string) { this.outgoing.delete(token); }
 
   register(build: SceneBuild) { this.builds.set(build.version, build.code); return `${this.origin}/scene/${build.version}.js`; }
 

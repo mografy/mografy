@@ -9,26 +9,18 @@ codex mcp add mografy -- npx mografy mcp
 
 Every tool takes `project`: an absolute folder, or a folder name from `list_projects`; it defaults to `MOGRAFY_PROJECT` or the current folder. While the player has the project open, the tools work through the player, so the user sees each change there; otherwise the server opens the project itself and rebuilds it from disk before each call.
 
-## Tools and their commands
+## Tools
 
-| Tool | Command | Use it to |
-| --- | --- | --- |
-| `list_projects` | (the player's project list) | Find a project's folder; `include_builtin` adds the sixteen component projects |
-| `project_info` | (the player's inspector) | Read size, duration, shots, tempo, source files, params, settings and the last build error |
-| `create_project` | (the player's New project) | Start a project from the starter scene; `aspect_ratio: "9:16"` for a portrait film. Then write `style.md`, the scene, and check it |
-| `read_source` | (read the files) | Read the scene entry and every file of its current build |
-| `write_source` | (edit the files) | Replace scene files. They are compiled and trial-rendered first and written only if that passes; a failure returns the error and changes nothing |
-| `check` | `npx mografy check [--motion]` | Shot table, tempo, frame cost, `style.md`; `motion: true` adds the jump, hard start and hard stop scan |
-| `render_frame` | (none; `npx mografy review` writes sheets) | Look at one moment as a PNG; `kind: "output"` is the exported frame, `"raw"` the scene at exactly that time |
-| `review` | `npx mografy review` | Write the stop-frame and transition sheets to `renders/` and return them as images |
-| `open_player` | `npx mografy dev` | Show the project in the player, or switch the open player to it |
-| `export` | `npx mografy export` | Write a file to `renders/` (only when the user asks for one); `format`, `preset`, `codec`, `orientation`, `output`; `editable: true` with `format: "mografy"` for editable Motion layers |
-| `read_guide` | (this Skill) | Read `SKILL.md` or a reference, when the Skill is not installed for the host |
+`list_projects` · `project_info` · `create_project` · `read_source` · `write_source` · `check` (`npx mografy check`) · `render_frame` · `review` (`npx mografy review`) · `open_player` (`npx mografy dev`) · `export` (`npx mografy export`) · `asset_import` · `timeline_read` · `timeline_edit` · `read_guide`: fourteen tools. Each tool's description in the client says what it takes; `read_guide` returns `SKILL.md` or any reference (`layers`, `video`, `scene-authoring`, …) when the Skill is not installed for the host.
+
+- `asset_import {path, name?}` copies a local video or sound into `assets/` (videos a browser cannot play everywhere become H.264 MP4) and returns its path, kind and length; it places nothing on the timeline.
+- `timeline_read` lists the tracks, shots (shot layers in a film without its own layers), transitions (read only), layers, subtitles and their style, component parts, video and audio clips, the media in `assets/` and the total length.
+- `timeline_edit` changes `scenes/timeline.json` in one all-or-nothing write (`dryRun: true` to preview): subtitles (`caption_*`; a film's subtitles are many `caption_add` ops in one call), video and audio clips (`video_*`, `audio_*`), tracks (`track_*`), shot ends and parts. The editor has no import, cut or track controls (it only shows the clips you add, as rows), so video, audio and tracks are managed this way: `asset_import` → `timeline_read` → ask the person → `timeline_edit`. Its description lists every op; [layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md#shots-and-rows) and [video.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/video.md) say when to use them.
 
 ## How to work with them
 
 - Read the guide first: when the host has not installed this Skill, call `read_guide` (no topic) before writing a scene, then the references its table names.
 - Change scenes with `write_source` even when you also have file access, when you want the change checked before it lands. Send each file whole.
 - After every `write_source`, run `check` and fix its warnings; before delivery run `check` with `motion: true` and `review`, and look at every sheet it returns.
-- Never send `scenes/timeline.json` through `write_source`: it holds the user's edits from the editor (see [layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md)). `mografy.json` is settings, not source.
+- Never send `scenes/timeline.json` through `write_source`: it holds the user's edits from the editor (see [layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md)); change it only with `timeline_edit`. `mografy.json` is settings, not source.
 - `export` blocks until the file is written and reports progress; cancelling the call cancels the export.

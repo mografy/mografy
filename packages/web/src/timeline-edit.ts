@@ -122,12 +122,23 @@ export function revertLayer(state: TimelineState, id: string): TimelineEdits {
   return clean({ ...state.edits, layers });
 }
 
-function clean(edits: TimelineEdits): TimelineEdits {
+/** Drop empty fields; everything a layer edit does not touch (shots, clips, segments, video, audio, tracks) is kept. */
+export function clean(edits: TimelineEdits): TimelineEdits {
   const out: TimelineEdits = {};
   if (edits.layers && Object.keys(edits.layers).length) out.layers = edits.layers;
   if (edits.added?.length) out.added = edits.added;
   if (edits.removed?.length) out.removed = edits.removed;
   if (edits.order?.length) out.order = edits.order;
+  if (edits.shots?.length) out.shots = edits.shots;
+  if (edits.shy?.length) out.shy = edits.shy;
+  if (edits.clips?.length) out.clips = edits.clips;
+  if (edits.segments?.length) out.segments = edits.segments;
+  if (edits.video?.length) out.video = edits.video;
+  if (edits.audio?.length) out.audio = edits.audio;
+  if (edits.tracks?.length) out.tracks = edits.tracks;
+  if (edits.parts?.length) out.parts = edits.parts;
+  if (edits.captions?.length) out.captions = edits.captions;
+  if (edits.captionStyle) out.captionStyle = edits.captionStyle;
   return out;
 }
 
@@ -146,8 +157,6 @@ export function retimeShot(ends: readonly number[], index: number, edge: 'in' | 
   return ends.map((v, i) => i === index - 1 ? r(at) : v);
 }
 
-/** Track colours offered in the editor: distinct in lightness as well as hue, all readable under white labels. */
-export const LAYER_COLOURS = ['#5fa37a', '#2f7c74', '#5b9bd5', '#5f50bd', '#9a7bd0', '#c2668a', '#c98a5a', '#d4a24c', '#8a8f98'] as const;
 
 /** Snap targets in seconds: bars and beats, the playhead, other layers' edges, the start and the end. */
 export interface SnapTarget { t: number; kind: 'bar' | 'beat' | 'playhead' | 'edge' | 'start' | 'end' }
@@ -170,11 +179,23 @@ export function snap(times: number[], targets: SnapTarget[], tolerance: number):
 }
 
 /** Undo history of edit states, capped. */
+/** A change kept outside timeline.json (transitions live in mografy.json): undone and redone by its own two calls. */
+export interface HistoryAction { undo(): void; redo(): void }
+const isAction = (x: TimelineState | HistoryAction): x is HistoryAction => typeof (x as HistoryAction).undo === 'function';
+/** Undo and redo: timeline states, with the odd change made elsewhere in between, in the order they happened. */
 export class History {
-  private past: TimelineState[] = []; private future: TimelineState[] = [];
-  push(before: TimelineState) { this.past.push(before); if (this.past.length > 200) this.past.shift(); this.future = []; }
-  undo(current: TimelineState) { const s = this.past.pop(); if (s) this.future.push(current); return s; }
-  redo(current: TimelineState) { const s = this.future.pop(); if (s) this.past.push(current); return s; }
+  private past: (TimelineState | HistoryAction)[] = []; private future: (TimelineState | HistoryAction)[] = [];
+  push(before: TimelineState | HistoryAction) { this.past.push(before); if (this.past.length > 200) this.past.shift(); this.future = []; }
+  undo(current: TimelineState): TimelineState | HistoryAction | undefined {
+    const s = this.past.pop(); if (!s) return undefined;
+    if (isAction(s)) { s.undo(); this.future.push(s); return s; }
+    this.future.push(current); return s;
+  }
+  redo(current: TimelineState): TimelineState | HistoryAction | undefined {
+    const s = this.future.pop(); if (!s) return undefined;
+    if (isAction(s)) { s.redo(); this.past.push(s); return s; }
+    this.past.push(current); return s;
+  }
   clear() { this.past = []; this.future = []; }
   get canUndo() { return this.past.length > 0; }
   get canRedo() { return this.future.length > 0; }

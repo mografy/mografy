@@ -1,0 +1,114 @@
+/* The right panel without tabs: it shows what is picked. A small kind label over the name, flat rows of label and
+   value, the film's pages (design, effects, audio) as rows that open, and at most one quiet action. Part of
+   styles.css: the files load in their numbered order, and later files override earlier ones. */
+.insp-head { display: flex; flex-direction: column; gap: 2px; padding: 18px 20px 14px; flex-shrink: 0; }
+.insp-kind { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--faint); min-height: 20px; }
+.insp-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.insp-clear, .insp-back { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--faint); cursor: pointer; }
+.insp-clear { margin-left: auto; }
+.insp-clear:hover, .insp-back:hover { color: var(--text); background: none; }
+.insp-back { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; align-self: flex-start; }
+.inspector .inspector-content { padding-top: 4px; }
+
+.insp-props { display: flex; flex-direction: column; gap: 18px; }
+.insp-rows { margin: 0; display: flex; flex-direction: column; }
+.insp-rows > div { display: flex; align-items: center; justify-content: space-between; min-height: 32px; gap: 12px; }
+.insp-rows dt { color: var(--faint); }
+.insp-rows dd { margin: 0; font-variant-numeric: tabular-nums; }
+.insp-quiet { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.insp-quiet:hover { color: var(--text); background: none; }
+.insp-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--faint); }
+
+.insp-pages { display: flex; flex-direction: column; margin: 0 -8px; }
+.insp-quiet[aria-pressed=true] { color: var(--text); }
+.insp-quiet:disabled { opacity: .45; cursor: default; }
+.insp-quiet kbd { font: inherit; font-size: 11px; color: var(--faint); margin-left: 4px; }
+.insp-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
+
+/* Subtraction, as in the design: no colour marks in the names column, no boxed cards in the right panel. */
+.tl-names li.layer::before { display: none; }
+.inspector .section-card { background: none; border: 0; border-radius: 0; padding: 0; }
+.inspector .section > header h2 { font-size: 12px; font-weight: 500; color: var(--faint); }
+.inspector .section-card .param + .param { border-top: 0; padding-top: 4px; }
+
+/* The transport's two tools beside the timecode. */
+.tc-tools { display: flex; align-items: center; gap: 2px; margin-left: 10px; }
+.tc-tools .tl-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--faint); cursor: pointer; }
+.tc-tools .tl-icon:hover { background: var(--ui-raised); color: var(--text); }
+
+/* Transitions stay quiet on the shots band until one is picked. */
+.shot-tr { background: color-mix(in srgb, var(--text) 32%, transparent); }
+.shot-tr:hover { background: color-mix(in srgb, var(--text) 60%, transparent); }
+.shot-tr.on { background: var(--signal); }
+
+/* The subtitle row: filled boxes for the editor's subtitles, hollow ones for the scene's own; a picked one fills with the signal colour. */
+.tl-row.caption-lane { cursor: copy; }
+.caption-lane .solid.cap { top: 3px; bottom: 3px; border-radius: 4px; background: #3a4145; box-shadow: none; cursor: grab; }
+.caption-lane .solid.cap span { color: #dfe3e1; }
+.caption-lane .solid.cap:active { cursor: grabbing; }
+.caption-lane .solid.cap.current { background: var(--signal); }
+.caption-lane .solid.cap.current span { color: #06201d; }
+.caption-lane .solid.cap.scene { cursor: pointer; }
+.caption-lane .solid.cap.editing { overflow: visible; min-width: 140px; z-index: 3; cursor: text; }
+.cap-input { position: absolute; inset: 0; width: 100%; min-width: 140px; box-sizing: border-box; border: 0; border-radius: 4px; padding: 0 8px; font: inherit; font-size: 11.5px;
+  color: #06201d; background: var(--signal); outline: none; }
+.insp-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 7px; background: #0b0d0e; color: var(--text); font: inherit; font-size: 15px; line-height: 1.45; }
+.insp-text:focus { outline: none; background: #111416; }
+/* A picked shot fills with the signal colour, like every other picked thing. */
+.shot-marker.on, .shot-marker.on.current { background: var(--signal); }
+.shot-marker.on span { color: #06201d; }
+/* No toolbar row: the few timeline tools sit, small and faint, in the corner above the names (the ruler's row). */
+.tl-names li.tl-ruler-gap { padding: 0 6px; justify-content: flex-end; }
+.tl-saving { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); margin-right: 6px; animation: tl-saving 1s ease-in-out infinite alternate; }
+@keyframes tl-saving { from { opacity: .3; } to { opacity: 1; } }
+
+/* The shots row sits under the ruler as the first row of the list, as in the design: solid chips, transitions as pills on the cuts. */
+.timeline { --marker: 38px; --shot-row: 24px; }
+.track-area:has(> .shot-markers) .playhead b { top: 4px; }
+.shot-markers { border-bottom: 1px solid var(--line); }
+.shot-marker { top: 6px; bottom: 6px; padding: 0 7px; border-radius: 4px; background: color-mix(in srgb, var(--c) 72%, var(--canvas)); }
+.shot-marker + .shot-marker { margin-left: 0; }
+.shot-marker span { font-size: 11.5px; font-weight: 500; line-height: 26px; color: #fff; }
+.shot-marker:hover { background: color-mix(in srgb, var(--c) 86%, var(--canvas)); }
+.shot-marker.current { background: color-mix(in srgb, var(--c) 72%, var(--canvas)); }
+.shot-marker.current span { color: #fff; }
+.shot-marker.on, .shot-marker.on.current { background: var(--signal); }
+.shot-marker.on span { color: #06201d; }
+.shot-tr { top: 13px; bottom: 13px; }
+.tl-names li.tl-marker-gap { height: var(--marker); }
+.tl-names li.tl-marker-gap > span { font-size: 12.5px; color: var(--muted); padding: 0 12px 0 6px; gap: 4px; }
+/* Track switches appear on hover or focus; one that is on (muted, locked, hidden) stays as a marker. */
+/* "Show the whole film" stays out of the way until the header is hovered; Esc or a click on empty timeline does the same. */
+.insp-head .insp-clear { opacity: 0; font-size: 11.5px; transition: opacity .12s ease; }
+.insp-head:hover .insp-clear, .insp-head .insp-clear:focus-visible { opacity: 1; }
+/* As in the design: a grey waveform, a beat grid that barely shows, the panel's small kind label. */
+.music-lane { color: rgba(154, 161, 166, .45); }
+.beat { background: transparent; }
+.beat.bar { background: rgba(255, 255, 255, .03); }
+.insp-kind { font-size: 11.5px; }
+.insp-title { font-size: 18px; line-height: 1.3; }
+.tl-names li, .tl-row, .shot-markers { border-bottom-color: color-mix(in srgb, var(--line) 35%, transparent); }
+/* A menu's labelled choice (a track's height or layout). */
+/* As in the design, a picked layer or video clip fills with the signal colour, like shots, transitions and subtitles. */
+.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked) { background: var(--signal); background-image: none; filter: none; outline: 0; box-shadow: none; }
+.tl-row.layer .solid.current span { color: #06201d; }
+.tl-row.layer .solid.current .phase { opacity: 0; }
+
+/* Renaming a shot: the input may be wider than its shot. */
+
+/* R1: the timeline's zoom shows only when the pointer reaches its top-right corner. */
+.timeline { position: relative; }
+.tl-zoom { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--ui-raised); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.tl-zoom:focus-within { opacity: 1; pointer-events: auto; }
+.tl-zoom button { background: none; border: 0; color: var(--muted); padding: 2px 6px; font-size: 13px; cursor: pointer; }
+.tl-zoom button:hover:not(:disabled) { color: var(--text); }
+.tl-zoom button:disabled { color: var(--faint); cursor: default; }
+.tl-zoom input[type=range] { width: 110px; accent-color: var(--signal); }
+/* R1: layer rows behave as tracks do: their switches show on hover; one that is on stays visible. */
+.tl-names li.layer :is(.tl-lock, .tl-eye) { opacity: 0; transition: opacity .12s ease; }
+.tl-names li.layer:is(:hover, :focus-within) :is(.tl-lock, .tl-eye),
+.tl-names li.layer .tl-lock.on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }
+
+/* W3: audio clips on audio tracks (a sound dropped on the timeline), and where a dragged file would land. */
+/* W6: an empty subtitle row says how subtitles get there. */
+.caption-lane .cap-empty { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 11.5px; white-space: nowrap; pointer-events: none; }

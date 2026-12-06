@@ -1,14 +1,16 @@
 // The tools `mografy mcp` offers. Each does what the matching CLI command does, through the same Project or player,
 // and answers with text for the model plus structured content for clients that read it.
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import {
   EXPORT_PRESETS, EXPORT_SIZES, aspectRatioSchema, MP4_PORTRAIT_SIZES, exportFormatSchema, exportPresetSchema, frameCostReport, isVideoFormat,
   sharedSkillFiles, shotIssues, shotLabelIssues, smoothnessReport, tempoIssues,
+  applyTimelineOps, captionStyleOf, clipEnd, mediaKind, normalizeTimeline, sortTracks, TIMELINE_OPS,
 } from '@mografy/core';
-import type { ExportRequest, Snapshot } from '@mografy/core';
-import { createInLibrary, findServer, installation, listProjects } from '@mografy/server';
+import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
+import { videoDuration } from '@mografy/render';
+import { createInLibrary, findServer, importAsset, installation, listProjects } from '@mografy/server';
 import { switchActive } from '../commands/dev.js';
 import type { CheckResult, Hosts } from './hosts.js';
 import type { CallContext, Content, ToolResult } from './rpc.js';
@@ -120,6 +122,97 @@ function exportRequest(args: Args): ExportRequest {
     ...(editable ? { editable: true } : {}),
     ...(presetSettings || codec ? { render: { ...presetSettings?.render, ...(codec ? { codec } : {}) } } : {}),
   };
+}
+
+const TIMELINE_FILE = 'scenes/timeline.json';
+const sec = (v: number) => `${Math.round(v * 1000) / 1000}s`;
+
+/**
+ * Files in assets/ (two folders deep), as `assets/<path>` with their kind; a video's length is read with the built-in
+ * FFmpeg (cached per file), so video_add can default `to` to it and no clip runs past the end of its source.
+ */
+async function mediaFiles(dir: string): Promise<TimelineContext['media'][number][]> {
+  const walk = async (rel: string, depth: number): Promise<string[]> => {
+    const entries = await readdir(join(dir, rel), { withFileTypes: true }).catch(() => []);
+    const nested = await Promise.all(entries.filter(e => !e.name.startsWith('.')).map(e =>
+      e.isDirectory() ? (depth < 2 ? walk(`${rel}/${e.name}`, depth + 1) : Promise.resolve([])) : Promise.resolve([`${rel}/${e.name}`])));
+    return nested.flat().sort();
+  };
+  return Promise.all((await walk('assets', 0)).map(async file => {
+    const kind = mediaKind(file);
+    const duration = kind === 'video' ? await videoDuration(join(dir, file)).catch(() => undefined) : undefined;
+    return { file, kind, ...(duration !== undefined ? { duration } : {}) };
+  }));
+}
+
+/** Everything timeline_read and timeline_edit need: the timeline file as it is on disk, and the scene's layers. */
+async function timelineState(dir: string, snapshot: Snapshot) {
+  const meta = snapshot.scene?.meta;
+  const path = meta?.layers?.file ?? TIMELINE_FILE;
+  const text = await readFile(join(dir, path), 'utf8').catch(() => undefined);
+  let file: unknown = {};
+  if (text?.trim()) {
+    try { file = JSON.parse(text); } catch { throw new Error(`${path} is not valid JSON; fix or empty it first.`); }
+  }
+  const context: TimelineContext = {
+    layers: (meta?.layers?.layers ?? []).map(l => ({ id: l.id, name: l.name, in: l.in, out: l.out, locked: l.locked })),
+    media: await mediaFiles(dir),
+    shots: meta?.shots,
+    sequence: meta?.layers?.sequence,
+  };
+  return { path, file, context, duration: meta?.duration, error: snapshot.error?.message, transitions: snapshot.project?.review?.transitions ?? [] };
+}
+
+/** Core ops the editor no longer has: segments (分段) and folding rows out of the list (從清單收起, shy). Old files keep the fields. */
+const REMOVED = (op: string) => op.startsWith('segment_') ? 'segments (分段) were removed from Mografy. Layers stay one row each; old segments in the file are ignored.'
+  : op === 'shy_set' ? 'folding rows out of the list (從清單收起) was removed from the editor; every row shows.' : undefined;
+/** Op names timeline_edit takes: core's ops without the removed ones. */
+const EDIT_OPS = TIMELINE_OPS.filter(op => !REMOVED(op));
+
+/** Refuses removed ops before core sees them, so nothing is written. */
+export function refuseRemovedOps(ops: readonly unknown[]) {
+  ops.forEach((raw, i) => {
+    const op = (raw as { op?: unknown } | null)?.op;
+    const why = typeof op === 'string' ? REMOVED(op) : undefined;
+    if (why) throw new Error(`Op ${i + 1}: ${op} is gone: ${why}`);
+  });
+}
+
+function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
+  const { file, context } = state;
+  const media = normalizeTimeline(file);
+  const tracks = sortTracks(media.tracks ?? []);
+  const animTrack = tracks.find(t => t.kind === 'anim')?.id ?? 'anim';
+  const video = media.video ?? [], audio = media.audio ?? [];
+  const lines = [`Timeline file: ${state.path}${state.duration !== undefined ? ` · film ${sec(state.duration)}` : ''}${state.error ? ` · ! scene error: ${state.error}` : ''}`];
+  lines.push('', `Tracks (top to bottom; audio stays at the bottom)${tracks.length ? '' : ': none stored (clips use v1, layers the animation row)'}`);
+  tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}${t.under ? ` under: ${t.under.length ? t.under.join(', ') : '(none)'}` : ''}`));
+  const shots = context.shots ?? [];
+  lines.push('', `Shots (${shots.length}; markers above the ruler, moved with shot_set {index, end}${Array.isArray((file as { shots?: unknown } | null)?.shots) ? '; ends set in the timeline file' : ''})`);
+  shots.forEach((s, i) => lines.push(`${i}. ${s.title ?? `S${String(i + 1).padStart(2, '0')}`} ${sec(i ? shots[i - 1]!.end : 0)}–${sec(s.end)}`));
+  if (context.sequence) lines.push('The layers below are these shots in order (shot layers).');
+  const transitions = state.transitions;
+  lines.push('', `Transitions (${transitions.length}; read only: drawn by the scene code, listed in mografy.json review.transitions)`);
+  transitions.forEach((t, i) => lines.push(`${i + 1}. ${t.name ? `"${t.name}" ` : ''}${sec(t.start)}–${sec(t.end)}`));
+  lines.push('', `Layers (${context.layers.length}, track ${animTrack})`);
+  context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}`));
+  const parts = media.parts ?? [];
+  lines.push('', `Parts (${parts.length}; built-in components placed in the editor; only part_delete changes them)`);
+  parts.forEach((p, i) => lines.push(`${i + 1}. ${p.id} ${p.component} "${p.name}" ${sec(p.in)}–${sec(p.out)}`));
+  const captions = media.captions ?? [], style = captionStyleOf(media.captionStyle);
+  lines.push('', `Subtitles (${captions.length}; the editor's subtitle row, drawn over the film in one style: ${style.position}, size ${style.size}, ${style.background ? 'on a band' : 'outlined'}, at most ${style.lines} line${style.lines === 1 ? '' : 's'})`);
+  captions.forEach((c, i) => lines.push(`${i + 1}. ${c.id} ${sec(c.in)}–${sec(c.out)} ${JSON.stringify(c.text)}`));
+  lines.push('', `Video clips (${video.length})`);
+  [...video].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach((c, i) =>
+    lines.push(`${i + 1}. ${c.id} ${c.file} file ${sec(c.from)}–${sec(c.to)} at ${sec(c.start)}–${sec(clipEnd(c))} track ${c.track} volume ${c.volume}`));
+  lines.push('', `Audio clips (${audio.length}; sounds placed on audio tracks; the film's music is audio in mografy.json)`);
+  [...audio].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach((c, i) =>
+    lines.push(`${i + 1}. ${c.id} ${c.file} file ${sec(c.from)}–${sec(c.to)} at ${sec(c.start)}–${sec(clipEnd(c))} track ${c.track} volume ${c.volume}`));
+  lines.push('', `Media in assets/ (${context.media.length})`);
+  context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}${m.duration !== undefined ? ` ${sec(m.duration)}` : m.kind === 'video' ? ' (length unreadable: give to)' : ''}`));
+  const end = Math.max(state.duration ?? 0, ...video.map(clipEnd), ...audio.map(clipEnd));
+  lines.push('', `Total: ${sec(end)}`);
+  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), video, audio, captions, captionStyle: style, transitions, tracks, parts, shots, media: context.media } };
 }
 
 const guideFiles = () => sharedSkillFiles().mografy as Record<string, string>;
@@ -301,9 +394,75 @@ export function tools(hosts: Hosts): Tool[] {
       },
     },
     {
+      name: 'asset_import', title: 'Import a video or sound',
+      description: 'Copy a local video or sound file into the project\'s assets/, ready for timeline_edit video_add or audio_add. A video that a browser cannot play everywhere (MOV, HEVC, WebM, MKV, AVI, …) is converted to H.264 MP4; an H.264 MP4 and sounds are copied as they are. An existing asset is never overwritten: the same content keeps its file, another file of that name gets -2, -3…. Returns the assets/ path, its kind and its length. It places nothing on the timeline.',
+      inputSchema: {
+        type: 'object', properties: {
+          project: PROJECT,
+          path: { type: 'string', description: 'Absolute path of the file on this computer.' },
+          name: { type: 'string', description: 'File name in assets/ (default: the source\'s name; a converted video ends in .mp4).' },
+        },
+        required: ['path'],
+      },
+      async run(args) {
+        const dir = await hosts.resolve(args.project);
+        const source = str(args, 'path');
+        if (!source) throw new Error('path is required');
+        const result = await importAsset(dir, source, str(args, 'name'));
+        return done([`✓ Imported ${result.path} (${result.kind}${result.duration !== undefined ? `, ${sec(result.duration)}` : ''}). Place it with timeline_edit ${result.kind}_add {file: "${result.path}", start}.`], result);
+      },
+    },
+    {
+      name: 'timeline_read', title: 'Read the timeline',
+      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, shot markers, transitions (read only), component parts, subtitles with their style, video and audio clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      inputSchema: { type: 'object', properties: { project: PROJECT } },
+      annotations: { readOnlyHint: true },
+      async run(args) {
+        const dir = await hosts.resolve(args.project);
+        return hosts.with(dir, async host => {
+          const { lines, structured } = describeTimeline(await timelineState(dir, await host.snapshot()));
+          return done(lines, structured);
+        });
+      },
+    },
+    {
+      name: 'timeline_edit', title: 'Edit the timeline',
+      description: [
+        'Edit shot markers, subtitles (字幕), video and audio clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing, and the whole call is one write (the editor undoes it in one step). The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read. Transitions are read only: the scene code draws them.',
+        'Ops: shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; the last shot ends with the film) · part_delete {id, confirm: true} (removes a component placed in the editor, which is one layer: ask first) ·',
+        'Subtitle row: caption_add {text, in, out} (to subtitle a film, send one caption_add per subtitle in a single call: one write, undone in one step) · caption_set {id, text?, in?, out?} · caption_split {id, at, text? (the second half\'s text; default the same)} · caption_delete {id} · caption_style {position?: bottom|top, size?: s|m|l, background?: true (a dark band) | false (outlined), lines?: 1|2} (one style for every subtitle). Write subtitles from the script, the scene\'s text or text the person gives you; never transcribe speech ·',
+        'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} · audio_add, audio_split, audio_move {id, start, track?}, audio_trim, audio_delete, audio_volume (the same for sound files on audio tracks, default a1) ·',
+        'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br), under? (v1 only: layer ids drawn under the video, [] for none)}.',
+        'The editor has no import or cut controls: video and audio reach the timeline only through these ops, from files in assets/. You cannot see or hear video or audio: ask the person which part to cut before splitting, trimming or deleting. Segments (分段) and folding rows out of the list (shy_set) were removed; those ops are refused.',
+      ].join(' '),
+      inputSchema: {
+        type: 'object', properties: {
+          project: PROJECT,
+          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Edits, applied in order.', items: { type: 'object', properties: { op: { type: 'string', enum: EDIT_OPS } }, required: ['op'] } },
+          dryRun: { type: 'boolean', description: 'Check the ops and report the changes without writing (default false).' },
+        },
+        required: ['ops'],
+      },
+      annotations: { destructiveHint: true },
+      async run(args) {
+        const dir = await hosts.resolve(args.project);
+        if (!Array.isArray(args.ops) || !args.ops.length) throw new Error('ops must be a non-empty list');
+        if (args.ops.length > 100) throw new Error('send at most 100 ops at once');
+        const dryRun = args.dryRun === true;
+        return hosts.with(dir, async host => {
+          const state = await timelineState(dir, await host.snapshot());
+          refuseRemovedOps(args.ops as unknown[]);
+          const { edits, changes } = applyTimelineOps(state.file, args.ops as unknown[], state.context);
+          if (dryRun) return done([`Dry run: ${state.path} unchanged. These ${changes.length} change(s) would apply:`, ...changes], { dryRun: true, changes, edits });
+          const result = await host.writeTimeline(edits);
+          return done([`✓ Wrote ${state.path}: version ${result.version}${result.changed ? '' : ' (build unchanged)'}`, ...changes], { changes, ...result });
+        });
+      },
+    },
+    {
       name: 'read_guide', title: 'Read the Mografy guide',
       description: 'Read the Mografy Skill (hard rules, quality floor, which reference to read for which job) or one of its references, such as references/scene-authoring.md. Read SKILL.md before writing or changing a scene when the Skill is not installed.',
-      inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'SKILL.md (default) or a reference path such as references/scene-authoring.md.' } } },
+      inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'SKILL.md (default) or a reference such as references/scene-authoring.md, layers or video (simple video editing).' } } },
       annotations: { readOnlyHint: true },
       async run(args) {
         const files = guideFiles();

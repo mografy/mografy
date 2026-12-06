@@ -21,15 +21,6 @@
 .timeline.compact .tl-body { max-height: calc(var(--ruler) + var(--layer-row) * var(--tl-rows, 8.5)); }
 
 /* ---------------------------------------------------------------- simpler inspector */
-.inspector-head { display: flex; align-items: center; gap: 4px; padding-right: 8px; border-bottom: 1px solid var(--line); }
-.layer-panel { padding: 14px 16px 16px; display: grid; gap: 10px; }
-.lp-head { display: flex; align-items: center; gap: 6px; }
-.lp-swatch { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 2px solid transparent; }
-.lp-swatch:hover, .lp-swatch[aria-expanded="true"] { border-color: var(--text); }
-.lp-name { flex: 1; min-width: 0; font-weight: 600; background: none !important; border: 1px solid transparent !important; padding: 4px 6px !important; }
-.lp-name:hover { border-color: var(--line-strong) !important; }
-.lp-name:focus { border-color: var(--signal) !important; background: var(--ui-raised) !important; }
-.lp-palette { margin: 0 0 0 32px; }
 .subs-tools input { min-width: 0; }
 
 .solid-motion { font-style: normal; opacity: .75; }

@@ -2,6 +2,8 @@
 // They accept and reject exactly what sceneMetaSchema, parameterDefinitionsSchema and exportSizeSchema do (a core test runs
 // both on shared fixtures), so the player and export pages validate scenes without shipping zod (~450 KB minified).
 import type { ExportSize } from './export-settings.js';
+import { CAPTION_POSITIONS, CAPTION_SIZES, CAPTION_TEXT_MAX, TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, isComponentId, timelineIssues } from './timeline-schema.js';
+import type { AudioClip, Caption, CaptionStyle, Part, Segment, Track, VideoClip } from './timeline-schema.js';
 import type { Clip, LayerEdit, LayersMeta, ParameterDefinition, ParameterDefinitions, SceneMeta, TimelineEdits, TimelineLayer } from './scene-meta.js';
 
 type Path = (string | number)[];
@@ -91,18 +93,45 @@ const layerEdit = object<LayerEdit>({
   name: opt(string({ trim: true, min: 1, max: 120 })), in: opt(seconds), out: opt(seconds), enter: opt(motion), exit: opt(motion),
   hidden: opt(boolean), colour: opt(color), locked: opt(boolean),
 });
-const timelineEdits = object<TimelineEdits>({
+const timelineEdits = refine(object<TimelineEdits>({
   layers: opt(record(LAYER_ID, layerEdit)),
   added: opt(array(object({ id: layerId, base: layerId }), { max: 200 })),
   removed: opt(array(layerId, { max: 400 })),
   order: opt(array(layerId, { max: 400 })),
   shots: opt(refine(array(number({ gt: 0, max: 3600 }), { min: 1, max: 200 }), increasing, 'shot ends must increase')),
+  shy: opt(array(layerId, { max: TIMELINE_LIMITS.shy })),
   clips: opt(array(object<Clip>({
     id: layerId, file: refine(localPath, p => p.endsWith('.mografy'), 'a clip is a .mografy file'), start: seconds,
     x: number({ min: -1, max: 2 }), y: number({ min: -1, max: 2 }), w: number({ gt: 0, max: 3 }), h: number({ gt: 0, max: 3 }),
     loop: opt(boolean), hidden: opt(boolean), name: opt(string({ trim: true, min: 1, max: 120 })),
   }), { max: 32 })),
-});
+  segments: opt(array(object<Segment>({
+    id: layerId, name: string({ trim: true, min: 1, max: 120 }), layers: array(layerId, { max: TIMELINE_LIMITS.segmentLayers }), in: seconds, out: seconds, parent: opt(layerId), fixed: opt(boolean), colour: opt(color),
+  }), { max: TIMELINE_LIMITS.segments })),
+  video: opt(array(object<VideoClip>({
+    id: layerId, file: refine(string(), isAssetPath, 'a video is a file in assets/'), from: seconds, to: seconds, start: seconds,
+    volume: number({ min: 0, max: 1 }), track: layerId,
+  }), { max: TIMELINE_LIMITS.video })),
+  audio: opt(array(object<AudioClip>({
+    id: layerId, file: refine(string(), isAssetPath, 'a sound is a file in assets/'), from: seconds, to: seconds, start: seconds,
+    volume: number({ min: 0, max: 1 }), track: layerId,
+  }), { max: TIMELINE_LIMITS.audio })),
+  tracks: opt(array(object<Track>({
+    id: layerId, kind: oneOf(TRACK_KINDS), name: string({ trim: true, min: 1, max: 120 }), order: number(),
+    hidden: opt(boolean), muted: opt(boolean), locked: opt(boolean), layout: opt(oneOf(TRACK_LAYOUTS)),
+    under: opt(array(layerId, { max: TIMELINE_LIMITS.segmentLayers })),
+  }), { max: TIMELINE_LIMITS.tracks })),
+  parts: opt(array(object<Part>({
+    id: layerId, component: refine(string(), isComponentId, 'a component id'), name: string({ trim: true, min: 1, max: 120 }), in: seconds, out: seconds,
+  }), { max: TIMELINE_LIMITS.parts })),
+  captions: opt(array(object<Caption>({
+    id: layerId, text: string({ trim: true, min: 1, max: CAPTION_TEXT_MAX }), in: seconds, out: seconds,
+  }), { max: TIMELINE_LIMITS.captions })),
+  captionStyle: opt(object<CaptionStyle>({
+    position: oneOf(CAPTION_POSITIONS), size: oneOf(CAPTION_SIZES), background: boolean,
+    lines: (v, p) => v === 1 || v === 2 ? v : fail(p, 'expected 1 or 2'),
+  })),
+}), e => !timelineIssues(e).length, 'invalid segments, video, audio, tracks, parts or subtitles');
 const timelineLayer = object<TimelineLayer>({
   id: layerId, base: layerId, name: string({ max: 120 }), in: seconds, out: seconds, enter: motion, exit: motion, hidden: boolean, locked: boolean,
   colour: opt(color), source: opt(string({ max: 200 })), subtitles: array(string(), { max: 32 }), edited: array(oneOf(LAYER_EDIT_KEYS)),

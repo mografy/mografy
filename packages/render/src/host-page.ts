@@ -2,8 +2,8 @@
 // Frame bytes go back by POST to the host server, never through JSON or PNG.
 import { outputFrameCount } from '@mografy/core/browser';
 import { changedBox, createSceneRuntime, frameSamples, outputSampleTimes, renderOutputFrame } from '@mografy/runtime';
-import type { SceneModule, SceneRuntime, OutputSettings } from '@mografy/runtime';
-import type { BeatGrid, ExportSize, FrameCost, ParameterValues, SceneProject } from '@mografy/core';
+import type { SceneModule, SceneRuntime, OutputSettings, TrackVideo } from '@mografy/runtime';
+import type { BeatGrid, ExportSize, FrameCost, ParameterValues, SceneProject, TrackLayout } from '@mografy/core';
 
 export interface LoadSpec {
   sceneUrl: string; assetBase: string; seed: number; renderScale: number;
@@ -21,6 +21,8 @@ let canvas: HTMLCanvasElement | undefined;
 let runtime: SceneRuntime | undefined;
 let spec: LoadSpec | undefined;
 let pipeline: OutputPipeline | undefined;
+/** The timeline's video tracks, by output frame index (a few around the frame being drawn), bottom first. */
+const videoFrames = new Map<number, TrackVideo[]>();
 /** The last frame `outputDelta` sent, which the next delta is taken against. */
 let previous: { k: number; data: Uint8ClampedArray } | undefined;
 
@@ -34,13 +36,29 @@ async function digest(data: BufferSource) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 function need() { if (!runtime || !canvas || !spec) throw new Error('Scene not loaded'); return { runtime, canvas, spec }; }
+/** Video track frames for single stills (review sheets), by `t<seconds>` or `f<output frame>`. */
+const stillVideo = new Map<string, TrackVideo[]>();
+const stillKey = (t: number) => `t${t.toFixed(4)}`;
+async function fetchFrames(k: number | string, list: readonly { token: string; width: number; height: number; layout: TrackLayout | null; above: boolean }[]) {
+  const frames: TrackVideo[] = [];
+  for (const v of list) {
+    const response = await fetch(`/outgoing/${v.token}`);
+    if (!response.ok) throw new Error(`Video frame ${k}: ${response.status}`);
+    const frame = new OffscreenCanvas(v.width, v.height);
+    frame.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(await response.arrayBuffer()), v.width, v.height), 0, 0);
+    frames.push({ source: frame, width: v.width, height: v.height, layout: v.layout ?? undefined, above: v.above });
+  }
+  return frames;
+}
 function rawPixels(t: number) {
   const { runtime, canvas } = need();
+  if (stillVideo.size) runtime.setVideo(stillVideo.get(stillKey(t)));
   runtime.render(t);
   return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
 }
 function outputPixels(k: number, settings: OutputSettings) {
   const { runtime, canvas, spec } = need();
+  if (stillVideo.size) runtime.setVideo(stillVideo.get(`f${k}`));
   return new ImageData(renderOutputFrame(runtime, canvas, k, settings, spec.seed) as Uint8ClampedArray<ArrayBuffer>, canvas.width, canvas.height);
 }
 
@@ -71,6 +89,7 @@ class OutputPipeline {
     const ctx = canvas.getContext('2d')!, i = k % 2, worker = this.workers[i]!;
     const { width, height } = canvas, space = settings.mixing;
     const done = new Promise<ArrayBuffer>((resolve, reject) => this.replies[i]!.push({ resolve, reject }));
+    runtime.setVideo(videoFrames.get(k));
     const read = (t: number) => { runtime.render(Math.min(t, runtime.meta.duration)); return ctx.getImageData(0, 0, width, height).data; };
     for (const { data, repeat } of frameSamples(outputSampleTimes(k, settings), read, width, settings.adaptiveSamples)) {
       worker.postMessage({ type: 'add', width, height, space, data: data.buffer, repeat }, [data.buffer]);
@@ -101,7 +120,7 @@ const host = {
     return JSON.parse(JSON.stringify({ meta: scene.meta, params: scene.params ?? {} })) as { meta: unknown; params: unknown };
   },
   async load(next: LoadSpec) {
-    runtime?.dispose(); canvas?.remove(); pipeline?.dispose(); pipeline = undefined; previous = undefined;
+    runtime?.dispose(); canvas?.remove(); pipeline?.dispose(); pipeline = undefined; previous = undefined; videoFrames.clear(); stillVideo.clear();
     spec = next;
     const scene = await import(/* @vite-ignore */ next.sceneUrl) as SceneModule;
     canvas = document.createElement('canvas'); document.body.append(canvas);
@@ -208,6 +227,16 @@ const host = {
       r.blend = OPS[best]!; r.off = Math.round(r.scores[best]! * 10000) / 10000;
     }
     return { stray, layers: result.map(({ id, blend, off }) => ({ id, blend, off })) };
+  },
+  /** The timeline's video tracks for output frame k (each RGBA fetched by its token); frames far from k are let go. */
+  async video(k: number, list: readonly { token: string; width: number; height: number; layout: TrackLayout | null; above: boolean }[]) {
+    for (const n of [...videoFrames.keys()]) if (n < k - 2 || n > k + 2) videoFrames.delete(n);
+    videoFrames.set(k, await fetchFrames(k, list));
+  },
+  /** Video track frames for the stills of a review sheet: `t` a raw still's time, or `k` an output frame. */
+  async stillVideo(at: { t: number } | { k: number }, list: readonly { token: string; width: number; height: number; layout: TrackLayout | null; above: boolean }[]) {
+    const key = 't' in at ? stillKey(at.t) : `f${at.k}`;
+    stillVideo.set(key, await fetchFrames(key, list));
   },
   async raw(t: number, token: string) { await upload(token, rawPixels(t).data); },
   async rawHash(t: number) { return digest(rawPixels(t).data); },

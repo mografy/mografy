@@ -129,7 +129,6 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
   .surround { padding: 16px; container-type: inline-size; }
   .stage { width: min(100cqw, calc(70vh * var(--aspect, 1.7778))); }
   .transport { grid-template-columns: auto 1fr; gap: 12px; }
-  .sel-summary { display: none; }
   .toggles { grid-column: 1 / -1; }
   .clock { justify-self: end; }
   .tc { font-size: 22px; }
@@ -183,5 +182,3 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 .clip-lane .solid.clip { cursor: grab; }
 .clip-lane .solid.clip:active { cursor: grabbing; }
 .clip-lane .solid.clip.is-hidden { opacity: .4; }
-.timeline.clip-dropping { outline: 2px dashed #e8823a; outline-offset: -4px; }
-.clip-drop-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 999px; background: var(--panel, #1d1f22); color: var(--text, #fff); font-size: 12.5px; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 5; }

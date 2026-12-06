@@ -5,6 +5,7 @@ import { outputFrameCount, resolveParams, shotStops } from '@mografy/core';
 import type { SceneProject } from '@mografy/core';
 import type { SceneBuild } from './build.js';
 import { ensureFfmpeg, ffmpegOutput } from './ffmpeg.js';
+import { trackFramesAt } from './timeline-video.js';
 import { SceneHost } from './host.js';
 import type { Cell } from './host-page.js';
 
@@ -45,6 +46,17 @@ export async function renderReview(job: ReviewJob): Promise<ReviewResult> {
       `output ${settings.fps} fps with ${settings.samples} samples per frame, ${settings.mixing} mixing, glow ${settings.glow}, grain ${settings.grain}, scale ${settings.scale}`,
     ];
     const times = project.review.times.map(t => Math.min(Math.max(0, t), meta.duration));
+    // Timeline video: each still gets the frames its video tracks show at that moment.
+    const edits = meta.layers?.edits;
+    const withVideo = async (cells: Cell[]) => {
+      if (!edits?.video?.length) return cells;
+      const { width, height } = page.scene;
+      for (const cell of cells) {
+        const at = cell.kind === 'raw' ? { t: cell.t } : { k: cell.k };
+        await page.stillVideo(at, await trackFramesAt(job.projectDir, edits.video, edits.tracks, cell.kind === 'raw' ? cell.t : cell.k / settings.fps, width, height));
+      }
+      return cells;
+    };
     const frameOf = (t: number) => Math.min(frames - 1, Math.floor(t * settings.fps + 1e-9));
     const files: string[] = [];
     const write = job.write ?? writeFile;
@@ -53,23 +65,23 @@ export async function renderReview(job: ReviewJob): Promise<ReviewResult> {
 
     await save(`review-${tag}-stills.png`, await page.sheet({
       title: ['Raw stills (single moment, no post-processing)', ...title], columns, cellWidth: 420, settings,
-      cells: times.map((t): Cell => ({ kind: 'raw', t, label: `t=${t.toFixed(3)}s raw` })),
+      cells: await withVideo(times.map((t): Cell => ({ kind: 'raw', t, label: `t=${t.toFixed(3)}s raw` }))),
     }));
     await save(`review-${tag}-output.png`, await page.sheet({
       title: [`Final frames (${settings.samples}-sample blend, glow, grain)`, ...title], columns, cellWidth: 420, settings,
-      cells: times.map((t): Cell => { const k = frameOf(t); return { kind: 'output', k, label: `frame ${k}, ${(k / settings.fps).toFixed(3)}–${((k + 1) / settings.fps).toFixed(3)}s final` }; }),
+      cells: await withVideo(times.map((t): Cell => { const k = frameOf(t); return { kind: 'output', k, label: `frame ${k}, ${(k / settings.fps).toFixed(3)}–${((k + 1) / settings.fps).toFixed(3)}s final` }; })),
     }));
     // The frame each shot settles on (its stop), so the held pictures can be judged like any still.
     const stops = shotStops(meta);
     if (stops.length) await save(`review-${tag}-shots.png`, await page.sheet({
       title: [`Shots: the frame each of the ${stops.length} shots stops on (raw)`, ...title], columns: Math.min(4, stops.length), cellWidth: 420, settings,
-      cells: stops.map((stop, i): Cell => ({ kind: 'raw', t: stop.at, label: `${i + 1}. ${stop.title} · stops at ${stop.at.toFixed(3)}s` })),
+      cells: await withVideo(stops.map((stop, i): Cell => ({ kind: 'raw', t: stop.at, label: `${i + 1}. ${stop.title} · stops at ${stop.at.toFixed(3)}s` }))),
     }));
     for (const [i, tr] of project.review.transitions.entries()) {
       const cells: Cell[] = [];
       for (let t = tr.start; t <= Math.min(tr.end, meta.duration) + 1e-9 && cells.length < 48; t += tr.step) cells.push({ kind: 'raw', t: Math.min(t, meta.duration), label: `t=${t.toFixed(3)}s, frame ${frameOf(t)}` });
       await save(`review-${tag}-transition-${i + 1}.png`, await page.sheet({
-        title: [`Transition ${tr.name ?? i + 1}: ${tr.start}–${tr.end}s every ${tr.step.toFixed(3)}s (raw)`, ...title], columns: 6, cellWidth: 280, settings, cells,
+        title: [`Transition ${tr.name ?? i + 1}: ${tr.start}–${tr.end}s every ${tr.step.toFixed(3)}s (raw)`, ...title], columns: 6, cellWidth: 280, settings, cells: await withVideo(cells),
       }));
     }
 
@@ -82,6 +94,7 @@ export async function renderReview(job: ReviewJob): Promise<ReviewResult> {
       const { width, height } = page.scene;
       for (const k of [...new Set(times.map(frameOf))]) {
         const decoded = await ffmpegOutput(['-i', video, '-vf', `select=eq(n\\,${k})`, '-vsync', '0', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${width}x${height}`, 'pipe:1']);
+        if (edits?.video?.length) await page.video(k, await trackFramesAt(job.projectDir, edits.video, edits.tracks, k / settings.fps, width, height));
         const expected = await page.output(k, settings);
         comparisons.push({ frame: k, time: k / settings.fps, psnr: Number(psnr(expected, decoded).toFixed(2)) });
       }

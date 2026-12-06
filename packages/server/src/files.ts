@@ -42,14 +42,14 @@ export async function readJson<T>(path: string): Promise<T | undefined> {
   try { return JSON.parse(await readFile(path, 'utf8')) as T; } catch { return undefined; }
 }
 
-const ASSET = /\.(mp3|wav|m4a|aac|ogg|oga|flac|png|jpe?g|webp|gif|svg|ttf|otf|woff2?)$/i;
+const ASSET = /\.(mp3|wav|m4a|aac|ogg|oga|flac|png|jpe?g|webp|gif|svg|ttf|otf|woff2?|mp4)$/i;
 /**
  * Save an uploaded file into the project's assets/ folder under a safe name.
  * An existing file with different content keeps its name; the upload gets -2, -3….
  */
 export async function saveAsset(root: string, name: string, data: Buffer) {
   const base = name.split(/[\\/]/).pop()!.normalize('NFC').replace(/[^\p{L}\p{N}._\- ]+/gu, '-').replace(/\s+/g, '-').replace(/^[.-]+/, '');
-  if (!base || !ASSET.test(base)) throw new Error('Use an audio, image or font file (mp3, wav, m4a, ogg, flac, png, jpg, webp, svg, ttf, otf, woff)');
+  if (!base || !ASSET.test(base)) throw new Error('Use an audio, image, font or MP4 video file (mp3, wav, m4a, ogg, flac, png, jpg, webp, svg, ttf, otf, woff, mp4)');
   if (!data.length) throw new Error('The file is empty');
   const dot = base.lastIndexOf('.'), stem = base.slice(0, dot), ext = base.slice(dot);
   for (let i = 1; i < 1000; i++) {

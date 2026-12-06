@@ -7,3 +7,4 @@ export * from './colors.js';
 export * from './timeline.js';
 export type { DrawingApi, Paint, ColorStops } from './draw.js';
 export * from './post.js';
+export * from './captions.js';

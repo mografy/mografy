@@ -14,6 +14,7 @@ import { ProjectWatcher } from './project-watcher.js';
 import { ProjectFrames } from './project-frames.js';
 import { RenderJobs } from './render-jobs.js';
 import { ApiError, describe } from './errors.js';
+import { staleNote } from './http-io.js';
 import { libraryDir, mcpTarget } from './installation.js';
 
 /** The sixteen bundled component projects (library/.components/<id>): references, kept as installed. */
@@ -259,7 +260,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
   updateTimeline(input: TimelineEdits, clientId?: string) {
     return this.run(async () => {
       let edits: TimelineEdits;
-      try { edits = timelineEditsSchema.parse(input); } catch (error) { throw new ApiError(422, 'VALIDATION', describe(error)); }
+      try { edits = timelineEditsSchema.parse(input); } catch (error) { throw new ApiError(422, 'VALIDATION', describe(error) + staleNote()); }
       const file = this.scene?.meta.layers?.file ?? TIMELINE_FILE;
       if (!this.scene?.meta.layers && !this.scene?.meta.shots?.length) throw new ApiError(409, 'NO_LAYERS', 'This scene has no layers and no shots yet. Ask Claude to mark shots with beats([...]) or declare layers with timeline().');
       let path: string;

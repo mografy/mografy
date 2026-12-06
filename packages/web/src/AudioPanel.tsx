@@ -10,16 +10,33 @@ import { useT } from './i18n.js';
 import { basename } from './format.js';
 
 /** Music for the project: add, replace or remove the file, and set its beat grid and volume. */
-export function AudioPanel({ snapshot, session, sound }: { snapshot: Snapshot; session: Session; sound: string }) {
-  const t = useT();
+/** The project's music settings as a draft: changes show at once and are saved to mografy.json after a short pause. */
+function useAudioDraft(snapshot: Snapshot, session: Session) {
   const audio = snapshot.project?.audio;
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [message, setMessage] = useState('');
   const [draft, setDraft] = useState(audio ?? null);
   const activePath = useRef(audio?.path);
   useEffect(() => { activePath.current = audio?.path; setDraft(audio ?? null); }, [audio]);
   const save = useDebounced((next: NonNullable<typeof audio>) => { if (next.path === activePath.current) void session.patchProject({ audio: next }).catch(e => setMessage(String(e.message))); }, 300);
   const change = (patch: Partial<NonNullable<typeof audio>>) => { if (!draft) return; const next = { ...draft, ...patch }; setDraft(next); save(next); };
+  return { audio, draft, setDraft, change, message, setMessage, activePath };
+}
+
+/** The music's volume as one slider, for the film's panel (the same setting as the music page's). */
+export function MusicVolume({ snapshot, session, label }: { snapshot: Snapshot; session: Session; label: string }) {
+  const { draft, change } = useAudioDraft(snapshot, session);
+  if (!draft) return null;
+  return <div className="x-volume">
+    <input type="range" min={0} max={2} step={0.01} value={draft.gain} onChange={e => change({ gain: e.currentTarget.valueAsNumber })} aria-label={label} style={{ '--fill': `${(draft.gain / 2) * 100}%` } as CSSProperties} />
+    <output>{Math.round(draft.gain * 100)}%</output>
+  </div>;
+}
+
+export function AudioPanel({ snapshot, session, sound }: { snapshot: Snapshot; session: Session; sound: string }) {
+  const t = useT();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const { audio, draft, setDraft, change, message, setMessage, activePath } = useAudioDraft(snapshot, session);
   const upload = async (file: File) => {
     setBusy(true); setMessage('');
     try {

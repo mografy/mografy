@@ -3,11 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { projectFile } from '@mografy/render';
-import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, styleRequestSchema, timelineRequestSchema } from '@mografy/core';
+import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, styleRequestSchema, timelineRequestSchema, partRequestSchema } from '@mografy/core';
 import { ApiError, Project } from './project.js';
 import { body, json, num, rawBody, sendFile } from './http-io.js';
 import { sheetPlan } from './sheet-plan.js';
 import { atomicWrite } from './files.js';
+import { clipPeaks, clipThumbs, listVideos, prepareVideoUpload } from './videos.js';
+import { addComponentFiles, listAssets } from './rail.js';
 
 export async function handleProjectRequest(project: Project, request: IncomingMessage, response: ServerResponse, url: URL, route: string) {
   const expected = request.headers[PROJECT_HEADER];
@@ -36,6 +38,25 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
       const name = url.searchParams.get('name') ?? '';
       const path = await project.saveAsset(name, await rawBody(request, 200 * 1024 * 1024)).catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
       return json(response, 200, { path });
+    }
+    case 'GET /videos': return json(response, 200, { videos: await listVideos(project.dir) });
+    case 'GET /assets/list': return json(response, 200, { assets: await listAssets(project.dir) });
+    case 'POST /parts': {
+      // A built-in component for the film: its module goes to scenes/parts/; the editor then places it on the timeline.
+      const { component } = await body(request, partRequestSchema);
+      return json(response, 200, await addComponentFiles(project.dir, component));
+    }
+    case 'POST /videos': {
+      // A video for the timeline's video track: H.264 MP4 is kept as is, anything else is converted first.
+      const prepared = await prepareVideoUpload(url.searchParams.get('name') ?? '', await rawBody(request, 1024 * 1024 * 1024));
+      const path = await project.saveAsset(prepared.name, prepared.data).catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
+      return json(response, 200, { path, videos: await listVideos(project.dir) });
+    }
+    case 'GET /video/peaks': return json(response, 200, await clipPeaks(project.dir, url.searchParams.get('file') ?? ''));
+    case 'GET /video/thumbs': {
+      const q = url.searchParams;
+      const jpg = await clipThumbs(project.dir, q.get('file') ?? '', num(q.get('from') ?? 0, 'from'), num(q.get('to') ?? 1, 'to'), num(q.get('n') ?? 8, 'n'), num(q.get('h') ?? 48, 'h'));
+      response.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' }); response.end(jpg); return;
     }
     case 'POST /clips': {
       // A .mografy file for the timeline's clip track. Returns the project-relative path.

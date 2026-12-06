@@ -1,7 +1,7 @@
 // Left panel: every project this computer knows about, searchable, and a way to start a new one.
 // Opening a project switches this same player over to it.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
@@ -53,7 +53,7 @@ function TemplateRow({ item }: { item: TemplateSummary }) {
   </li>;
 }
 
-export function Projects({ current, refreshKey, welcome = false }: { current: string | undefined; refreshKey: string; welcome?: boolean }) {
+export function Projects({ current, refreshKey, welcome = false, newButton = false, actions }: { current: string | undefined; refreshKey: string; welcome?: boolean; newButton?: boolean; actions?: ReactNode }) {
   const t = useT();
   const [list, setList] = useState<ProjectList | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -140,8 +140,12 @@ export function Projects({ current, refreshKey, welcome = false }: { current: st
   return <nav className="projects" aria-label={t.projects}>
     <header>
       <h2>{t.projects}</h2>
-      <button className="tl-icon" aria-label={t.newProject} title={t.newProject} aria-expanded={creating} onClick={() => { setCreating(v => !v); setName(''); }}><PlusIcon size={17} /></button>
+      {newButton ? null : <button className="tl-icon" aria-label={t.newProject} title={t.newProject} aria-expanded={creating} onClick={() => { setCreating(v => !v); setName(''); }}><PlusIcon size={17} /></button>}
     </header>
+    {newButton || actions ? <div className="rail-actions">
+      {newButton ? <button type="button" className="text-button rail-primary" aria-expanded={creating} onClick={() => { setCreating(v => !v); setName(''); }}>{t.railNewProject}</button> : null}
+      {actions}
+    </div> : null}
     <label className="project-search">
       <MagnifyingGlassIcon size={15} aria-hidden="true" />
       <input ref={search} type="search" value={query} placeholder={t.searchProjects} aria-label={t.searchProjects} onChange={e => setQuery(e.currentTarget.value)} onKeyDown={onSearchKey} />

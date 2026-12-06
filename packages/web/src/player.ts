@@ -3,9 +3,9 @@
 // otherwise the browser clock does.
 import { apiPath } from './api.js';
 import { createSceneRuntime, renderOutputFrame } from '@mografy/runtime';
-import { sceneRuntimeKey } from '@mografy/core/browser';
-import type { SceneRuntime } from '@mografy/runtime';
-import type { ParameterValues, SceneProject } from '@mografy/core';
+import { musicMuted, sceneRuntimeKey, videoAt, videoTracks } from '@mografy/core/browser';
+import type { SceneRuntime, TrackVideo } from '@mografy/runtime';
+import type { AudioClip, ParameterValues, SceneProject, Track, VideoClip } from '@mografy/core';
 import { AudioTrack } from './audio.js';
 import { openSceneFrame } from './scene-frame.js';
 import type { SceneFrame } from './scene-frame.js';
@@ -60,6 +60,13 @@ export class ScenePlayer {
   /** Playback stopped because renderFrame threw; resume once a working version loads. */
   private resumeAfterError = false;
   error = '';
+  /** The timeline's video clips (the editor's live state), played by hidden video elements, one per file. */
+  private clips: { list: readonly VideoClip[]; tracks: readonly Track[] | undefined } = { list: [], tracks: undefined };
+  private videos = new Map<string, HTMLVideoElement>();
+  /** The timeline's audio clips, played by hidden audio elements, one per track and file. */
+  private sounds: readonly AudioClip[] = [];
+  private soundEls = new Map<string, HTMLAudioElement>();
+  private muted = false;
 
   constructor(private container: HTMLElement, private sources: PlayerSources = SERVER) {
     this.audio.onChange = () => {
@@ -232,12 +239,94 @@ export class ScenePlayer {
   }
   /** Browsers allow sound only after a click or key press; call this from one. */
   async enableSound() { await this.audio.unlock(); }
-  setMuted(muted: boolean) { this.audio.setMuted(muted); }
+  setMuted(muted: boolean) { this.muted = muted; this.syncMusic(); if (!this.playing) this.syncVideo(); }
+  /** The music plays unless the player is muted or its audio track on the timeline is. */
+  private syncMusic() { this.audio.setMuted(this.muted || musicMuted(this.clips.tracks)); }
+
+  /** The video clips to play under the film (timeline.json `video`, as the editor shows them now); none when off. */
+  setVideoClips(list: readonly VideoClip[] | undefined, tracks?: readonly Track[]) {
+    this.clips = { list: list ?? [], tracks };
+    this.syncMusic();
+    for (const [key, video] of this.videos) if (!this.clips.list.some(c => `${c.track}|${c.file}` === key)) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); this.videos.delete(key); }
+    if (!this.playing) this.draw();
+  }
+  /** The audio clips to play with the film (timeline.json `audio`, as the editor shows them now). */
+  setAudioClips(list: readonly AudioClip[] | undefined) {
+    this.sounds = list ?? [];
+    for (const [key, el] of this.soundEls) if (!this.sounds.some(c => `${c.track}|${c.file}` === key)) { el.pause(); el.removeAttribute('src'); el.load(); this.soundEls.delete(key); }
+    if (!this.playing) this.syncSound();
+  }
+  /** Each audio clip under the playhead plays at its source time with its volume; silent when its track is muted. */
+  private syncSound() {
+    const active = new Set<HTMLAudioElement>(), tracks = this.clips.tracks ?? [];
+    for (const c of this.sounds) {
+      if (this.t < c.start || this.t >= c.start + (c.to - c.from)) continue;
+      const key = `${c.track}|${c.file}`;
+      let el = this.soundEls.get(key);
+      if (!el) {
+        el = new Audio(); el.preload = 'auto';
+        const tag = this.projectDir ? `?project=${projectTag(this.projectDir)}` : '';
+        el.src = this.sources.assetUrls?.[c.file] ?? `${this.sources.assetBase}${c.file.split('/').map(encodeURIComponent).join('/')}${tag}`;
+        this.soundEls.set(key, el);
+      }
+      active.add(el);
+      const time = c.from + (this.t - c.start), track = tracks.find(x => x.id === c.track);
+      el.volume = Math.min(1, Math.max(0, c.volume)); el.muted = this.muted || !!track?.muted || !!track?.hidden;
+      if (this.playing) {
+        if (el.paused) { el.currentTime = time; void el.play().catch(() => {}); }
+        else if (Math.abs(el.currentTime - time) > 0.2) el.currentTime = time;
+      } else { if (!el.paused) el.pause(); if (Math.abs(el.currentTime - time) > 0.05) el.currentTime = time; }
+    }
+    for (const el of this.soundEls.values()) if (!active.has(el) && !el.paused) el.pause();
+  }
+  /** One element per track and file, so two tracks can play the same file at different times. */
+  private videoElement(track: string, file: string) {
+    const key = `${track}|${file}`;
+    let video = this.videos.get(key);
+    if (video) return video;
+    video = document.createElement('video');
+    video.className = 'stage-video'; video.preload = 'auto'; video.playsInline = true;
+    video.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0';
+    const tag = this.projectDir ? `?project=${projectTag(this.projectDir)}` : '';
+    video.src = this.sources.assetUrls?.[file] ?? `${this.sources.assetBase}${file.split('/').map(encodeURIComponent).join('/')}${tag}`;
+    // Each seek lands later: draw again when the picture is there (while paused; playing draws every frame).
+    const redraw = () => { if (!this.playing) this.draw(); };
+    video.addEventListener('seeked', redraw); video.addEventListener('loadeddata', redraw);
+    this.container.append(video); this.videos.set(key, video);
+    return video;
+  }
+  /**
+   * Put each video track's clip under the playhead on screen (videoTracks: bottom first, hidden tracks left out): its
+   * element at the source time (seeked exactly while paused; while playing it runs by itself and is corrected when it
+   * drifts), with the clip's volume, silent when the track is muted. Elements not in use pause.
+   */
+  private syncVideo() {
+    const frames: TrackVideo[] = [], active = new Set<HTMLVideoElement>();
+    for (const track of this.clips.list.length ? videoTracks(this.clips.tracks) : []) {
+      const at = videoAt(this.clips.list, this.t, track.id);
+      if (!at) continue;
+      const video = this.videoElement(track.id, at.clip.file);
+      active.add(video);
+      video.volume = Math.min(1, Math.max(0, at.clip.volume));
+      video.muted = this.muted || track.muted;
+      if (this.playing) {
+        if (video.paused) { video.currentTime = at.time; void video.play().catch(() => {}); }
+        else if (Math.abs(video.currentTime - at.time) > 0.2) video.currentTime = at.time;
+      } else {
+        if (!video.paused) video.pause();
+        if (Math.abs(video.currentTime - at.time) > 0.01) video.currentTime = at.time;
+      }
+      if (video.readyState >= 2) frames.push({ source: video, layout: track.layout, above: track.above });
+    }
+    for (const video of this.videos.values()) if (!active.has(video) && !video.paused) video.pause();
+    this.runtime?.setVideo(frames);
+  }
 
   draw() {
     const runtime = this.runtime, canvas = this.canvas;
     if (!runtime || !canvas) return;
     try {
+      this.syncVideo(); this.syncSound();
       const t = Math.min(Math.max(0, this.t), runtime.meta.duration);
       if (this.previewEffects && !this.playing && this.project) {
         const settings = { ...this.project.render, ...this.effects };
@@ -271,7 +360,7 @@ export class ScenePlayer {
     let t = this.audio.now() ?? this.startT + (now - this.startedAt) / 1000;
     if (t >= d) {
       if (this.loop && d > 0) { t = t % d; this.t = t; this.restartClock(); this.audio.start(t); }
-      else { this.t = d; this.playing = false; this.audio.stop(); this.draw(); this.notify(); return; }
+      else { this.t = d; this.playing = false; this.audio.stop(); for (const video of this.videos.values()) video.pause(); this.draw(); this.notify(); return; }
     }
     this.t = t;
     this.draw(); this.notify();
@@ -291,6 +380,8 @@ export class ScenePlayer {
     if (!this.playing) return;
     this.playing = false; cancelAnimationFrame(this.frame);
     this.audio.stop();
+    for (const video of this.videos.values()) video.pause();
+    for (const el of this.soundEls.values()) el.pause();
     this.draw(); this.notify();
   }
   toggle() { if (this.playing) this.pause(); else this.play(); }
@@ -305,5 +396,5 @@ export class ScenePlayer {
     this.seek(Math.min(Math.max(0, index), Math.ceil(this.duration * fps) - 1) / fps);
   }
   setLoop(loop: boolean) { this.loop = loop; this.notify(); }
-  dispose() { this.disposed = true; this.loadRequest++; this.pause(); this.runtime?.dispose(); for (const kept of this.kept.values()) kept.runtime.dispose(); this.kept.clear(); this.hidePoster(true); for (const frame of this.container.querySelectorAll('iframe.stage-frame')) frame.remove(); this.audio.dispose(); this.listeners.clear(); }
+  dispose() { this.disposed = true; this.loadRequest++; this.pause(); this.runtime?.dispose(); for (const kept of this.kept.values()) kept.runtime.dispose(); this.kept.clear(); this.hidePoster(true); for (const frame of this.container.querySelectorAll('iframe.stage-frame')) frame.remove(); for (const video of this.videos.values()) video.remove(); this.videos.clear(); this.audio.dispose(); this.listeners.clear(); }
 }

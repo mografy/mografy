@@ -9,3 +9,6 @@ export const basename = (path: string) => path.split(/[\\/]/).pop() || path;
 /** URL of a project file served by the editor, from its absolute path. */
 export const projectFileUrl = (projectDir: string, file: string) =>
   `/__mografy/files/${file.slice(projectDir.length + 1).split(/[\\/]/).map(encodeURIComponent).join('/')}`;
+
+/** A transition's name in the editor's language ("S04-S05 curtain" → "S04-S05 布幕"); unknown words stay as written. */
+export const transitionName = (name: string, names: Readonly<Record<string, string>>) => name.replace(/[A-Za-z]+/g, w => names[w.toLowerCase()] ?? w);

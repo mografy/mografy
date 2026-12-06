@@ -1,6 +1,7 @@
 export * from './build.js';
 export * from './host.js';
 export * from './video.js';
+export * from './timeline-video.js';
 export * from './animation.js';
 export * from './review.js';
 export * from './ffmpeg.js';
