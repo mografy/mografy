@@ -7,5 +7,6 @@
   "fonts": [
     { "family": "ABeeZee", "path": "assets/ABeeZee-Regular.ttf", "weight": 400 }
   ],
-  "review": { "times": [0, 1, 2, 3], "transitions": [] }
+  "review": { "times": [0, 1, 2, 3], "transitions": [] },
+  "render": { "glow": 0, "grain": 0 }
 }

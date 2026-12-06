@@ -88,7 +88,7 @@ Video export settings live under `render` in `mografy.json`; the Export dialog a
 | `sampleWindow` | `after` | `centred` places each frame's samples around its own time, in step with the audio |
 | `adaptiveSamples` | `false` | Mix only two samples where a frame barely changes |
 | `dither` | `false` | Ordered dither before 8-bit rounding, against banding in soft gradients |
-| `glow`, `grain` | `0.12`, `0.008` | Output effects |
+| `glow`, `grain` | `0.12`, `0.008` (new projects: `0`, `0`) | Output effects. Keep both at 0 on light or cream grounds, where glow washes the frame out; a dark film may raise glow to about 0.1 |
 | `includeAudio` | `true` | Add the project's audio (48 kHz) |
 
 `shutter`, `sampleWindow`, `adaptiveSamples` and `dither` change the picture, so they stay off or at their old values unless a project or export turns them on. A file too large to share: [video-compression.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/video-compression.md).

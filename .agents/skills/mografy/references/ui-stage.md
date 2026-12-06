@@ -111,20 +111,29 @@ Cursor moves take 0.3–0.95 s by distance on a shallow arc, like a hand; never 
 
 ### Kit
 
-| Part | Use |
+Signatures, so you never need to read `stage.ts`. `const ui = createKit(look(...))`. `Rect` is `[x, y, w, h]`; `c` the context; sizes are for the 1280 × 720 design stage (720 × 1280 portrait), drawn 1.5× at 1080p by `withStage(c, s, draw, scale)`. `k` is 0..1 presence (`s.on(...)`), `press` 0..1 (`s.cursor.press`).
+
+| Call | Use |
 | --- | --- |
-| `look(name, overrides)`, `LOOKS` | Tokens: backgrounds, window, sidebar, surface, ink / mute / faint, line, accent, bar, shadow, radius, font, `words` |
-| `ui.window(c, rect, { chrome, url, tabs, sidebar, recede }, draw)` | The chrome follows from what you pass; `tahoe` is the newer macOS window (large lights, floating sidebar, tall toolbar). `draw` gets `body.content` and `body.sidebar`. Never put an address bar on a native Mac app |
-| `pin(size, box, corner, inset)` | A rect pinned to a corner that runs off the opposite edges |
-| `ui.nav`, `ui.text`, `ui.bar`, `ui.bars` | Sidebar with brand and real labels; text that becomes a line when the look keeps fewer words; placeholder lines |
-| `ui.button`, `ui.badge`, `ui.field`, `ui.menu`, `ui.avatar`, `ui.icon`, `ui.toast` | Controls; pass `press: s.cursor.press` to the pressed one, `k: s.on(...)` to anything that enters |
-| `ui.roll(c, from, to, k, x, y, o)` | A number that rolls only the digits that changed |
-| `ui.fly(c, fromRect, toRect, k, draw)` | An object flying into a slot on a shallow arc, landing with a settle |
-| `ui.phone(c, rect, draw, { time, dark, island })`, `ui.lockScreen`, `ui.notification` | Phones from real proportions; pass a rect that crosses the frame edge so the phone is cropped |
-| `ui.shadow`, `ui.card` | Layered shadow (hairline, mid, long soft), cheap under camera zoom; a surface card with hairline and optional lift |
-| `ui.key(c, x, y, label, { press })` | A keycap; draw keycaps outside the camera when keys are the cause (`stage-command`) |
-| `ui.callout(c, from, to, label, k, { side })` | An annotation: a dashed leader that draws first, then a one-line label |
-| `ui.pointer(c, s.cursor, { style })` | `arrow` (default), `large`, `circle`; shapes change over named rects (`cursors` option) |
+| `look(name = 'light', overrides)` | Tokens; names `light`, `dark`, `blueprint`, `minimal`; fields: backgrounds, window, sidebar, surface, ink / mute / faint, line, accent, bar, shadow, radius, font, `words` |
+| `pin(size: [w, h], box: [w, h], corner = 'tl', inset = 96): Rect` | A rect pinned to a corner that runs off the opposite edges |
+| `ui.text(c, s, x, y, { size, weight, color, align, font, role: 'keep' \| 'ui' \| 'filler', max, fit: 'ellipsis', tracking })` · `ui.measure(c, s, o)` | Text that becomes a line when the look keeps fewer words; width |
+| `ui.bar(c, x, y, w, h = 10, color)` · `ui.bars(c, x, y, widths[], gap = 26, h = 10)` | Placeholder lines |
+| `ui.window(c, rect, { chrome: 'app' \| 'browser' \| 'tabs' \| 'tahoe' \| 'card', url, title, tabs, activeTab, sidebar, recede }, (c, body) => …)` | Window; `body.content`, `body.sidebar`. No address bar on a native Mac app |
+| `ui.nav(c, sideRect, { brand, mark, items: [icon, label][], active, top, filler })` | Sidebar with brand and real labels |
+| `ui.phone(c, rect, (c, w, h) => …, { time, dark, island: { w, h, draw } })` | A phone from real proportions; a rect that crosses the frame edge crops it |
+| `ui.lockScreen(c, w, h, { date, time, colors })` · `ui.notification(c, rect, k, { app, title, body, time, color })` | Inside a phone |
+| `ui.button(c, rect, label, { kind: 'primary' \| 'secondary' \| 'ghost', press, size, icon })` | Press it with `press` |
+| `ui.field(c, rect, { value, placeholder, focus, caret, size })` | Typing: `value: s.value('name')`, `caret: true` |
+| `ui.badge(c, x, y, label, { color, soft, k, size })` · `ui.avatar(c, x, y, r, label, color)` · `ui.icon(c, name, x, y, size = 20, color)` | Small parts |
+| `ui.menu(c, rect, k, (c, r) => …)` · `ui.toast(c, x, y, label, k, { icon, size, action, width })` | Menus and toasts that enter with `k` |
+| `ui.roll(c, from, to, k, x, y, { …text options, format })` | A number that rolls only the changed digits, clipped to its line; `const { from, to, k } = s.pair('total')` |
+| `ui.fly(c, fromRect, toRect, k, (c, w, h) => …, { lift, shadowDepth })` | An object flying into a slot on a shallow arc, landing with a settle |
+| `ui.card(c, rect, { radius, fill, lift })` · `ui.shadow(c, rect, radius, depth = 1, color)` | Surface card; layered shadow, cheap under zoom |
+| `ui.key(c, x, y, label, { press, size })` | A keycap (`stage-command`) |
+| `ui.callout(c, from, to, label, k, { side: 'left' \| 'right' \| 'above' \| 'below', size, color })` | A dashed leader, then a one-line label |
+| `ui.pointer(c, s.cursor, { style: 'arrow' \| 'large' \| 'circle', scale })` | The cursor; shapes change over named rects (`cursors` option of `play`) |
+| `ui.rr`, `ui.fill(c, x, y, w, h, r, color)`, `ui.dot(c, x, y, r, color)` | Rounded-rect path, filled rect, dot |
 
 `words` in a look: `story` (default) draws `ui` and `keep` text, turns `filler` text into lines; `lines` (minimal) turns everything but `keep` into lines; `all` draws every word; `none` is a wireframe, the failure *too little*, kept only for comparisons.
 
