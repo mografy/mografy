@@ -140,7 +140,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
     await atomicWrite(join(projectPaths(this.dir).builds, `${build.version}.js`), build.code).catch(() => {});
     await this.pruneBuilds().catch(() => {});
     const changed = this.scene?.version !== build.version || this.scene.meta.width !== meta.width || this.scene.meta.height !== meta.height;
-    if (changed) this.scene = { version: build.version, meta, params, sources: build.sources, publishedAt: now(), reason };
+    if (changed) this.scene = { version: build.version, look: build.look, meta, params, sources: build.sources, publishedAt: now(), reason };
     this.project = issues.length ? { ...project, params: values } : project;
     this.preparedKey = prepared.key;
     this.state.playhead = Math.min(this.state.playhead, meta.duration);

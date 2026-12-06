@@ -22,7 +22,7 @@ export function useScenePlayer(stage: RefObject<HTMLDivElement | null>, snapshot
       document.removeEventListener('pointerdown', unlock); document.removeEventListener('keydown', unlock);
     };
   }, [stage]);
-  const dir = snapshot?.projectDir, version = snapshot?.scene?.version, project = snapshot?.project;
+  const dir = snapshot?.projectDir, version = snapshot?.scene?.version, look = snapshot?.scene?.look, project = snapshot?.project;
   const spec = JSON.stringify(project);
   useEffect(() => { started.current = undefined; setError(''); setMessage(''); clearTimeout(messageTimer.current); }, [dir]);
   useEffect(() => {
@@ -32,7 +32,7 @@ export function useScenePlayer(stage: RefObject<HTMLDivElement | null>, snapshot
     // A project always opens at 0s; live edits to the same project keep the playhead where it is.
     // Opening another project: its saved thumbnail covers the stage until its film is ready.
     if (started.current !== dir) { player.pause(); player.seek(0); player.showPoster(apiPath(`projects/thumb?dir=${encodeURIComponent(dir)}`)); }
-    void player.load(version, project, values, dir).then(() => {
+    void player.load(version, project, values, dir, look).then(() => {
       if (cancelled) return;
       setError('');
       // A project opens paused; it plays only when asked.

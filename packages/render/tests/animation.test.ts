@@ -225,3 +225,17 @@ for (const [codec, encoding] of [['h265', 'two-pass'], ['h265', 'crf'], ['h264',
     assert.ok(Math.abs(pcm.length / 16000 - 8) < .1);
   });
 }
+
+test('a subtitle-only timeline change keeps the build look (the player keeps its scene) and still reaches exports', async () => {
+  const source = `export const meta = { width: 200, height: 100, duration: 2, fps: 1, background: '#101010' };
+export const params = {}; export function renderFrame(ctx) { ctx.canvas.fillStyle = '#204060'; ctx.canvas.fillRect(0, 0, 200, 50); }`;
+  const timeline = (text: string, size: string) => JSON.stringify({ captions: [{ id: 'c1', text, in: 0, out: 2 }], captionStyle: { size, background: true } });
+  const a = await buildScene(dir, project, { 'scenes/main.ts': source, 'scenes/timeline.json': timeline('One', 's') });
+  const b = await buildScene(dir, project, { 'scenes/main.ts': source, 'scenes/timeline.json': timeline('Another line', 'l') });
+  assert.notEqual(a.version, b.version);
+  assert.equal(a.look, b.look);
+  const c = await buildScene(dir, project, { 'scenes/main.ts': source.replace('#204060', '#406020'), 'scenes/timeline.json': timeline('One', 's') });
+  assert.notEqual(c.look, a.look, 'a scene change changes the look');
+  const pixels = async (build: typeof a) => { const page = await host.open(build, project, {}); try { return await page.raw(1); } finally { await page.close(); } };
+  assert.notDeepEqual(await pixels(a), await pixels(b), 'each build draws its own subtitles');
+});

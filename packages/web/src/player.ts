@@ -4,7 +4,7 @@
 import { apiPath } from './api.js';
 import { createSceneRuntime, renderOutputFrame } from '@mografy/runtime';
 import { musicMuted, sceneRuntimeKey, videoAt, videoTracks } from '@mografy/core/browser';
-import type { SceneRuntime, TrackVideo } from '@mografy/runtime';
+import type { CaptionOverride, SceneRuntime, TrackVideo } from '@mografy/runtime';
 import type { AudioClip, ParameterValues, SceneProject, Track, VideoClip } from '@mografy/core';
 import { AudioTrack } from './audio.js';
 import { openSceneFrame } from './scene-frame.js';
@@ -40,6 +40,7 @@ export class ScenePlayer {
   private previewEffects = false;
   /** Colours the design panel is trying out, over the saved ones, until it saves or cancels. */
   private draftColors: Record<string, string> | undefined;
+  private draftCaptions: CaptionOverride | undefined;
   private listeners = new Set<Listener>();
   private frame = 0;
   private startedAt = 0;
@@ -86,16 +87,18 @@ export class ScenePlayer {
    * Load a published version into a fresh canvas; swap only once setup is done,
    * so the old version keeps playing until the new one is ready. t is kept.
    */
-  load(version: string, project: SceneProject, params: ParameterValues, projectDir = '') {
+  load(version: string, project: SceneProject, params: ParameterValues, projectDir = '', look?: string) {
     this.params = params; this.projectDir = projectDir;
     const request = ++this.loadRequest;
     const task = async () => {
       if (this.disposed || request !== this.loadRequest) return;
       // Version, seed, fonts and the beat grid feed the runtime; anything else (volume, render settings) is applied in place.
-      const key = sceneRuntimeKey(version, project);
+      // A build that differs only in subtitles (same look) keeps the loaded scene: the editor's subtitles are drawn live.
+      const key = sceneRuntimeKey(look ?? version, project);
       if (key === this.loadedKey) {
-        this.current!.project = project; this.syncAudio(project); this.hidePoster();
+        this.current!.project = project; this.current!.version = version; this.syncAudio(project); this.hidePoster();
         if (!this.draftColors) { this.runtime?.setColors(project.colors); if (!this.playing) this.draw(); }
+        this.notify();
         return;
       }
       const keptKey = `${projectDir}\n${key}`, kept = this.kept.get(keptKey);
@@ -167,6 +170,7 @@ export class ScenePlayer {
     // The previous version stops drawing now; its last frame stays under the new one until the fade ends.
     if (previous && !keep) previous.runtime.dispose();
     this.current = next;
+    next.runtime.setCaptions(this.draftCaptions);
     // A kept frame sits under newer ones in the DOM (moving an iframe would reload it), so hide what covers it first.
     if (restored) for (const frame of this.container.querySelectorAll<HTMLIFrameElement>('iframe.stage-frame')) if (frame !== next.stage.frame) frame.style.visibility = 'hidden';
     this.hidePoster();
@@ -206,6 +210,14 @@ export class ScenePlayer {
     this.poster = null;
     if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { img.remove(); return; }
     void img.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out' }).finished.catch(() => {}).then(() => img.remove());
+  }
+
+  /** The editor's subtitles and style, drawn in place of the build's own so an edit shows at once; undefined: the build's. */
+  setCaptions(captions: CaptionOverride | undefined) {
+    if (JSON.stringify(captions) === JSON.stringify(this.draftCaptions)) return;
+    this.draftCaptions = captions;
+    this.runtime?.setCaptions(captions);
+    if (!this.playing) this.draw();
   }
 
   /** Try colour swaps on the live film without saving; undefined goes back to the project's own. */
