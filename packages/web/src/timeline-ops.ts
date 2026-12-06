@@ -1,4 +1,4 @@
-// The editor's way into core's timeline ops (applyTimelineOps): segments and video clips are edited with the same
+// The editor's way into core's timeline ops (applyTimelineOps): shots, parts and video clips are edited with the same
 // checked ops the MCP's timeline_edit uses, so both make the same files. A failed op leaves the state unchanged.
 import { applyTimelineOps, TimelineOpError } from '@mografy/core/browser';
 import type { TimelineContext } from '@mografy/core/browser';

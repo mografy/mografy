@@ -121,34 +121,12 @@ li.live .sub-time { color: var(--signal); }
 .tl-zoom { display: flex; align-items: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; gap: 2px; }
 .tl-zoom input { accent-color: var(--signal); margin: 0 4px; }
 
-/* Segments (分段): a group of layers shown as one clip; double-click enters it. */
-.tl-names li.segment .tl-seg-icon { flex: none; width: 12px; height: 9px; border: 1.5px solid var(--lc); border-radius: 2px; box-shadow: 2px -2px 0 -0.5px var(--ui), 2px -2px 0 1px var(--lc); }
-.tl-names li.segment .tl-name { color: var(--text); font-weight: 600; }
-.tl-row.segment .solid.segment-clip { background: color-mix(in srgb, var(--c) 30%, transparent); border: 1px solid var(--c); background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--c) 18%, transparent) 6px 7px); }
-.tl-row.segment .solid.segment-clip.current { box-shadow: 0 0 0 2px var(--signal); }
-.tl-crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; }
-.tl-crumbs button { background: none; padding: 3px 6px; color: var(--muted); font-size: 12px; border-radius: var(--radius-s); }
-.tl-crumbs button:hover { color: var(--text); background: var(--ui-hover); }
-.tl-crumbs i { font-style: normal; color: var(--faint); padding: 0 2px; }
-.tl-crumbs b { padding: 3px 6px; color: var(--text); font-weight: 600; }
-.tl-crumbs span { display: inline-flex; align-items: center; }
-.tl-seg-new { font-size: 12px; white-space: nowrap; }
+/* A menu's danger item, and the confirm card (deleting a track that holds clips). */
 .layer-menu button.danger { color: #e5675f; }
 .seg-card { width: min(520px, 100%); display: grid; gap: 14px; }
 .seg-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .seg-card footer { display: flex; justify-content: flex-end; gap: 8px; }
-.seg-modes { width: 100%; }
-.seg-body { display: grid; gap: 10px; }
-.seg-field { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
-.seg-field input, .seg-shots input { padding: 6px 8px; background: var(--ui-raised); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--text); font-size: 13px; }
-.seg-shots { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 46vh; overflow: auto; }
-.seg-shots li { display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
-.seg-shots li.empty { opacity: .5; }
-.seg-time { font-variant-numeric: tabular-nums; }
-.seg-count { text-align: right; }
-.seg-primary, .seg-danger { padding: 6px 14px; border-radius: var(--radius-s); font-size: 13px; background: var(--text); color: var(--ui); }
-.seg-danger { background: #d9534f; color: #fff; }
-.seg-primary:disabled { opacity: .4; }
+.seg-danger { padding: 6px 14px; border-radius: var(--radius-s); font-size: 13px; background: #d9534f; color: #fff; }
 
 /* Video track (片段): clips with thumbnails and their waveform; the media list. */
 .tl-names li.video-track, .tl-row.video-lane { height: 52px; }

@@ -100,80 +100,21 @@ test('timeline shows the scene\'s shots and declared layers', { timeout: 90_000 
   assert.doesNotMatch(await page.locator('.timeline').innerText(), /2 layers/, 'no count labels');
 });
 
-test('segments: ⌘G groups picked layers, double-click opens in place, ⇧⌘G dissolves; off, the timeline is as before', { timeout: 120_000 }, async () => {
-  const f = fixture!, { page } = f;
-  const dir = join(process.env.MOGRAFY_HOME!, 'segmented');
-  // The same film, importing the editor's timeline file so edits can be saved.
-  await createProject(dir, 'Segmented film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
-  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
-  const before = (await f.stage()).version;
-  await setting(page, { segmentGroups: true });
-  await page.reload();
-  await page.getByRole('button', { name: /Segmented film/ }).first().click();
-  await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
-  const names = page.locator('.tl-names li.layer .tl-name');
-  await names.first().waitFor();
-  const edits = async () => (await f.api('snapshot')).data.scene.meta.layers.edits;
-  await names.nth(0).click();
-  await names.nth(1).click({ modifiers: ['Shift'] });
-  await page.keyboard.press('ControlOrMeta+g');
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.segment').length === 1);
-  for (let i = 0; i < 50 && !(await edits()).segments; i++) await page.waitForTimeout(100);
-  assert.deepEqual((await edits()).segments, [{ id: 'seg1', name: 'Segment 1', layers: ['S01-title', 'S02-card'], in: 0, out: 4.5 }]);
-  assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'grouped layers fold into the segment');
-  // A click on the segment's row lists its layers under it; another click folds them again.
-  await page.locator('.tl-names li.segment .tl-name').click();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 2);
-  assert.deepEqual((await page.locator('.tl-names li.segment .tl-name span').allInnerTexts()), ['Segment 1'], 'the row is named after the segment');
-  await page.locator('.tl-names li.segment .tl-caret').click();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 0);
-  // A segment is not merged again: ⌘G on it says so and changes nothing.
-  await page.locator('.tl-names li.segment .tl-name').click({ modifiers: ['Shift'] });
-  await page.keyboard.press('ControlOrMeta+g');
-  await page.getByText(/cannot be merged again/).first().waitFor({ timeout: 5000 });
-  assert.equal((await edits()).segments.length, 1);
-  // Double-click opens it in place, as a click does: no tab, no other view.
-  await page.locator('.solid.segment-clip').dblclick();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 2);
-  assert.equal(await page.locator('.tl-tab, .tl-crumbs').count(), 0, 'no tabs row');
-  await page.locator('.tl-names li.segment .tl-caret').click();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 0);
-  // One click on its block in the lane opens it too, and a second click closes it.
-  await page.locator('.solid.segment-clip').click();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 2);
-  await page.waitForTimeout(400);
-  await page.locator('.solid.segment-clip').click();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 0);
-  await page.locator('.tl-names li.segment .tl-name').click();
-  await page.keyboard.press('ControlOrMeta+Shift+g');
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer').length === 2);
-  for (let i = 0; i < 50 && (await edits()).segments; i++) await page.waitForTimeout(100);
-  assert.deepEqual(await edits(), {}, 'dissolving leaves the timeline file as it was');
-  // With the setting off there is no segment button, and ⌘G does nothing.
-  await setting(page, { segmentGroups: false });
-  await page.reload();
-  await names.first().waitFor();
-  assert.equal(await page.getByRole('button', { name: 'New segment…' }).count(), 0);
-  assert.equal(await page.locator('[data-rail="segments"]').count(), 0, 'no 分段 tab in the rail');
-  await names.nth(0).click(); await names.nth(1).click({ modifiers: ['Shift'] });
-  await page.keyboard.press('ControlOrMeta+g');
-  await page.waitForTimeout(600);
-  assert.equal(await page.locator('.tl-names li.segment').count(), 0);
-  assert.deepEqual(await edits(), {});
-});
-
-test('segments v2: shot markers move shot times, a segment opens in place and draws the same, folded rows still draw', { timeout: 150_000 }, async () => {
+test('shot markers move shot times; an older file\'s segments are ignored and kept; folded rows still draw', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'precomp');
   await createProject(dir, 'Precomp film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
-  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  // A file from an earlier version holds a segment: it still opens, and the editor shows plain layer rows.
+  const old = { id: 'seg1', name: 'Segment 1', layers: ['S01-title', 'S02-card'], in: 0, out: 4.5 };
+  await writeFile(join(dir, 'scenes/timeline.json'), `${JSON.stringify({ segments: [old] })}\n`);
   let before = (await f.stage()).version;
-  await setting(page, { segmentGroups: true });
   await page.reload();
   await page.getByRole('button', { name: /Precomp film/ }).first().click();
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
   const names = page.locator('.tl-names li.layer .tl-name');
   await names.first().waitFor();
+  assert.equal(await names.count(), 2, 'one row per layer');
+  assert.equal(await page.locator('.tl-names li.segment, .solid.segment-clip, .shot-seg, .tl-crumbs').count(), 0, 'no segment UI');
   const snap = async () => (await f.api('snapshot')).data.scene.meta;
   const newVersion = async (v: string) => page.waitForFunction(x => document.querySelector<HTMLElement>('[data-testid=stage]')?.dataset.version !== x, v, { timeout: 30_000 });
   // The frame the player shows at 1 s, as pixels.
@@ -199,35 +140,23 @@ test('segments v2: shot markers move shot times, a segment opens in place and dr
   assert.deepEqual(shots.map(x => x.title), ['S01 Open', 'S02 Card', 'S03 End']);
   assert.deepEqual((await snap()).layers.layers.map((l: { in: number }) => l.in), [0, 2], 'layers stay where they were');
   const plain = await frame();
-  // Precompose both layers: the segment is one row, opens in place, and the film draws the same.
-  await names.nth(0).click(); await names.nth(1).click({ modifiers: ['Shift'] });
+  // Fold a layer out of the list: it still draws.
+  const row = page.locator('.tl-names li.layer').nth(1);
+  await row.hover();
   before = (await f.stage()).version;
-  await page.keyboard.press('ControlOrMeta+g');
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.segment').length === 1);
-  assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'the layers show only inside the segment');
+  await row.locator('.tl-shy').click();
   await newVersion(before);
-  assert.equal(await frame(), plain, 'a segment changes no pixel');
-  await page.locator('.solid.segment-clip').dblclick();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 2);
-  assert.equal(await page.locator('.tl-tab').count(), 0, 'it opens in place, with no tab');
-  assert.equal(await frame(), plain, 'opened, the film draws the same');
-  await page.locator('.tl-names li.segment .tl-caret').click();
-  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 0);
-  // Fold the segment out of the list: it still draws.
-  await page.locator('.tl-names li.segment').hover();
-  before = (await f.stage()).version;
-  await page.locator('.tl-names li.segment .tl-shy').click();
-  await newVersion(before);
-  assert.deepEqual((await snap()).layers.edits.shy, ['seg1']);
+  assert.deepEqual((await snap()).layers.edits.shy, ['S02-card']);
   await page.locator('.tl-ruler-gap').click({ button: 'right' });
   await page.getByRole('menuitemcheckbox', { name: 'Hide folded layers', exact: true }).click();
   await page.locator('.tl-shy-note').waitFor();
-  assert.equal(await page.locator('.tl-names li.segment').count(), 0);
-  assert.match(await page.locator('.tl-shy-note').innerText(), /1 layer folded away \(Segment 1\)/);
+  assert.equal(await page.locator('.tl-names li.layer').count(), 1);
+  assert.match(await page.locator('.tl-shy-note').innerText(), /1 layer folded away/);
   assert.equal(await frame(), plain, 'folded rows still draw');
-  // The timeline file holds the segment, its shy mark and the shot ends; the scene code is untouched.
+  // The timeline file keeps the old segment as it was, with the shy mark and the shot ends; the scene code is untouched.
   const file = JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
-  assert.equal(file.segments.length, 1);
+  assert.deepEqual(file.segments, [old]);
+  assert.deepEqual(file.shy, ['S02-card']);
 });
 
 test('video track: a media item goes on the track, S cuts at the playhead, Delete closes the gap; off, nothing of it shows', { timeout: 150_000 }, async () => {
@@ -339,15 +268,14 @@ test('tracks: add, reorder, hide, mute, lock, delete with a confirmation when th
   assert.equal(await page.locator('.tl-names li.track-head, .tl-add-track').count(), 0);
 });
 
-test('left rail: ⌘B and the icons open and close the panel, media drags onto a track, a component becomes a segment, a video starts a project; off, the old sidebar', { timeout: 180_000 }, async () => {
+test('left rail: ⌘B and the icons open and close the panel, media drags onto a track, a component becomes a layer, a video starts a project; off, the old sidebar', { timeout: 180_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'with-rail');
-  // The scene imports its timeline file, as a real film does, so the editor reads parts and segments back after a reload.
+  // The scene imports its timeline file, as a real film does, so the editor reads parts back after a reload.
   await createProject(dir, 'Rail film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
   await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
   await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'mp4', '-y', join(dir, 'assets/clip.mp4')]);
   const before = (await f.stage()).version;
-  await setting(page, { segmentGroups: true });
   await page.reload();
   // The rail opens on 專案 by default, with the original project list inside it.
   assert.equal(await page.locator('.left-rail [data-rail="projects"]').getAttribute('aria-pressed'), 'true');
@@ -375,45 +303,28 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   await dragMedia(page, 'clip.mp4', '.tl-row.video-lane', { x: 40, y: 10 });
   assert.deepEqual((await until(t => !!t.video?.length)).video?.map(c => c.file), ['assets/clip.mp4']);
   await page.locator('.rail-asset.video .rail-used').waitFor();
-  // 元件: Add places a part and a segment that holds its layer; the component's module is copied into the project.
+  // 元件: Add places a part, drawn as one layer; the component's module is copied into the project.
   await page.locator('[data-rail="components"]').click();
   await page.locator('.rail-components li[data-component="like-burst"]').getByRole('button', { name: 'Add' }).click();
   const placed = await until(t => !!t.parts?.length);
   assert.deepEqual(placed.parts?.map(p => p.component), ['like-burst']);
-  assert.ok(placed.segments?.some(x => x.layers.includes(placed.parts![0]!.id)), JSON.stringify(placed));
+  assert.equal(placed.segments, undefined, 'no segment is made for it');
   await readFile(join(dir, 'scenes/parts/like-burst.ts'), 'utf8');
   for (let i = 0; i < 100 && !(await f.api('snapshot')).data.scene?.meta.layers?.layers?.some((l: { id: string }) => l.id === placed.parts![0]!.id); i++) await page.waitForTimeout(100);
   assert.ok((await f.api('snapshot')).data.scene.meta.layers.layers.some((l: { id: string }) => l.id === placed.parts![0]!.id), 'the component is a layer of the film');
-  // The component's own segment: Dissolve is disabled, Delete deletes the component (one ⌘Z brings it back).
-  const own = placed.segments!.find(x => x.layers.includes(placed.parts![0]!.id))!;
-  const row = page.locator(`.solid.segment-clip[data-segment="${own.id}"]`);
-  await row.scrollIntoViewIfNeeded();
-  await row.click({ button: 'right' });
-  assert.equal(await page.getByRole('menuitem', { name: /Dissolve/ }).isDisabled(), true);
-  await page.getByRole('menuitem', { name: 'Delete component…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  const deleted = await until(t => !t.parts?.length);
-  assert.equal(deleted.parts, undefined);
-  assert.equal(deleted.segments?.some(x => x.id === own.id) ?? false, false);
+  // A plain layer row, deleted from its menu; one ⌘Z brings it back.
+  const partRow = page.locator('.tl-names li.layer', { hasText: /like/i }).first();
+  await partRow.waitFor();
+  assert.equal(await page.locator('.tl-names li.segment, .solid.segment-clip').count(), 0);
+  await partRow.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete component' }).click();
+  assert.equal((await until(t => !t.parts?.length)).parts, undefined, 'deleted from the layer menu');
   await page.locator('.tl-ruler, .ruler').first().click();
   await page.keyboard.press('ControlOrMeta+z');
   assert.equal((await until(t => !!t.parts?.length)).parts?.length, 1, 'undo brings the component back');
-  // 分段: the segment is listed; a click selects it in the timeline.
-  await page.locator('[data-rail="segments"]').click();
-  await page.locator('.rail-seg').first().click();
-  await page.locator('.tl-names li.segment.current').first().waitFor({ timeout: 5000 });
-  // Segments off: the component is a plain layer row, deleted from its menu.
-  await setting(page, { segmentGroups: false });
-  await page.reload();
-  const partId = (await file()).parts![0]!.id;
-  const partRow = page.locator('.tl-names li.layer', { hasText: /like/i }).first();
-  await partRow.waitFor();
-  assert.equal(await page.locator('.tl-names li.segment').count(), 0);
-  await partRow.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete component' }).click();
-  assert.equal((await until(t => !t.parts?.length)).parts, undefined, `${partId} deleted from the layer menu`);
   // 專案: 從影片開始 makes a new project with the video on v1 and opens it.
-  // With segments off the 分段 tab is gone, so the rail fell back to 專案, already open.
+  assert.equal(await page.locator('[data-rail="segments"]').count(), 0, 'no 分段 tab in the rail');
+  await page.locator('[data-rail="projects"]').click();
   assert.equal(await page.locator('[data-rail="projects"]').getAttribute('aria-pressed'), 'true');
   await page.locator('.rail-projects input[type=file]').setInputFiles(join(dir, 'assets/clip.mp4'));
   for (let i = 0; i < 200 && (await f.api('snapshot')).data.projectDir === dir; i++) await page.waitForTimeout(100);
@@ -521,20 +432,20 @@ test('audio drop: a sound dropped on the timeline gets an audio track of its own
   assert.equal(await page.locator('.caption-lane .cap-empty').count(), 0);
 });
 
-test('shots merge in place: ⇧ picks a range, ⌘G makes one block on the shot row, a click opens it, ⇧⌘G dissolves; side by side only, never a segment again', { timeout: 150_000 }, async () => {
+test('shot row: rename, the shot menu, one shot picked at a time; an older file\'s merged shots draw as plain shots', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'shots-merge');
   // A film without its own layers: each shot is a shot layer.
   await createProject(dir, 'Shots film', SCENE.replace(/const tl = timeline\(\[[\s\S]*?\]\);\n/, '').replace('  layers: tl.meta,\n', '').replace(/  for \(const \{ layer, look \}[\s\S]*?\n  \}\n/, ''));
-  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
-  await setting(page, { segmentGroups: true });
+  // An earlier version merged two shots into a segment: the shot row ignores it.
+  await writeFile(join(dir, 'scenes/timeline.json'), `${JSON.stringify({ segments: [{ id: 'seg1', name: 'Segment 1', layers: ['shot-1', 'shot-2'], in: 0, out: 4.5 }] })}\n`);
   await page.reload();
   await page.getByRole('button', { name: /Shots film/ }).first().click();
   const markers = page.locator('.shot-marker');
   await page.waitForFunction(() => document.querySelectorAll('.shot-marker').length === 3, null, { timeout: 30_000 });
   assert.equal(await page.locator('.tl-names li.layer').count(), 0, 'shot layers have no rows of their own');
-  const segments = async () => (JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8')).segments ?? []) as { name: string; layers: string[] }[];
-  const toast = page.locator('.tl-toast');
+  assert.equal(await page.locator('.shot-seg, .shot-seg-line, .shot-marker.in-block, .tl-names li.segment').count(), 0, 'no merged block');
+  assert.deepEqual(await markers.allInnerTexts(), ['S01 Open', 'S02 Card', 'S03 End']);
   const fileOf = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   const until = async (check: (x: any) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await fileOf())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await fileOf())}`); };
   // Double-click a shot to rename it: the shot layer's name; ⌘Z takes it back.
@@ -543,10 +454,10 @@ test('shots merge in place: ⇧ picks a range, ⌘G makes one block on the shot 
   await until(x => x.layers?.['shot-1']?.name === 'S01 Hello', 'the new name is saved');
   await page.keyboard.press('ControlOrMeta+z');
   await until(x => !x.layers?.['shot-1']?.name, 'undo takes the name back');
-  // Right-click a shot: rename, jump, merge, add a subtitle there — only what a shot already does.
+  // Right-click a shot: rename, jump, add a subtitle there — only what a shot already does.
   await markers.nth(1).click({ button: 'right' });
   const shotMenu = page.locator('.layer-menu.shot-menu');
-  assert.deepEqual((await shotMenu.getByRole('menuitem').allInnerTexts()).map(x => x.split('\n')[0]!.trim()), ['Rename', 'Jump to this shot', 'Merge into a segment', 'Add a subtitle in this shot']);
+  assert.deepEqual((await shotMenu.getByRole('menuitem').allInnerTexts()).map(x => x.split('\n')[0]!.trim()), ['Rename', 'Jump to this shot', 'Add a subtitle in this shot']);
   await shotMenu.getByRole('menuitem', { name: /Add a subtitle in this shot/ }).click();
   await page.locator('.cap-input').fill('Hi'); await page.locator('.cap-input').press('Enter');
   await until(x => (x.captions ?? []).some((c: { in: number }) => Math.abs(c.in - 2) < 1e-3), 'a subtitle at the shot start');
@@ -558,42 +469,15 @@ test('shots merge in place: ⇧ picks a range, ⌘G makes one block on the shot 
   await page.keyboard.press('Enter');
   await page.locator('.keys-dialog').first().waitFor();
   await page.keyboard.press('Escape');
-  // ⇧ picks a range; the panel names how many.
+  // One shot is picked at a time: ⇧ and ⌘ pick no range, and ⌘G merges nothing.
   await markers.nth(0).click(); await markers.nth(1).click({ modifiers: ['Shift'] });
-  assert.equal(await page.locator('.shot-marker.on').count(), 2);
-  await page.locator('.inspector .insp-title').filter({ hasText: '2 shots' }).first().waitFor();
+  assert.equal(await page.locator('.shot-marker.on').count(), 1);
+  await markers.nth(2).click({ modifiers: ['ControlOrMeta'] });
+  assert.equal(await page.locator('.shot-marker.on').count(), 1);
   await page.keyboard.press('ControlOrMeta+g');
-  const block = page.locator('.shot-seg');
-  await block.waitFor();
-  assert.match(await block.innerText(), /2 shots/);
-  assert.equal(await page.locator('.tl-names li.segment').count(), 0, 'no extra row');
-  for (let i = 0; i < 40 && !(await segments()).length; i++) await new Promise(r => setTimeout(r, 250));
-  assert.deepEqual((await segments()).map(x => x.layers), [['shot-1', 'shot-2']]);
-  // A click opens it in place: the shots again, a line under them; a click on the line closes it.
-  await block.click();
-  await page.locator('.shot-seg-line').waitFor();
-  assert.equal(await page.locator('.shot-marker.in-block').count(), 0);
-  await page.locator('.shot-seg-line').click();
-  await block.waitFor();
-  // Right-click: a colour from the menu.
-  await block.click({ button: 'right' });
-  await page.locator('.layer-menu .menu-swatches .swatch').nth(1).click();
-  await until(x => typeof x.segments?.[0]?.colour === 'string', 'the segment takes the colour');
-  // A segment in the pick cannot merge again.
-  await markers.nth(2).click(); await block.click({ modifiers: ['ControlOrMeta'] });
-  await page.keyboard.press('ControlOrMeta+g');
-  await toast.filter({ hasText: 'cannot be merged again' }).waitFor();
-  // ⇧⌘G dissolves the selected block.
-  await block.click(); await page.keyboard.press('ControlOrMeta+Shift+g');
-  await page.waitForFunction(() => !document.querySelector('.shot-seg'));
-  // Shots that are not side by side do not merge.
-  await markers.nth(0).click(); await markers.nth(2).click({ modifiers: ['ControlOrMeta'] });
-  await page.keyboard.press('ControlOrMeta+g');
-  await toast.filter({ hasText: 'side by side' }).waitFor();
-  // All of them: one block for the whole film.
-  await markers.nth(0).click(); await markers.nth(2).click({ modifiers: ['Shift'] });
-  await page.keyboard.press('ControlOrMeta+g');
-  await block.filter({ hasText: 'Whole film · 3 shots' }).waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.shot-seg').count(), 0);
+  assert.deepEqual((await fileOf()).segments.map((x: { layers: string[] }) => x.layers), [['shot-1', 'shot-2']], 'the old segment is kept as it was');
 });
 
 test('subtitle row: T adds at the playhead, Enter splits, the panel edits the film-wide style, Delete removes', { timeout: 150_000 }, async () => {

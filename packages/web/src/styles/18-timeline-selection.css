@@ -1,12 +1,11 @@
-/* Timeline selection without outlines, matching the left rail: a picked clip (layer, segment or video clip) is
+/* Timeline selection without outlines, matching the left rail: a picked clip (layer or video clip) is
    brighter, its label white and bold, with small trim handles at both ends; while something is picked, the other
    editable clips dim a little. A picked row in the names column is a soft accent fill with accent text. */
 .timeline { --tl-sel: color-mix(in srgb, var(--signal) 14%, transparent); }
 
 /* Clips: no outline or ring, only fill and brightness. */
-.solid.current, .tl-row.layer .solid.current, .tl-row.segment .solid.segment-clip.current, .tl-row.video-lane .solid.video-clip.current { outline: none; box-shadow: none; }
+.solid.current, .tl-row.layer .solid.current, .tl-row.video-lane .solid.video-clip.current { outline: none; box-shadow: none; }
 .tl-row.layer .solid.current:not(.is-hidden):not(.is-locked) { background: color-mix(in srgb, var(--c) 88%, #fff); filter: brightness(1.12) saturate(1.08); }
-.tl-row.segment .solid.segment-clip.current { background-color: color-mix(in srgb, var(--c) 72%, var(--ui)); border-color: transparent; filter: brightness(1.15); }
 .tl-row.video-lane .solid.video-clip.current { background: color-mix(in srgb, #3f7fbf 40%, #1d2a38); filter: brightness(1.15); }
 .tl-row.video-lane .solid.video-clip.current .clip-thumbs { opacity: 1; }
 .solid.current span { color: #fff; font-weight: 700; padding-left: 14px; } /* 6px more room after the in handle; the clip itself does not change */
@@ -19,10 +18,10 @@
 .solid.current .handle::after { opacity: 1; }
 
 /* While a clip is picked, the others step back. */
-.tl-body:has(.tl-row.layer .solid.current, .solid.segment-clip.current, .solid.video-clip.current) :is(.tl-row.layer .solid, .solid.segment-clip, .solid.video-clip):not(.current) { filter: brightness(.78) saturate(.85); }
+.tl-body:has(.tl-row.layer .solid.current, .solid.video-clip.current) :is(.tl-row.layer .solid, .solid.video-clip):not(.current) { filter: brightness(.78) saturate(.85); }
 
 /* Names column: fill and accent text, no bar or border. */
-.tl-names li.layer.current, .tl-names li.segment.current { background: var(--tl-sel); box-shadow: none; }
+.tl-names li.layer.current { background: var(--tl-sel); box-shadow: none; }
 .tl-names li.layer.current::before { display: none; }
-.tl-names li.layer.current button.tl-name, .tl-names li.segment.current button.tl-name, .tl-names li.segment.current .tl-name { color: var(--signal-text); font-weight: 600; box-shadow: none; background: none; }
-.tl-row.layer.current, .tl-row.segment.current { background: color-mix(in srgb, var(--signal) 6%, transparent); }
+.tl-names li.layer.current button.tl-name { color: var(--signal-text); font-weight: 600; box-shadow: none; background: none; }
+.tl-row.layer.current { background: color-mix(in srgb, var(--signal) 6%, transparent); }

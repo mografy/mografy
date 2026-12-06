@@ -6,9 +6,6 @@
 .insp-head .insp-title { font-size: 20px; }
 .x-collapse { position: absolute; top: 14px; right: 12px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--faint); cursor: pointer; }
 .x-collapse:hover { background: var(--ui-raised); color: var(--text); }
-.x-title-input { width: 100%; box-sizing: border-box; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--text); }
-.x-title-input:hover { background: var(--ui-raised); }
-.x-title-input:focus { outline: none; background: var(--ui-raised); }
 .x-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
 
 .x-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -101,13 +98,6 @@ button.x-faint:hover { color: var(--text); background: none; }
 
 /* The subtitle's own text box. */
 .insp-text.x-text { min-height: 64px; padding: 14px 16px; border-radius: 10px; font-size: 17px; }
-
-/* A segment's layers: one row each, a click jumps there. */
-.x-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.x-items button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--canvas); color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
-.x-items button:hover { background: var(--ui-raised); }
-.x-items span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.x-items small { flex: none; color: var(--faint); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* Actions as quiet pills. */
 .x-actions { display: flex; flex-wrap: wrap; gap: 8px; }

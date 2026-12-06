@@ -17,7 +17,7 @@
 .rail-note { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.45; }
 .rail-note.ok { color: var(--muted); }
 .rail-group h3 { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 0 2px; font-size: 12px; font-weight: 500; color: var(--faint); }
-.rail-assets, .rail-segments, .rail-components { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rail-assets, .rail-components { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .rail-asset, .rail-components li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; border-radius: 6px; }
 .rail-asset:hover, .rail-components li:hover { background: var(--rail-hover); }
 .rail-asset[draggable="true"], .rail-components li[draggable="true"] { cursor: grab; }
@@ -32,14 +32,6 @@
 .rail-text small { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .rail-used { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--signal-tint); color: var(--signal-text); font-size: 10.5px; font-style: normal; }
 .rail-play { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
-.rail-seg { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; width: 100%; padding: 6px 8px; border-radius: 6px; background: none; color: var(--text); text-align: left; }
-.rail-seg:hover:not(:disabled) { background: var(--rail-hover); }
-.rail-seg.on, .rail-seg.on:hover:not(:disabled) { background: var(--rail-sel); }
-.rail-seg.on span { color: var(--signal-text); font-weight: 600; }
-.rail-seg .tl-seg-icon { --lc: #8f9bff; width: 12px; height: 9px; border: 1.5px solid var(--lc); border-radius: 2px; box-shadow: 2px -2px 0 -0.5px var(--ui), 2px -2px 0 1px var(--lc); }
-.rail-seg span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; }
-.rail-seg small { grid-column: 2; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
-.rail-segments li { padding-right: 0; }
 .rail-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
 .rail-audio { padding-top: 6px; border-top: 1px solid var(--line); }
 /* The original projects panel, embedded as the 專案 tab: the rail draws the border. */
@@ -55,7 +47,6 @@
 .left-rail button:focus:not(:focus-visible) { outline: none; }
 @media (max-width: 960px) { .left-rail { display: none; } }
 .seg-dialog:focus { outline: none; }
-.layer-menu .menu-note { margin: 0; padding: 0 10px 6px; max-width: 240px; color: var(--faint); font-size: 11.5px; line-height: 1.4; }
 
 /* Icons only, 52px: names show as a tooltip on hover or keyboard focus, so no language is cut. */
 .left-rail { grid-template-columns: 52px minmax(0, 1fr); overflow: visible; position: relative; z-index: 5; }

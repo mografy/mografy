@@ -1,10 +1,9 @@
-// The left icon rail (L2): a 64px column of five tabs — media, segments, music, components, projects — whose panel
+// The left icon rail (L2): a 64px column of four tabs — media, music, components, projects — whose panel
 // opens beside it; the same icon or ⌘B closes it. Behind settings.rail; off, the left side is the projects panel.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ProjectList, Segment, Snapshot } from '@mografy/core';
+import type { ProjectList, Snapshot } from '@mografy/core';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
-import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
 import { MusicNotesIcon } from '@phosphor-icons/react/dist/csr/MusicNotes';
 import { ShapesIcon } from '@phosphor-icons/react/dist/csr/Shapes';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
@@ -21,18 +20,12 @@ import type { Session } from './session.js';
 import type { TimelineEditor } from './useTimeline.js';
 import { Projects } from './Projects.js';
 import { AudioPanel } from './AudioPanel.js';
-import { segmentsOf } from './segments.js';
 import { VIDEO_DRAG } from './VideoTrack.js';
 import { COMPONENT_DRAG, placeComponent } from './parts.js';
 
 export interface AssetItem { path: string; kind: 'video' | 'image' | 'audio'; size: number; duration?: number; width?: number; height?: number; used: boolean }
-/** What the rail asks of the timeline's segments; the timeline listens (see Timeline.tsx). */
-export type SegmentRequest = { action: 'pick' | 'enter'; id: string } | { action: 'menu'; id: string; x: number; y: number } | { action: 'create' };
-export const SEGMENT_EVENT = 'mografy:segment';
-const askTimeline = (detail: SegmentRequest) => window.dispatchEvent(new CustomEvent<SegmentRequest>(SEGMENT_EVENT, { detail }));
-
 const ICONS: Record<RailTab, ReactNode> = {
-  media: <FilmStripIcon size={22} />, segments: <StackIcon size={22} />, music: <MusicNotesIcon size={22} />, components: <ShapesIcon size={22} />, projects: <FolderSimpleIcon size={22} />,
+  media: <FilmStripIcon size={22} />, music: <MusicNotesIcon size={22} />, components: <ShapesIcon size={22} />, projects: <FolderSimpleIcon size={22} />,
 };
 const seconds = (s?: number) => s === undefined ? '' : s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${s.toFixed(1)}s`;
 const fileUrl = (path: string) => apiPath(`files/${path.split('/').map(encodeURIComponent).join('/')}`);
@@ -45,13 +38,12 @@ function useAssets(dir: string | undefined, key: string) {
   return { assets, refresh };
 }
 
-export function LeftRail({ settings, onSettings, snapshot, session, editor, onSeek, time, sound, current, welcome, refreshKey }: {
+export function LeftRail({ settings, onSettings, snapshot, session, editor, time, sound, current, welcome, refreshKey }: {
   settings: Settings; onSettings(next: Settings): void; snapshot: Snapshot | null; session: Session; editor: TimelineEditor;
   onSeek(t: number): void; time: () => number; sound: string; current: string | undefined; welcome: boolean; refreshKey: string;
 }) {
   const t = useT();
-  // The 分段 tab is there only while segments are on (Settings).
-  const tabs = RAIL_TABS.filter(k => k !== 'segments' || settings.segmentGroups);
+  const tabs = RAIL_TABS;
   const open = settings.railOpen, tab = tabs.includes(settings.railTab) ? settings.railTab : 'projects';
   const set = (patch: Partial<Settings>) => onSettings({ ...settings, ...patch });
   const pick = (k: RailTab) => set(open && tab === k ? { railOpen: false } : { railTab: k, railOpen: true });
@@ -77,7 +69,6 @@ export function LeftRail({ settings, onSettings, snapshot, session, editor, onSe
         : <><header><h2>{t.railTabs[tab]}</h2></header>
           <div className="rail-body">
             {tab === 'media' ? <MediaTab snapshot={snapshot} />
-              : tab === 'segments' ? <SegmentsTab editor={editor} onSeek={onSeek} />
               : tab === 'music' ? <MusicTab snapshot={snapshot} session={session} sound={sound} />
               : <ComponentsTab snapshot={snapshot} editor={editor} time={time} />}
           </div></>}
@@ -120,30 +111,6 @@ function MediaTab({ snapshot }: { snapshot: Snapshot | null }) {
       </li>)}</ul>
     </section>) : <p className="rail-note">{t.railNoMedia}</p>}
     {assets.some(a => a.kind === 'video') ? <p className="rail-note">{t.railMediaHint}</p> : null}
-  </>;
-}
-
-function SegmentsTab({ editor, onSeek }: { editor: TimelineEditor; onSeek(t: number): void }) {
-  const t = useT();
-  const list = editor.state ? segmentsOf(editor.state) : [];
-  // The segment last picked here: shown with the rail's selection fill until it leaves the list.
-  const [picked, setPicked] = useState<string>();
-  const current = picked && list.some(x => x.id === picked) ? picked : undefined;
-  const tree = (parent: string | undefined, depth: number): ReactNode[] => list.filter(x => x.parent === parent).sort((a, b) => a.in - b.in).flatMap((x: Segment) => [
-    <li key={x.id} style={{ paddingLeft: 8 + depth * 14 }} data-segment={x.id}>
-      <button className={`rail-seg ${current === x.id ? 'on' : ''}`} aria-current={current === x.id ? 'true' : undefined} title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.railSegmentHint}`}
-        onClick={() => { setPicked(x.id); askTimeline({ action: 'pick', id: x.id }); onSeek(x.in); }}
-        onDoubleClick={() => { setPicked(x.id); askTimeline({ action: 'enter', id: x.id }); }}
-        onContextMenu={e => { e.preventDefault(); setPicked(x.id); askTimeline({ action: 'menu', id: x.id, x: e.clientX, y: e.clientY }); }}>
-        <b className="tl-seg-icon" aria-hidden="true" /><span>{x.name}</span><small>{x.in.toFixed(1)}–{x.out.toFixed(1)}s · {t.segmentLayerCount(x.layers.length)}</small>
-      </button>
-    </li>,
-    ...tree(x.id, depth + 1),
-  ]);
-  return <>
-    {list.length ? <ul className="rail-segments">{tree(undefined, 0)}</ul> : <p className="rail-note">{t.railNoSegments}</p>}
-    {list.length ? <p className="rail-note">{t.railSegmentHint}</p> : null}
-    <div className="rail-foot"><button className="text-button rail-primary" onClick={() => askTimeline({ action: 'create' })} disabled={!editor.state}>{t.segmentCreate}</button></div>
   </>;
 }
 

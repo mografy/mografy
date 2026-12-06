@@ -125,7 +125,6 @@ export function SettingsPanel({ settings, onChange, onClose, projectDir, mcp }: 
           {toggle(t.snapping, t.snappingHelp, settings.snapping, v => set({ snapping: v }))}
           {toggle(t.follow, t.followHelp, settings.follow, v => set({ follow: v }))}
           {toggle(t.stBeats, t.stBeatsHelp, settings.beats, v => set({ beats: v }))}
-          {toggle(t.stSegments, t.stSegmentsHelp, settings.segmentGroups, v => set({ segmentGroups: v, ...(!v && settings.railTab === 'segments' ? { railTab: 'projects' as const } : {}) }))}
           {toggle(t.stRail, t.stRailHelp, settings.rail, v => set({ rail: v }))}
           {toggle(t.stVideo, t.stVideoHelp, settings.video, v => set({ video: v }))}
           <div className="st-row">

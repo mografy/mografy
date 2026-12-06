@@ -16,7 +16,6 @@ import { usePlayerView } from './usePlayerView.js';
 import { useT } from './i18n.js';
 import type { TimelineEditor } from './useTimeline.js';
 import { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
-import { StackPlusIcon } from '@phosphor-icons/react/dist/csr/StackPlus';
 import { useSettings } from './settings.js';
 import type { Settings } from './settings.js';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -114,10 +113,9 @@ export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, to
             <output className="tc" aria-label={t.currentTime}>{clockText(view.t, fps, settings.timeFormat)}</output>
             <span className="tc-total">/ {clockText(duration, fps, settings.timeFormat)}</span>
           </div>
-          {/* Beside the timecode: add a subtitle at the playhead, merge the picked layers into a segment. */}
+          {/* Beside the timecode: add a subtitle at the playhead. */}
           {snapshot?.project && editor.state ? <div className="tc-tools">
             <button className="tl-icon" aria-label={t.captionAdd} title={`${t.captionAdd}  T`} onClick={() => editor.request('caption')}><TextTIcon size={17} /></button>
-            {settings.segmentGroups ? <button className="tl-icon" aria-label={t.segmentCreate} title={`${t.segmentCreate}  ⌘G`} onClick={() => editor.request('group')}><StackPlusIcon size={17} /></button> : null}
           </div> : null}
           <div className="toggles">
             {view.sound !== 'none' ? <button className={`sound ${view.sound}`} onClick={() => { if (view.sound === 'locked') void player?.enableSound(); else if (view.sound === 'on' || view.sound === 'muted') player?.setMuted(view.sound === 'on'); }} aria-label={t.pbSoundLabel[view.sound]} title={t.pbSoundLabel[view.sound]}>

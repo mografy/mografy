@@ -92,7 +92,6 @@
 /* The shots row sits under the ruler as the first row of the list, as in the design: solid chips, transitions as pills on the cuts. */
 .timeline { --marker: 38px; --shot-row: 24px; }
 .track-area:has(> .shot-markers) .playhead b { top: 4px; }
-.track-area:has(> .tl-pos):has(> .shot-markers) .playhead b { top: calc(var(--pos) + 4px); }
 .shot-markers { border-bottom: 1px solid var(--line); }
 .shot-marker { top: 6px; bottom: 6px; padding: 0 7px; border-radius: 4px; background: color-mix(in srgb, var(--c) 72%, var(--canvas)); }
 .shot-marker + .shot-marker { margin-left: 0; }
@@ -130,31 +129,14 @@
 .insp-kind { font-size: 11.5px; }
 .insp-title { font-size: 18px; line-height: 1.3; }
 .tl-names li, .tl-row, .shot-markers, .shot-rows .shot-row { border-bottom-color: color-mix(in srgb, var(--line) 35%, transparent); }
-/* A segment's menu: its label colours in a row. */
+/* A menu's labelled choice (a track's height or layout). */
 .layer-menu .menu-choice { display: grid; gap: 6px; padding: 6px 10px; font-size: 12.5px; color: var(--muted); }
-.layer-menu .menu-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-.layer-menu .menu-swatches .swatch { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 0; }
-/* As in the design, a picked layer, segment or video clip fills with the signal colour, like shots, transitions and subtitles. */
-.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked), .tl-row.segment .solid.segment-clip.current, .tl-row.video-lane .solid.video-clip.current { background: var(--signal); background-image: none; filter: none; outline: 0; box-shadow: none; }
-:is(.tl-row.layer, .tl-row.segment, .tl-row.video-lane) .solid.current span { color: #06201d; }
+/* As in the design, a picked layer or video clip fills with the signal colour, like shots, transitions and subtitles. */
+.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked), .tl-row.video-lane .solid.video-clip.current { background: var(--signal); background-image: none; filter: none; outline: 0; box-shadow: none; }
+:is(.tl-row.layer, .tl-row.video-lane) .solid.current span { color: #06201d; }
 .tl-row.layer .solid.current .phase { opacity: 0; }
 .shot-marker .shot-rename { width: 100%; min-width: 0; height: 22px; padding: 0 4px; border: 0; border-radius: 3px; background: var(--canvas); color: var(--text); font: 500 11.5px/22px inherit; outline: none; }
 
-/* X4: shots merged into a segment draw on the shot row as one block, its shots' colours as a strip along the bottom. */
-.shot-marker.in-block { visibility: hidden; }
-.shot-seg { position: absolute; top: 2px; bottom: 2px; z-index: 2; display: flex; align-items: center; padding: 0 6px; border-radius: 3px; cursor: pointer; overflow: hidden;
-  background: color-mix(in srgb, var(--signal) 22%, var(--canvas)); }
-.shot-seg::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--strip); }
-.shot-seg span { font-size: 11.5px; font-weight: 700; line-height: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot-seg:hover { background: color-mix(in srgb, var(--signal) 32%, var(--canvas)); }
-.shot-seg.on { background: var(--signal); }
-.shot-seg.on span { color: #06201d; }
-.shot-seg-line { position: absolute; bottom: 0; height: 4px; z-index: 3; padding: 0; border: 0; border-radius: 2px; background: var(--signal); cursor: pointer; opacity: .85; }
-.shot-seg-line:hover, .shot-seg-line.on { opacity: 1; height: 5px; }
-.insp-primary { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 4px 0 8px; padding: 9px 12px; border: 0; border-radius: var(--radius-m, 8px); background: var(--signal); color: #06201d; font-size: 13px; font-weight: 600; cursor: pointer; }
-.insp-primary kbd { background: none; color: rgba(6, 32, 29, .6); }
-/* The picked label colour carries a check, not a ring. */
-.layer-menu .menu-swatches .swatch.on::after { content: '✓'; display: grid; place-items: center; height: 100%; font-size: 11px; font-weight: 700; color: #06201d; }
 /* Renaming a shot: the input may be wider than its shot. */
 .shot-marker:has(.shot-rename) { overflow: visible; z-index: 6; }
 .shot-marker .shot-rename { min-width: 160px; }
@@ -169,10 +151,10 @@
 .tl-zoom button:disabled { color: var(--faint); cursor: default; }
 .tl-zoom input[type=range] { width: 110px; accent-color: var(--signal); }
 .tl-zoom .tl-zoom-fit { font-size: 12px; }
-/* R1: layer and segment rows behave as tracks do: their switches show on hover; one that is on stays visible. */
-.tl-names li:is(.layer, .segment) :is(.tl-lock, .tl-eye, .tl-shy) { opacity: 0; transition: opacity .12s ease; }
-.tl-names li:is(.layer, .segment):is(:hover, :focus-within) :is(.tl-lock, .tl-eye, .tl-shy),
-.tl-names li:is(.layer, .segment) :is(.tl-lock, .tl-shy).on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }
+/* R1: layer rows behave as tracks do: their switches show on hover; one that is on stays visible. */
+.tl-names li.layer :is(.tl-lock, .tl-eye, .tl-shy) { opacity: 0; transition: opacity .12s ease; }
+.tl-names li.layer:is(:hover, :focus-within) :is(.tl-lock, .tl-eye, .tl-shy),
+.tl-names li.layer :is(.tl-lock, .tl-shy).on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }
 
 /* W3: audio clips on audio tracks (a sound dropped on the timeline), and where a dragged file would land. */
 .tl-row.track-lane .solid.audio-clip { top: 4px; bottom: 4px; cursor: pointer; overflow: hidden; background: color-mix(in srgb, #3f9f7f 28%, var(--canvas)); }

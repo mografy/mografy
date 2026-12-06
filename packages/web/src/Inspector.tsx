@@ -16,7 +16,7 @@ import { DesignPanel, useColourCount } from './DesignSystem.js';
 import { basename, transitionName } from './format.js';
 import { useT } from './i18n.js';
 import { captionsOf, deleteCaption, setCaption, splitCaption, styleCaptions } from './captions.js';
-import { renameSegment, setShotEnd } from './segments.js';
+import { setShotEnd } from './shots.js';
 import { captionStyleOf } from '@mografy/core/browser';
 import type { CaptionStyle } from '@mografy/core';
 import type { TimelineEditor } from './useTimeline.js';
@@ -56,12 +56,12 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const drag = useRef<TimelineState | null>(null);
   // Where the caret was in the subtitle's text box, for "split at the cursor".
   const [caret, setCaret] = useState<{ id: string; at: number; text: string } | null>(null);
-  const clear = () => { editor.select(null); editor.selectSegment(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); };
+  const clear = () => { editor.select(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); };
   const open = (p: Page, colour?: string) => { setFocusColour(colour); setPage(p); };
   // ⌘K "design system" opens the design page.
   useEffect(() => { if (designRequest) { clear(); open('design'); } }, [designRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking something on the timeline shows it; the film's page is left.
-  const picked = editor.shots.length > 1 ? `shots:${editor.shots.join(',')}` : editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.segment ? `seg:${editor.segment}` : editor.selected ? `layer:${editor.selected}` : null;
+  const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.selected ? `layer:${editor.selected}` : null;
   const [lastPicked, setLastPicked] = useState(picked);
   if (lastPicked !== picked) { setLastPicked(picked); if (picked) setPage(null); }
   useEffect(() => { setPage(null); }, [snapshot?.projectDir]);
@@ -83,7 +83,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const trs = snapshot.project?.review.transitions ?? [];
   const tr = editor.transition !== null ? trs[editor.transition] : undefined;
   const layer = state?.layers.find(x => x.id === editor.selected);
-  const segment = editor.segment ? state?.edits.segments?.find(x => x.id === editor.segment) : undefined;
   const pageLabel: Record<Page, string> = { design: t.tabDesign, effects: t.effects, audio: t.audio, controls: t.xSceneControls };
   const caps = captionsOf(state), cap = caps.find(c => c.id === editor.caption);
   const shotAt = (time: number) => { const i = shots.findIndex(s => time < s.end - 1e-6); return i < 0 ? shots.length - 1 : i; };
@@ -116,18 +115,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
 
   let kind: string, titleText: string, body: ReactNode, brief: string, sub = '', foot: ReactNode = null, back: (() => void) | null = null;
   const shotPick = editor.shot !== null ? shots[editor.shot] : undefined;
-  if (editor.shots.length > 1) {
-    // Several shots picked on the shot row: how many, where they lie, and the one thing to do with them.
-    const list = [...editor.shots].sort((a, b) => a - b), a = list[0]!, b = list.at(-1)!, from = startOf(a), to = shots[b]?.end ?? from;
-    kind = t.inspShot; titleText = t.shotsCount(list.length); brief = `${t.inspShot} · ${t.xSecs(secs(to - from))}`;
-    body = <>
-      <Block label={list.map(i => shotId(shots, i)).join(' ')} aside={t.xSecs(secs(to - from))}>
-        <TimeBar lo={0} hi={duration || to} className="x-bar-thin" blocks={shots.map((s, i) => ({ from: startOf(i), to: s.end, on: list.includes(i), colour: list.includes(i) ? undefined : shotColour(i + 1) }))} />
-      </Block>
-      <button className="insp-primary" onClick={() => editor.request('group')}>{t.shotsMerge} <kbd>⌘G</kbd></button>
-      <p className="insp-note">{t.shotsPickedHint}</p>
-    </>;
-  } else if (shotPick && editor.shot !== null && state) {
+  if (shotPick && editor.shot !== null && state) {
     const i = editor.shot, n = shots.length, start = startOf(i), end = shotPick.end, len = end - start;
     const prevStart = i ? startOf(i - 1) : start, nextEnd = i < n - 1 ? shots[i + 1]!.end : end;
     const last = i === n - 1, only = n < 2;
@@ -216,12 +204,10 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       </Block>
       <div className="x-actions"><button className="x-pill" onClick={() => { onSeek(tr.start); player?.play(); }}>{t.jumpPlay}</button></div>
     </>;
-  } else if (segment || layer) {
-    const x = (segment ?? layer)!;
-    const shotSeg = !!segment && !!editor.meta?.sequence && segment.layers.length > 0 && segment.layers.every(id => /^shot-\d+$/.test(editor.state?.layers.find(l => l.id === id)?.base ?? ''));
-    kind = segment ? `${t.segment} · ${shotSeg ? t.shotsCount(segment.layers.length) : t.segmentLayerCount(segment.layers.length)}` : t.layer;
-    titleText = x.name; brief = `${segment ? t.segment : t.layer} · ${t.xSecs(secs(x.out - x.in))}`;
-    body = <LayerPanel editor={editor} duration={duration || 1} onSeek={onSeek} shots={shots} flat />;
+  } else if (layer) {
+    kind = t.layer;
+    titleText = layer.name; brief = `${t.layer} · ${t.xSecs(secs(layer.out - layer.in))}`;
+    body = <LayerPanel editor={editor} duration={duration || 1} onSeek={onSeek} flat />;
   } else if (page) {
     kind = film; titleText = pageLabel[page]; back = () => setPage(null); brief = pageLabel[page];
     // The scene's own controls and subtitle parameters live on their page and on the design page, with the colours.
@@ -265,7 +251,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       {(['effects', 'controls', 'audio'] as Page[]).map((p, k) => <span key={p}>{k ? <span aria-hidden="true">{t.xListSep}</span> : null}<button className="x-foot" onClick={() => open(p)}>{pageLabel[p]}</button></span>)}<span aria-hidden="true">&nbsp;›</span>
     </nav>;
   }
-  const picking = !!(shotPick || cap || tr || segment || layer || editor.caption);
+  const picking = !!(shotPick || cap || tr || layer || editor.caption);
   if (collapsed) return <aside className="inspector collapsed">
     <button className="x-strip" aria-label={t.xExpand} title={`${t.xExpand} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse?.(false)}>
       <SidebarSimpleIcon size={18} weight="fill" className="x-strip-icon" aria-hidden="true" />
@@ -278,7 +264,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         <header className="insp-head">
           {back ? <button className="insp-back" onClick={back} aria-label={t.inspBack(film)}><CaretLeftIcon size={13} aria-hidden="true" />{film}</button>
             : <span className="insp-kind">{kind}{picking ? <button className="insp-clear" onClick={clear}>{t.inspShowFilm}</button> : null}</span>}
-          <h2 className="insp-title">{segment && !page ? <SegmentName key={segment.id} name={segment.name} label={t.xSegmentName} onSave={name => editor.commit(st => renameSegment(st, segment.id, name))} /> : titleText}</h2>
+          <h2 className="insp-title">{titleText}</h2>
           {sub ? <p className="x-meta">{sub}</p> : null}
           {onCollapse ? <button className="x-collapse" aria-label={t.xCollapse} title={`${t.xCollapse} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse(true)}><SidebarSimpleIcon size={16} aria-hidden="true" /></button> : null}
         </header>
@@ -292,15 +278,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
 /** A shot's ID from its title ("S05 後台" → S05), else its place. */
 function shotId(shots: readonly { title?: string | undefined }[], i: number) {
   return /^S\d+/.exec(shots[i]?.title ?? '')?.[0] ?? `S${String(i + 1).padStart(2, '0')}`;
-}
-
-/** The segment's name, typed over in the header; Enter or leaving the field saves it. */
-function SegmentName({ name, label, onSave }: { name: string; label: string; onSave(name: string): void }) {
-  const [value, setValue] = useState(name);
-  useEffect(() => { setValue(name); }, [name]);
-  return <input className="x-title-input" value={value} maxLength={120} aria-label={label} onChange={e => setValue(e.currentTarget.value)}
-    onBlur={() => { if (value.trim() && value.trim() !== name) onSave(value.trim()); else setValue(name); }}
-    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setValue(name); e.currentTarget.blur(); } }} />;
 }
 
 /** One subtitle's text in a list: saved when the field is left or Enter is pressed. */
