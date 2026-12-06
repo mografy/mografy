@@ -30,10 +30,6 @@
 .st-seg button { height: 28px; padding: 0 12px; border-radius: 6px; border: 0; background: none; color: var(--muted); font-size: 12.5px; }
 .st-seg button.on { background: var(--ui-raised); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong); }
 
-.tl-names .tl-lock { flex: none; width: 26px; height: 100%; padding: 0; display: grid; place-items: center; background: none; border-radius: 0; color: var(--faint); opacity: 0; }
-.tl-names li.layer:hover .tl-lock, .tl-names li.layer.current .tl-lock, .tl-names .tl-lock:focus-visible { opacity: 1; }
-.tl-names .tl-lock.on { opacity: 1; color: var(--warn); }
-.tl-names .tl-lock:hover { color: var(--text); background: var(--ui-raised); }
 .tl-icon.on { color: var(--warn); }
 
 /* ================================================================= Mografy design system pass (plan canvas tokens) */

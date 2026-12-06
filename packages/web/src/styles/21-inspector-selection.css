@@ -26,7 +26,6 @@
 .insp-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
 
 /* Subtraction, as in the design: no colour marks in the names column, no boxed cards in the right panel. */
-.tl-names li.layer::before { display: none; }
 .inspector .section-card { background: none; border: 0; border-radius: 0; padding: 0; }
 .inspector .section > header h2 { font-size: 12px; font-weight: 500; color: var(--faint); }
 .inspector .section-card .param + .param { border-top: 0; padding-top: 4px; }
@@ -90,9 +89,6 @@
 .tl-names li, .tl-row, .shot-markers { border-bottom-color: color-mix(in srgb, var(--line) 35%, transparent); }
 /* A menu's labelled choice (a track's height or layout). */
 /* As in the design, a picked layer or video clip fills with the signal colour, like shots, transitions and subtitles. */
-.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked) { background: var(--signal); background-image: none; filter: none; outline: 0; box-shadow: none; }
-.tl-row.layer .solid.current span { color: #06201d; }
-.tl-row.layer .solid.current .phase { opacity: 0; }
 
 /* Renaming a shot: the input may be wider than its shot. */
 
@@ -104,10 +100,6 @@
 .tl-zoom button:hover:not(:disabled) { color: var(--text); }
 .tl-zoom button:disabled { color: var(--faint); cursor: default; }
 .tl-zoom input[type=range] { width: 110px; accent-color: var(--signal); }
-/* R1: layer rows behave as tracks do: their switches show on hover; one that is on stays visible. */
-.tl-names li.layer :is(.tl-lock, .tl-eye) { opacity: 0; transition: opacity .12s ease; }
-.tl-names li.layer:is(:hover, :focus-within) :is(.tl-lock, .tl-eye),
-.tl-names li.layer .tl-lock.on, .tl-names li.layer.is-hidden .tl-eye { opacity: 1; }
 
 /* W3: audio clips on audio tracks (a sound dropped on the timeline), and where a dragged file would land. */
 /* W6: an empty subtitle row says how subtitles get there. */

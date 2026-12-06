@@ -1,17 +1,8 @@
 /* Editable layers, layer properties, subtitles and the Pro editor details. Part of styles.css: the files load in their numbered order, and later files override earlier ones. */
 /* ---------------------------------------------------------------- editable layers */
 .tl-saving { color: var(--signal); }
-.tl-names li.layer > button:first-child { flex: 1; min-width: 0; }
 .tl-names li span { overflow: hidden; text-overflow: ellipsis; }
 .tl-names li.is-hidden > button:first-child { opacity: .45; }
-.tl-names .tl-eye { flex: none; width: 30px; height: 100%; padding: 0; display: grid; place-items: center; background: none; color: var(--faint); border-radius: 0; }
-.tl-names .tl-eye:hover { color: var(--text); background: var(--ui-raised); }
-.tl-names .tl-eye[aria-pressed="true"] { color: var(--warn); }
-.tl-rename { flex: 1; min-width: 0; height: 24px; margin: 0 4px; padding: 2px 8px; font-size: 12.5px; border-color: var(--signal) !important; }
-.tl-row.layer .solid:active { cursor: grabbing; }
-.solid .phase { position: absolute; top: 0; bottom: 0; pointer-events: none; background: color-mix(in srgb, var(--c) 30%, transparent); }
-.solid .phase.enter { left: 0; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--c) 45%, transparent)); }
-.solid .phase.exit { right: 0; background: linear-gradient(to left, transparent, color-mix(in srgb, var(--c) 45%, transparent)); }
 .solid .handle { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 1; }
 .solid .handle.in { left: 0; }
 .solid .handle.out { right: 0; }
@@ -58,20 +49,7 @@ li.live .sub-time { color: var(--signal); }
 .subs-none { padding: 12px; color: var(--faint); font-size: 12.5px; }
 
 /* ---------------------------------------------------------------- Pro editor details (from the design plan) */
-.tl-names li.layer, .tl-row.layer { height: var(--layer-row); transition: transform .16s ease; transform: translateY(calc(var(--shift, 0) * var(--layer-row))); }
-.tl-names li.layer.lifting, .tl-row.layer.lifting { transition: none; z-index: 2; position: relative; background: var(--ui-hover); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
-.tl-names li.layer.current, .tl-row.layer.current { background: var(--signal-tint); }
-.tl-names li.layer.current button.tl-name { background: none; box-shadow: inset 2px 0 0 var(--signal); color: var(--text); }
 .tl-name { cursor: grab; touch-action: none; }
-.tl-grip { flex: none; width: 6px; height: 14px; opacity: .35; background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 3px 4px; }
-.tl-sub { flex: none; margin-left: auto; padding: 0 5px; border-radius: 4px; background: var(--ui-raised); color: var(--muted); font: 500 10.5px/16px "JetBrains Mono", ui-monospace, Menlo, monospace; font-style: normal; }
-.tl-row.layer .solid { cursor: grab; touch-action: none; top: 6px; bottom: 6px; display: flex; align-items: center; background: var(--c); box-shadow: none; }
-.tl-row.layer .solid span { color: rgba(255, 255, 255, .92); text-shadow: 0 1px 2px rgba(0, 0, 0, .35); font-weight: 500; flex: 1; }
-.tl-row.layer .solid.current { outline: 2px solid var(--text); outline-offset: 0; }
-.tl-row.layer .solid .phase.enter { background: repeating-linear-gradient(135deg, rgba(255,255,255,.28) 0 4px, rgba(255,255,255,.1) 4px 8px); }
-.tl-row.layer .solid .phase.exit { background: repeating-linear-gradient(45deg, rgba(255,255,255,.28) 0 4px, rgba(255,255,255,.1) 4px 8px); }
-.tl-row.layer .solid.is-hidden { opacity: .4; background: repeating-linear-gradient(135deg, var(--c) 0 6px, transparent 6px 12px); }
-.tl-row.layer .solid.is-locked { background: repeating-linear-gradient(135deg, var(--c) 0 6px, color-mix(in srgb, var(--c) 70%, #000) 6px 12px); }
 .solid .handle:hover::after { opacity: 1; background: #fff; }
 .layer-menu { position: fixed; z-index: 50; min-width: 190px; padding: 5px; border-radius: var(--radius-m); background: var(--ui-raised); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0, 0, 0, .45); display: grid; width: 268px; }
 .menu-title { padding: 6px 10px 4px; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

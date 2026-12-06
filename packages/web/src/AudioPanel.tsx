@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Snapshot } from '@mografy/core';
-import { MusicNotesIcon } from '@phosphor-icons/react/dist/csr/MusicNotes';
 import type { Session } from './session.js';
 import { projectHeaders, readApiResponse } from './api.js';
 import { useDebounced } from './useDebounced.js';
@@ -55,12 +54,12 @@ export function AudioPanel({ snapshot, session, sound }: { snapshot: Snapshot; s
   };
   if (!draft) return <Section title={t.auMusic}>
     {picker}
-    <div className="audio-empty"><MusicNotesIcon size={28} aria-hidden="true" /><h3>{t.auAddTitle}</h3><p>{t.auAddHelp}</p><button className="primary" onClick={() => input.current?.click()} disabled={busy}>{busy ? t.auAdding : t.auAdd}</button></div>
+    <div className="audio-empty"><h3>{t.auAddTitle}</h3><p>{t.auAddHelp}</p><button className="primary" onClick={() => input.current?.click()} disabled={busy}>{busy ? t.auAdding : t.auAdd}</button></div>
     {message ? <p className="error-text" role="alert">{message}</p> : null}
   </Section>;
   return <Section title={t.auMusic} aside={<span className="hint">{sound === 'muted' ? t.auMuted : ''}</span>}>
     {picker}
-    <div className="audio-file"><div className="audio-file-name"><MusicNotesIcon size={20} aria-hidden="true" /><span title={draft.path}>{basename(draft.path)}</span></div><div className="audio-file-actions"><button className="text-button" onClick={() => input.current?.click()} disabled={busy}>{busy ? t.auUploading : t.auReplace}</button><button className="text-button" disabled={busy} onClick={() => void remove()}>{t.auRemove}</button></div></div>
+    <div className="audio-file"><div className="audio-file-name"><span title={draft.path}>{basename(draft.path)}</span></div><div className="audio-file-actions"><button className="text-button" onClick={() => input.current?.click()} disabled={busy}>{busy ? t.auUploading : t.auReplace}</button><button className="text-button" disabled={busy} onClick={() => void remove()}>{t.auRemove}</button></div></div>
     <div className="param audio-volume"><div className="param-head"><span>{t.auVolume}</span><span className="hint">{Math.round(draft.gain * 100)}%</span></div>
       <input type="range" min={0} max={2} step={0.01} value={draft.gain} onChange={e => change({ gain: e.currentTarget.valueAsNumber })} aria-label={t.auVolume} style={{ '--fill': `${(draft.gain / 2) * 100}%` } as CSSProperties} />
     </div>

@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { Section } from './InspectorSection.js';
 import { useT } from './i18n.js';
 
@@ -10,7 +9,7 @@ export function EffectsPanel({ effects, preview, playing, saving, error, onChang
     <div className="effects-body">
       <p className="panel-help">{t.fxHelp}</p>
       {([{ id: 'glow', name: t.xpGlow, help: t.fxGlowHelp, max: 1, step: .01 }, { id: 'grain', name: t.xpGrain, help: t.fxGrainHelp, max: .1, step: .001 }] as const).map(({ id, name, help, max, step }) => <div className="effect-control" key={id}>
-        <div className="effect-head"><label htmlFor={`effect-${id}`}>{name}</label><div className="effect-value"><input aria-label={t.fxAmount(name)} type="number" min={0} max={100} step={1} value={Math.round(effects[id] / max * 100)} onChange={e => { const percent = e.currentTarget.valueAsNumber; if (Number.isFinite(percent) && percent >= 0 && percent <= 100) onChange({ ...effects, [id]: Math.round(percent) / 100 * max }); }} /><span>%</span><button className="icon-button" aria-label={t.fxReset(name)} title={t.fxRemove(name)} disabled={!effects[id]} onClick={() => onChange({ ...effects, [id]: 0 })}><ArrowCounterClockwiseIcon size={15} /></button></div></div>
+        <div className="effect-head"><label htmlFor={`effect-${id}`}>{name}</label><div className="effect-value"><input aria-label={t.fxAmount(name)} type="number" min={0} max={100} step={1} value={Math.round(effects[id] / max * 100)} onChange={e => { const percent = e.currentTarget.valueAsNumber; if (Number.isFinite(percent) && percent >= 0 && percent <= 100) onChange({ ...effects, [id]: Math.round(percent) / 100 * max }); }} /><span>%</span><button className="text-button effect-reset" aria-label={t.fxReset(name)} title={t.fxRemove(name)} disabled={!effects[id]} onClick={() => onChange({ ...effects, [id]: 0 })}>{t.panelReset}</button></div></div>
         <input id={`effect-${id}`} aria-label={name} type="range" min={0} max={max} step={step} value={effects[id]} style={{ '--fill': `${effects[id] / max * 100}%` } as CSSProperties} onChange={e => onChange({ ...effects, [id]: e.currentTarget.valueAsNumber })} />
         <p>{help}</p>
       </div>)}
