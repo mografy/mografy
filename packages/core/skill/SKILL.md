@@ -16,7 +16,7 @@ Terms: **shot** `S01`, `S02`, … one idea per row of the shot table; **beat tab
 ## Steps for a new film
 
 1. **Read the project**: `mografy.json`, the scene and its imports, `scenes/timeline.json`, `style.md`, `assets/`, the Status.
-2. **Idea**: one sentence naming the visual thing that travels through every shot and causes each change ([film.md](references/film.md)). Pick the closest reference film ([examples.md](references/examples.md)).
+2. **Idea**: one sentence naming the visual thing that travels through every shot and causes each change ([film.md](references/film.md)). Start from the closest reference film ([examples.md](references/examples.md)): add it with `npx mografy add <name>`, read the files its table names and keep its kit (a product UI starts from a `stage-*` film).
 3. **Board first**: tokens, shot table, `storyboard.html` and one PNG per shot's key frame ([film.md](references/film.md#3-board-first)), checked against [taste.md](references/taste.md).
 4. **Confirm ①**: show the PNGs, the HTML and the idea, with any editing or compositing choice (which footage, its order, what sits over what). Revise the board until the person is satisfied. Nothing outside `storyboards/` is made before their yes; a board-only request ends here.
 5. **Build**: one world, one `cameraPath`, one beat table ([film.md](references/film.md#5-structure-one-world-one-camera-one-table), [scene-authoring.md](references/scene-authoring.md)). Bring in only what the film uses.
@@ -31,8 +31,8 @@ A fix or tweak skips 2–4: change the scene, then step 6. Footage, sound and su
 | --- | --- |
 | New film or redesign | taste, film, review; scene-authoring when writing code |
 | Fix or tweak: copy, one timing, an asset | scene-authoring, review |
-| Short UI loop or hero (假介面、UI 動畫) | the above + [ui-stage.md](references/ui-stage.md) |
-| Product promo, demo, what's new or mobile preview (產品宣傳片) | the above + [product-walkthrough.md](references/product-walkthrough.md) |
+| Product promo, UI loop or hero: 4–12 s, one to three actions (產品宣傳片、假介面、UI 動畫) | the above + [ui-stage.md](references/ui-stage.md); start from the closest `stage-*` film |
+| Demo, what's new or mobile preview through several screens (產品示範) | the above + [product-walkthrough.md](references/product-walkthrough.md) |
 | How-to or tutorial clips (操作教學、新手引導) | the above + [how-to-film.md](references/how-to-film.md) |
 | Social video from standard beats (hook, end card) | [templates.md](references/templates.md) |
 | Video, sound, subtitles, cuts, tracks (剪輯、合成、字幕、音訊) | [editing.md](references/editing.md) |

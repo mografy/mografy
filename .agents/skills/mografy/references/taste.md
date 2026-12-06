@@ -23,7 +23,7 @@ The look and motion of a Mografy film, read before the board and before delivery
 
 Decide these once, before the first shot, as tokens at the top of the scene (`const C = {…}`, one object per type role) and in `style.md`; draw every shot from them.
 
-9. **Four type roles, two faces.** Kicker, headline, item name, descriptor; a display face for headlines and names, a text face for the rest. Sizes jump: in portrait kicker 40–48 px (text 500, accent, tracking 8–12), headline 120–150 px (display 700), item name 100–120 px, descriptor 48–56 px (text 500, muted); 16:9 about 0.8× these. Lists get a numbered kicker (`No.01`, `No.02`).
+9. **Four type roles, two faces.** Kicker, headline, item name, descriptor; a display face for headlines and names, a text face for the rest. Sizes jump: in portrait kicker 40–48 px (text 500, accent, tracking 8–12), headline 120–150 px (display 700), item name 100–120 px, descriptor 48–56 px (text 500, muted); 16:9 about 0.8× these. Lists get a numbered kicker (`No.01`, `No.02`). In a product shot the UI is the subject: a headline is optional and never shrinks it ([ui-stage.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/ui-stage.md#the-product-is-the-hero)).
    Good: a small, wide-tracked `No.02` over a big headline. Bad: 52, 56, 60 and 64 px side by side, which reads as a document.
 10. **Five palette roles, one accent.** Background with a soft lighter centre (never flat grey), ink tinted toward the background (never #000 on cream or #FFF on navy), a muted colour, one accent (kicker, highlights, logo), subject colours from the accent's family.
     Good: cream ground, deep brown ink, one orange accent. Bad: pure black on cream, plus a second blue accent fighting the orange.
@@ -56,6 +56,8 @@ Decide these once, before the first shot, as tokens at the top of the scene (`co
     Good: 0.4 s before the click the camera pushes toward the button and is still when it is pressed. Bad: every shot pushes in again from the centre, like a stack of slides.
 ## Transitions
 
+21. **Every in-between frame is clean.** The outgoing group is gone, or plainly fading under the incoming one, before new type rises; no half-grown word over a ghost of the old layout. A logo forms completely before the tagline appears.
+    Check: pause the transition strip on each frame; each should read as a picture.
 22. **A break must read as a break.** A hard cut, a dip or a wipe only where the story changes register (a new act, a music drop), on the beat or matched on shape or colour. Never use one to hide a jump between unrelated layouts.
     Good: on the drop, a hard cut to a full colour field. Bad: a wipe covering two layouts that have nothing in common.
 

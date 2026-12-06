@@ -6,6 +6,13 @@
 
 Use it when the brief is "show how it feels to use" in one to three actions, 4–12 s, often looping. Use [product-walkthrough.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/product-walkthrough.md) instead for a longer tour through several screens (4–8 steps, cards that grow into each other), and both together when a walkthrough needs a stage-style hero shot.
 
+## The product is the hero
+
+- **Big.** The UI fills at least 60 % of the frame height (in 16:9 a phone about 1,100 px tall, cropped by an edge), and the camera pushes in (1.2–1.4×) on the element being used. Copy never shrinks the UI: in a promo under 12 s the UI and the end card carry the words; a headline, if any, sits above the UI or gets its own beat.
+  Good: a centred phone 1,170 px tall; the camera pushes 1.3× onto the new row while "Morning walk" types. Bad: a headline column takes the left half, and the phone shrinks to 520 px wide with UI text too small to read.
+- **Seen being used.** Show each interaction happen: the button presses (scale about 0.94 and back), text types, a number rolls, a check draws, each caused by the one before.
+- **The payoff leaves the screen.** The object the story built (a ring, a total) lifts out of the UI and becomes the logo mark; the UI sinks away first, then the wordmark rises, then the tagline.
+
 ## Five ways faux UI fails
 
 Agents drift toward the first one. Name the failure when you review a frame. To see each one next to the good version, open `stage-invoices` and switch its **Variant** parameter (`too-much`, `too-little`, `boxed`, `flat`, `bland`); hold your own stills against the pair you are closest to.
