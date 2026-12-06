@@ -99,7 +99,7 @@ test('asset_import copies a video into assets/ as H.264 MP4 and never overwrites
   }
 });
 
-test('timeline_edit refuses segment ops, ignores old segments and adds subtitles in one write', async () => {
+test('timeline_edit refuses segment and shy ops, ignores old segments and adds subtitles in one write', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mografy-mcp-merge-')), dir = join(root, 'film');
   await cp(TEMPLATE_DIR, dir, { recursive: true });
   const scene = join(dir, 'scenes/main.ts');
@@ -117,15 +117,16 @@ test('timeline_edit refuses segment ops, ignores old segments and adds subtitles
     assert.deepEqual(read.structuredContent.layers.map((l: { id: string }) => l.id), ['shot-1', 'shot-2', 'shot-3']);
     assert.match(read.content[0].text, /Transitions \(1; read only[\s\S]*1\. "S01 → S02" 0\.8s–1\.2s/);
     assert.match(read.content[0].text, /shot layers/);
-    // Segments are gone: an old file's segments are not listed, and segment ops are refused before anything is written.
-    assert.doesNotMatch(read.content[0].text, /seg1|Segments/);
+    // Segments and folded rows are gone: an old file's segments and shy marks are not listed, and their ops are refused before anything is written.
+    assert.doesNotMatch(read.content[0].text, /seg1|Segments|從清單收起/);
     assert.equal(read.structuredContent.segments, undefined);
-    for (const op of [{ op: 'segment_create', layers: ['shot-1', 'shot-2'] }, { op: 'segment_dissolve', id: 'seg1' }]) {
-      const refused = await call('timeline_edit', { ops: [{ op: 'shy_set', ids: ['shot-1'], shy: true }, op] });
+    assert.equal(read.structuredContent.shy, undefined);
+    for (const [op, why] of [[{ op: 'segment_create', layers: ['shot-1', 'shot-2'] }, 'segments \\(分段\\) were removed'], [{ op: 'segment_dissolve', id: 'seg1' }, 'segments'], [{ op: 'shy_set', ids: ['shot-1'], shy: true }, 'folding rows out of the list']] as const) {
+      const refused = await call('timeline_edit', { ops: [{ op: 'caption_add', text: 'x', in: 0, out: 1 }, op] });
       assert.equal(refused.isError, true);
-      assert.match(refused.content[0].text, new RegExp(`Op 2: ${op.op} is gone: segments \\(分段\\) were removed`));
+      assert.match(refused.content[0].text, new RegExp(`Op 2: ${op.op} is gone: ${why}`));
     }
-    assert.deepEqual((await onDisk()).shy, ['shot-3'], 'a refused call writes nothing');
+    assert.equal((await onDisk()).captions, undefined, 'a refused call writes nothing');
     // A whole film's subtitles in one call and one write; deleting them undoes it.
     const batch = await call('timeline_edit', { ops: ['One', 'Two', 'Three', 'Four'].map((text, i) => ({ op: 'caption_add', text, in: 1 + i / 2, out: 1.5 + i / 2 })) });
     assert.ok(!batch.isError, batch.content[0].text);
@@ -170,7 +171,7 @@ test('timeline_read and timeline_edit place video clips in scenes/timeline.json'
     const past = await call('timeline_edit', { ops: [{ op: 'video_add', file: 'real.mp4', start: 0, to: 5 }], dryRun: true });
     assert.equal(past.isError, true);
     assert.match(past.content[0].text, /3s long/);
-    const ops = [{ op: 'shy_set', ids: [layers[1]!.id], shy: true }, { op: 'video_add', file: 'talk.mp4', start: 0, to: 2 }];
+    const ops = [{ op: 'caption_add', text: 'Hi', in: 0, out: 1 }, { op: 'video_add', file: 'talk.mp4', start: 0, to: 2 }];
     const dry = await call('timeline_edit', { ops, dryRun: true });
     assert.ok(!dry.isError, dry.content[0].text);
     assert.match(dry.content[0].text, /c1/);
@@ -182,42 +183,41 @@ test('timeline_read and timeline_edit place video clips in scenes/timeline.json'
     const done = await call('timeline_edit', { ops });
     assert.ok(!done.isError, done.content[0].text);
     const file = JSON.parse(await onDisk());
-    assert.deepEqual(file.shy, [layers[1]!.id]);
+    assert.equal(file.captions.length, 1);
     assert.deepEqual(file.video, [{ id: 'c1', file: 'assets/talk.mp4', from: 0, to: 2, start: 0, volume: 1, track: 'v1' }]);
     const again = await call('timeline_read', {});
     assert.match(again.content[0].text, /c1 assets\/talk\.mp4 file 0s–2s at 0s–2s track v1/);
 
-    // Shot markers and rows folded out of the list round-trip; parts and video stay as they were.
+    // Shot markers round-trip; parts and video stay as they were.
     await mkdir(join(dir, 'scenes/parts'), { recursive: true });
     await writeFile(join(dir, 'scenes/parts/dot.ts'), "import type { FrameContext } from '@mografy/runtime';\nexport function renderFrame(ctx: FrameContext) { ctx.canvas.fillRect(0, 0, 10, 10); }\n");
     const part = { id: 'dot-1', component: 'dot', name: 'Dot', in: 0.5, out: 1.5 };
     const withPart = { ...JSON.parse(await onDisk()), parts: [part] };
     await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify(withPart, null, 2));
     const v2 = await call('timeline_edit', { ops: [
-      { op: 'shot_set', index: 0, end: 1.5 }, { op: 'shy_set', ids: ['dot-1'], shy: true },
+      { op: 'shot_set', index: 0, end: 1.5 },
     ] });
     assert.ok(!v2.isError, v2.content[0].text);
     const after = JSON.parse(await onDisk());
     // This film has no layers of its own: the shot marker moves the boundary between its two shot layers, as the editor does.
     assert.deepEqual([after.layers['shot-1'].out, after.layers['shot-2'].in], [1.5, 1.5]);
     assert.equal(after.shots, undefined);
-    assert.deepEqual(after.shy, [layers[1]!.id, 'dot-1']);
+    assert.deepEqual(after.captions, file.captions);
     assert.deepEqual(after.parts, [part]);
     assert.deepEqual(after.video, file.video);
     const shown = (await call('timeline_read', {})).content[0].text;
     assert.match(shown, /0\. S01 In 0s–1\.5s/);
-    assert.match(shown, /shot-2 .*從清單收起/);
     assert.match(shown, /dot-1 dot "Dot" 0\.5s–1\.5s/);
     const bad = await call('timeline_edit', { ops: [{ op: 'shot_set', index: 0, end: 9 }] });
     assert.equal(bad.isError, true);
     assert.match(bad.content[0].text, /must end between/);
-    // An audio clip goes through the same write; the folded rows stay.
+    // An audio clip goes through the same write; the subtitles stay.
     await writeFile(join(dir, 'assets/hit.wav'), 'not really a sound');
     const sound = await call('timeline_edit', { ops: [{ op: 'audio_add', file: 'hit.wav', start: 0.5, to: 1, volume: 0.5 }] });
     assert.ok(!sound.isError, sound.content[0].text);
     const withSound = JSON.parse(await onDisk());
     assert.deepEqual(withSound.audio, [{ id: 'au1', file: 'assets/hit.wav', from: 0, to: 1, start: 0.5, volume: 0.5, track: 'a1' }]);
-    assert.deepEqual(withSound.shy, [layers[1]!.id, 'dot-1']);
+    assert.deepEqual(withSound.captions, file.captions);
   } finally {
     await close();
     await rm(root, { recursive: true, force: true });

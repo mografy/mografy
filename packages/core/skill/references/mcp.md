@@ -15,7 +15,7 @@ Every tool takes `project`: an absolute folder, or a folder name from `list_proj
 
 - `asset_import {path, name?}` copies a local video or sound into `assets/` (videos a browser cannot play everywhere become H.264 MP4) and returns its path, kind and length; it places nothing on the timeline.
 - `timeline_read` lists the tracks, shots (shot layers in a film without its own layers), transitions (read only), layers, subtitles and their style, component parts, video and audio clips, the media in `assets/` and the total length.
-- `timeline_edit` changes `scenes/timeline.json` in one all-or-nothing write (`dryRun: true` to preview): subtitles (`caption_*`; a film's subtitles are many `caption_add` ops in one call), video and audio clips (`video_*`, `audio_*`), tracks (`track_*`), shot ends, folded rows and parts. The editor has no import or cut controls, so video and audio get on the timeline this way: `asset_import` → `timeline_read` → ask the person → `timeline_edit`. Its description lists every op; [layers.md](layers.md#shots-and-rows) and [video.md](video.md) say when to use them.
+- `timeline_edit` changes `scenes/timeline.json` in one all-or-nothing write (`dryRun: true` to preview): subtitles (`caption_*`; a film's subtitles are many `caption_add` ops in one call), video and audio clips (`video_*`, `audio_*`), tracks (`track_*`), shot ends and parts. The editor has no import, cut or track controls (it only shows the clips you add, as rows), so video, audio and tracks are managed this way: `asset_import` → `timeline_read` → ask the person → `timeline_edit`. Its description lists every op; [layers.md](layers.md#shots-and-rows) and [video.md](video.md) say when to use them.
 
 ## How to work with them
 
