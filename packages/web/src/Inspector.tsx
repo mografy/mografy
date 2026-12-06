@@ -202,10 +202,10 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     foot = <button className="x-foot" onClick={clear}>{t.xStyleWholeFilm} ›</button>;
   } else if (tr && editor.transition !== null) {
     const cut = shots.findIndex((s, i) => i < shots.length - 1 && s.end >= tr.start - 1e-6 && s.end <= tr.end + 1e-6);
-    kind = cut >= 0 ? `${t.transitions} · ${shotId(shots, cut)} → ${shotId(shots, cut + 1)}` : t.transitions;
+    kind = cut >= 0 ? `${t.inspTransition} · ${shotId(shots, cut)} → ${shotId(shots, cut + 1)}` : t.inspTransition;
     // "S04-S05 curtain" → "curtain": the label above already names the cut.
     titleText = transitionName(tr.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || tr.name || `${t.transitions} ${editor.transition + 1}`, t.trNames);
-    brief = `${t.transitions} · ${t.xSecs(secs(tr.end - tr.start))}`;
+    brief = `${t.inspTransition} · ${t.xSecs(secs(tr.end - tr.start))}`;
     const lo = cut >= 0 ? Math.min(startOf(cut), tr.start) : tr.start, hi = cut >= 0 ? Math.max(shots[cut + 1]!.end, tr.end) : tr.end;
     body = <>
       <Block label={t.length} aside={t.xSecs(secs(tr.end - tr.start))}>
@@ -218,7 +218,8 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     </>;
   } else if (segment || layer) {
     const x = (segment ?? layer)!;
-    kind = segment ? t.xSegmentKind(segment.layers.length) : t.layer;
+    const shotSeg = !!segment && !!editor.meta?.sequence && segment.layers.length > 0 && segment.layers.every(id => /^shot-\d+$/.test(editor.state?.layers.find(l => l.id === id)?.base ?? ''));
+    kind = segment ? `${t.segment} · ${shotSeg ? t.shotsCount(segment.layers.length) : t.segmentLayerCount(segment.layers.length)}` : t.layer;
     titleText = x.name; brief = `${segment ? t.segment : t.layer} · ${t.xSecs(secs(x.out - x.in))}`;
     body = <LayerPanel editor={editor} duration={duration || 1} onSeek={onSeek} shots={shots} flat />;
   } else if (page) {

@@ -40,6 +40,7 @@ import { SpeakerSlashIcon } from '@phosphor-icons/react/dist/csr/SpeakerSlash';
 import { addTrack, canDeleteTrack, clipsOnTrack, deleteTrack, reorderTrack, setTrack, setUnder, trackLabel, tracksOf, underOf } from './tracks-edit.js';
 import type { TrackNames } from './tracks-edit.js';
 import { readLocal, writeLocal } from './storage.js';
+import { MIN_CLIP } from './video-edit';
 
 const SHY_KEY = 'mografy.timeline.hideShy';
 /** Fold out of the list (shy): a row tucking up into a line; filled when the row is folded. */
@@ -188,6 +189,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const [renamingSeg, setRenamingSeg] = useState<string | null>(null);
   const [segDialog, setSegDialog] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const segDragged = useRef(false); // a segment drag just ended: its click must not open the segment
   const segDrag = useRef<SegDrag | null>(null);
   const allSegments = seg && state ? segmentsOf(state) : [];
   const liveScope = seg && scope && allSegments.some(x => x.id === scope) ? scope : null;
@@ -628,7 +630,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const endSegDrag = (e: ReactPointerEvent<HTMLElement>) => {
     const d = segDrag.current; if (!d) return;
     e.stopPropagation();
-    segDrag.current = null; setGuide(null);
+    segDrag.current = null; setGuide(null); segDragged.current = Math.abs(e.clientX - d.x0) > 3;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     editor.endDrag(d.before);
   };
@@ -1026,7 +1028,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       style={{ left: pct(x.in), width: `calc(${pct(Math.max(1e-6, x.out - x.in))} - 2px)`, '--c': segColour(x) } as CSSProperties}
       title={`${x.name}: ${x.in.toFixed(2)}–${x.out.toFixed(2)}s · ${t.segmentLayerCount(x.layers.length)} · ${t.segmentHint}`}
       onContextMenu={e => openSegMenu(e, x)}
-      onDoubleClick={e => { e.stopPropagation(); segAct.enter(x.id); }} {...segDragProps(x, 'move')}>
+      onClick={e => { const moved = segDragged.current; segDragged.current = false; if (moved || e.detail !== 1 || e.shiftKey || e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest('.handle, input')) return; toggleComp(x.id); }}
+      onDoubleClick={e => e.stopPropagation()} {...segDragProps(x, 'move')}>
       {renamingSeg === x.id
         ? <input className="tl-rename seg-rename" type="text" autoFocus defaultValue={x.name} aria-label={t.rename} title={t.renameHint} maxLength={120}
             onPointerDown={e => e.stopPropagation()}
@@ -1036,7 +1039,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <b className="handle in" {...segDragProps(x, 'in')} /><b className="handle out" {...segDragProps(x, 'out')} />
     </div>;
   };
-  // A segment is one row named after it; a click opens it in place (its layers listed under it), a double-click opens its tab.
+  // A segment is one row named after it; a click (or double-click) opens it in place, its layers listed under it.
   const [openComps, setOpenComps] = useState<ReadonlySet<string>>(new Set());
   const toggleComp = (id: string) => setOpenComps(v => { const n = new Set(v); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const segmentRow = (row: Segment[]): Row => {
@@ -1285,7 +1288,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
       const d = shotDrag.current; if (!d || !state || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
       e.stopPropagation();
-      const sp = secondsPerPx(), lo = (i ? d.ends[i - 1]! : 0) + frame, hi = d.ends[i + 1]! - frame;
+      const sp = secondsPerPx(), gap = Math.max(frame, MIN_CLIP) + 1e-4, lo = (i ? d.ends[i - 1]! : 0) + gap, hi = d.ends[i + 1]! - gap;
       const targets = e.metaKey || e.ctrlKey || !settings.snapping ? [] : snapTargets(state, '', duration, view.t, beats);
       const raw = d.ends[i]! + (e.clientX - d.x0) * sp, hit = snap([raw], targets, SNAP_PX * sp);
       const end = Math.round(Math.min(hi, Math.max(lo, raw + (hit?.shift ?? 0))) * 1e4) / 1e4;

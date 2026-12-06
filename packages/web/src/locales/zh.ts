@@ -224,7 +224,7 @@ export const zh = {
   railComponentHint: '拖到時間軸，或按「加入」放到播放頭。每個元件會成為一個分段，裡面是它的圖層。', railAdd: '加入', railComponentAdded: (n: string) => `已把「${n}」加入成分段`, railComponentFailed: (m: string) => `沒有加入元件：${m}`,
   railNewProject: '新專案', railFromVideo: '從影片開始', railFromVideoBusy: '正在建立專案…', railFromVideoHelp: '建立新專案，把影片放在 v1，影片長度和尺寸就是影片本身的。',
   stSegments: '分段',
-  stSegmentsHelp: '時間軸一個圖層一列。選好幾個圖層按 ⌘G 合併成一個分段，它在時間軸上佔一列、列名就是它的名字；點一下顯示裡面的圖層，雙擊進入。關掉後分段會保留在檔案裡，只是不顯示。',
+  stSegmentsHelp: '時間軸一個圖層一列。選好幾個圖層按 ⌘G 合併成一個分段，它在時間軸上佔一列、列名就是它的名字；點一下（或雙擊）就在原地展開裡面的圖層。關掉後分段會保留在檔案裡，只是不顯示。',
   segment: '分段', segmentPrefix: '分段', segmentProject: '主時間軸', segmentEnter: '進入', segmentEnterKey: '雙擊', segmentDissolve: '解散分段', segmentDelete: '刪除分段…',
   segmentCreate: '建立分段…', segmentCreateTitle: '建立分段', segmentFromPicked: '用選取的圖層', segmentByShot: '每個鏡頭標記各建一個分段',
   segmentPickedHelp: (n: number) => n ? `把選取的 ${n} 個項目放進一個新分段。` : '先在時間軸選圖層（⌘ 或 ⇧ 點選可多選），再回到這裡。',
@@ -238,7 +238,7 @@ export const zh = {
   segmentRow: '分段', segmentBadge: (n: number) => `分段 · ${n}`, segmentTabs: '時間軸分頁', segmentCloseTab: (n: string) => `關閉「${n}」`, segmentEscUp: 'Esc 回上一層', segmentWhere: '在主時間軸的位置',
   captionAdd: '加字幕',
   inspRatio: '比例',
-  trNames: { curtain: '布幕', flat: '紙板', floor: '地板', fade: '淡化', cut: '直接接', wipe: '擦除', dissolve: '溶接' } as Record<string, string>, inspShot: '鏡頭', inspTrIn: '進', inspTrOut: '出', inspTrNone: '直接接', inspTransitions: '轉場',
+  trNames: { curtain: '布幕', flat: '紙板', floor: '地板', fade: '淡化', cut: '直接接', wipe: '擦除', dissolve: '溶接' } as Record<string, string>, inspShot: '鏡頭', inspTransition: '轉場', inspTrIn: '進', inspTrOut: '出', inspTrNone: '直接接', inspTransitions: '轉場',
   namesMenuHint: '右鍵：加軌、收起、快捷鍵、縮放',
   inspColours: (n: number) => `配色 ${n}`,
   captionRow: '字幕', captionRowHint: 'T 在播放頭加字幕；雙擊輸入，Enter 斷句，貼上多行會一行一則', captionHint: '拖曳移動，拖兩端調長度，雙擊輸入',
@@ -299,7 +299,7 @@ export const zh = {
   xCutNote: '改的是這個鏡頭和下一個鏡頭的交界，片長不變', xCutNoteLast: '最後一個鏡頭跟著片尾：改的是它和上一個鏡頭的交界，片長不變', xCutNoteOnly: '只有一個鏡頭，長度就是片長，要在場景裡改',
   xShotEdge: { in: '鏡頭開始', out: '鏡頭結束' }, xShotCaptions: '這個鏡頭的字幕', xCount: (n: number) => `${n} 則`,
   xCaptionTime: '時間', xCaptionHold: '停留', xCaptionEdge: { in: '字幕開始', out: '字幕結束' }, xSplitAtCaret: '從游標拆開', xStyleWholeFilm: '樣式整部片一套，到「整部影片」改',
-  xSegmentKind: (n: number) => `分段 · ${n} 個圖層`, xSegmentName: '分段名稱', xColour: '顏色', xInside: '裡面的圖層', xClickToJump: '點一下跳過去', xDissolve: '拆開',
+  xSegmentName: '分段名稱', xColour: '顏色', xInside: '裡面的圖層', xClickToJump: '點一下跳過去', xDissolve: '拆開',
   xExpandSegment: '展開', xListSep: '、', xCollapse: '收合面板', xExpand: '打開面板',
 };
 export type Dict = typeof zh;

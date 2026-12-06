@@ -32,7 +32,7 @@ button.x-faint:hover { color: var(--text); background: none; }
 
 /* A row of choices; the picked one fills. */
 .x-choice { display: flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--canvas); }
-.x-choice button { flex: 1; min-height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.x-choice button { flex: 1 0 auto; min-height: 30px; padding: 0 6px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .x-choice button:hover { color: var(--text); background: none; }
 .x-choice button.on { background: color-mix(in srgb, var(--signal) 24%, var(--ui-raised)); color: var(--signal); font-weight: 600; }
 

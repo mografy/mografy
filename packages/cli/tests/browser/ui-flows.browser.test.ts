@@ -138,6 +138,12 @@ test('segments: ⌘G groups picked layers, double-click opens in place, ⇧⌘G 
   assert.equal(await page.locator('.tl-tab, .tl-crumbs').count(), 0, 'no tabs row');
   await page.locator('.tl-names li.segment .tl-caret').click();
   await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 0);
+  // One click on its block in the lane opens it too, and a second click closes it.
+  await page.locator('.solid.segment-clip').click();
+  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 2);
+  await page.waitForTimeout(400);
+  await page.locator('.solid.segment-clip').click();
+  await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer.in-comp').length === 0);
   await page.locator('.tl-names li.segment .tl-name').click();
   await page.keyboard.press('ControlOrMeta+Shift+g');
   await page.waitForFunction(() => document.querySelectorAll('.tl-names li.layer').length === 2);
