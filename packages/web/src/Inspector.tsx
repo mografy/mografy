@@ -125,7 +125,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     const prevStart = i ? startOf(i - 1) : start, nextEnd = i < n - 1 ? shots[i + 1]!.end : end;
     const last = i === n - 1, only = n < 2;
     const mine = caps.filter(c => c.in >= start - 1e-6 && c.in < end - 1e-6);
-    kind = `${t.inspShot} · ${t.xShotNth(i + 1)}`; titleText = shotName(i); brief = `${t.inspShot} · ${t.xSecs(secs(len))}`;
+    kind = `${t.inspShot} · ${t.xShotNth(Number(shotId(shots, i).match(/\d+/)?.[0] ?? i + 1))}`; titleText = shotName(i); brief = `${t.inspShot} · ${t.xSecs(secs(len))}`;
     // The length moves one cut: this shot's end, or for the last shot (which ends with the film) its start.
     const setLength = (v: number) => last ? commitCut(i - 1, r4(end - v)) : commitCut(i, r4(start + v));
     const maxLen = last ? end - prevStart - GAP : nextEnd - start - GAP;
