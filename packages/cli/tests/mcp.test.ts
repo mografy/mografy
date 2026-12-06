@@ -57,6 +57,63 @@ test('mografy mcp answers the MCP handshake, lists its tools and reports tool er
   }
 });
 
+test('timeline_edit merges neighbouring shots one level deep and adds subtitles in one write', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mografy-mcp-merge-')), dir = join(root, 'film');
+  await cp(TEMPLATE_DIR, dir, { recursive: true });
+  const scene = join(dir, 'scenes/main.ts');
+  await writeFile(scene, (await readFile(scene, 'utf8')).replace("background: '#f4f3ef' }", "background: '#f4f3ef', shots: [{ end: 1, title: 'S01 A' }, { end: 2, title: 'S02 B' }, { end: 3, title: 'S03 C' }] }"));
+  const config = JSON.parse(await readFile(join(dir, 'mografy.json'), 'utf8'));
+  await writeFile(join(dir, 'mografy.json'), JSON.stringify({ ...config, review: { ...config.review, transitions: [{ name: 'S01 → S02', start: 0.8, end: 1.2 }] } }, null, 2));
+  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ shy: ['shot-3'] }));
+  const onDisk = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
+  const { request, close } = mcp();
+  const call = async (name: string, args: Record<string, unknown>) => (await request('tools/call', { name, arguments: { project: dir, ...args } })).result;
+  try {
+    await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    const read = await call('timeline_read', {});
+    assert.ok(!read.isError, read.content[0].text);
+    assert.deepEqual(read.structuredContent.layers.map((l: { id: string }) => l.id), ['shot-1', 'shot-2', 'shot-3']);
+    assert.match(read.content[0].text, /Transitions \(1; read only[\s\S]*1\. "S01 → S02" 0\.8s–1\.2s/);
+    assert.match(read.content[0].text, /shot layers/);
+    // Shot layers merge only with their neighbours.
+    const apart = await call('timeline_edit', { ops: [{ op: 'segment_create', layers: ['shot-1', 'shot-3'] }] });
+    assert.equal(apart.isError, true);
+    assert.match(apart.content[0].text, /Op 1: shots merge only with their neighbours/);
+    const merged = await call('timeline_edit', { ops: [{ op: 'segment_create', name: 'S01–S02', layers: ['shot-1', 'shot-2'] }] });
+    assert.ok(!merged.isError, merged.content[0].text);
+    assert.deepEqual((await onDisk()).segments.map((x: { id: string; layers: string[] }) => [x.id, x.layers]), [['seg1', ['shot-1', 'shot-2']]]);
+    // One level: no segment and no layer already in one is merged again, also within one call.
+    for (const layers of [['seg1', 'shot-3'], ['shot-2', 'shot-3']]) {
+      const again = await call('timeline_edit', { ops: [{ op: 'segment_create', layers }] });
+      assert.equal(again.isError, true);
+      assert.match(again.content[0].text, /one level/);
+    }
+    const chained = await call('timeline_edit', { ops: [{ op: 'segment_dissolve', id: 'seg1' }, { op: 'segment_create', layers: ['shot-3'] }, { op: 'segment_create', layers: ['shot-2', 'shot-3'] }] });
+    assert.equal(chained.isError, true);
+    assert.match(chained.content[0].text, /Op 3: shot-3 is already in segment/);
+    // Split back into shots.
+    const split = await call('timeline_edit', { ops: [{ op: 'segment_dissolve', id: 'seg1' }] });
+    assert.ok(!split.isError, split.content[0].text);
+    assert.deepEqual((await onDisk()).segments ?? [], []);
+    // A whole film's subtitles in one op and one write; deleting the batch undoes it.
+    const batch = await call('timeline_edit', { ops: ['One', 'Two', 'Three', 'Four'].map((text, i) => ({ op: 'caption_add', text, in: 1 + i / 2, out: 1.5 + i / 2 })) });
+    assert.ok(!batch.isError, batch.content[0].text);
+    const withCaptions = await onDisk();
+    assert.deepEqual(withCaptions.captions.map((c: { id: string; in: number; out: number }) => [c.id, c.in, c.out]), [['t1', 1, 1.5], ['t2', 1.5, 2], ['t3', 2, 2.5], ['t4', 2.5, 3]]);
+    assert.deepEqual(withCaptions.shy, ['shot-3']);
+    const shown = (await call('timeline_read', {})).content[0].text;
+    assert.match(shown, /Subtitles \(4;[\s\S]*t4 2\.5s–3s "Four"/);
+    const undo = await call('timeline_edit', { ops: ['t1', 't2', 't3', 't4'].map(id => ({ op: 'caption_delete', id })) });
+    assert.ok(!undo.isError, undo.content[0].text);
+    const after = await onDisk();
+    assert.deepEqual(after.captions ?? [], []);
+    assert.deepEqual(after.shy, ['shot-3']);
+  } finally {
+    await close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('timeline_read and timeline_edit group layers and place video clips in scenes/timeline.json', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mografy-mcp-timeline-')), dir = join(root, 'film');
   await cp(TEMPLATE_DIR, dir, { recursive: true });
