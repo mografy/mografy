@@ -23,13 +23,15 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **The right panel shows what is selected** — the whole film, a shot, a subtitle, a layer, or a video or audio clip. ⌘⌥B folds it.
 - **Subtitles look the same everywhere** — subtitles a scene draws itself look the same as those on the subtitle row. Subtitles sit at the top or the bottom.
 - **Left icon rail** — kept; the segments tab is gone, the media tab only shows the files, and "Start from a video" is gone.
+- **A leaner Skill, storyboard first** — starting a film now takes about 4,300 words of reading instead of about 16,000: `SKILL.md`, `taste.md` (checkable look and motion rules with good and bad cases), `film.md` and `review.md`; everything else is read on demand, and `read_guide` can return one section. The AI shows the storyboard (`storyboard.html` and one PNG per shot) and waits for a yes before building, and asks again before cutting footage or changing what sits over what (`editing.md`). Product promos start from a `stage-*` film with the UI as the hero. The Status at the top of `storyboards/storyboard.md` and `style.md` (written at the board) carry a film across a context reset. MCP tool descriptions and results are about a third shorter.
+- **New projects hold only what they use** — a new project gets `scenes/main.ts` and only the modules it imports (built-in components are added when a film uses one), and starts with glow and grain off, so light backgrounds are not washed out. Existing projects are unchanged.
 
 ### Added
 
 - **Subtitle row (字幕列)** — the one place for a film's subtitles, drawn the same in the player and every export (`captions` and `captionStyle` in `scenes/timeline.json`). The AI adds them from the script, the scene's text or text you paste, all in one step you can undo at once; Mografy never transcribes speech.
 - **MCP `timeline_read` and `timeline_edit`** — an agent reads the tracks, shots, transitions (read only), layers, subtitles, parts, video and audio clips and the media in `assets/`, and changes them in one checked, all-or-nothing write (`dryRun` previews it): `caption_*`, `video_*`, `audio_*`, `track_*`, shot ends and parts. Segment and fold-out ops are refused.
 - **MCP `asset_import`** — copies a local video or sound into the project's `assets/` without overwriting anything, converts a video a browser cannot play everywhere (MOV, HEVC, WebM, …) to H.264 MP4, and returns its path, kind and length, ready for `timeline_edit`.
-- **Skill** — `references/layers.md` covers the shot row and the subtitle row (and moving an older film's scene-drawn subtitles onto it, with the person's OK); `references/video.md` covers `asset_import`, subtitles, video and audio clips and tracks, and asking before cutting footage the AI cannot see.
+- **Skill** — `references/layers.md` covers the shot row and the subtitle row (and moving an older film's scene-drawn subtitles onto it, with the person's OK); `references/editing.md` covers `asset_import`, subtitles, video and audio clips and tracks, and asking before cutting footage the AI cannot see.
 
 ## Mografy Triangulum v0.1.5 — 2026-12-02
 

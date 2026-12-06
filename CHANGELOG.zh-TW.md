@@ -23,13 +23,15 @@ npx mografy@latest init
 - **右側面板顯示選取的東西**：整部片、鏡頭、字幕、圖層，或影片、音訊片段。⌘⌥B 收合。
 - **字幕看起來一致**：場景自己畫的字幕和字幕列的字幕長得一樣。字幕放在上方或下方。
 - **左側圖示細欄**：保留；移除分段分頁，素材分頁只供瀏覽，移除「從影片開始」。
+- **更精簡的 Skill，先做分鏡**：開始做一支片要讀的從約 16,000 字降到約 4,300 字：`SKILL.md`、`taste.md`（可對著畫面檢查的外觀與動態規則，附好壞例子）、`film.md` 和 `review.md`；其他的需要時才讀，`read_guide` 可以只回傳一節。AI 會先給你看分鏡（`storyboard.html` 加上每個鏡頭一張 PNG），等你同意才開始做；剪掉影片或改變畫面疊放前也會再問（`editing.md`）。產品宣傳片從 `stage-*` 範例開始，UI 是主角。`storyboards/storyboard.md` 開頭的 Status 和在分鏡時寫好的 `style.md`，讓上下文清空後也能接著做。MCP 工具說明和結果短了約三分之一。
+- **新專案只放用得到的檔案**：新專案只有 `scenes/main.ts` 和它 import 的模組（用到內建元件時才加進來），並且預設關掉光暈和顆粒，淺色底不會被洗白。既有專案不受影響。
 
 ### 新增
 
 - **字幕列**：整部片字幕的唯一位置，播放器和每種匯出畫得一樣（`scenes/timeline.json` 的 `captions` 和 `captionStyle`）。由 AI 依照腳本、場景文字或你貼上的文字加入，一次加完、一次就能復原；Mografy 不做語音轉文字。
 - **MCP `timeline_read` 和 `timeline_edit`**：AI 可以讀軌道、鏡頭、轉場（唯讀）、圖層、字幕、元件、影片和音訊片段，以及 `assets/` 裡的素材，並用一次檢查過、全成或全不成的寫入修改（`dryRun` 先預覽）：`caption_*`、`video_*`、`audio_*`、`track_*`、鏡頭結束時間和元件。分段和「從清單收起」的操作會被拒絕。
 - **MCP `asset_import`**：把電腦上的影片或音訊檔複製進專案的 `assets/`，不會覆蓋現有檔案；瀏覽器不一定能播的影片（MOV、HEVC、WebM…）會轉成 H.264 MP4，並回傳路徑、類型和長度，接著就能用 `timeline_edit` 放上時間軸。
-- **Skill**：`references/layers.md` 說明鏡頭列和字幕列（以及經使用者同意後，把舊影片畫在場景裡的字幕搬上字幕列）；`references/video.md` 說明 `asset_import`、字幕、影片和音訊片段、軌道，以及剪掉 AI 看不到的影片前先問使用者。
+- **Skill**：`references/layers.md` 說明鏡頭列和字幕列（以及經使用者同意後，把舊影片畫在場景裡的字幕搬上字幕列）；`references/editing.md` 說明 `asset_import`、字幕、影片和音訊片段、軌道，以及剪掉 AI 看不到的影片前先問使用者。
 
 ## Mografy Triangulum v0.1.5 — 2026-12-02
 
