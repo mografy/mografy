@@ -54,9 +54,25 @@ export function folderName(name: string) {
   return /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(cleaned) ? `${cleaned}-project` : cleaned;
 }
 
+/** The template's scene modules `source` imports (`./x.js`), followed through their own imports. */
+async function templateImports(source: string) {
+  const found = new Set<string>(), queue = [source];
+  while (queue.length) {
+    for (const [, name] of queue.pop()!.matchAll(/from\s+['"]\.\/([\w-]+)\.js['"]/g)) {
+      const file = `${name}.ts`;
+      if (found.has(file)) continue;
+      const text = await readFile(join(TEMPLATE_DIR, 'scenes', file), 'utf8').catch(() => undefined);
+      if (text === undefined) continue;
+      found.add(file); queue.push(text);
+    }
+  }
+  return [...found];
+}
+
 /**
  * Create a project in `dir`, which must not already be a project. Without `scene` the entry
- * is the blank stage; the shared component modules are always copied so scenes can import them.
+ * is the blank stage. Of the template's scene modules, only the ones the entry imports are copied:
+ * a new project holds only what its film uses, and a built-in component is added when a film needs it.
  */
 export async function createProject(dir: string, name?: string, scene?: string, aspectRatio?: AspectRatio) {
   if (aspectRatio !== undefined) aspectRatioSchema.parse(aspectRatio);
@@ -65,7 +81,7 @@ export async function createProject(dir: string, name?: string, scene?: string, 
     if (await isProject(dir)) throw new Error(`${dir} already has a mografy.json`);
     const copy = async (source: string, target: string): Promise<void> => {
       for (const entry of await readdir(source, { withFileTypes: true })) {
-        if (entry.name === PROJECT_STATE_DIR) continue;
+        if (entry.name === PROJECT_STATE_DIR || source === join(TEMPLATE_DIR, 'scenes')) continue;
         const dest = join(target, entry.name === 'gitignore' ? '.gitignore' : entry.name);
         if (entry.isDirectory()) { await mkdir(dest, { recursive: true }); await copy(join(source, entry.name), dest); }
         else if (!await exists(dest) && entry.name !== 'mografy.json') await atomicWrite(dest, await readFile(join(source, entry.name)));
@@ -76,10 +92,13 @@ export async function createProject(dir: string, name?: string, scene?: string, 
     const folder = basename(dir);
     manifest.name = name?.trim() || (folder && !/^(mografy|untitled|desktop)$/i.test(folder) ? folder : manifest.name);
     if (aspectRatio) manifest.aspectRatio = aspectRatio;
-    if (scene) {
-      await atomicWrite(join(dir, 'scenes', 'main.ts'), scene);
-      manifest.review = { times: [0, 0.8, 2, 3.5, 4.8, 6], transitions: [] };
+    const entry = scene ?? await readFile(join(TEMPLATE_DIR, 'scenes', 'main.ts'), 'utf8');
+    if (!await exists(join(dir, 'scenes', 'main.ts')) || scene) await atomicWrite(join(dir, 'scenes', 'main.ts'), entry);
+    for (const file of await templateImports(entry)) {
+      const dest = join(dir, 'scenes', file);
+      if (!await exists(dest)) await atomicWrite(dest, await readFile(join(TEMPLATE_DIR, 'scenes', file)));
     }
+    if (scene) manifest.review = { times: [0, 0.8, 2, 3.5, 4.8, 6], transitions: [] };
     await writeAgentFiles(dir);
     // Publish the manifest last: interrupted scaffolds can be retried safely.
     await atomicWrite(join(dir, 'mografy.json'), JSON.stringify(manifest, null, 2) + '\n');

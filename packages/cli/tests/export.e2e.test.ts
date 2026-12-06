@@ -254,7 +254,9 @@ test('export dialog continues through progress, background work, cancellation, f
   const projectDir = (await api('snapshot')).data.projectDir;
   await page.waitForFunction(() => document.querySelector('.topbar .project')?.textContent === 'Export experience');
   const source = await readFile(join(TEMPLATE_DIR,'scenes/progress-bar.ts'),'utf8');
-  const published = await api('source','POST',{files:{'scenes/main.ts':source}});
+  // A new project holds only main.ts: publish the component modules the scene imports with it, as the AI does.
+  const helpers = Object.fromEntries(await Promise.all(['component-frame.ts','components.ts','brand-logo.ts'].map(async f => [`scenes/${f}`, await readFile(join(TEMPLATE_DIR,'scenes',f),'utf8')])));
+  const published = await api('source','POST',{files:{...helpers,'scenes/main.ts':source}});
   assert.equal(published.status,200);
   await page.waitForFunction(v=>document.querySelector<HTMLElement>('[data-testid=stage]')?.dataset.version===v,published.data.version);
   const qa = join(tmpdir(), 'mografy-qa/export-dialog'); await mkdir(qa,{recursive:true});

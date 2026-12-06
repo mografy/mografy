@@ -30,11 +30,11 @@ The reusable implementations live in [components.ts](__REPOSITORY__/packages/ser
 ## Reuse in a project
 
 - The source library is `packages/server/template/`; editable installed copies are under the configured library's `.components/{id}/`. When running from source, the default library is `projects/`. Read `scenes/main.ts` and the manifest of the selected installed project rather than assuming it is identical to the template.
-- New projects receive the component modules and scene entries. Import the needed function from the project's local `scenes/components.ts` or `scenes/social-components.ts`. Preserve required imports, including brand geometry. Do not import files outside the animation project; compilation allows project-local modules and `@mografy/runtime` only.
+- A new project holds only `scenes/main.ts`; no component module is copied in. Add one only when the film uses it: copy the module you need (`components.ts` or `social-components.ts`, plus what it imports, such as `brand-logo.ts`; an entry also needs `component-frame.ts`) from the source above into the project's `scenes/` with `write_source`, then import from that local copy. Copy only the files the scene imports, and remove them again if the film stops using them. Projects made before this keep their copies. Do not import files outside the animation project; compilation allows project-local modules and `@mografy/runtime` only.
+- A component the person drags in from the editor's 元件 rail is a part in `scenes/parts/` instead ([layers.md](layers.md#shots-and-rows)); leave those files alone.
 - Copy the useful motion and composition into the selected project's own scene modules. Adapt layout, copy, palette, scale, and timing to its brief. Keep pure time evaluation and isolated Canvas state; retain the project's existing assets and visual identity.
 - Use these examples to choose a motif in the storyboard and connect it to a concrete scene function. For a longer sequence with transitions and a brand ending, read [intro.md](intro.md).
 - Optional extras (cinema, cjk, three, d3, p5, glass, music, walkthrough, stage) are not installed with Mografy; they are copied into a project when a brief needs them. [extras.md](extras.md) lists what each one is for and which reference to read.
-- Keep important subtitle params distinct from ordinary scene copy. The source entries may contain string params that are edited by an agent in source rather than shown in the subtitle inspector.
 
 ## Review
 

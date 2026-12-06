@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -24,6 +24,8 @@ export async function browserFixture() {
   try {
     const dir = join(sandbox, 'first');
     await createProject(dir, 'First', await readFile(join(TEMPLATE_DIR, 'scenes/lower-third.ts'), 'utf8'));
+    // A new project holds only the modules its scene imports; the cases also switch the scene to progress-bar.ts.
+    for (const file of ['components.ts', 'brand-logo.ts']) await copyFile(join(TEMPLATE_DIR, 'scenes', file), join(dir, 'scenes', file));
     server = await startServer(dir, { port: 0 });
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
