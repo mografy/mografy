@@ -190,7 +190,7 @@ Mografy also exports WebM, Lottie and SVGA. It exports up to 60 fps for video, w
 
 ### MCP server
 
-`npx mografy mcp` makes the CLI's operations available to any MCP client over stdio: list and create projects, check, render a frame, review, read and write the scene (the new code is compiled and trial-rendered before it is saved), open the editor, export, and read the Skill. While the editor has a project open, the tools work through it, so you see the same result there.
+`npx mografy mcp` makes the CLI's operations available to any MCP client over stdio: list and create projects, check, render a frame, review, read and write the scene (the new code is compiled and trial-rendered before it is saved), open the editor, export, import a video or sound into `assets/`, read and edit the timeline, and read the Skill. While the editor has a project open, the tools work through it, so you see the same result there.
 
 ```sh
 claude mcp add mografy -- npx mografy mcp

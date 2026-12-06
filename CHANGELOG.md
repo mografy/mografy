@@ -23,6 +23,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **Left icon rail (左側圖示細欄)** — media, music, components and projects behind a narrow icon column; ⌘B folds the panel. A built-in component dropped on the timeline becomes one ordinary layer.
 - **The right panel follows the selection** — a layer, shot, clip or subtitle opens its own controls directly, without tabs, and the panel folds to a strip.
 - **MCP `timeline_read` and `timeline_edit`** — an agent reads the tracks, shots, transitions (read only), layers, subtitles, parts, video and audio clips and the media in `assets/`, and changes them in one checked, all-or-nothing write (`dryRun` previews it): `caption_*`, `video_*`, `audio_*`, `track_*`, shot ends and folded rows.
+- **MCP `asset_import`** — copies a local video or sound into the project's `assets/` without overwriting anything, converts a video a browser cannot play everywhere (MOV, HEVC, WebM, …) to H.264 MP4, and returns its path, kind and length, ready for `timeline_edit`.
 - **Skill** — `references/layers.md` covers the shot row and the subtitle row (and moving an older film's scene-drawn subtitles onto it); `references/video.md` covers getting files into `assets/`, subtitles, video and audio clips and tracks, and asking before cutting footage the AI cannot see.
 
 ## Mografy Triangulum v0.1.5 — 2026-12-02

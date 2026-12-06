@@ -23,6 +23,7 @@ npx mografy@latest init
 - **左側圖示細欄**：素材、音樂、元件和專案收在窄窄的圖示欄；⌘B 收合面板。把內建元件拖到時間軸，就是一個普通圖層。
 - **右側面板跟著選取**：選圖層、鏡頭、片段或字幕，右側直接顯示它的設定，不用切分頁，面板也能收成細條。
 - **MCP `timeline_read` 和 `timeline_edit`**：AI 可以讀軌道、鏡頭、轉場（唯讀）、圖層、字幕、元件、影片和音訊片段，以及 `assets/` 裡的素材，並用一次檢查過、全成或全不成的寫入修改（`dryRun` 先預覽）：`caption_*`、`video_*`、`audio_*`、`track_*`、鏡頭結束時間和收起的列。
+- **MCP `asset_import`**：把電腦上的影片或音訊檔複製進專案的 `assets/`，不會覆蓋現有檔案；瀏覽器不一定能播的影片（MOV、HEVC、WebM…）會轉成 H.264 MP4，並回傳路徑、類型和長度，接著就能用 `timeline_edit` 放上時間軸。
 - **Skill**：`references/layers.md` 說明鏡頭列和字幕列（以及把舊影片畫在場景裡的字幕搬上字幕列）；`references/video.md` 說明怎麼把檔案放進 `assets/`、字幕、影片和音訊片段、軌道，以及剪掉 AI 看不到的影片前先問使用者。
 
 ## Mografy Triangulum v0.1.5 — 2026-12-02
