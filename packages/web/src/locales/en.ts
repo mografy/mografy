@@ -181,7 +181,7 @@ export const en: Dict = {
   captionDelete: 'Delete', captionStyleTitle: 'Subtitles', captionPosition: 'Position', captionSize: 'Size',
   captionBackground: 'Background', captionLines: 'Lines', captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
   captionLineCount: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
-  jumpPlay: 'Play from here', inspStart: 'Start', inspShowFilm: 'Show the film', inspBack: (n: string) => `Back to “${n}”`,
+  jumpPlay: 'Play from here', inspStart: 'Start', inspBack: (n: string) => `Back to “${n}”`,
   tlZoom: 'Timeline zoom', tlZoomIn: 'Zoom the timeline in', tlZoomOut: 'Zoom the timeline out',
   soundDeleted: 'Deleted the audio clip',
   shotMarkers: 'Shots', shotMarkerHint: 'Click to jump to this shot; drag its right edge to change its time', shotMarkerDrag: (n: string) => `Drag to change where "${n}" ends`,
@@ -202,6 +202,7 @@ export const en: Dict = {
   wsShowcaseEmpty: 'No showcase films', welcomeHint: 'Click a component or project on the left to open it here', welcomeWorkspace: 'Workspace',
   clipsTrack: 'Motion clips', clipRemove: 'Remove clip', clipShow: 'Show clip', clipHide: 'Hide clip', clipDrag: 'drag to move its start, right-click to remove', clipLayersOnly: 'This film has no layers yet, so it cannot hold clips. Ask AI to declare layers with timeline() first.',
   // W5: the right panel's direct controls and the collapsed strip.
+  xTabFilm: 'Film', xTabShot: 'Shot', xTabMore: 'Advanced', xNoShots: 'This film has no shots.',
   xFilm: 'Whole film', xColours: 'Colours', xColoursAll: (n: number) => `${n} colours · All`, xColoursAllPlain: 'All', xColourEdit: (hex: string) => `Change this colour ${hex}`,
   xCaptionStyle: 'Subtitle style', xCaptionSample: 'Subtitles look like this', xCaptionZone: { top: 'Subtitles at the top', bottom: 'Subtitles at the bottom' }, xCaptionScreenHint: 'Click the top or bottom of the small screen to move the subtitles',
   xMusicVolume: 'Music volume', xSceneControls: 'Scene controls',
