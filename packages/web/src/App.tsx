@@ -7,7 +7,6 @@ import { useParameters } from './useParameters.js';
 import { useEffects } from './useEffects.js';
 import { useScenePlayer } from './useScenePlayer.js';
 import { usePlayerShortcuts } from './usePlayerShortcuts.js';
-import { Projects } from './Projects.js';
 import { LeftRail } from './LeftRail.js';
 import { Welcome } from './Welcome.js';
 import { exportPanelReducer, INITIAL_EXPORT_PANEL } from './export-state.js';
@@ -43,7 +42,7 @@ export function App() {
 
 function Editor({ settings, onSettings }: { settings: Settings; onSettings(next: Settings): void }) {
   const t = DICTS[settings.lang];
-  const leftPanel = usePanelWidth('mografy.panel.left', 248, 180, 440), rightPanel = usePanelWidth('mografy.panel.right', 312, 260, 600);
+  const rightPanel = usePanelWidth('mografy.panel.right', 312, 260, 600);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [designRequest, setDesignRequest] = useState(0);
   const session = useSession(), { snapshot } = session;
@@ -57,11 +56,11 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   // Each project opens with the viewer's loop preference.
   useEffect(() => { scene.player?.setLoop(settings.loop); }, [scene.player, projectDir, settings.loop]);
   const timeline = useTimeline(snapshot, session);
-  useEffect(() => { scene.player?.setVideoClips(settings.video ? timeline.state?.edits.video : undefined, timeline.state?.edits.tracks); scene.player?.setAudioClips(settings.video ? timeline.state?.edits.audio : undefined); }, [scene.player, settings.video, timeline.state]);
+  // Video and sound clips the AI placed (timeline_edit) play in the preview as they will in the export.
+  useEffect(() => { scene.player?.setVideoClips(timeline.state?.edits.video, timeline.state?.edits.tracks); scene.player?.setAudioClips(timeline.state?.edits.audio); }, [scene.player, timeline.state]);
   const seekTo = useCallback((time: number) => { scene.player?.pause(); scene.player?.seek(time); }, [scene.player]);
   const view = usePlayerView(scene.player, 'status');
   const [guides, setGuides] = useState(false);
-  const [savedProjects, setShowProjects] = useState(() => readLocal('mografy.projects') !== 'hidden');
   // The right panel folds to a narrow strip (its header's button, or ⌘⌥B; ⌘B is the left rail's); remembered per browser.
   const [panelFolded, setPanelFolded] = useState(() => readLocal('mografy.panel.right.collapsed') === '1');
   useEffect(() => { writeLocal('mografy.panel.right.collapsed', panelFolded ? '1' : '0'); }, [panelFolded]);
@@ -70,17 +69,15 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
     e.preventDefault(); setPanelFolded(v => !v);
   }, { enabled: !settingsOpen });
   const toggleGuides = useCallback(() => setGuides(value => !value), []);
-  // With the left rail on, the projects toggle (top bar, P) opens and closes the rail's panel instead.
-  const rail = settings.rail;
-  const showProjects = rail ? settings.railOpen : savedProjects;
+  // The left icon rail is always there; the projects toggle (top bar, P) opens and closes its panel.
+  const showProjects = settings.railOpen;
   const latest = useRef({ settings, onSettings }); latest.current = { settings, onSettings };
   const toggleProjects = useCallback(() => {
     const { settings: s, onSettings: save } = latest.current;
-    if (s.rail) save({ ...s, railOpen: !s.railOpen }); else setShowProjects(value => !value);
+    save({ ...s, railOpen: !s.railOpen });
   }, []);
   const viewport = useViewport(stage, snapshot?.scene?.meta.width, false, scene.player, view.playing);
   const seekBy = usePlayerShortcuts(scene.player, snapshot?.project?.audio, toggleGuides, toggleProjects, viewport, !settingsOpen);
-  useEffect(() => { writeLocal('mografy.projects', savedProjects ? 'shown' : 'hidden'); }, [savedProjects]);
   const [exportPanel, dispatchExport] = useReducer(exportPanelReducer, INITIAL_EXPORT_PANEL);
   const exportOpen = exportPanel.mode === 'settings' || exportPanel.mode === 'job';
   useEffect(() => { dispatchExport({ type: 'reset' }); }, [projectDir]);
@@ -89,19 +86,17 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const showBatch = () => { scene.player?.pause(); if (exportOpen) dispatchExport({ type: 'close', keepJob: snapshot?.render?.state === 'running' }); setBatchOpen(true); };
   const playerError = view.error;
   const projectsKey = `${projectDir}|${welcome}|${snapshot?.scene?.version ?? ''}|${snapshot?.project?.name ?? ''}|${snapshot?.thumbnail ?? ''}`;
-  const spot = useSpotlight({ snapshot, player: scene.player, view, timeline, tracks: settings.video, showProjects, seekTo, showExport, toggleProjects, toggleGuides,
+  const spot = useSpotlight({ snapshot, player: scene.player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides,
     openDesign: () => setDesignRequest(n => n + 1), openSettings: () => setSettingsOpen(true), openBatch: showBatch });
 
   return <div className="app">
     <TopBar session={session} view={view} showProjects={showProjects} onToggleProjects={toggleProjects} onExport={showExport} onBatch={showBatch} onSettings={() => setSettingsOpen(true)} />
     <Notices snapshot={snapshot} stopped={scene.error || playerError || ''} />
 
-    <main className={`workspace ${showProjects || rail ? 'with-projects' : ''} ${rail ? 'with-rail' : ''}`} style={{ '--left-w': rail ? `${settings.railOpen ? 64 + 250 : 64}px` : `${leftPanel.width}px`, '--right-w': panelFolded ? '44px' : `${rightPanel.width}px` } as CSSProperties}>
-      {showProjects && !rail ? <PanelHandle side="left" panel={leftPanel} label={t.resizeProjects} /> : null}
+    <main className="workspace with-projects with-rail" style={{ '--left-w': `${settings.railOpen ? 64 + 250 : 64}px`, '--right-w': panelFolded ? '44px' : `${rightPanel.width}px` } as CSSProperties}>
       {panelFolded ? null : <PanelHandle side="right" panel={rightPanel} label={t.resizeInspector} />}
-      {rail ? <LeftRail settings={settings} onSettings={onSettings} snapshot={snapshot} session={session} editor={timeline} onSeek={seekTo} time={() => scene.player?.t ?? 0} sound={view.sound}
+      <LeftRail settings={settings} onSettings={onSettings} snapshot={snapshot} session={session} editor={timeline} onSeek={seekTo} time={() => scene.player?.t ?? 0} sound={view.sound}
         current={projectDir} welcome={welcome} refreshKey={projectsKey} />
-        : showProjects ? <Projects current={projectDir} welcome={welcome} refreshKey={projectsKey} /> : null}
       <Playback player={scene.player} snapshot={snapshot} stage={stage} guides={guides} onGuides={toggleGuides} viewport={viewport}
         seekBy={seekBy} toast={parameters.error || scene.message} reportPlayhead={session.reportPlayhead}
         editor={timeline} onTransitions={transitions => session.patchProject({ review: { transitions } })} />

@@ -49,17 +49,6 @@ async function waitFor(ok: () => Promise<boolean>, what: string, ms = 15_000) {
   assert.fail(`timed out: ${what}`);
 }
 
-/** Drag a video from the left rail's media list: the empty video row shows only while media is over the timeline. */
-async function dragMedia(page: BrowserFixture['page'], name: string, lane: string, at = { x: 12, y: 10 }) {
-  const src = (await page.locator('.rail-asset.video', { hasText: name }).boundingBox())!;
-  await page.mouse.move(src.x + src.width / 2, src.y + src.height / 2); await page.mouse.down();
-  const area = (await page.locator('.track-area').boundingBox())!;
-  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2, { steps: 6 });
-  const target = page.locator(lane).first(); await target.waitFor();
-  const box = (await target.boundingBox())!;
-  await page.mouse.move(box.x + at.x, box.y + at.y, { steps: 6 }); await page.mouse.up();
-}
-
 async function openLayered(f: BrowserFixture) {
   const dir = join(process.env.MOGRAFY_HOME!, 'layered');
   await createProject(dir, 'Layered film', SCENE);
@@ -159,116 +148,55 @@ test('shot markers move shot times; an older file\'s segments are ignored and ke
   assert.deepEqual(file.shy, ['S02-card']);
 });
 
-test('video track: a media item goes on the track, S cuts at the playhead, Delete closes the gap; off, nothing of it shows', { timeout: 150_000 }, async () => {
+test('AI-placed clips: a video and a sound clip in the timeline file are rows like layers; pick one, Delete removes it, ⌘Z brings it back; the player plays the video', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
-  const dir = join(process.env.MOGRAFY_HOME!, 'with-video');
-  await createProject(dir, 'Video film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
-  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
-  await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-f', 'mp4', '-y', join(dir, 'assets/clip.mp4')]);
-  const before = (await f.stage()).version;
-  await page.reload();
-  await page.getByRole('button', { name: /Video film/ }).first().click();
-  await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
-  await page.locator('.track-area').waitFor();
-  assert.equal(await page.locator('.tl-row.video-lane').count(), 0, 'no empty video row until media is dragged in');
-  const video = async () => (await f.api('snapshot')).data.scene.meta.layers.edits.video as { id: string; from: number; to: number; start: number }[] | undefined;
-  const settle = async (count: number) => { for (let i = 0; i < 80 && ((await video())?.length ?? 0) !== count; i++) await page.waitForTimeout(100); };
-  // Media lives in the left rail now: drag it onto the start of the track.
-  await page.locator('[data-rail="media"]').click();
-  await dragMedia(page, 'clip.mp4', '.tl-row.video-lane');
-  await page.locator('[data-rail="projects"]').click();
-  await settle(1);
-  assert.deepEqual((await video())?.map(c => [c.from, c.to, c.start < .5]), [[0, 4, true]], JSON.stringify(await video()));
-  // Playhead to 1 s (of 6), then S on the selected clip.
-  const ruler = (await page.locator('.ruler').boundingBox())!;
-  await page.mouse.click(ruler.x + ruler.width / 6, ruler.y + 5);
-  await page.locator('.video-clip').first().click({ position: { x: 4, y: 4 } });
-  await page.keyboard.press('s');
-  await settle(2);
-  const [first, second] = (await video())!;
-  assert.ok(Math.abs(first!.to - second!.from) < 1e-6 && Math.abs(second!.start - second!.from - first!.start) < 1e-6 && first!.from === 0 && second!.to === 4, JSON.stringify(await video()));
-  // The second half is selected: Delete removes it.
-  await page.keyboard.press('Delete');
-  await settle(1);
-  assert.deepEqual((await video())?.map(c => c.id), [first!.id]);
-  // Off: no media button, no track, no player video, and S does nothing.
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, video: false })); });
-  await page.reload();
-  await page.locator('.tl-names li.layer .tl-name').first().waitFor();
-  assert.equal(await page.locator('.timeline').getByRole('button', { name: 'Media', exact: true }).count(), 0);
-  assert.equal(await page.locator('.tl-row.video-lane, .tl-names li.video-track').count(), 0);
-  await page.keyboard.press('s');
-  await page.waitForTimeout(600);
-  assert.equal((await video())?.length, 1);
-  assert.equal(await page.locator('video.stage-video').count(), 0);
-});
-
-test('tracks: add, reorder, hide, mute, lock, delete with a confirmation when the track holds clips; off, no track headers', { timeout: 150_000 }, async () => {
-  const f = fixture!, { page } = f;
-  const dir = join(process.env.MOGRAFY_HOME!, 'with-tracks');
-  await createProject(dir, 'Track film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
-  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  const dir = join(process.env.MOGRAFY_HOME!, 'with-media');
+  await createProject(dir, 'Media film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
   await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'mp4', '-y', join(dir, 'assets/clip.mp4')]);
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=1.5', '-y', join(dir, 'assets/tone.wav')]);
+  // As timeline_edit writes them: one video clip in S02, one sound clip in S01.
+  await writeFile(join(dir, 'scenes/timeline.json'), `${JSON.stringify({
+    video: [{ id: 'v-clip', file: 'assets/clip.mp4', from: 0, to: 2, start: 2.5, volume: 1, track: 'v1' }],
+    audio: [{ id: 'a-tone', file: 'assets/tone.wav', from: 0, to: 1.5, start: .5, volume: .8, track: 'a1' }],
+  })}\n`);
   const before = (await f.stage()).version;
   await page.reload();
-  await page.getByRole('button', { name: /Track film/ }).first().click();
+  await page.getByRole('button', { name: /Media film/ }).first().click();
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
-  await page.locator('.tl-names li.track-head').first().waitFor();
-  type Tracks = { tracks?: { id: string; order: number; hidden?: boolean; muted?: boolean; locked?: boolean }[]; video?: { id: string; track: string }[] };
-  const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8')) as Tracks;
-  const until = async (ok: (t: Tracks) => boolean) => { for (let i = 0; i < 80 && !ok(await file()); i++) await page.waitForTimeout(100); return file(); };
-  const heads = () => page.locator('.tl-names li.track-head').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.track));
-  // The animation has no header row, and an empty video track shows only while media is dragged in.
-  assert.deepEqual(await heads(), ['a1']);
-  await page.locator('.tl-ruler-gap').click({ button: 'right' }); // the timeline's tools are in the names column's menu
-  await page.getByRole('menuitem', { name: 'Video track' }).click();
-  await until(t => !!t.tracks?.some(x => x.id === 'v2'));
-  assert.deepEqual(await heads(), ['v2', 'v1', 'a1'], 'two video tracks both show');
-  // Hide v1, mute the audio, lock v2: each is stored on its track.
-  await page.locator('li.track-head[data-track="v1"] .tl-eye').click();
-  await page.locator('li.track-head[data-track="a1"] .tl-mute').click();
-  await page.locator('li.track-head[data-track="v2"] .tl-lock').click();
-  const flags = await until(t => !!t.tracks?.find(x => x.id === 'v2')?.locked);
-  const flag = (id: string) => { const x = flags.tracks!.find(y => y.id === id)!; return [!!x.hidden, !!x.muted, !!x.locked]; };
-  assert.deepEqual([flag('v2'), flag('v1'), flag('a1')], [[false, false, true], [true, false, false], [false, true, false]]);
-  // A locked track takes no clips.
-  await page.locator('[data-rail="media"]').click();
-  await dragMedia(page, 'clip.mp4', '.tl-row[data-lane="v2"]', { x: 30, y: 10 });
-  await page.waitForTimeout(800);
-  assert.equal((await file()).video?.length ?? 0, 0);
-  await page.locator('li.track-head[data-track="v2"] .tl-lock').click();
-  await until(t => !t.tracks?.find(x => x.id === 'v2')?.locked);
-  await dragMedia(page, 'clip.mp4', '.tl-row[data-lane="v2"]', { x: 30, y: 10 });
-  await until(t => (t.video?.length ?? 0) === 1);
-  assert.deepEqual((await file()).video!.map(c => c.track), ['v2']);
-  await page.locator('[data-rail="projects"]').click();
-  // Deleting a track with a clip asks first; Cancel keeps it, Delete removes both.
-  await page.locator('li.track-head[data-track="v2"]').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete track…' }).click();
-  await page.getByRole('dialog', { name: /Delete “Video 2”/ }).waitFor();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  assert.ok((await file()).tracks!.some(x => x.id === 'v2'));
-  await page.locator('li.track-head[data-track="v2"]').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete track…' }).click();
-  await page.getByRole('dialog', { name: /Delete “Video 2”/ }).getByRole('button', { name: 'Delete' }).click();
-  const after = await until(t => !t.tracks?.some(x => x.id === 'v2'));
-  assert.equal(after.video?.length ?? 0, 0);
-  // An empty track goes at once; v1 cannot be deleted.
-  await page.locator('.tl-ruler-gap').click({ button: 'right' }); // the timeline's tools are in the names column's menu
-  await page.getByRole('menuitem', { name: 'Audio track' }).click();
-  await until(t => !!t.tracks?.some(x => x.id === 'a2'));
-  await page.locator('li.track-head[data-track="a2"]').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete track…' }).click();
-  await until(t => !t.tracks?.some(x => x.id === 'a2'));
-  assert.equal(await page.getByRole('dialog').count(), 0);
-  // Off: the timeline lists layers without track headers.
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, video: false })); });
-  await page.reload();
-  await page.locator('.tl-names li.layer .tl-name').first().waitFor();
-  assert.equal(await page.locator('.tl-names li.track-head, .tl-add-track').count(), 0);
+  const rows = page.locator('.tl-names li.media-row');
+  await rows.first().waitFor();
+  assert.deepEqual((await rows.allInnerTexts()).map(x => x.trim()), ['clip.mp4', 'tone.wav']);
+  assert.deepEqual(await rows.evaluateAll(els => els.map(e => e.classList.contains('video') ? 'video' : 'audio')), ['video', 'audio']);
+  // They come after the layers, and nothing of the old tracks shows: no headers, no switches, no handles.
+  const order = await page.locator('.tl-names > li').evaluateAll(els => els.map(e => e.classList.contains('media-row') ? 'm' : e.classList.contains('layer') ? 'l' : '').filter(Boolean).join(''));
+  assert.equal(order, 'llmm');
+  assert.equal(await page.locator('.tl-names li.track-head, .solid.media-clip .handle, .tl-mute').count(), 0);
+  // The video plays in the preview, as in the export.
+  const ruler = (await page.locator('.ruler').boundingBox())!;
+  await page.mouse.click(ruler.x + ruler.width * (3 / 6), ruler.y + 5);
+  await page.locator('video.stage-video').first().waitFor({ state: 'attached', timeout: 20_000 });
+  const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8')) as { video?: { id: string }[]; audio?: { id: string }[] };
+  const until = async (check: (x: Awaited<ReturnType<typeof file>>) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await file())) return; await new Promise(r => setTimeout(r, 150)); } assert.fail(`${what}: ${JSON.stringify(await file())}`); };
+  // Picking the video clip shows its name, time and volume on the right.
+  await page.locator('.solid.media-clip[data-video-clip="v-clip"]').click();
+  assert.equal(await page.locator('.inspector .insp-title').innerText(), 'clip.mp4');
+  assert.match(await page.locator('.inspector .x-volume output').innerText(), /100%/);
+  await page.keyboard.press('Delete');
+  await until(x => !x.video?.length, 'Delete removes the video clip');
+  assert.equal(await rows.count(), 1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(x => x.video?.length === 1, 'undo brings it back');
+  await page.locator('.tl-names li.media-row.video').waitFor();
+  // The sound clip too, picked from its name.
+  await page.locator('.tl-names li.media-row.audio .tl-name').click();
+  assert.match(await page.locator('.inspector .x-volume output').innerText(), /80%/);
+  await page.keyboard.press('Delete');
+  await until(x => !x.audio?.length && x.video?.length === 1, 'Delete removes the sound clip only');
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(x => x.audio?.length === 1, 'undo brings the sound back');
 });
 
-test('left rail: ⌘B and the icons open and close the panel, media drags onto a track, a component becomes a layer, a video starts a project; off, the old sidebar', { timeout: 180_000 }, async () => {
+test('left rail: ⌘B and the icons open and close the panel, media is listed to look at only, a component becomes a layer', { timeout: 180_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'with-rail');
   // The scene imports its timeline file, as a real film does, so the editor reads parts back after a reload.
@@ -297,12 +225,18 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   assert.equal(await page.locator('.rail-panel').getAttribute('data-tab'), 'music');
   await page.locator('[data-rail="music"]').click();
   await page.locator('.rail-panel').waitFor({ state: 'detached' });
-  // 素材: drag the video onto the video track.
+  // 素材: the project's media, to look at and listen to; no import, no dragging, no placing.
   await page.locator('[data-rail="media"]').click();
   assert.deepEqual(await saved().then(s => [s.railTab, s.railOpen]), ['media', true]);
-  await dragMedia(page, 'clip.mp4', '.tl-row.video-lane', { x: 40, y: 10 });
-  assert.deepEqual((await until(t => !!t.video?.length)).video?.map(c => c.file), ['assets/clip.mp4']);
-  await page.locator('.rail-asset.video .rail-used').waitFor();
+  const item = page.locator('.rail-asset.video', { hasText: 'clip.mp4' });
+  await item.waitFor();
+  assert.equal(await item.getAttribute('draggable'), null, 'not draggable');
+  assert.equal(await page.locator('.rail-panel input[type=file], .rail-panel .rail-primary').count(), 0, 'no import');
+  await item.locator('.rail-play').click();
+  await item.locator('video.rail-video').waitFor();
+  await item.dblclick();
+  await page.waitForTimeout(500);
+  assert.equal((await file()).video, undefined, 'a double-click places nothing');
   // 元件: Add places a part, drawn as one layer; the component's module is copied into the project.
   await page.locator('[data-rail="components"]').click();
   await page.locator('.rail-components li[data-component="like-burst"]').getByRole('button', { name: 'Add' }).click();
@@ -322,23 +256,16 @@ test('left rail: ⌘B and the icons open and close the panel, media drags onto a
   await page.locator('.tl-ruler, .ruler').first().click();
   await page.keyboard.press('ControlOrMeta+z');
   assert.equal((await until(t => !!t.parts?.length)).parts?.length, 1, 'undo brings the component back');
-  // 專案: 從影片開始 makes a new project with the video on v1 and opens it.
+  // 專案: the project list and 新專案; no 從影片開始.
   assert.equal(await page.locator('[data-rail="segments"]').count(), 0, 'no 分段 tab in the rail');
   await page.locator('[data-rail="projects"]').click();
   assert.equal(await page.locator('[data-rail="projects"]').getAttribute('aria-pressed'), 'true');
-  await page.locator('.rail-projects input[type=file]').setInputFiles(join(dir, 'assets/clip.mp4'));
-  for (let i = 0; i < 200 && (await f.api('snapshot')).data.projectDir === dir; i++) await page.waitForTimeout(100);
-  const made = (await f.api('snapshot')).data.projectDir as string;
-  assert.notEqual(made, dir);
-  assert.deepEqual((await until(t => !!t.video?.length, made)).video?.map(c => [c.file, c.track]), [['assets/clip.mp4', 'v1']]);
-  // Off: the original sidebar, toggled by P.
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, rail: false })); });
+  assert.equal(await page.locator('.rail-projects input[type=file]').count(), 0);
+  // The rail is always there: an old saved setting that turned it off is ignored.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mografy.settings') ?? '{}'); localStorage.setItem('mografy.settings', JSON.stringify({ ...s, rail: false, video: false })); });
   await page.reload();
-  await page.locator('.tl-names li').first().waitFor();
-  assert.equal(await page.locator('.left-rail').count(), 0);
-  assert.equal(await page.locator('.workspace > .projects').count(), 1);
-  await page.keyboard.press('ControlOrMeta+b');
-  assert.equal(await page.locator('.workspace > .projects').count(), 1, '⌘B does nothing without the rail');
+  await page.locator('.left-rail').waitFor();
+  assert.equal(await page.locator('.workspace > .projects').count(), 0);
 });
 
 test('transitions: the panel jumps there and plays, a length change undoes and redoes', { timeout: 150_000 }, async () => {
@@ -382,54 +309,6 @@ test('transitions: the panel jumps there and plays, a length change undoes and r
   const t0 = Number(await head.innerText());
   assert.ok(t0 >= 1.7 && t0 < 2.6, `jumped to the transition (${t0})`);
   await page.waitForFunction(x => Number(document.querySelector('.playhead b')?.textContent) > x + .3, t0, { timeout: 10_000 });
-});
-
-test('audio drop: a sound dropped on the timeline gets an audio track of its own and a clip where it landed; Delete and ⌘Z', { timeout: 150_000 }, async () => {
-  const f = fixture!, { page } = f;
-  const dir = join(process.env.MOGRAFY_HOME!, 'with-sound');
-  await createProject(dir, 'Sound film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
-  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
-  const tone = join(dir, 'tone.wav');
-  await ffmpegOutput(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=1.5', '-y', tone]);
-  await page.reload();
-  await page.getByRole('button', { name: /Sound film/ }).first().click();
-  await page.locator('.tl-names li.track-head').first().waitFor({ timeout: 30_000 });
-  const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8')) as { tracks?: { id: string; kind: string }[]; audio?: { file: string; start: number; to: number; track: string }[] };
-  const until = async (check: (x: Awaited<ReturnType<typeof file>>) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await file())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await file())}`); };
-  // An empty subtitle row says how subtitles get there.
-  assert.equal(await page.locator('.caption-lane .cap-empty').innerText(), 'Ask Claude to add subtitles, or press T to type one');
-  const audioTracks = await page.locator('.tl-names li.track-head.audio').count();
-  // Drag the file over the timeline: a guide marks where it lands; drop it at 1 s.
-  const bytes = (await readFile(tone)).toString('base64');
-  const area = (await page.locator('.track-area').boundingBox())!;
-  await page.evaluate(({ bytes, x, y }) => {
-    const data = Uint8Array.from(atob(bytes), c => c.charCodeAt(0));
-    const dt = new DataTransfer(); dt.items.add(new File([data], 'tone.wav', { type: 'audio/wav' }));
-    const target = document.elementFromPoint(x, y)!;
-    for (const type of ['dragenter', 'dragover']) target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
-    (window as unknown as { dropDt: DataTransfer }).dropDt = dt;
-  }, { bytes, x: area.x + area.width / 6, y: area.y + 40 });
-  await page.locator('.drop-guide').waitFor();
-  await page.evaluate(({ x, y }) => {
-    const dt = (window as unknown as { dropDt: DataTransfer }).dropDt;
-    document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
-  }, { x: area.x + area.width / 6, y: area.y + 40 });
-  await page.locator('.solid.audio-clip').waitFor({ timeout: 20_000 });
-  assert.equal(await page.locator('.drop-guide').count(), 0, 'the guide goes when the file lands');
-  assert.equal(await page.locator('.tl-names li.track-head.audio').count(), audioTracks + 1, 'a new audio track');
-  await until(x => x.audio?.length === 1 && Math.abs(x.audio[0]!.start - 1) < .1 && Math.abs(x.audio[0]!.to - 1.5) < .05 && x.audio[0]!.file === 'assets/tone.wav', 'the clip is saved where it landed');
-  // Select it, Delete removes it, ⌘Z brings it back.
-  await page.locator('.solid.audio-clip').click();
-  await page.keyboard.press('Delete');
-  await until(x => !x.audio?.length, 'Delete removes the clip');
-  await page.keyboard.press('ControlOrMeta+z');
-  await until(x => x.audio?.length === 1, 'undo brings it back');
-  // Subtitles written from outside (as the MCP does) show at once, and the hint goes.
-  await new Promise(r => setTimeout(r, 1500));
-  const current = await file();
-  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ ...current, captions: [{ id: 'c1', text: 'From Claude', in: 0.5, out: 1.5 }] }, null, 2) + '\n');
-  await page.locator('.caption-lane .solid.cap', { hasText: 'From Claude' }).waitFor({ timeout: 20_000 });
-  assert.equal(await page.locator('.caption-lane .cap-empty').count(), 0);
 });
 
 test('shot row: rename, the shot menu, one shot picked at a time; an older file\'s merged shots draw as plain shots', { timeout: 150_000 }, async () => {

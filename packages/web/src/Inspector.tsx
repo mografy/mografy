@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ParameterValue, ParameterValues, Snapshot } from '@mografy/core';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple';
@@ -17,6 +17,8 @@ import { basename, transitionName } from './format.js';
 import { useT } from './i18n.js';
 import { captionsOf, deleteCaption, setCaption, splitCaption, styleCaptions } from './captions.js';
 import { setShotEnd } from './shots.js';
+import { deleteClip, setClipVolume } from './video-edit.js';
+import { removeSound, setSoundVolume } from './audio-edit.js';
 import { captionStyleOf } from '@mografy/core/browser';
 import type { CaptionStyle } from '@mografy/core';
 import type { TimelineEditor } from './useTimeline.js';
@@ -56,12 +58,12 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const drag = useRef<TimelineState | null>(null);
   // Where the caret was in the subtitle's text box, for "split at the cursor".
   const [caret, setCaret] = useState<{ id: string; at: number; text: string } | null>(null);
-  const clear = () => { editor.select(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); };
+  const clear = () => { editor.select(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); editor.selectMedia(null); };
   const open = (p: Page, colour?: string) => { setFocusColour(colour); setPage(p); };
   // ⌘K "design system" opens the design page.
   useEffect(() => { if (designRequest) { clear(); open('design'); } }, [designRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking something on the timeline shows it; the film's page is left.
-  const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.selected ? `layer:${editor.selected}` : null;
+  const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.caption ? `cap:${editor.caption}` : editor.transition !== null ? `tr:${editor.transition}` : editor.selected ? `layer:${editor.selected}` : editor.media ? `media:${editor.media.id}` : null;
   const [lastPicked, setLastPicked] = useState(picked);
   if (lastPicked !== picked) { setLastPicked(picked); if (picked) setPage(null); }
   useEffect(() => { setPage(null); }, [snapshot?.projectDir]);
@@ -83,6 +85,9 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const trs = snapshot.project?.review.transitions ?? [];
   const tr = editor.transition !== null ? trs[editor.transition] : undefined;
   const layer = state?.layers.find(x => x.id === editor.selected);
+  // A video or sound clip the AI placed: its name, its time and its volume.
+  const mediaKind = editor.media?.kind;
+  const clip = mediaKind ? (mediaKind === 'video' ? state?.edits.video : state?.edits.audio)?.find(c => c.id === editor.media!.id) : undefined;
   const pageLabel: Record<Page, string> = { design: t.tabDesign, effects: t.effects, audio: t.audio, controls: t.xSceneControls };
   const caps = captionsOf(state), cap = caps.find(c => c.id === editor.caption);
   const shotAt = (time: number) => { const i = shots.findIndex(s => time < s.end - 1e-6); return i < 0 ? shots.length - 1 : i; };
@@ -208,6 +213,34 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     kind = t.layer;
     titleText = layer.name; brief = `${t.layer} · ${t.xSecs(secs(layer.out - layer.in))}`;
     body = <LayerPanel editor={editor} duration={duration || 1} onSeek={onSeek} flat />;
+  } else if (clip && mediaKind && state) {
+    const len = clip.to - clip.from, s = shotAt(clip.start);
+    const setVolume = (from: TimelineState, v: number) => mediaKind === 'video' ? setClipVolume(from, clip.id, v) : setSoundVolume(from, clip.id, v);
+    kind = shots.length ? `${t.railKinds[mediaKind]} · ${shotName(s)}` : t.railKinds[mediaKind];
+    titleText = basename(clip.file); brief = `${t.railKinds[mediaKind]} · ${t.xSecs(secs(len))}`;
+    body = <>
+      <Block label={t.xCaptionTime} aside={`${secs(clip.start)}–${secs(clip.start + len)}s`}>
+        <TimeBar lo={0} hi={Math.max(duration, clip.start + len)} className="x-bar-thin" blocks={[{ from: clip.start, to: clip.start + len, on: true }]} />
+        <dl className="insp-rows">
+          <div><dt>{t.inspStart}</dt><dd>{secs(clip.start)}s</dd></div>
+          <div><dt>{t.length}</dt><dd>{secs(len)}s</dd></div>
+        </dl>
+      </Block>
+      <Block label={t.videoVolume}>
+        <div className="x-volume">
+          <input type="range" min={0} max={1} step={0.01} value={clip.volume} aria-label={t.videoVolume} style={{ '--fill': `${clip.volume * 100}%` } as CSSProperties}
+            onPointerDown={() => { drag.current = state; }}
+            onChange={e => { const v = e.currentTarget.valueAsNumber; if (drag.current) editor.preview(setVolume(drag.current, v)); else editor.commit(from => setVolume(from, v)); }}
+            onPointerUp={() => { const from = drag.current; drag.current = null; if (from) editor.endDrag(from); }}
+            onKeyDown={e => e.stopPropagation()} />
+          <output>{Math.round(clip.volume * 100)}%</output>
+        </div>
+      </Block>
+      <div className="x-actions">
+        <button className="x-pill" onClick={() => onSeek(clip.start)}>{t.jump}</button>
+        <button className="x-pill" onClick={() => { editor.commit(from => mediaKind === 'video' ? deleteClip(from, clip.id) : removeSound(from, clip.id)); editor.selectMedia(null); editor.flash(mediaKind === 'video' ? t.videoDeleted : t.soundDeleted, false, true); }}>{t.captionDelete} <kbd>Delete</kbd></button>
+      </div>
+    </>;
   } else if (page) {
     kind = film; titleText = pageLabel[page]; back = () => setPage(null); brief = pageLabel[page];
     // The scene's own controls and subtitle parameters live on their page and on the design page, with the colours.
@@ -251,7 +284,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       {(['effects', 'controls', 'audio'] as Page[]).map((p, k) => <span key={p}>{k ? <span aria-hidden="true">{t.xListSep}</span> : null}<button className="x-foot" onClick={() => open(p)}>{pageLabel[p]}</button></span>)}<span aria-hidden="true">&nbsp;›</span>
     </nav>;
   }
-  const picking = !!(shotPick || cap || tr || layer || editor.caption);
+  const picking = !!(shotPick || cap || tr || layer || editor.caption || clip);
   if (collapsed) return <aside className="inspector collapsed">
     <button className="x-strip" aria-label={t.xExpand} title={`${t.xExpand} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse?.(false)}>
       <SidebarSimpleIcon size={18} weight="fill" className="x-strip-icon" aria-hidden="true" />

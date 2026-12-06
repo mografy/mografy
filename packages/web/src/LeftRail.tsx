@@ -1,5 +1,6 @@
 // The left icon rail (L2): a 64px column of four tabs — media, music, components, projects — whose panel
-// opens beside it; the same icon or ⌘B closes it. Behind settings.rail; off, the left side is the projects panel.
+// opens beside it; the same icon or ⌘B closes it. The media tab lists the project's media to look at and listen to;
+// media reaches the film through the AI (timeline_edit), not by import or drag here.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ProjectList, Snapshot } from '@mografy/core';
@@ -20,7 +21,6 @@ import type { Session } from './session.js';
 import type { TimelineEditor } from './useTimeline.js';
 import { Projects } from './Projects.js';
 import { AudioPanel } from './AudioPanel.js';
-import { VIDEO_DRAG } from './VideoTrack.js';
 import { COMPONENT_DRAG, placeComponent } from './parts.js';
 
 export interface AssetItem { path: string; kind: 'video' | 'image' | 'audio'; size: number; duration?: number; width?: number; height?: number; used: boolean }
@@ -76,41 +76,46 @@ export function LeftRail({ settings, onSettings, snapshot, session, editor, time
   </div>;
 }
 
+/** One audio file at a time, played from the list (a second click stops it). */
+function usePreview() {
+  const player = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  useEffect(() => () => { player.current?.pause(); }, []);
+  const toggle = (path: string, volume = 1) => {
+    if (playing === path) { player.current?.pause(); setPlaying(null); return; }
+    player.current?.pause();
+    const a = new Audio(fileUrl(path)); a.volume = volume;
+    a.onended = () => setPlaying(p => p === path ? null : p);
+    void a.play().catch(() => setPlaying(null)); player.current = a; setPlaying(path);
+  };
+  const stop = () => { player.current?.pause(); setPlaying(null); };
+  return { playing, toggle, stop };
+}
+
+/** The project's media in assets/, to look at and listen to. A video plays in the list when its button is pressed. */
 function MediaTab({ snapshot }: { snapshot: Snapshot | null }) {
   const t = useT(), dir = snapshot?.projectDir;
-  const { assets, refresh } = useAssets(dir, `${snapshot?.scene?.version ?? ''}|${JSON.stringify(snapshot?.project?.audio ?? null)}`);
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState('');
-  const importFiles = async (files: File[]) => {
-    setError('');
-    for (const file of files) {
-      setBusy(t.railImporting(file.name));
-      const video = /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(file.name);
-      try { await readApiResponse(await fetch(apiPath(`${video ? 'videos' : 'assets'}?name=${encodeURIComponent(file.name)}`), { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...projectHeaders(dir) }, body: file })); }
-      catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    }
-    setBusy(null); void refresh();
-  };
+  const { assets } = useAssets(dir, `${snapshot?.scene?.version ?? ''}|${JSON.stringify(snapshot?.project?.audio ?? null)}`);
+  const sound = usePreview();
+  const [watching, setWatching] = useState<string | null>(null);
   const kinds = (['video', 'image', 'audio'] as const).map(kind => ({ kind, items: assets.filter(a => a.kind === kind) })).filter(g => g.items.length);
+  const preview = (a: AssetItem) => {
+    if (a.kind === 'audio') { setWatching(null); sound.toggle(a.path); }
+    else if (a.kind === 'video') { sound.stop(); setWatching(w => w === a.path ? null : a.path); }
+  };
+  const on = (a: AssetItem) => a.kind === 'audio' ? sound.playing === a.path : watching === a.path;
   return <>
-    <div className="rail-actions">
-      <button className="text-button rail-primary" onClick={() => input.current?.click()} disabled={!!busy}>{t.railImport}</button>
-      <input ref={input} type="file" multiple hidden accept="video/*,audio/*,image/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.mp3,.wav,.m4a,.ogg,.flac,.png,.jpg,.jpeg,.webp,.gif,.svg"
-        onChange={e => { const files = [...e.target.files ?? []]; e.target.value = ''; if (files.length) void importFiles(files); }} />
-    </div>
-    {busy ? <p className="rail-note">{busy}</p> : null}
-    {error ? <p className="error-text">{error}</p> : null}
     {kinds.length ? kinds.map(g => <section key={g.kind} className="rail-group">
       <h3>{t.railKinds[g.kind]}<span>{g.items.length}</span></h3>
-      <ul className="rail-assets">{g.items.map(a => <li key={a.path} className={`rail-asset ${a.kind}`} draggable={a.kind === 'video'} title={a.kind === 'video' ? `${a.path} · ${t.railMediaHint}` : a.path}
-        onDragStart={e => { if (a.kind !== 'video') return; e.dataTransfer.setData(VIDEO_DRAG, JSON.stringify({ path: a.path, duration: a.duration ?? 5, width: a.width ?? 0, height: a.height ?? 0, audio: true, size: a.size })); e.dataTransfer.effectAllowed = 'copy'; }}>
+      <ul className="rail-assets">{g.items.map(a => <li key={a.path} className={`rail-asset ${a.kind} ${on(a) ? 'current' : ''}`} title={a.path}>
+        {a.kind === 'image' ? null : <button className="rail-play" aria-label={on(a) ? t.railMusicStop : t.railMusicPreview} title={on(a) ? t.railMusicStop : t.railMusicPreview} onClick={() => preview(a)}>{on(a) ? <PauseIcon size={15} /> : <PlayIcon size={15} />}</button>}
         <span className="rail-thumb">{a.kind === 'video' ? <img src={apiPath(`video/thumbs?file=${encodeURIComponent(a.path)}&from=0&to=${Math.min(a.duration ?? 1, 1).toFixed(2)}&n=1&h=54`)} alt="" draggable={false} />
           : a.kind === 'image' ? <img src={fileUrl(a.path)} alt="" draggable={false} /> : <MusicNotesIcon size={18} />}</span>
         <span className="rail-text"><b>{basename(a.path)}</b><small>{[seconds(a.duration), a.width ? `${a.width}×${a.height}` : ''].filter(Boolean).join(' · ')}</small></span>
         {a.used ? <em className="rail-used">{t.railUsed}</em> : null}
+        {watching === a.path ? <video className="rail-video" src={fileUrl(a.path)} autoPlay controls playsInline onEnded={() => setWatching(null)} /> : null}
       </li>)}</ul>
     </section>) : <p className="rail-note">{t.railNoMedia}</p>}
-    {assets.some(a => a.kind === 'video') ? <p className="rail-note">{t.railMediaHint}</p> : null}
   </>;
 }
 
@@ -118,16 +123,8 @@ function MusicTab({ snapshot, session, sound }: { snapshot: Snapshot | null; ses
   const t = useT();
   const { assets } = useAssets(snapshot?.projectDir, `${snapshot?.scene?.version ?? ''}|${JSON.stringify(snapshot?.project?.audio ?? null)}`);
   const audioFiles = assets.filter(a => a.kind === 'audio'), current = snapshot?.project?.audio;
-  const player = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
-  useEffect(() => () => { player.current?.pause(); }, []);
-  const preview = (path: string) => {
-    if (playing === path) { player.current?.pause(); setPlaying(null); return; }
-    player.current?.pause();
-    const a = new Audio(fileUrl(path)); a.volume = current?.path === path ? Math.min(1, current.gain ?? 1) : 1;
-    a.onended = () => setPlaying(p => p === path ? null : p);
-    void a.play().catch(() => setPlaying(null)); player.current = a; setPlaying(path);
-  };
+  const listen = usePreview(), playing = listen.playing;
+  const preview = (path: string) => listen.toggle(path, current?.path === path ? Math.min(1, current.gain ?? 1) : 1);
   const use = (path: string) => void session.patchProject({ audio: { path, bpm: current?.bpm ?? 120, offset: current?.offset ?? 0, beatsPerBar: current?.beatsPerBar ?? 4, gain: current?.gain ?? 1 } });
   return <>
     {audioFiles.length ? <ul className="rail-assets">{audioFiles.map(a => <li key={a.path} className={`rail-asset audio ${current?.path === a.path ? 'current' : ''}`}>
@@ -165,20 +162,7 @@ function ComponentsTab({ snapshot, editor, time }: { snapshot: Snapshot | null; 
 }
 
 function ProjectsTab({ current, welcome, refreshKey }: { current: string | undefined; welcome: boolean; refreshKey: string }) {
-  const t = useT();
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const fromVideo = async (file: File) => {
-    setBusy(true); setError('');
-    try { await readApiResponse(await fetch(apiPath(`projects/from-video?name=${encodeURIComponent(file.name)}`), { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file })); }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
-  };
   return <div className="rail-projects">
-    <Projects current={current} welcome={welcome} refreshKey={refreshKey} newButton actions={<>
-      <button className="text-button rail-primary" onClick={() => input.current?.click()} disabled={busy} title={t.railFromVideoHelp}>{busy ? t.railFromVideoBusy : t.railFromVideo}</button>
-      <input ref={input} type="file" hidden accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void fromVideo(f); }} />
-      {error ? <p className="error-text">{error}</p> : null}
-    </>} />
+    <Projects current={current} welcome={welcome} refreshKey={refreshKey} newButton />
   </div>;
 }

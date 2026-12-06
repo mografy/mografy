@@ -17,24 +17,15 @@ import { subtitleNumbers } from './Subtitles.js';
 import type { SnapTarget, TimelineState } from './timeline-edit.js';
 import { PanelHandle, usePanelWidth } from './PanelResize.js';
 import { basename, transitionName } from './format.js';
-import { apiPath, projectHeaders, readApiResponse } from './api.js';
+import { apiPath, projectHeaders } from './api.js';
 import type { Caption, Clip } from '@mografy/core';
 import { setShotEnd, setShy, shyOf } from './shots.js';
-import { addClip, clipsOf, moveClip, rippleDelete, setClipVolume, splitClip, trimClip } from './video-edit.js';
-import { setOpMedia } from './timeline-ops.js';
+import { clipsOf, deleteClip } from './video-edit.js';
 import { addCaption, captionsOf, deleteCaption, pasteCaptions, setCaption, splitCaption } from './captions.js';
-import { addSound, audioOf, removeSound, soundFiles, soundLength } from './audio-edit.js';
-import { ClipWave, ClipPicture, MediaBin, useAssetVideos, VIDEO_DRAG, videoFiles } from './VideoTrack.js';
+import { audioOf, removeSound } from './audio-edit.js';
 import { COMPONENT_DRAG, deletePart, placeComponent } from './parts.js';
-import type { AssetVideo } from './VideoTrack.js';
-import type { Track as EditTrack, TrackKind, TrackLayout, VideoClip } from '@mografy/core';
-import { canHaveLayout, DEFAULT_VIDEO_TRACK, TRACK_LAYOUTS } from '@mografy/core/browser';
-import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
-import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { SpeakerHighIcon } from '@phosphor-icons/react/dist/csr/SpeakerHigh';
-import { SpeakerSlashIcon } from '@phosphor-icons/react/dist/csr/SpeakerSlash';
-import { addTrack, canDeleteTrack, clipsOnTrack, deleteTrack, reorderTrack, setTrack, setUnder, trackLabel, tracksOf, underOf } from './tracks-edit.js';
-import type { TrackNames } from './tracks-edit.js';
+import { VideoIcon } from '@phosphor-icons/react/dist/csr/Video';
+import { MusicNoteIcon } from '@phosphor-icons/react/dist/csr/MusicNote';
 import { readLocal, writeLocal } from './storage.js';
 import { MIN_CLIP } from './video-edit';
 
@@ -45,10 +36,6 @@ const Shy = ({ on, size = 14 }: { on: boolean; size?: number }) => <svg width={s
 
 /** Track colours, in the order shots use them; muted so the scene's own colours read true. */
 const ZOOM_MIN = 1, ZOOM_MAX = 12, SNAP_PX = 8;
-/** Track heights in px (small, medium, large); an animation track's height is its layer rows'. Kept per browser. */
-const TRACK_HEIGHT: Record<TrackKind, Record<'s' | 'm' | 'l', number>> = { video: { s: 32, m: 52, l: 84 }, audio: { s: 28, m: 44, l: 72 }, anim: { s: 28, m: 42, l: 56 } };
-const HEIGHTS_KEY = 'mografy.trackHeights', HEIGHT_MIN = 22, HEIGHT_MAX = 160;
-const readHeights = (): Record<string, number> => { try { const v = JSON.parse(readLocal(HEIGHTS_KEY) ?? '{}') as unknown; return v && typeof v === 'object' ? v as Record<string, number> : {}; } catch { return {}; } };
 
 function ticks(duration: number, zoom: number) {
   const target = duration / (8 * zoom), magnitude = 10 ** Math.floor(Math.log10(target || 1));
@@ -194,44 +181,19 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // ---------------------------------------------------------------- shots are layers (a film without its own layers)
   // Each shot is a shot layer; the shot row stands for them, so they get no rows of their own.
   const shotIds = new Set(editor.meta?.sequence && state ? state.layers.filter(l => /^shot-\d+$/.test(l.base)).map(l => l.id) : []);
-  // ---------------------------------------------------------------- video track (片段), behind settings.video
-  const vid = settings.video && layered;
-  const media = useAssetVideos(snapshot.projectDir, vid);
-  useEffect(() => { setOpMedia(media.videos.map(v => ({ file: v.path, kind: 'video' as const, duration: v.duration }))); }, [media.videos]);
-  const [mediaOpen, setMediaOpen] = useState(false);
-  // ---------------------------------------------------------------- tracks (軌道), with the video track
-  const trackNames = useMemo<TrackNames>(() => ({ anim: t.trackAnim, video: t.trackVideo, audio: t.trackAudio }), [t]);
-  const trackList = vid && state ? tracksOf(state, trackNames).map(x => ({ ...x, name: trackLabel(x, trackNames) })) : [];
-  // The music plays on the bottom audio track; new audio tracks go above it.
-  const mainAnim = trackList.find(x => x.kind === 'anim'), mainAudio = trackList.filter(x => x.kind === 'audio').at(-1);
-  const animLocked = !!mainAnim?.locked;
-  const [heights, setHeights] = useState(readHeights);
-  const heightOf = (tr: EditTrack) => heights[tr.id] ?? TRACK_HEIGHT[tr.kind].m;
-  const saveHeight = (id: string, px: number, store = true) => setHeights(h => {
-    const next = { ...h, [id]: Math.round(Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, px))) };
-    if (store) writeLocal(HEIGHTS_KEY, JSON.stringify(next));
-    return next;
-  });
-  const [trackMenu, setTrackMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  // ---------------------------------------------------------------- video and sound clips the AI placed (timeline_edit)
+  // They show as rows like layers', after the layers: click one to pick it, Delete removes it. Nothing else edits them here.
+  const videoClips = state ? clipsOf(state) : [];
+  const sounds = state ? audioOf(state) : [];
+  const selClip = editor.media?.kind === 'video' ? editor.media.id : null, selSound = editor.media?.kind === 'audio' ? editor.media.id : null;
+  // The names column's own menu (right-click its empty space).
   const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
-  const [confirmTrack, setConfirmTrack] = useState<string | null>(null);
-  const [trackDrag, setTrackDrag] = useState<{ id: string; y0: number; to: number; moved: boolean } | null>(null);
-  const resize = useRef<{ id: string; y0: number; h0: number } | null>(null);
-  // The layers drawn under v1 (the film's background): the bottom run of the stack that is in its under list.
-  const underSet = vid && state ? underOf(state, duration) : new Set<string>();
-  const underRun = new Set<string>();
-  if (vid && state) for (let i = state.layers.length - 1; i >= 0 && underSet.has(state.layers[i]!.id); i--) underRun.add(state.layers[i]!.id);
-  const trackOfId = (id: string) => trackList.find(x => x.id === id);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [selClip, setSelClip] = useState<string | null>(null);
-  // The picked audio clip, and where a file being dragged over the timeline would land.
-  const [selSound, setSelSound] = useState<string | null>(null);
-  const [dropAt, setDropAt] = useState<number | null>(null);
-  const [vMenu, setVMenu] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [videoDrop, setVideoDrop] = useState<string | null>(null);
-  const vDrag = useRef<{ id: string; mode: 'move' | 'in' | 'out'; x0: number; before: TimelineState; clip: VideoClip } | null>(null);
-  const videoClips = vid && state ? clipsOf(state) : [];
-  const sourceLength = (file: string) => media.videos.find(v => v.path === file)?.duration ?? Infinity;
+  useEffect(() => {
+    if (!addMenu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) setAddMenu(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [addMenu]);
   // Shot ends and transitions being dragged, shown until the next published version carries them.
   const [trs, setTrs] = useState<Transition[] | null>(null);
   const span = useRef<{ index: number; mode: 'move' | 'in' | 'out'; x0: number; trs: Transition[] } | null>(null);
@@ -295,114 +257,19 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       editor.commit(() => result.state); editor.select(result.id);
       editor.flash(t.toastDuplicated(result.state.layers.find(x => x.id === result.id)!.name));
     },
-    nudge: (l: TimelineLayer, dt: number) => { if (animLocked) { editor.flash(t.trackLocked); return; } if (l.locked) { editor.flash(t.toastLocked); return; } editor.commit(s => sequence ? slideSequence(s, l.id, l.in + dt) : moveLayer(s, l.id, l.in + dt, duration, declared(l))); },
-    trimTo: (l: TimelineLayer, edge: 'in' | 'out') => { if (animLocked) { editor.flash(t.trackLocked); return; } if (l.locked) { editor.flash(t.toastLocked); return; } editor.commit(s => sequence ? trimSequence(s, l.id, edge, view.t) : trimLayer(s, l.id, edge, view.t, duration, declared(l))); },
+    nudge: (l: TimelineLayer, dt: number) => { if (l.locked) { editor.flash(t.toastLocked); return; } editor.commit(s => sequence ? slideSequence(s, l.id, l.in + dt) : moveLayer(s, l.id, l.in + dt, duration, declared(l))); },
+    trimTo: (l: TimelineLayer, edge: 'in' | 'out') => { if (l.locked) { editor.flash(t.toastLocked); return; } editor.commit(s => sequence ? trimSequence(s, l.id, edge, view.t) : trimLayer(s, l.id, edge, view.t, duration, declared(l))); },
     motion: (l: TimelineLayer, which: 'enter' | 'exit', motion: TimelineLayer['enter']) => editor.commit(s => setLayer(s, l.id, { [which]: motion }, declared(l))),
   };
-  const clipAct = {
-    place: (v: AssetVideo, at: number, track = DEFAULT_VIDEO_TRACK) => {
-      if (!state) return;
-      if (trackOfId(track)?.locked) { editor.flash(t.trackLocked); return; }
-      const result = addClip(state, v.path, Math.max(0, at), v.duration, track);
-      if (result.error || !result.id) { editor.flash(result.error ?? t.videoNone, true); return; }
-      editor.commit(() => result.state); setSelClip(result.id); editor.select(null);
-      editor.flash(t.videoAdded(basename(v.path)));
-    },
-    split: (id: string) => {
-      if (!state) return;
-      const result = splitClip(state, id, view.t);
-      if (!result.id) { editor.flash(t.videoSplitNone); return; }
-      editor.commit(() => result.state); setSelClip(result.id); editor.flash(t.videoSplitDone);
-    },
-    remove: (id: string) => { editor.commit(s => rippleDelete(s, id)); setSelClip(null); editor.flash(t.videoDeleted, false, true); },
-    volume: (id: string, v: number) => editor.commit(s => setClipVolume(s, id, v)),
-    importFiles: async (files: File[], at?: number, track = DEFAULT_VIDEO_TRACK) => {
-      for (const file of files) {
-        setBusy(t.videoImporting(file.name));
-        try { const v = await media.upload(file); editor.flash(t.videoImported(basename(v.path))); if (at !== undefined) { clipAct.place(v, at, track); at += v.duration; } }
-        catch (error) { editor.flash(t.videoImportFailed(error instanceof Error ? error.message : String(error)), true); }
-      }
-      setBusy(null);
+  const mediaAct = {
+    remove: (kind: 'video' | 'audio', id: string) => {
+      editor.commit(s => kind === 'video' ? deleteClip(s, id) : removeSound(s, id)); editor.selectMedia(null);
+      editor.flash(kind === 'video' ? t.videoDeleted : t.soundDeleted, false, true);
     },
   };
-  const soundAct = {
-    /** Upload each sound into assets/ and lay it on the timeline from `at`, one after another. */
-    importFiles: async (files: File[], at: number, track?: string) => {
-      if (!vid) { editor.flash(t.soundNeedsTracks, true); return; }
-      if (track && trackOfId(track)?.locked) { editor.flash(t.trackLocked); return; }
-      for (const file of files) {
-        setBusy(t.videoImporting(file.name));
-        try {
-          const [length, response] = await Promise.all([soundLength(file), fetch(apiPath(`assets?name=${encodeURIComponent(file.name)}`), { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...projectHeaders(snapshot.projectDir) }, body: file })]);
-          const { path } = await readApiResponse<{ path: string }>(response);
-          if (!length) throw new Error(t.soundUnreadable(file.name));
-          let made: ReturnType<typeof addSound> | undefined;
-          editor.commit(s => { made = addSound(s, trackNames, path, at, length, track); return made.state; });
-          if (made?.error) throw new Error(made.error);
-          setSelSound(made?.id ?? null); setSelClip(null); editor.select(null);
-          editor.flash(t.soundAdded(basename(path)), false, true);
-          at += length;
-        } catch (error) { editor.flash(t.videoImportFailed(error instanceof Error ? error.message : String(error)), true); }
-      }
-      setBusy(null);
-    },
-    remove: (id: string) => { editor.commit(s => removeSound(s, id)); setSelSound(null); editor.flash(t.soundDeleted, false, true); },
-  };
-  const startClipDrag = (e: ReactPointerEvent<HTMLElement>, c: VideoClip, mode: 'move' | 'in' | 'out') => {
-    if (e.button !== 0 || !state) return;
-    e.stopPropagation(); setVMenu(null); setSelClip(c.id); editor.select(null);
-    if (trackOfId(c.track || DEFAULT_VIDEO_TRACK)?.locked) { editor.flash(t.trackLocked); return; }
-    e.currentTarget.setPointerCapture(e.pointerId);
-    vDrag.current = { id: c.id, mode, x0: e.clientX, before: state, clip: c };
-  };
-  const moveClipDrag = (e: ReactPointerEvent<HTMLElement>) => {
-    const d = vDrag.current; if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    e.stopPropagation();
-    const sp = secondsPerPx(), dt = (e.clientX - d.x0) * sp, c = d.clip, length = c.to - c.from;
-    const edges = clipsOf(d.before).filter(x => x.id !== c.id && x.track === c.track).flatMap(x => [x.start, x.start + x.to - x.from]);
-    const targets = e.metaKey || e.ctrlKey || !settings.snapping ? [] : [...snapTargets(d.before, '', duration, view.t, beats), ...edges.map(t => ({ t, kind: 'edge' as const }))];
-    let hit: ReturnType<typeof snap>, next: TimelineState;
-    if (d.mode === 'move') { hit = snap([c.start + dt, c.start + length + dt], targets, SNAP_PX * sp); next = moveClip(d.before, c.id, c.start + dt + (hit?.shift ?? 0)); }
-    else { const edge = (d.mode === 'in' ? c.start : c.start + length) + dt; hit = snap([edge], targets, SNAP_PX * sp); next = trimClip(d.before, c.id, d.mode, edge + (hit?.shift ?? 0), sourceLength(c.file)); }
-    setGuide(hit?.target ?? null);
-    editor.preview(next);
-  };
-  const endClipDrag = (e: ReactPointerEvent<HTMLElement>) => {
-    const d = vDrag.current; if (!d) return;
-    e.stopPropagation(); vDrag.current = null; setGuide(null);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    editor.endDrag(d.before);
-  };
-  const clipDragProps = (c: VideoClip, mode: 'move' | 'in' | 'out') => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startClipDrag(e, c, mode), onPointerMove: moveClipDrag, onPointerUp: endClipDrag, onPointerCancel: endClipDrag });
-  const videoLaneDrop = (track: string) => ({
-    onDragOver: (e: React.DragEvent) => {
-      const types = [...e.dataTransfer.types];
-      if (!types.includes(VIDEO_DRAG) && !types.includes('Files')) return;
-      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setVideoDrop(track);
-    },
-    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setVideoDrop(null); },
-    onDrop: (e: React.DragEvent) => {
-      setVideoDrop(null);
-      const raw = e.dataTransfer.getData(VIDEO_DRAG), files = videoFiles(e.dataTransfer.files);
-      if (!raw && !files.length) return;
-      e.preventDefault(); e.stopPropagation();
-      if (trackOfId(track)?.locked) { editor.flash(t.trackLocked); return; }
-      const time = at(e.clientX);
-      if (raw) clipAct.place(JSON.parse(raw) as AssetVideo, time, track); else void clipAct.importFiles(files, time, track);
-    },
-  });
-  useEffect(() => {
-    if (!vMenu) return;
-    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) setVMenu(null); };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [vMenu]);
-  const volBefore = useRef<TimelineState | null>(null);
-  const menuClipV = vMenu ? videoClips.find(c => c.id === vMenu.id) : undefined;
 
   /** A click on a layer selects it; a second click lets go. */
   const pickLayer = (id: string) => {
-    setSelClip(null);
     editor.select(editor.selected === id ? null : id);
   };
 
@@ -417,16 +284,11 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) { e.preventDefault(); setKeysOpen(v => !v); return; }
     // Esc closes a menu first, then lets go of the selection.
     if (e.key === 'Escape') {
-      if (menu || trMenu || vMenu || trackMenu || addMenu || shotMenu) { setMenu(null); setTrMenu(null); setVMenu(null); setTrackMenu(null); setAddMenu(null); setShotMenu(null); }
-      else { editor.select(null); setSelClip(null); setSelSound(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
+      if (menu || trMenu || addMenu || shotMenu) { setMenu(null); setTrMenu(null); setAddMenu(null); setShotMenu(null); }
+      else { editor.select(null); editor.selectMedia(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
       return;
     }
-    if (vid && selSound && !mod && !e.altKey && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); soundAct.remove(selSound); return; }
-    if (vid && selClip && !mod && !e.altKey && (e.code === 'KeyS' || e.code === 'Delete' || e.code === 'Backspace')) {
-      e.preventDefault();
-      if (e.code === 'KeyS') clipAct.split(selClip); else clipAct.remove(selClip);
-      return;
-    }
+    if (editor.media && !mod && !e.altKey && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); mediaAct.remove(editor.media.kind, editor.media.id); return; }
     if (!mod && !e.altKey && e.code === 'KeyT') { e.preventDefault(); capAct.add(); return; }
     if (editor.caption && !editor.caption.startsWith(SCENE_CAPTION) && !mod && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); capAct.remove(editor.caption); return; }
     if (editor.caption && !editor.caption.startsWith(SCENE_CAPTION) && !mod && e.code === 'Enter') { if (target?.closest('button')) return; e.preventDefault(); setCapEdit({ id: editor.caption, at: 0 }); return; }
@@ -451,7 +313,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (e.button !== 0 || !state) return;
     e.stopPropagation();
     editor.select(l.id); setMenu(null);
-    if (animLocked) { editor.flash(t.trackLocked); return; }
     if (l.locked) { editor.flash(t.toastLocked); return; }
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: l.id, mode, x0: e.clientX, before: state, layer: l };
@@ -492,13 +353,11 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const dragProps = (l: TimelineLayer, mode: Drag['mode']) => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startDrag(e, l, mode), onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag });
 
   const rowHeight = () => (names.current?.querySelector('li.layer') as HTMLElement | null)?.getBoundingClientRect().height ?? 40;
-  // Layers reorder within the rows they are shown in: over the video, or under it (the background) when tracks are on.
-  const groupOf = (id: string) => (vid ? shown.filter(x => underRun.has(x.id) === underRun.has(id)) : shown).map(x => x.id);
+  const groupOf = () => shown.map(x => x.id);
   const startReorder = (e: ReactPointerEvent<HTMLElement>, l: TimelineLayer) => {
     if (e.button !== 0 || !state || renaming) return;
-    if (animLocked) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const group = groupOf(l.id), from = group.indexOf(l.id);
+    const group = groupOf(), from = group.indexOf(l.id);
     setReorder({ id: l.id, y0: e.clientY, from, to: from, moved: false, group });
   };
   const moveReorder = (e: ReactPointerEvent<HTMLElement>) => {
@@ -512,7 +371,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     const r = reorder; if (!r) return;
     setReorder(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    // The rows shown may be a part of the stack (over or under the video): move to where the row it lands on is.
     const to = state ? state.layers.findIndex(x => x.id === r.group[r.to]) : -1;
     if (r.moved && r.to !== r.from && to >= 0) { editor.commit(s => sequence ? reorderSequence(s, r.id, to) : reorderLayer(s, r.id, to)); editor.select(r.id); }
   };
@@ -623,7 +481,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     const what = editor.ask?.what;
     if (what === 'shy') setHideShy(!hideShy);
     else if (what === 'keys') setKeysOpen(true);
-    else if (what === 'track-video' || what === 'track-audio' || what === 'track-anim') { if (vid) trackAct.add(what.slice(6) as 'video' | 'audio' | 'anim'); }
   }, [editor.ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const capProps = (c: Caption, mode: 'move' | 'in' | 'out') => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
@@ -693,7 +550,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A click on empty track space seeks and lets go of the selected layer.
-      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); setSelClip(null); setSelSound(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
+      if (!(e.target as HTMLElement).closest('.solid')) { editor.select(null); editor.selectMedia(null); editor.selectTransition(null); editor.selectCaption(null); editor.selectShot(null); }
       e.currentTarget.setPointerCapture(e.pointerId); onSeek(at(e.clientX));
     },
     onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSeek(at(e.clientX)); },
@@ -702,14 +559,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const clips = state?.edits.clips ?? [];
   const clipLengths = useClipLengths(clips, snapshot.projectDir);
   const [clipMenu, setClipMenu] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [dropping, setDropping] = useState(false);
-  // A drag that ends anywhere (dropped elsewhere, or Esc) puts the empty video row away again.
-  useEffect(() => {
-    if (!dropping) return;
-    const end = () => { setDropping(false); dragDepth.current = 0; };
-    window.addEventListener('dragend', end); window.addEventListener('drop', end);
-    return () => { window.removeEventListener('dragend', end); window.removeEventListener('drop', end); };
-  }, [dropping]);
   const clipDrag = useRef<{ id: string; x0: number; start0: number; before: TimelineState } | null>(null);
   const clipProps = (c: Clip) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
@@ -726,43 +575,15 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onPointerCancel: () => { const d = clipDrag.current; clipDrag.current = null; if (d) editor.endDrag(d.before); },
     onContextMenu: (e: ReactMouseEvent) => { e.preventDefault(); setClipMenu({ id: c.id, x: e.clientX, y: e.clientY }); },
   });
-  const dropClip = async (file: File) => {
-    if (!state) { editor.flash(t.clipLayersOnly, true); return; }
-    try {
-      const response = await fetch(apiPath(`clips?name=${encodeURIComponent(file.name)}`), { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...projectHeaders(snapshot.projectDir) }, body: file });
-      const { path } = await readApiResponse<{ path: string }>(response);
-      const name = file.name.replace(/\.mografy$/i, '').slice(0, 120) || 'Clip';
-      const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'clip';
-      let id = base, n = 2; while (clips.some(c => c.id === id)) id = `${base}-${n++}`;
-      editor.commit(s => withClips(s, list => [...list, { id, file: path, start: Number(view.t.toFixed(4)), x: .55, y: .05, w: .4, h: .4, name }]));
-      editor.flash(t.clipAdded(name));
-    } catch (error) { editor.flash(t.clipFailed(error instanceof Error ? error.message : String(error)), true); }
-  };
-  const hasFiles = (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; return types.includes('Files') || types.includes(COMPONENT_DRAG) || types.includes(VIDEO_DRAG); };
-  const dragDepth = useRef(0);
+  // A built-in component dragged from the left rail becomes one layer, starting where it was dropped.
   const dropProps = {
-    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); if (area.current) setDropAt(at(e.clientX)); },
-    // Enter and leave come in pairs for every element crossed (rows appear while dragging, and Chromium often gives no
-    // relatedTarget or position), so the drag has left the timeline when the count is back to zero.
-    onDragEnter: (e: React.DragEvent) => { if (!hasFiles(e)) return; dragDepth.current++; setDropping(true); },
-    onDragLeave: (e: React.DragEvent) => { if (!hasFiles(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) { setDropping(false); setDropAt(null); } },
+    onDragOver: (e: React.DragEvent) => { if (![...e.dataTransfer.types].includes(COMPONENT_DRAG)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; },
     onDrop: (e: React.DragEvent) => {
-      setDropping(false); setDropAt(null); dragDepth.current = 0;
-      // A sound file: a new audio track above the music, with the sound starting where it was dropped.
-      const sounds = soundFiles(e.dataTransfer.files);
-      if (sounds.length) { e.preventDefault(); void soundAct.importFiles(sounds, area.current ? at(e.clientX) : view.t); return; }
-      // A built-in component from the left rail: it becomes one layer, starting where it was dropped.
-      const component = e.dataTransfer.getData(COMPONENT_DRAG);
-      if (component) {
-        e.preventDefault();
-        const { id, name } = JSON.parse(component) as { id: string; name: string };
-        if (animLocked) { editor.flash(t.trackLocked); return; }
-        void placeComponent(editor, snapshot.projectDir, id, name, area.current ? at(e.clientX) : view.t, duration)
-          .then(() => editor.flash(t.railComponentAdded(name)), (error: Error) => editor.flash(t.railComponentFailed(error.message), true));
-        return;
-      }
-      const files = [...e.dataTransfer.files].filter(f => /\.mografy$/i.test(f.name)); if (!files.length) return;
-      e.preventDefault(); void files.reduce((p, f) => p.then(() => dropClip(f)), Promise.resolve());
+      const component = e.dataTransfer.getData(COMPONENT_DRAG); if (!component) return;
+      e.preventDefault();
+      const { id, name } = JSON.parse(component) as { id: string; name: string };
+      void placeComponent(editor, snapshot.projectDir, id, name, area.current ? at(e.clientX) : view.t, duration)
+        .then(() => editor.flash(t.railComponentAdded(name)), (error: Error) => editor.flash(t.railComponentFailed(error.message), true));
     },
   };
   useEffect(() => {
@@ -773,88 +594,11 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   }, [clipMenu]);
   const menuClip = clipMenu ? clips.find(c => c.id === clipMenu.id) : undefined;
 
-  // ---------------------------------------------------------------- track actions
-  const trackAct = {
-    done: (r: { state: TimelineState; error?: string | undefined }, message?: string) => {
-      if (r.error) { editor.flash(r.error === 'keep' ? t.trackBase : r.error, true); return false; }
-      if (r.state !== state) editor.commit(() => r.state);
-      if (message) editor.flash(message);
-      return true;
-    },
-    add: (kind: TrackKind) => {
-      setAddMenu(null); if (!state) return;
-      const r = addTrack(state, trackNames, kind), made = r.state.edits.tracks?.find(x => x.id === r.id);
-      trackAct.done(r, made ? t.trackAdded(made.name) : undefined);
-    },
-    toggle: (tr: EditTrack, key: 'hidden' | 'muted' | 'locked') => { if (state) trackAct.done(setTrack(state, trackNames, tr.id, { [key]: !tr[key] })); },
-    layout: (tr: EditTrack, layout: TrackLayout) => { if (state) trackAct.done(setTrack(state, trackNames, tr.id, { layout })); },
-    /** Delete a track: at once when it is empty, after asking when it holds clips. */
-    remove: (tr: EditTrack) => {
-      setTrackMenu(null); if (!state) return;
-      if (!canDeleteTrack(trackList, tr.id)) { editor.flash(t.trackBase, true); return; }
-      if (tr.locked) { editor.flash(t.trackLocked); return; }
-      if (clipsOnTrack(state, tr.id).length) { setConfirmTrack(tr.id); return; }
-      trackAct.removeNow(tr.id);
-    },
-    removeNow: (id: string) => {
-      const tr = trackOfId(id); setConfirmTrack(null); if (!state || !tr) return;
-      if (trackAct.done(deleteTrack(state, trackNames, id), t.trackDeleted(tr.name))) setSelClip(null);
-    },
-    under: (l: TimelineLayer, below: boolean) => {
-      if (!state) return;
-      if (animLocked) { editor.flash(t.trackLocked); return; }
-      trackAct.done(setUnder(state, trackNames, l.id, below, duration), below ? t.trackUnderDone(l.name) : t.trackOverDone(l.name));
-    },
-  };
-  // Drag a track's header to reorder: it lands on the track under the pointer.
-  const trackDragProps = (tr: EditTrack) => ({
-    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
-      if (e.button !== 0) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      setTrackDrag({ id: tr.id, y0: e.clientY, to: trackList.indexOf(tr), moved: false });
-    },
-    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
-      const d = trackDrag; if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-      if (!d.moved && Math.abs(e.clientY - d.y0) < 4) return;
-      // Near the top or bottom of the timeline, scroll it, so a header can travel past a long animation track.
-      const body = names.current?.closest<HTMLElement>('.tl-body');
-      if (body) { const r = body.getBoundingClientRect(), edge = 36; if (e.clientY < r.top + edge) body.scrollTop -= 14; else if (e.clientY > r.bottom - edge) body.scrollTop += 14; }
-      let to = d.to;
-      for (const el of names.current?.querySelectorAll<HTMLElement>('[data-track]') ?? []) {
-        const r = el.getBoundingClientRect();
-        if (e.clientY >= r.top && e.clientY < r.bottom) { const i = trackList.findIndex(x => x.id === el.dataset.track); if (i >= 0) to = i; break; }
-      }
-      if (to !== d.to || !d.moved) setTrackDrag({ ...d, to, moved: true });
-    },
-    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
-      const d = trackDrag; setTrackDrag(null);
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-      if (d?.moved && state && d.to !== trackList.findIndex(x => x.id === d.id)) trackAct.done(reorderTrack(state, trackNames, d.id, d.to));
-    },
-    onPointerCancel: () => setTrackDrag(null),
-  });
-  // Drag a track's bottom edge to set its height.
-  const resizeProps = (tr: EditTrack) => ({
-    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => { if (e.button !== 0) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); resize.current = { id: tr.id, y0: e.clientY, h0: heightOf(tr) }; },
-    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => { const r = resize.current; if (r && e.currentTarget.hasPointerCapture(e.pointerId)) saveHeight(r.id, r.h0 + e.clientY - r.y0, false); },
-    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => { const r = resize.current; resize.current = null; if (r) saveHeight(r.id, r.h0 + e.clientY - r.y0); },
-    onPointerCancel: () => { resize.current = null; },
-  });
-  useEffect(() => {
-    if (!trackMenu && !addMenu) return;
-    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.layer-menu')) { setTrackMenu(null); setAddMenu(null); } };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [trackMenu, addMenu]);
-  const menuTrack = trackMenu ? trackOfId(trackMenu.id) : undefined;
-  const deletingTrack = confirmTrack ? trackOfId(confirmTrack) : undefined;
-
   const openMenu = (e: ReactMouseEvent, l: TimelineLayer) => { e.preventDefault(); editor.select(l.id); setMenu({ id: l.id, x: e.clientX, y: e.clientY }); };
   const menuLayer = menu ? state?.layers.find(l => l.id === menu.id) : undefined;
 
   // ---------------------------------------------------------------- rows: each has its name on the left and its lane on the right
   type Row = { name: React.ReactNode; lane: React.ReactNode };
-  const animOff = vid && !!mainAnim?.hidden;
   const shyButton = (id: string) => <button className={`tl-shy ${shy.has(id) ? 'on' : ''}`} aria-label={shy.has(id) ? t.shyOff : t.shyOn} aria-pressed={shy.has(id)} title={shy.has(id) ? t.shyOff : t.shyOn} onClick={e => { e.stopPropagation(); toggleShy(id); }}><Shy on={shy.has(id)} /></button>;
   // A layer's properties (its timing and motions) fold under it, closed until its arrow opens them.
   const [openProps, setOpenProps] = useState<ReadonlySet<string>>(new Set());
@@ -875,27 +619,26 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const layerRows = (l: TimelineLayer): Row[] => hides(l.id) ? [] : [layerRow(l), ...propRows(l)];
   const layerRow = (l: TimelineLayer): Row => {
     const ph = phases(l), length = Math.max(1e-6, l.out - l.in), current = editor.selected === l.id, lifting = reorder?.moved && reorder.id === l.id;
-    const under = underRun.has(l.id);
     return {
-      name: <li key={`l-${l.id}`} className={`layer ${current ? 'current' : ''} ${l.hidden ? 'is-hidden' : 'shown'} ${lifting ? 'lifting' : ''} ${under ? 'under' : ''}`} data-track={vid ? mainAnim?.id : undefined} style={{ '--shift': shiftOf(l.id), '--lc': l.colour ?? '#8a8f98' } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
+      name: <li key={`l-${l.id}`} className={`layer ${current ? 'current' : ''} ${l.hidden ? 'is-hidden' : 'shown'} ${lifting ? 'lifting' : ''}`} style={{ '--shift': shiftOf(l.id), '--lc': l.colour ?? '#8a8f98' } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
         {renaming === l.id
           ? <input className="tl-rename" type="text" autoFocus defaultValue={l.name} aria-label={t.rename} title={t.renameHint} maxLength={120}
               onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur(); } }}
               onBlur={e => { act.rename(l, e.currentTarget.value); setRenaming(null); }} />
-          : <><button className={`tl-caret ${openProps.has(l.id) ? 'open' : ''}`} aria-expanded={openProps.has(l.id)} aria-label={t.layerProps} title={t.layerProps} onClick={() => toggleProps(l.id)}><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button><button className="tl-name" {...reorderProps(l)} onClick={() => pickLayer(l.id)} onDoubleClick={() => setRenaming(l.id)} title={`${l.name}: ${l.in.toFixed(2)}–${l.out.toFixed(2)}s${under ? ` · ${t.trackUnder}` : ''} · ${t.dragToReorder}`}><b className="tl-grip" aria-hidden="true" /><i style={{ background: l.colour ?? '#8a8f98' }} /><span>{l.name}</span>{under ? <em className="tl-sub tl-under">{t.trackUnder}</em> : badge(l) ? <em className="tl-sub">{badge(l)}</em> : null}</button></>}
+          : <><button className={`tl-caret ${openProps.has(l.id) ? 'open' : ''}`} aria-expanded={openProps.has(l.id)} aria-label={t.layerProps} title={t.layerProps} onClick={() => toggleProps(l.id)}><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button><button className="tl-name" {...reorderProps(l)} onClick={() => pickLayer(l.id)} onDoubleClick={() => setRenaming(l.id)} title={`${l.name}: ${l.in.toFixed(2)}–${l.out.toFixed(2)}s · ${t.dragToReorder}`}><b className="tl-grip" aria-hidden="true" /><i style={{ background: l.colour ?? '#8a8f98' }} /><span>{l.name}</span>{badge(l) ? <em className="tl-sub">{badge(l)}</em> : null}</button></>}
         {shyButton(l.id)}
         <button className={`tl-lock ${l.locked ? 'on' : ''}`} aria-label={l.locked ? t.unlock : t.lock} aria-pressed={l.locked} title={l.locked ? t.unlock : t.lock} onClick={() => act.lock(l)}><Lock /></button>
         {sequence ? null : <button className="tl-eye" aria-label={l.hidden ? t.show : t.hide} aria-pressed={l.hidden} title={`${l.hidden ? t.show : t.hide} (H)`} onClick={() => act.hide(l)}><Eye open={!l.hidden} /></button>}
       </li>,
-      lane: <div key={`l-${l.id}`} className={`tl-row layer ${current ? 'current' : ''} ${lifting ? 'lifting' : ''} ${animOff ? 'anim-off' : ''}`} style={{ '--shift': shiftOf(l.id) } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
-        <div className={`solid ${current ? 'current' : ''} ${l.hidden ? 'is-hidden' : ''} ${l.locked || animLocked ? 'is-locked' : ''}`} data-layer={l.id}
+      lane: <div key={`l-${l.id}`} className={`tl-row layer ${current ? 'current' : ''} ${lifting ? 'lifting' : ''}`} style={{ '--shift': shiftOf(l.id) } as CSSProperties} onContextMenu={e => openMenu(e, l)}>
+        <div className={`solid ${current ? 'current' : ''} ${l.hidden ? 'is-hidden' : ''} ${l.locked ? 'is-locked' : ''}`} data-layer={l.id}
           style={{ left: pct(l.in), width: pct(length), '--c': l.colour ?? '#8a8f98' } as CSSProperties}
           title={`${l.name}: ${l.in.toFixed(2)}–${l.out.toFixed(2)}s · ${t.enter} ${t.motions[l.enter]} · ${t.exit} ${t.motions[l.exit]}`}
           {...dragProps(l, 'move')}>
           {ph.enter > 0 ? <i className="phase enter" style={{ width: `${(ph.enter / length) * 100}%` }} /> : null}
           {ph.exit > 0 ? <i className="phase exit" style={{ width: `${(ph.exit / length) * 100}%` }} /> : null}
           <span>{l.name}{l.enter !== 'none' || l.exit !== 'none' ? <em className="solid-motion"> · {t.motions[l.enter]} → {t.motions[l.exit]}</em> : null}</span>
-          {l.locked || animLocked ? null : <>{sequence && state?.layers[0]?.id === l.id ? null : <b className="handle in" {...dragProps(l, 'in')} />}<b className="handle out" {...dragProps(l, 'out')} /></>}
+          {l.locked ? null : <>{sequence && state?.layers[0]?.id === l.id ? null : <b className="handle in" {...dragProps(l, 'in')} />}<b className="handle out" {...dragProps(l, 'out')} /></>}
         </div>
       </div>,
     };
@@ -918,7 +661,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     })}
   </div> }));
   const motionClipRow = (): Row[] => clips.length ? [{
-    name: <li key="clips" className="clips" title={t.clipDrop} data-track={vid ? mainAnim?.id : undefined}><span><i />{t.clipsTrack}</span></li>,
+    name: <li key="clips" className="clips"><span><i />{t.clipsTrack}</span></li>,
     lane: <div key="clips" className="tl-row clip-lane">
       {clips.map(c => {
         const length = clipLengths[c.file] ?? 2, end = c.loop ? duration : Math.min(duration, c.start + length);
@@ -933,86 +676,37 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     {audio ? <Waveform audio={audio} duration={duration} zoom={zoom} ready={view.sound !== 'loading' && view.sound !== 'none' && view.sound !== 'error'} /> : null}
     {view.sound === 'loading' || view.sound === 'error' ? <span className="music-label">{view.sound === 'loading' ? t.loadingMusic : (audio?.error || t.musicFailed)}</span> : null}
   </>;
-  /** A track's header: drag to reorder, its switches, a bottom edge to resize, right-click for more. */
-  const trackHead = (tr: EditTrack, extra?: React.ReactNode, hint?: string) => {
-    const index = trackList.indexOf(tr), dragging = trackDrag?.moved;
-    // A lone audio track reads "Audio", as in the design; a second one brings the numbers back.
-    const shown = tr.kind === 'audio' && tr.name === trackNames.audio(1) && trackList.filter(x => x.kind === 'audio').length === 1 ? t.trackAudioOnly : tr.name;
-    return <li key={`h-${tr.id}`} data-track={tr.id} className={`track-head ${tr.kind} ${tr.hidden ? 'is-hidden' : ''} ${tr.locked ? 'is-locked' : ''} ${dragging && trackDrag.id === tr.id ? 'lifting' : ''} ${dragging && trackDrag.to === index && trackDrag.id !== tr.id ? 'track-drop' : ''} ${videoDrop === tr.id ? 'drop' : ''}`}
-      style={tr.kind === 'anim' && tr === mainAnim ? undefined : { height: heightOf(tr) }} onContextMenu={e => { e.preventDefault(); setTrackMenu({ id: tr.id, x: e.clientX, y: e.clientY }); }}>
-      <button className="track-name" title={`${tr.name}${hint ? ` · ${hint}` : ''} · ${t.trackDragHint}`} {...trackDragProps(tr)}><i className={`track-kind ${tr.kind}`} aria-hidden="true" /><span>{shown}</span>{extra}</button>
-      {tr.kind !== 'anim' ? shyButton(tr.id) : null}
-      {tr.kind !== 'audio' ? <button className={`tl-eye ${tr.hidden ? 'on' : ''}`} aria-label={tr.hidden ? t.trackShow : t.trackHide} aria-pressed={!!tr.hidden} title={tr.hidden ? t.trackShow : t.trackHide} onClick={() => trackAct.toggle(tr, 'hidden')}><Eye open={!tr.hidden} /></button> : null}
-      {tr.kind !== 'anim' ? <button className={`tl-mute ${tr.muted ? 'on' : ''}`} aria-label={tr.muted ? t.trackUnmute : t.trackMute} aria-pressed={!!tr.muted} title={tr.muted ? t.trackUnmute : t.trackMute} onClick={() => trackAct.toggle(tr, 'muted')}>{tr.muted ? <SpeakerSlashIcon size={14} /> : <SpeakerHighIcon size={14} />}</button> : null}
-      <button className={`tl-lock ${tr.locked ? 'on' : ''}`} aria-label={tr.locked ? t.trackUnlock : t.trackLock} aria-pressed={!!tr.locked} title={tr.locked ? t.trackUnlock : t.trackLock} onClick={() => trackAct.toggle(tr, 'locked')}><Lock /></button>
-      <b className="track-resize" aria-hidden="true" {...resizeProps(tr)} />
-    </li>;
-  };
-  const laneClass = (tr: EditTrack, kind: string) => `tl-row ${kind} ${tr.hidden ? 'is-hidden' : ''} ${tr.locked ? 'is-locked' : ''} ${videoDrop === tr.id ? 'drop' : ''}`;
-  const emptyLane = <span className="track-empty">{t.trackEmpty}</span>;
-  const videoRow = (tr: EditTrack): Row => {
-    const list = videoClips.filter(c => (c.track || DEFAULT_VIDEO_TRACK) === tr.id);
+  /** The shot a time falls in, by index (the last shot past the end); -1 without shots. */
+  const shotAt = (time: number) => { if (!markers.length) return -1; const i = markers.findIndex(m => time < m.end - 1e-6); return i < 0 ? markers.length - 1 : i; };
+  /** A clip the AI placed: a row like a layer's, in the colour of the shot it starts in; click to pick, Delete removes. */
+  const mediaRow = (kind: 'video' | 'audio', c: { id: string; file: string; start: number; from: number; to: number; volume: number }): Row => {
+    const length = Math.max(frame, c.to - c.from), current = (kind === 'video' ? selClip : selSound) === c.id;
+    const i = shotAt(c.start), colour = i >= 0 ? markers[i]!.colour : FILM_COLOUR, name = basename(c.file);
+    const pick = () => { editor.selectMedia(current ? null : { kind, id: c.id }); };
+    const title = `${name}: ${c.start.toFixed(2)}–${(c.start + length).toFixed(2)}s · ${t.videoVolume} ${Math.round(c.volume * 100)}%`;
     return {
-      name: trackHead(tr, tr.layout && tr.layout !== 'full' ? <em className="tl-sub">{t.trackLayouts[tr.layout]}</em> : null),
-      lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, 'video-lane')} style={{ height: heightOf(tr) }} {...videoLaneDrop(tr.id)}>
-        {list.map(c => {
-          const length = Math.max(frame, c.to - c.from), widthPx = (length / duration) * (area.current?.getBoundingClientRect().width ?? 800);
-          return <div key={c.id} className={`solid video-clip ${selClip === c.id ? 'current' : ''}`} data-clip={c.id}
-            style={{ left: pct(c.start), width: pct(length), '--c': '#3f7fbf' } as CSSProperties}
-            title={`${basename(c.file)}: ${c.start.toFixed(2)}–${(c.start + length).toFixed(2)}s · ${t.videoVolume} ${Math.round(c.volume * 100)}% · ${t.videoClipHint}`}
-            onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setSelClip(c.id); setVMenu({ id: c.id, x: e.clientX, y: e.clientY }); }}
-            {...clipDragProps(c, 'move')}>
-            <ClipPicture clip={c} widthPx={widthPx} dir={snapshot.projectDir} />
-            <span>{basename(c.file)}{c.volume < 1 ? <em className="solid-motion"> · {Math.round(c.volume * 100)}%</em> : null}</span>
-            {tr.locked ? null : <><b className="handle in" {...clipDragProps(c, 'in')} /><b className="handle out" {...clipDragProps(c, 'out')} /></>}
-          </div>;
-        })}
-        {videoDrop === tr.id ? <span className="video-drop-hint">{t.videoDrop}</span> : null}
-      </div>,
-    };
-  };
-  const sounds = vid && state ? audioOf(state) : [];
-  const audioRow = (tr: EditTrack): Row => {
-    const music = tr === mainAudio && project.audio;
-    return {
-      // The file's name is in the tooltip; the switches show on hover (or while on), so the row reads as the design's: a name and a waveform.
-      name: trackHead(tr, null, music ? basename(project.audio!.path) : undefined),
-      lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, music ? 'music-lane' : 'track-lane')} style={{ height: heightOf(tr) }}
-        onDragOver={music ? undefined : e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }}
-        onDrop={music ? undefined : e => { const files = soundFiles(e.dataTransfer.files); if (!files.length) return; e.preventDefault(); e.stopPropagation(); setDropping(false); setDropAt(null); dragDepth.current = 0; void soundAct.importFiles(files, at(e.clientX), tr.id); }}>
-        {music ? musicLane() : null}
-        {sounds.filter(c => c.track === tr.id).map(c => <div key={c.id} className={`solid audio-clip ${selSound === c.id ? 'current' : ''}`} data-sound={c.id}
-          style={{ left: pct(c.start), width: pct(Math.max(frame, c.to - c.from)), '--c': '#3f9f7f' } as CSSProperties}
-          title={`${basename(c.file)}: ${c.start.toFixed(2)}–${(c.start + c.to - c.from).toFixed(2)}s · ${t.soundHint}`}
-          onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); setSelSound(c.id); setSelClip(null); editor.select(null); }}>
-          <ClipWave clip={c} dir={snapshot.projectDir} /><span>{basename(c.file)}</span>
-        </div>)}
-        {!music && !sounds.some(c => c.track === tr.id) ? emptyLane : null}
+      name: <li key={`m-${c.id}`} className={`media-row ${kind} ${current ? 'current' : ''}`} style={{ '--lc': colour } as CSSProperties}>
+        <button className="tl-name" onClick={pick} title={title}><i style={{ background: colour }} />{kind === 'video' ? <VideoIcon size={14} className="media-kind" aria-hidden="true" /> : <MusicNoteIcon size={14} className="media-kind" aria-hidden="true" />}<span>{name}</span></button>
+      </li>,
+      lane: <div key={`m-${c.id}`} className={`tl-row layer media-lane ${current ? 'current' : ''}`}>
+        <div className={`solid media-clip ${current ? 'current' : ''}`} {...(kind === 'video' ? { 'data-video-clip': c.id } : { 'data-sound': c.id })}
+          style={{ left: pct(c.start), width: pct(length), '--c': colour } as CSSProperties} title={title}
+          onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); pick(); }}>
+          <span>{name}</span>
+        </div>
       </div>,
     };
   };
   const rowList: Row[] = [];
   rowList.push(...captionRow());
   const listed = shown.filter(l => !shotIds.has(l.id));
-  if (vid && state) {
-    const over = listed.filter(l => !underRun.has(l.id)), under = listed.filter(l => underRun.has(l.id));
-    for (const tr of trackList) {
-      if (tr === mainAnim) {
-        rowList.push(...over.flatMap(layerRows), ...shotRows(), ...motionClipRow());
-      } else if (hides(tr.id)) continue;
-      else if (tr.kind === 'anim') rowList.push({ name: trackHead(tr), lane: <div key={`h-${tr.id}`} data-lane={tr.id} className={laneClass(tr, 'track-lane')} style={{ height: heightOf(tr) }}>{emptyLane}</div> });
-      else if (tr.kind === 'video') { if (dropping || videoClips.some(c => (c.track || DEFAULT_VIDEO_TRACK) === tr.id) || trackList.filter(x => x.kind === 'video').length > 1) rowList.push(videoRow(tr)); if (tr.id === DEFAULT_VIDEO_TRACK) rowList.push(...under.flatMap(layerRows)); }
-      else rowList.push(audioRow(tr));
-    }
-  } else {
-    rowList.push(...(state ? listed.flatMap(layerRows) : []), ...shotRows(), ...motionClipRow());
-    if (project.audio) rowList.push({ name: <li key="music" className="music" title={project.audio.path}><span><i />{basename(project.audio.path)}</span></li>, lane: <div key="music" className="tl-row music-lane">{musicLane()}</div> });
-  }
+  rowList.push(...(state ? listed.flatMap(layerRows) : []), ...shotRows(), ...motionClipRow());
+  rowList.push(...videoClips.map(c => mediaRow('video', c)), ...sounds.map(c => mediaRow('audio', c)));
+  if (project.audio) rowList.push({ name: <li key="music" className="music" title={project.audio.path}><span><i />{basename(project.audio.path)}</span></li>, lane: <div key="music" className="tl-row music-lane">{musicLane()}</div> });
 
   // What "hide shy" leaves out of this view, named under the rows.
   const shyHidden = hideShy && state ? [
     ...shown.filter(l => shy.has(l.id)).map(l => l.name),
-    ...trackList.filter(x => shy.has(x.id)).map(x => x === mainAudio && project.audio ? basename(project.audio.path) : x.name),
   ] : [];
   // Double-click a shot to rename it. In a film without its own layers the shots are the shot layers, so the name is
   // that layer's (saved in timeline.json); a film with layers names its shots in the scene's beat table.
@@ -1071,7 +765,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // The zoom pill shows while the pointer is near the timeline's top-right corner (it blocks nothing otherwise).
   const [nearZoom, setNearZoom] = useState(false);
   const zoomZone = (e: ReactPointerEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(), near = e.clientX > r.right - 320 && e.clientY < r.top + 34; if (near !== nearZoom) setNearZoom(near); };
-  return <div className={`timeline ${settings.density} ${dropping ? 'clip-dropping' : ''}`} style={{ '--tl-rows': rows, '--names': `${namesPanel.width}px`, ...(vid && mainAnim ? { '--layer-row': `${heightOf(mainAnim)}px` } : {}) } as CSSProperties} {...dropProps} onPointerMove={zoomZone} onPointerLeave={() => setNearZoom(false)}>
+  return <div className={`timeline ${settings.density}`} style={{ '--tl-rows': rows, '--names': `${namesPanel.width}px` } as CSSProperties} {...dropProps} onPointerMove={zoomZone} onPointerLeave={() => setNearZoom(false)}>
     {/* Zoom, out of sight until the pointer reaches the timeline's top-right corner; ⌘ + scroll works as before. */}
     <div className={`tl-zoom-zone ${nearZoom ? 'near' : ''}`}><div className="tl-zoom" role="group" aria-label={t.tlZoom}>
       <button aria-label={t.tlZoomOut} title={t.tlZoomOut} disabled={zoom <= ZOOM_MIN} onClick={() => zoomTo(zoom / 1.5)}>−</button>
@@ -1082,13 +776,10 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     <div className="tl-frame">
     <PanelHandle side="left" panel={namesPanel} label={t.resizeNames} />
     <div className="tl-body">
-      <ul className="tl-names" ref={names} aria-label={t.timeline} title={t.namesMenuHint} onContextMenu={e => { if (e.defaultPrevented || (e.target as HTMLElement).closest('li.layer, li.track-head, li.clips')) return; e.preventDefault(); setAddMenu({ x: e.clientX, y: e.clientY }); }}>
+      <ul className="tl-names" ref={names} aria-label={t.timeline} title={t.namesMenuHint} onContextMenu={e => { if (e.defaultPrevented || (e.target as HTMLElement).closest('li.layer, li.media-row, li.clips')) return; e.preventDefault(); setAddMenu({ x: e.clientX, y: e.clientY }); }}>
         <li className="tl-ruler-gap">
       <div className="tl-tools-end tl-corner">
             {editor.saving ? <span className="tl-saving" title={t.saving} aria-label={t.saving} /> : null}
-            {/* Only the saving dot, and the media bin when the left rail is off; everything else is in the right-click menu. */}
-            {vid && !settings.rail ? <span className="tl-media-wrap"><button className={`tl-icon tl-media ${mediaOpen ? 'on' : ''}`} onClick={() => setMediaOpen(v => !v)} aria-expanded={mediaOpen} aria-label={t.videoMedia} title={t.videoMedia}><FilmStripIcon size={17} /></button>
-              {mediaOpen ? <MediaBin videos={media.videos} busy={busy} onClose={() => setMediaOpen(false)} onImport={files => void clipAct.importFiles(files)} onPlace={v => { clipAct.place(v, view.t); setMediaOpen(false); }} /> : null}</span> : null}
           </div>
         </li>
         {/* The shots are the first row of the list, as in the design; open it for one row per shot. */}
@@ -1130,7 +821,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
             {settings.beats ? beats.map(b => <i key={b.t} className={b.bar ? 'beat bar' : 'beat'} style={{ left: pct(b.t) }} />) : null}
             {rowList.map(r => r.lane)}
           </div>
-          {dropping && dropAt !== null ? <div className="drop-guide" style={{ left: pct(dropAt) }}><span>{dropAt.toFixed(2)}s</span></div> : null}
           {guide ? <div className="snap-guide" style={{ left: pct(guide.t) }}><span>{t.snap[guide.kind]} {guide.t.toFixed(2)}s</span></div> : null}
           <div className="playhead" style={{ left: pct(view.t) }}><b>{view.t.toFixed(2)}</b></div>
         </div>
@@ -1145,7 +835,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <button role="menuitem" onClick={() => { act.duplicate(menuLayer); setMenu(null); }}>{t.duplicate}<kbd>⌘D</kbd></button>
       {sequence ? null : <button role="menuitem" onClick={() => { act.hide(menuLayer); setMenu(null); }}>{menuLayer.hidden ? t.show : t.hide}<kbd>H</kbd></button>}
       <button role="menuitem" onClick={() => { act.lock(menuLayer); setMenu(null); }}>{menuLayer.locked ? t.unlock : t.lock}</button>
-      {vid ? <><hr /><button role="menuitem" onClick={() => { trackAct.under(menuLayer, !underSet.has(menuLayer.id)); setMenu(null); }}>{underSet.has(menuLayer.id) ? t.trackMoveOver : t.trackMoveUnder}</button></> : null}
       {state?.edits.parts?.some(p => p.id === menuLayer.id) ? <><hr /><button role="menuitem" className="danger" onClick={() => { const name = menuLayer.name; editor.commit(s => deletePart(s, menuLayer.id)); editor.select(null); setMenu(null); editor.flash(t.partDeleted(name), false, true); }}>{t.partDeleteNow}</button></> : null}
     </div> : null}
     {/* The names column's own menu (right-click its empty space): what the toolbar row used to hold. */}
@@ -1155,12 +844,6 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <button role="menuitem" onClick={() => { const at = markers[shotMenu.i]!.start; setShotMenu(null); editor.request('caption', at); }}>{t.shotAddCaption}<kbd>T</kbd></button>
     </div> : null}
     {addMenu ? <div ref={fitMenu} className="layer-menu add-track-menu" role="menu" aria-label={t.timeline} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 320) }}>
-      {vid ? <>
-        <button role="menuitem" onClick={() => { trackAct.add('video'); setAddMenu(null); }}><span><i className="track-kind video" aria-hidden="true" />{t.trackAddVideo}</span></button>
-        <button role="menuitem" onClick={() => { trackAct.add('audio'); setAddMenu(null); }}><span><i className="track-kind audio" aria-hidden="true" />{t.trackAddAudio}</span></button>
-        <button role="menuitem" onClick={() => { trackAct.add('anim'); setAddMenu(null); }}><span><i className="track-kind anim" aria-hidden="true" />{t.trackAddAnim}</span></button>
-        <hr />
-      </> : null}
       {layered ? <button role="menuitemcheckbox" aria-checked={hideShy} onClick={() => { setHideShy(!hideShy); setAddMenu(null); }}>{t.shyHide}</button> : null}
       <button role="menuitem" onClick={() => { setKeysOpen(true); setAddMenu(null); }}>{t.shortcuts}<kbd>?</kbd></button>
       <hr />
@@ -1168,46 +851,15 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <button role="menuitem" disabled={zoom <= ZOOM_MIN} onClick={() => { zoomTo(zoom / 1.5); setAddMenu(null); }}>{t.zoomOut}<kbd>⌘ scroll</kbd></button>
       <button role="menuitem" disabled={zoom >= ZOOM_MAX} onClick={() => { zoomTo(zoom * 1.5); setAddMenu(null); }}>{t.zoomIn}</button>
     </div> : null}
-    {menuTrack && trackMenu ? <div ref={fitMenu} className="layer-menu track-menu" role="menu" aria-label={menuTrack.name} style={{ left: Math.min(trackMenu.x, innerWidth - 276), top: Math.min(trackMenu.y, innerHeight - 260) }}>
-      <div className="menu-title">{menuTrack.name}</div>
-      <div className="menu-choice"><span>{t.trackHeight}</span><div className="segmented" role="group" aria-label={t.trackHeight}>{(['s', 'm', 'l'] as const).map(k =>
-        <button key={k} role="menuitemradio" aria-checked={heightOf(menuTrack) === TRACK_HEIGHT[menuTrack.kind][k]} className={heightOf(menuTrack) === TRACK_HEIGHT[menuTrack.kind][k] ? 'on' : ''} onClick={() => saveHeight(menuTrack.id, TRACK_HEIGHT[menuTrack.kind][k])}>{t.trackHeights[k]}</button>)}</div></div>
-      {canHaveLayout(menuTrack) ? <div className="menu-choice"><span>{t.trackLayout}</span><div className="segmented layouts" role="group" aria-label={t.trackLayout}>{TRACK_LAYOUTS.map(k =>
-        <button key={k} role="menuitemradio" aria-checked={(menuTrack.layout ?? 'full') === k} className={(menuTrack.layout ?? 'full') === k ? 'on' : ''} title={t.trackLayouts[k]} aria-label={t.trackLayouts[k]} onClick={() => trackAct.layout(menuTrack, k)}><i className={`pip ${k}`} aria-hidden="true" /></button>)}</div></div> : null}
-      <hr />
-      <button role="menuitem" onClick={() => trackAct.toggle(menuTrack, 'locked')}>{menuTrack.locked ? t.trackUnlock : t.trackLock}</button>
-      <button role="menuitem" className="danger" disabled={!canDeleteTrack(trackList, menuTrack.id)} title={canDeleteTrack(trackList, menuTrack.id) ? undefined : t.trackBase} onClick={() => trackAct.remove(menuTrack)}>{t.trackDelete}</button>
-    </div> : null}
-    {deletingTrack ? <div className="keys-dialog seg-dialog" role="dialog" aria-modal="true" aria-label={t.trackDeleteTitle(deletingTrack.name)} onPointerDown={e => { if (e.target === e.currentTarget) setConfirmTrack(null); }}
-      onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setConfirmTrack(null); } }}>
-      <div className="keys-card seg-card">
-        <header><h2>{t.trackDeleteTitle(deletingTrack.name)}</h2></header>
-        <p>{t.trackDeleteBody(state ? clipsOnTrack(state, deletingTrack.id).length : 0)}</p>
-        <footer><button className="text-button" autoFocus onClick={() => setConfirmTrack(null)}>{t.segmentCancel}</button><button className="seg-danger" onClick={() => trackAct.removeNow(deletingTrack.id)}>{t.segmentDeleteButton}</button></footer>
-      </div>
-    </div> : null}
     {menuClip && clipMenu ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={menuClip.name ?? menuClip.id} style={{ left: Math.min(clipMenu.x, innerWidth - 276), top: Math.min(clipMenu.y, innerHeight - 160) }}>
       <div className="menu-title">{menuClip.name ?? menuClip.id}</div>
       <button role="menuitem" onClick={() => { onSeek(menuClip.start); setClipMenu(null); }}>{t.jump}</button>
       <button role="menuitem" onClick={() => { editor.commit(s => withClips(s, list => list.map(x => x.id === menuClip.id ? { ...x, hidden: !x.hidden } : x))); setClipMenu(null); }}>{menuClip.hidden ? t.clipShow : t.clipHide}</button>
       <button role="menuitem" onClick={() => { editor.commit(s => withClips(s, list => list.filter(x => x.id !== menuClip.id))); setClipMenu(null); }}>{t.clipRemove}</button>
     </div> : null}
-    {dropping ? <div className="clip-drop-hint" aria-hidden="true">{state ? t.clipDrop : t.clipLayersOnly}</div> : null}
     {trMenu ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={t.transitions} style={{ left: Math.min(trMenu.x, innerWidth - 276), top: Math.min(trMenu.y, innerHeight - 120) }}>
       <div className="menu-title">{snapshot.project?.review.transitions[trMenu.index]?.name ?? t.transitions}</div>
       <button role="menuitem" onClick={() => { onSeek(snapshot.project?.review.transitions[trMenu.index]?.start ?? 0); setTrMenu(null); }}>{t.jump}</button>
-    </div> : null}
-    {menuClipV && vMenu ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={basename(menuClipV.file)} style={{ left: Math.min(vMenu.x, innerWidth - 276), top: Math.min(vMenu.y, innerHeight - 220) }}>
-      <div className="menu-title">{basename(menuClipV.file)}</div>
-      <button role="menuitem" onClick={() => { clipAct.split(menuClipV.id); setVMenu(null); }}>{t.videoSplit}<kbd>S</kbd></button>
-      <button role="menuitem" onClick={() => { onSeek(menuClipV.start); setVMenu(null); }}>{t.videoJump}</button>
-      <label className="menu-volume"><span>{t.videoVolume}</span><input type="range" min={0} max={100} step={1} value={Math.round(menuClipV.volume * 100)} aria-label={t.videoVolume}
-        onChange={e => { const v = Number(e.target.value) / 100; if (volBefore.current) editor.preview(setClipVolume(state!, menuClipV.id, v)); else clipAct.volume(menuClipV.id, v); }}
-        onPointerDown={() => { volBefore.current = state; }}
-        onPointerUp={() => { if (volBefore.current) editor.endDrag(volBefore.current); volBefore.current = null; }}
-        onKeyDown={e => e.stopPropagation()} /><output>{Math.round(menuClipV.volume * 100)}%</output></label>
-      <hr />
-      <button role="menuitem" className="danger" onClick={() => { clipAct.remove(menuClipV.id); setVMenu(null); }}>{t.videoDelete}<kbd>Delete</kbd></button>
     </div> : null}
     {editor.toast ? <div className={`tl-toast ${editor.toast.error ? 'error' : ''}`} role="status">
       <span>{editor.toast.save ? t.toastSaveFailed(editor.toast.text) : editor.toast.text}</span>

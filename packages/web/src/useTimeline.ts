@@ -6,7 +6,9 @@ import { History, stateOf } from './timeline-edit.js';
 /** A selected subtitle that is one of the scene's own (a subtitle parameter): `scene:<parameter id>`. */
 export const SCENE_CAPTION = 'scene:';
 /** What other parts of the editor (the transport, the panel, ⌘K) ask the timeline to do. */
-export type TimelineAsk = 'caption' | 'track-video' | 'track-audio' | 'track-anim' | 'shy' | 'keys';
+export type TimelineAsk = 'caption' | 'shy' | 'keys';
+/** A video or sound clip the AI placed on the film (edits.video / edits.audio), picked on the timeline. */
+export interface MediaPick { kind: 'video' | 'audio'; id: string }
 import type { HistoryAction } from './timeline-edit.js';
 import type { TimelineState } from './timeline-edit.js';
 
@@ -30,14 +32,17 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const [caption, setCaption] = useState<string | null>(null);
   // The picked shot on the shots band (an index into meta.shots).
   const [shot, setShot] = useState<number | null>(null);
-  const select = useCallback((id: string | null) => { setSelected(id); if (id) { setTransition(null); setCaption(null); setShot(null); } }, []);
-  const selectCaption = useCallback((id: string | null) => { setCaption(id); if (id) { setSelected(null); setTransition(null); setShot(null); } }, []);
-  const selectShot = useCallback((i: number | null) => { setShot(i); if (i !== null) { setSelected(null); setTransition(null); setCaption(null); } }, []);
+  // The picked video or sound clip.
+  const [media, setMedia] = useState<MediaPick | null>(null);
+  const select = useCallback((id: string | null) => { setSelected(id); if (id) { setTransition(null); setCaption(null); setShot(null); setMedia(null); } }, []);
+  const selectCaption = useCallback((id: string | null) => { setCaption(id); if (id) { setSelected(null); setTransition(null); setShot(null); setMedia(null); } }, []);
+  const selectShot = useCallback((i: number | null) => { setShot(i); if (i !== null) { setSelected(null); setTransition(null); setCaption(null); setMedia(null); } }, []);
+  const selectMedia = useCallback((m: MediaPick | null) => { setMedia(m); if (m) { setSelected(null); setTransition(null); setCaption(null); setShot(null); } }, []);
   // Other parts of the editor ask the timeline to act, e.g. the transport's button beside the timecode adds a subtitle.
   // A subtitle request may name where it goes (the shot panel's "add subtitle" puts it at the shot's start).
   const [ask, setAsk] = useState<{ what: TimelineAsk; n: number; at?: number | undefined; id?: string | undefined } | null>(null);
   const request = useCallback((what: TimelineAsk, at?: number) => setAsk(a => ({ what, n: (a?.n ?? 0) + 1, at })), []);
-  const selectTransition = useCallback((i: number | null) => { setTransition(i); if (i !== null) { setSelected(null); setCaption(null); setShot(null); } }, []);
+  const selectTransition = useCallback((i: number | null) => { setTransition(i); if (i !== null) { setSelected(null); setCaption(null); setShot(null); setMedia(null); } }, []);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean; undo?: boolean; save?: boolean } | null>(null);
   const history = useRef(new History());
@@ -45,7 +50,7 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const dragging = useRef(false), active = useRef(dir); active.current = dir;
   const server = useMemo(() => meta ? stateOf(meta) : null, [meta]);
 
-  useEffect(() => { history.current.clear(); setSelected(null); setTransition(null); setCaption(null); setShot(null); setLocal(null); pending.current = null; clearTimeout(timer.current); }, [dir]);
+  useEffect(() => { history.current.clear(); setSelected(null); setTransition(null); setCaption(null); setShot(null); setMedia(null); setLocal(null); pending.current = null; clearTimeout(timer.current); }, [dir]);
   // A new published version replaces the optimistic state once nothing is waiting to be saved.
   // After a save, keep showing it until the published version carries it: the HTTP reply can arrive before the
   // new snapshot, and syncing to the older one in between makes the layer jump back and forth.
@@ -112,6 +117,6 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
 
   const file = meta?.file ?? 'scenes/timeline.json';
 
-  return { meta, file, server, state, selected, select, transition, selectTransition, caption: caption && (caption.startsWith(SCENE_CAPTION) || (state?.edits.captions ?? []).some(c => c.id === caption)) ? caption : null, selectCaption, shot, selectShot, ask, request, commit, preview, endDrag, undo, redo, record, saving, toast, flash };
+  return { meta, file, server, state, selected, select, transition, selectTransition, caption: caption && (caption.startsWith(SCENE_CAPTION) || (state?.edits.captions ?? []).some(c => c.id === caption)) ? caption : null, selectCaption, shot, selectShot, media: media && (media.kind === 'video' ? state?.edits.video : state?.edits.audio)?.some(c => c.id === media.id) ? media : null, selectMedia, ask, request, commit, preview, endDrag, undo, redo, record, saving, toast, flash };
 }
 export type TimelineEditor = ReturnType<typeof useTimeline>;

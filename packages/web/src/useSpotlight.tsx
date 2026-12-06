@@ -23,11 +23,9 @@ export interface SpotlightInputs {
   snapshot: Snapshot | null; player: ScenePlayer | null; view: PlayerView; timeline: TimelineEditor;
   showProjects: boolean; seekTo(time: number): void; showExport(resume: boolean): void;
   toggleProjects(): void; toggleGuides(): void; openDesign(): void; openSettings(): void; openBatch(): void;
-  /** Whether the timeline shows tracks (its add-track commands need them). */
-  tracks?: boolean;
 }
 
-export function useSpotlight({ snapshot, player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides, openDesign, openSettings, openBatch, tracks }: SpotlightInputs) {
+export function useSpotlight({ snapshot, player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides, openDesign, openSettings, openBatch }: SpotlightInputs) {
   const t = useT();
   const meta = snapshot?.scene?.meta, projectDir = snapshot?.projectDir;
   const [spotOpen, setSpotOpen] = useState(false);
@@ -47,11 +45,6 @@ export function useSpotlight({ snapshot, player, view, timeline, showProjects, s
       { id: 'c-projects', group: 'command', label: showProjects ? t.hideProjects : t.showProjects, keywords: 'projects sidebar 專案', hint: 'P', icon: <SidebarSimpleIcon size={16} />, run: toggleProjects },
       // The timeline's names-column menu, findable here too.
       ...(timeline.state ? [
-        ...(tracks ? [
-          { id: 'c-track-video', group: 'command' as const, label: `${t.trackAdd} · ${t.trackAddVideo}`, keywords: 'add track video 新增 軌道 影片', icon: <StackIcon size={16} />, run: () => timeline.request('track-video') },
-          { id: 'c-track-audio', group: 'command' as const, label: `${t.trackAdd} · ${t.trackAddAudio}`, keywords: 'add track audio 新增 軌道 音訊', icon: <StackIcon size={16} />, run: () => timeline.request('track-audio') },
-          { id: 'c-track-anim', group: 'command' as const, label: `${t.trackAdd} · ${t.trackAddAnim}`, keywords: 'add track animation 新增 軌道 動畫', icon: <StackIcon size={16} />, run: () => timeline.request('track-anim') },
-        ] : []),
         { id: 'c-shy', group: 'command' as const, label: t.shyHide, keywords: 'fold hide rows list 收起 隱藏 清單', icon: <SidebarSimpleIcon size={16} />, run: () => timeline.request('shy') },
         { id: 'c-keys', group: 'command' as const, label: t.shortcuts, keywords: 'keyboard shortcuts keys 快捷鍵', hint: '?', icon: <GearSixIcon size={16} />, run: () => timeline.request('keys') },
       ] : []),

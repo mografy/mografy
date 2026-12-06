@@ -20,17 +20,13 @@ export interface Settings {
   beats: boolean;
   /** Calm the interface: no panel slides, fades or springs. */
   reduceMotion: boolean;
-  /** The video track: import videos, place clips, cut, trim and set their volume; the player plays them under the film. */
-  video: boolean;
-  /** The left icon rail (media, music, components, projects). Off: the projects panel as before. */
-  rail: boolean;
-  /** The rail's open tab, and whether its panel is open (⌘B). */
+  /** The left icon rail's open tab, and whether its panel is open (⌘B). */
   railTab: RailTab;
   railOpen: boolean;
 }
 export const RAIL_TABS = ['media', 'music', 'components', 'projects'] as const;
 export type RailTab = typeof RAIL_TABS[number];
-export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, video: true, rail: true, railTab: 'projects', railOpen: true };
+export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, railTab: 'projects', railOpen: true };
 export const TEXT_SCALES = [0.9, 1, 1.1, 1.25] as const;
 const KEY = 'mografy.settings';
 
@@ -45,8 +41,8 @@ export function loadSettings(lang: Lang): Settings {
       density: saved.density === 'compact' ? 'compact' : 'standard',
       textScale: TEXT_SCALES.includes(saved.textScale as typeof TEXT_SCALES[number]) ? saved.textScale! : 1,
       timeFormat: saved.timeFormat === 'seconds' || saved.timeFormat === 'frames' ? saved.timeFormat : 'timecode',
-      loop: saved.loop !== false, beats: saved.beats !== false, reduceMotion: saved.reduceMotion === true, video: saved.video !== false,
-      rail: saved.rail !== false, railTab: (RAIL_TABS as readonly unknown[]).includes(saved.railTab) ? saved.railTab! : 'projects', railOpen: saved.railOpen !== false,
+      loop: saved.loop !== false, beats: saved.beats !== false, reduceMotion: saved.reduceMotion === true,
+      railTab: (RAIL_TABS as readonly unknown[]).includes(saved.railTab) ? saved.railTab! : 'projects', railOpen: saved.railOpen !== false,
     };
   } catch { return base; }
 }
