@@ -5,6 +5,8 @@ export interface SceneInfo {
   version: string; meta: SceneMeta; params: ParameterDefinitions;
   /** Project-relative source files in this build. */
   sources: string[]; publishedAt: string;
+  /** The version without the editor's subtitles: equal for two builds that differ only in subtitles. */
+  look?: string | undefined;
   /** What published it: startup, a file change, or a verified HTTP source update. */
   reason: 'startup' | 'watch' | 'update';
 }

@@ -42,6 +42,9 @@ export function wrapCaption(text: string, max: number, lines: number, measure: (
 
 /** Draw the subtitle on screen at `time`, if any, in the film's caption style. */
 export function drawCaptions(ctx: FrameContext, captions: readonly Caption[] | undefined, style: Partial<CaptionStyle> | undefined, time: number) {
+  // The player's live subtitles, while the editor changes them, win over the ones the build carries.
+  const live = (ctx as { captions?: { captions?: readonly Caption[]; style?: Partial<CaptionStyle> } }).captions;
+  if (live) { captions = live.captions; style = live.style; }
   const c = captionAt(captions, time);
   if (!c) return;
   const s = captionStyleOf(style), g = ctx.canvas, w = ctx.width, h = ctx.height;

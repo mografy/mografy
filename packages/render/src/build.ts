@@ -10,9 +10,17 @@ import { checkSceneSource, clipSchema, extraForImport, normalizeTimeline, PART_D
 import type { Part } from '@mografy/core';
 import type { Clip, SceneProject } from '@mografy/core';
 
+/** Where a build keeps the timeline's subtitles: a global set on the bundle's first line, read by the timeline file. */
+const CAPTIONS = 'mografy.captions', CAPTION_SLOT = '/* mografy:captions */';
+
 export interface SceneBuild {
   /** Covers the compiled code (scene + imported modules) and every asset file. */
   version: string;
+  /**
+   * The version without the editor's subtitles (timeline `captions` and `captionStyle`): two builds that differ only
+   * in subtitles share it, so the player keeps the loaded scene and draws the new subtitles itself.
+   */
+  look: string;
   code: string;
   /** Project-relative source files that went into the build. */
   sources: string[];
@@ -127,6 +135,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
   const overrideFiles = new Map(Object.entries(overrides).map(([path, text]) => [resolve(root, path), text]));
   const problems: string[] = [];
   const sources: string[] = [];
+  let captionData: { captions: unknown; captionStyle: unknown } | undefined;
   const guard: Plugin = {
     name: 'mografy-scene',
     setup(b) {
@@ -169,7 +178,17 @@ export async function buildScene(projectDir: string, project: SceneProject, over
       b.onLoad({ filter: /\.json$/ }, async args => {
         if (!inside(args.path)) return { errors: [{ text: `Outside project: ${args.path}` }] };
         sources.push(relative(root, args.path).split('\\').join('/'));
-        return { contents: overrideFiles.get(args.path) ?? await readFile(args.path, 'utf8'), loader: 'json' };
+        const text = overrideFiles.get(args.path) ?? await readFile(args.path, 'utf8');
+        // The timeline file's subtitles go to the bundle's first line (CAPTIONS), so the rest of the code stays the
+        // same when only they change; the file reads them back from there.
+        if (args.path === timelineFile) {
+          try {
+            const { captions: lines, captionStyle, ...rest } = JSON.parse(text) as Record<string, unknown>;
+            captionData = { captions: lines, captionStyle };
+            return { contents: `export default { ...${JSON.stringify(rest)}, ...globalThis[Symbol.for(${JSON.stringify(CAPTIONS)})] };`, loader: 'js' };
+          } catch { /* not an object: esbuild reports it as JSON */ }
+        }
+        return { contents: text, loader: 'json' };
       });
     },
   };
@@ -245,6 +264,8 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     const options = {
       entryPoints: ['mografy:entry'], bundle: true, format: 'esm', platform: 'browser', target: 'es2022',
       write: false, logLevel: 'silent', plugins: [guard], sourcemap: 'inline', sourcesContent: false,
+      // One line kept for the subtitles (see CAPTIONS), so they never shift the source map.
+      banner: { js: CAPTION_SLOT },
       absWorkingDir: root,
     } satisfies BuildOptions;
     const result = await build(options).catch(async (error: unknown) => {
@@ -264,6 +285,9 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     }) ?? [String(error)]);
   }
   if (problems.length) throw new SceneBuildError('The scene uses something that breaks time-based rendering', problems);
-  const version = createHash('sha256').update(code).update(await hashAssets(root, project)).digest('hex').slice(0, 16);
-  return { version, code, sources: [...new Set(sources)].sort() };
+  const assets = await hashAssets(root, project);
+  const look = createHash('sha256').update(code).update(assets).digest('hex').slice(0, 16);
+  code = code.replace(CAPTION_SLOT, `globalThis[Symbol.for(${JSON.stringify(CAPTIONS)})] = ${JSON.stringify(captionData ?? {})};`);
+  const version = createHash('sha256').update(code).update(assets).digest('hex').slice(0, 16);
+  return { version, look, code, sources: [...new Set(sources)].sort() };
 }

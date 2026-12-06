@@ -157,7 +157,8 @@ test('parameter panel saves values; scene updates drop incompatible ones', async
 });
 
 test('only subtitles are editable; multiple edits save, survive reload and reset safely', async () => {
-  await page.locator('.inspector').getByRole('button', { name: /^Design/ }).click(); // the scene's subtitle parameters are on the design page
+  // Subtitle parameters no shot times are on the Film tab.
+  await page.locator('.inspector').getByRole('tab', { name: 'Film' }).click();
   const source = await readFile(join(dir, 'scenes/main.ts'), 'utf8');
   const fixture = source.replace('export const params = {', `export const params = {
     caption: { name: 'Second subtitle', type: 'string' as const, role: 'subtitle' as const, default: 'Second line' },`);
@@ -186,7 +187,7 @@ test('only subtitles are editable; multiple edits save, survive reload and reset
   assert.equal(await subtitle.inputValue(), original);
   await page.reload();
   await page.frameLocator('iframe.stage-frame:visible >> nth=-1').locator('canvas.stage-canvas').waitFor();
-  await page.locator('.inspector').getByRole('button', { name: /^Design/ }).click();
+  await page.locator('.inspector').getByRole('tab', { name: 'Film' }).click();
   assert.equal(await caption.inputValue(), 'Second copy\n第二行文字');
   assert.equal(await subtitle.inputValue(), original);
   await api('seek', 'POST', { t: 3.25 });
@@ -197,25 +198,27 @@ test('only subtitles are editable; multiple edits save, survive reload and reset
   await api('source', 'POST', { files: { 'scenes/main.ts': source } });
 });
 
-test('the right panel has no tabs: it shows the film, opens its pages and comes back', async () => {
+test('the right panel has three tabs: Film, Shot and Advanced; Design opens from the colours and comes back', async () => {
   await api('seek', 'POST', { t: 1 });
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.time) === 1);
-  const inspector = page.locator('.inspector'), pages = inspector.locator('.insp-pages');
-  assert.equal(await inspector.getByRole('tablist').count(), 0, 'no tabs');
+  const inspector = page.locator('.inspector'), tab = (name: string) => inspector.getByRole('tab', { name, exact: true });
+  assert.deepEqual(await inspector.getByRole('tab').allInnerTexts(), ['Film', 'Shot', 'Advanced']);
+  await tab('Film').click();
+  assert.equal(await tab('Film').getAttribute('aria-selected'), 'true');
   assert.equal(await page.getByRole('heading', { name: 'Controls', exact: true }).count(), 0, 'the film shows no scene controls');
   await inspector.getByRole('button', { name: /^Design/ }).click();
   assert.equal(await inspector.locator('.insp-title').innerText(), 'Design');
   assert.ok(await page.getByRole('heading', { name: 'Colors', exact: true }).isVisible());
   assert.ok(await page.getByRole('heading', { name: 'Controls', exact: true }).isVisible(), 'the scene controls are on the design page');
   await inspector.getByRole('button', { name: /^Back to/ }).click();
-  await pages.getByRole('button', { name: /^Effects/ }).click();
-  assert.ok(await page.getByRole('slider', { name: 'Glow', exact: true }).isVisible(), 'effects are one click from the film');
-  assert.equal((await stage()).t, 1, 'opening a page does not move the playhead');
-  await inspector.getByRole('button', { name: /^Back to/ }).click();
-  await pages.getByRole('button', { name: /^Audio/ }).click();
-  assert.ok(await page.getByRole('button', { name: 'Add music', exact: true }).isVisible());
-  await inspector.getByRole('button', { name: /^Back to/ }).click();
-  assert.ok(await pages.isVisible(), 'back on the film');
+  assert.equal(await inspector.locator('.insp-title').innerText(), 'Whole film');
+  // Advanced holds effects, the scene's controls, audio and frame review.
+  await tab('Advanced').click();
+  assert.ok(await page.getByRole('slider', { name: 'Glow', exact: true }).isVisible(), 'effects are on the Advanced tab');
+  assert.ok(await page.getByRole('button', { name: 'Add music', exact: true }).isVisible(), 'audio is on the Advanced tab');
+  assert.equal((await stage()).t, 1, 'changing tabs does not move the playhead');
+  await tab('Film').click();
+  assert.equal(await inspector.locator('.insp-title').innerText(), 'Whole film');
 });
 
 test('advanced effects preview through the export pipeline, persist, and clear without changing seed', async () => {
@@ -227,8 +230,8 @@ test('advanced effects preview through the export pipeline, persist, and clear w
   await api('seek', 'POST', { t: .15 });
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.time) === .15);
   assert.equal(await page.getByText('Random variation', { exact: true }).count(), 0);
-  await page.locator('.insp-pages').getByRole('button', { name: /^Effects/ }).click();
-  const panel = page.getByRole('region', { name: 'Effects', exact: true });
+  await page.locator('.inspector').getByRole('tab', { name: 'Advanced', exact: true }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Advanced', exact: true });
   await panel.getByRole('slider', { name: 'Glow', exact: true }).fill('0.5');
   await panel.getByRole('spinbutton', { name: 'Grain amount', exact: true }).fill('60');
   await panel.getByRole('status').filter({ hasText: 'Saved automatically' }).waitFor();
@@ -264,7 +267,7 @@ test('advanced effects preview through the export pipeline, persist, and clear w
     await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
   }
   await page.reload(); await page.frameLocator('iframe.stage-frame:visible >> nth=-1').locator('canvas.stage-canvas').waitFor();
-  await page.locator('.insp-pages').getByRole('button', { name: /^Effects/ }).click();
+  await page.locator('.inspector').getByRole('tab', { name: 'Advanced', exact: true }).click();
   assert.equal(await panel.getByRole('slider', { name: 'Glow', exact: true }).inputValue(), '0.5');
   assert.equal(await panel.getByRole('slider', { name: 'Grain', exact: true }).inputValue(), '0.06');
   await panel.getByRole('button', { name: 'Reset Glow', exact: true }).click();
@@ -278,7 +281,7 @@ test('advanced effects preview through the export pipeline, persist, and clear w
   assert.equal(cleared.render.samples, original.render.samples, 'other output settings remain intact');
   await api('project', 'PATCH', { patch: { render: original.render } });
   await panel.getByRole('radio', { name: 'Original', exact: true }).click();
-  await page.locator('.inspector').getByRole('button', { name: /^Back to/ }).click();
+  await page.locator('.inspector').getByRole('tab', { name: 'Film', exact: true }).click();
   const restored = await api('source', 'POST', { files: { 'scenes/main.ts': originalSource } });
   await page.waitForFunction(v => document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.version === v, restored.data.version);
 });

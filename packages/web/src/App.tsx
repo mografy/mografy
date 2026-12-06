@@ -56,6 +56,9 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   // Each project opens with the viewer's loop preference.
   useEffect(() => { scene.player?.setLoop(settings.loop); }, [scene.player, projectDir, settings.loop]);
   const timeline = useTimeline(snapshot, session);
+  // The editor's subtitles draw live in the player: a subtitle or style change shows at once, without a new build.
+  const liveCaptions = timeline.state?.edits.captions, liveStyle = timeline.state?.edits.captionStyle, hasTimeline = !!timeline.state;
+  useEffect(() => { scene.player?.setCaptions(hasTimeline ? { captions: liveCaptions, style: liveStyle } : undefined); }, [scene.player, hasTimeline, liveCaptions, liveStyle]);
   // Video and sound clips the AI placed (timeline_edit) play in the preview as they will in the export.
   useEffect(() => { scene.player?.setVideoClips(timeline.state?.edits.video, timeline.state?.edits.tracks); scene.player?.setAudioClips(timeline.state?.edits.audio); }, [scene.player, timeline.state]);
   const seekTo = useCallback((time: number) => { scene.player?.pause(); scene.player?.seek(time); }, [scene.player]);

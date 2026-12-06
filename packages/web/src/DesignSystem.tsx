@@ -59,8 +59,8 @@ const hash = (text: string) => { let h = 5381; for (let i = 0; i < text.length; 
 const STALE = 'stale';
 /** Starts or joins the scan; call release() when the result is no longer wanted. */
 function scanPalettes(box: HTMLElement, snapshot: Snapshot, shots: Shot[], values: ParameterValues): { run: Promise<Used[][]>; release(): void } {
-  const project = snapshot.project!, meta = snapshot.scene!.meta, version = snapshot.scene!.version;
-  const key = hash(JSON.stringify([version, shots.map(s => [s.in, s.out]), project.fonts, project.seed, project.aspectRatio, values]));
+  const project = snapshot.project!, meta = snapshot.scene!.meta, version = snapshot.scene!.version, look = snapshot.scene!.look ?? version;
+  const key = hash(JSON.stringify([look, shots.map(s => [s.in, s.out]), project.fonts, project.seed, project.aspectRatio, values]));
   let scan = scans.get(key);
   if (!scan) {
     const saved = stored()[key];
@@ -116,7 +116,8 @@ export function useColourCount(snapshot: Snapshot | null, editor: TimelineEditor
   const [colours, setColours] = useState<string[] | null>(null);
   const count = colours ? colours.length : null;
   const t = useT();
-  const version = snapshot?.scene?.version;
+  // Subtitle edits keep the look, so they never start a new scan.
+  const version = snapshot?.scene?.look ?? snapshot?.scene?.version;
   useEffect(() => {
     setColours(null);
     if (!snapshot?.scene || !snapshot.project) return;
@@ -157,7 +158,7 @@ export function DesignPanel({ snapshot, session, editor, player, values, onSeek,
   focus?: string | undefined;
 }) {
   const t = useT();
-  const project = snapshot.project!, meta = snapshot.scene!.meta, version = snapshot.scene!.version;
+  const project = snapshot.project!, meta = snapshot.scene!.meta, version = snapshot.scene!.look ?? snapshot.scene!.version;
   const shots = useMemo(() => shotsOf(snapshot, editor, t.dsWholeFilm), [snapshot, editor.state, editor.meta, t]);
   const [current, setCurrent] = useState(() => shotAt(shots, snapshot.state.playhead));
   const [palettes, setPalettes] = useState<Used[][] | null>(null);

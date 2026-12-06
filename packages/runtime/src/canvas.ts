@@ -18,6 +18,8 @@ export interface SetupContext {
   /** Prepared data. Frozen after setup returns. */
   assets: Record<string, unknown>;
 }
+/** Subtitles the player draws in place of a build's own (see SceneRuntime.setCaptions). */
+export interface CaptionOverride { captions?: unknown; style?: unknown }
 export interface FrameContext {
   /** 2D context in logical coordinates. Effect lengths (shadow*, filter px) are logical too. */
   canvas: CanvasRenderingContext2D;
@@ -54,6 +56,11 @@ export interface SceneRuntime {
   render(time: number, values?: ParameterValues, only?: SoloLayers): void;
   /** Replace the project's colour swaps; the next render draws with them. */
   setColors(swaps: ColorSwaps | undefined): void;
+  /**
+   * Draw these subtitles and style instead of the ones built into the scene (the editor's live state), so a subtitle
+   * edit shows without loading a new build; undefined: the build's own.
+   */
+  setCaptions(captions: CaptionOverride | undefined): void;
   /**
    * The timeline's video tracks for the next renders, bottom first (the player's video elements, or an export's
    * decoded frames); empty or undefined: none (a gap). Each covers its rect (videoRect of its layout). A track under
@@ -135,6 +142,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
         ctx.drawImage(source, (size.width - width) / 2, (size.height - height) / 2, width, height);
       },
       setColors(swaps) { swap.set(swaps); runtime.setColors(swaps); },
+      setCaptions(captions) { runtime.setCaptions(captions); },
       setVideo(frames) { runtime.setVideo(frames); },
       stats: () => runtime.stats(),
       dispose() { runtime.dispose(); source.width = source.height = 0; },
@@ -275,6 +283,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       if (result instanceof Promise) throw new Error('renderFrame must be synchronous');
     },
     setColors(swaps) { swap.set(swaps); },
+    setCaptions(next) { (frame as { captions?: CaptionOverride | undefined }).captions = next; },
     setVideo(frames) {
       videos = (frames ?? []).map(f => {
         const size = f.source as { videoWidth?: number; videoHeight?: number; width?: unknown; height?: unknown };
