@@ -16,16 +16,18 @@ export function subtitleNumbers(snapshot: Snapshot, layers: TimelineLayer[]): Ma
  * The scene's subtitle parameters as one list. Each row names the layer that shows it and when, so a click jumps
  * there; edits save like any parameter.
  */
-export function Subtitles({ snapshot, values, onChange, onReset, layers, player, onSeek }: {
+export function Subtitles({ snapshot, values, onChange, onReset, layers, player, onSeek, unbound = false }: {
   snapshot: Snapshot; values: ParameterValues; onChange(id: string, v: ParameterValue): void; onReset(id: string): void;
   layers: TimelineLayer[]; player: ScenePlayer | null; onSeek(t: number): void;
+  /** Only the subtitles no layer times: the shot tab edits the others with their shot. */
+  unbound?: boolean;
 }) {
   const t = useT(), time = usePlayerView(player, 'frames').t;
   const defs = snapshot.scene?.params ?? {}, saved = snapshot.project?.params ?? {};
   const rows = useMemo(() => Object.entries(defs).filter(([, d]) => d.type === 'string' && d.role === 'subtitle').map(([id, d]) => {
     const layer = layers.find(l => l.base === l.id && l.subtitles.includes(id)) ?? layers.find(l => l.subtitles.includes(id));
     return { id, name: d.name, def: String(d.default), layer };
-  }).sort((a, b) => (a.layer?.in ?? 1e9) - (b.layer?.in ?? 1e9)), [defs, layers]);
+  }).filter(r => !unbound || !r.layer).sort((a, b) => (a.layer?.in ?? 1e9) - (b.layer?.in ?? 1e9)), [defs, layers, unbound]);
   // A short list starts open so each line can be edited at once; a long one starts folded so it stays scannable.
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');

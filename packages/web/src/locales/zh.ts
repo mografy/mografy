@@ -179,7 +179,7 @@ export const zh = {
   captionDelete: '刪除', captionStyleTitle: '字幕', captionPosition: '位置', captionSize: '大小',
   captionBackground: '底色', captionLines: '行數', captionSizes: { s: '小', m: '中', l: '大' },
   captionLineCount: (n: number) => `${n} 行`,
-  jumpPlay: '跳到這裡播放', inspStart: '開始', inspShowFilm: '看整部影片', inspBack: (n: string) => `回到「${n}」`,
+  jumpPlay: '跳到這裡播放', inspStart: '開始', inspBack: (n: string) => `回到「${n}」`,
   tlZoom: '時間軸縮放', tlZoomIn: '放大時間軸', tlZoomOut: '縮小時間軸',
   soundDeleted: '已刪除音訊片段',
   shotMarkers: '鏡頭', shotMarkerHint: '點一下跳到這個鏡頭；拖右邊界改鏡頭時間', shotMarkerDrag: (n: string) => `拖動改「${n}」的結束時間`,
@@ -200,6 +200,7 @@ export const zh = {
   wsShowcaseEmpty: '沒有 Showcase 影片', welcomeHint: '點擊左側的元件或專案，就會在這裡打開', welcomeWorkspace: '工作區',
   clipsTrack: '動畫片段', clipRemove: '移除片段', clipShow: '顯示片段', clipHide: '隱藏片段', clipDrag: '拖曳可移動開始時間，右鍵可移除', clipLayersOnly: '這支影片還沒有圖層，無法放片段。請 AI 先用 timeline() 宣告圖層。',
   // W5: the right panel's direct controls and the collapsed strip.
+  xTabFilm: '影片', xTabShot: '鏡頭', xTabMore: '進階', xNoShots: '這部片沒有分鏡。',
   xFilm: '整部影片', xColours: '配色', xColoursAll: (n: number) => `${n} 色　全部`, xColoursAllPlain: '全部', xColourEdit: (hex: string) => `改這個顏色 ${hex}`,
   xCaptionStyle: '字幕樣式', xCaptionSample: '字幕長這樣', xCaptionZone: { top: '字幕放上方', bottom: '字幕放下方' }, xCaptionScreenHint: '在小螢幕上點上方或下方，換字幕位置',
   xMusicVolume: '配樂音量', xSceneControls: '場景控制項',
