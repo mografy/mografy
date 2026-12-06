@@ -16,8 +16,8 @@ Terms: **shot** `S01`, `S02`, … one idea per row of the shot table; **beat tab
 ## Steps for a new film
 
 1. **Read the project**: `mografy.json`, the scene and its imports, `scenes/timeline.json`, `style.md`, `assets/`, the Status.
-2. **Idea**: one sentence naming the visual thing that travels through every shot and causes each change ([film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md)). Start from the closest reference film ([examples.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/examples.md)): add it with `npx mografy add <name>`, read the files its table names and keep its kit (a product UI starts from a `stage-*` film).
-3. **Board first**: tokens, shot table, `storyboard.html` and one PNG per shot's key frame ([film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#3-board-first)), checked against [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md).
+2. **Idea**: one sentence naming the visual thing that travels through every shot and causes each change ([film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md)). Start from the closest reference film ([examples.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/examples.md); for a product UI the `stage-*` table in ui-stage.md replaces it): add it with `npx mografy add <name>`, read only its `scenes/main.ts` and `style.md`, and keep its kit (use a kit through its documented API, not its source).
+3. **Board first**: write the idea and tokens to `style.md` now (not after the build), then the shot table, `storyboard.html` and one PNG per shot's key frame ([film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#3-board-first)), checked against [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md).
 4. **Confirm ①**: show the PNGs, the HTML and the idea, with any editing or compositing choice (which footage, its order, what sits over what). Revise the board until the person is satisfied. Nothing outside `storyboards/` is made before their yes; a board-only request ends here.
 5. **Build**: one world, one `cameraPath`, one beat table ([film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#5-structure-one-world-one-camera-one-table), [scene-authoring.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/scene-authoring.md)). Bring in only what the film uses.
 6. **Review**: `check --motion`, then `review`, then look at every PNG ([review.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/review.md)). Fix and look again.
@@ -29,7 +29,7 @@ A fix or tweak skips 2–4: change the scene, then step 6. Footage, sound and su
 
 | Job | Read |
 | --- | --- |
-| New film or redesign | taste, film, review; scene-authoring when writing code |
+| New film or redesign | taste, film, review; scene-authoring's sections as you need them |
 | Fix or tweak: copy, one timing, an asset | scene-authoring, review |
 | Product promo, UI loop or hero: 4–12 s, one to three actions (產品宣傳片、假介面、UI 動畫) | the above + [ui-stage.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/ui-stage.md); start from the closest `stage-*` film |
 | Demo, what's new or mobile preview through several screens (產品示範) | the above + [product-walkthrough.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/product-walkthrough.md) |

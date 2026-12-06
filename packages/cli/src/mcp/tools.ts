@@ -6,7 +6,7 @@ import { join, relative, sep } from 'node:path';
 import {
   EXPORT_PRESETS, EXPORT_SIZES, aspectRatioSchema, MP4_PORTRAIT_SIZES, exportFormatSchema, exportPresetSchema, frameCostReport, isVideoFormat,
   sharedSkillFiles, shotIssues, shotLabelIssues, smoothnessReport, tempoIssues,
-  applyTimelineOps, captionStyleOf, clipEnd, mediaKind, normalizeTimeline, sortTracks, TIMELINE_OPS,
+  applyTimelineOps, captionStyleOf, clipEnd, mediaKind, normalizeTimeline, sortTracks,
 } from '@mografy/core';
 import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
 import { videoDuration } from '@mografy/render';
@@ -24,7 +24,7 @@ interface Tool {
   run(args: Args, context: CallContext): Promise<ToolResult>;
 }
 
-const PROJECT = { type: 'string', description: 'Absolute folder or list_projects name; default MOGRAFY_PROJECT or the current folder.' };
+const PROJECT = { type: 'string', description: 'Folder or project name; default: current.' };
 const text = (value: string): Content => ({ type: 'text', text: value });
 const png = (data: Buffer): Content => ({ type: 'image', data: data.toString('base64'), mimeType: 'image/png' });
 const done = (lines: string[], structured?: Record<string, unknown>, images: Content[] = []): ToolResult =>
@@ -167,7 +167,6 @@ async function timelineState(dir: string, snapshot: Snapshot) {
 const REMOVED = (op: string) => op.startsWith('segment_') ? 'segments (分段) were removed from Mografy. Layers stay one row each; old segments in the file are ignored.'
   : op === 'shy_set' ? 'folding rows out of the list (從清單收起) was removed from the editor; every row shows.' : undefined;
 /** Op names timeline_edit takes: core's ops without the removed ones. */
-const EDIT_OPS = TIMELINE_OPS.filter(op => !REMOVED(op));
 
 /** Refuses removed ops before core sees them, so nothing is written. */
 export function refuseRemovedOps(ops: readonly unknown[]) {
@@ -376,7 +375,7 @@ export function tools(hosts: Hosts): Tool[] {
         type: 'object', properties: {
           project: PROJECT,
           format: { type: 'string', enum: exportFormatSchema.options, description: 'Default mp4; mov is ProRes.' },
-          preset: { type: 'string', enum: exportPresetSchema.options, description: 'share: H.264 · high: H.265 10-bit · fast: hardware H.265 · master: ProRes MOV.' },
+          preset: { type: 'string', enum: exportPresetSchema.options, description: 'share H.264, high H.265 10-bit, fast hardware, master ProRes.' },
           output: { type: 'string', description: 'File name, or a path inside renders/.' },
           orientation: { type: 'string', enum: ['landscape', 'portrait'], description: 'Video at 16:9 or 9:16, fitting the whole scene.' },
           resolution: { type: 'string', enum: ['720p', '1080p'] },
@@ -450,7 +449,7 @@ export function tools(hosts: Hosts): Tool[] {
       inputSchema: {
         type: 'object', properties: {
           project: PROJECT,
-          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Applied in order.', items: { type: 'object', properties: { op: { type: 'string', enum: EDIT_OPS } }, required: ['op'] } },
+          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Applied in order.', items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'] } },
           dryRun: { type: 'boolean', description: 'Report the changes without writing.' },
         },
         required: ['ops'],

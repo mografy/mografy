@@ -27,7 +27,7 @@ The board is what the person approves; nothing else is built before their yes.
 | S01 | 0.0–2.0 | Logo centred, generous margins | Anticipation 0.15, reveal 0.4, settle 1.1, hold | Still | No copy | Logo position becomes S02's dot |
 
 2. **Draw** it: `storyboards/storyboard.html` (one card per shot: the ID, time, key frame drawn on Canvas from the tokens or an existing asset, action, handoff; self-contained, no remote files, no GSAP or SVG layers) and **one PNG per shot's key frame** in `storyboards/` (`S01.png`, …), rendered from the HTML board in Claude (an Artifact as well when available), made with image generation in Codex. Never claim a board you did not make.
-3. **Show** the PNGs and the HTML, with the idea in one line, and ask for a yes (**Confirm ①**). Revise the board until the person is satisfied; only then create the scene, add assets or extras and build. Before the yes, write nothing outside `storyboards/` (create the project folder for it if needed; `npx mografy init` after the yes).
+3. **Show** the PNGs and the HTML, with the idea in one line, and ask for a yes (**Confirm ①**). Revise the board until the person is satisfied; only then create the scene, add assets or extras and build. Before the yes, write nothing outside `storyboards/` and `style.md` (create the project folder for it if needed; after the yes `npx mografy init projects/<name>` inside a workspace).
 
 Rules for every board: shot IDs `S01`, `S02`, … in order with contiguous times covering the length, on every panel, PNG and note; each beat title in the scene starts with its ID (`'S01 Open'`). Name what each cut hands over and plan one continuous camera (taste.md 18–20). Give each line its caption hold; cut copy when it does not fit. **Portrait**: label it **9:16 portrait** and draw tall panels with a vertical composition. A board is a concept; only rendered frames prove the film.
 
@@ -77,4 +77,4 @@ export function renderFrame(ctx: FrameContext, time: number) { ctx.withCanvas(c 
 - `beats()` gives `shots` (for `meta.shots`), `list`, `at(time)`, `duration`, and `reviewTimes` and `transitions` to copy into `mografy.json` `review.times` / `review.transitions` (step 0.033 s).
 - **Layers** only when the person wants parts adjustable ([layers.md](layers.md)).
 
-Once the scene exists, redraw the board from it so it shows the film's real pixels: bundle a `board.ts` that imports `drawFilm`, `prepare` and `BEATS` with esbuild (alias `@mografy/runtime` to `packages/runtime/src/scene.ts` in a checkout, `node_modules/mografy/lib/node_modules/@mografy/runtime/dist/scene.js` in a workspace), tag each panel canvas with `filmFrame(c, 1920, 1080)` and call `drawFilm(c, beat.stop, prepare())`. Never fork the drawing into the board.
+Only when the person asks for a board of the finished film, redraw it from the scene ([scene-authoring.md](scene-authoring.md#board-from-the-scene)); otherwise `review`'s shot sheet shows the real frames.

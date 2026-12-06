@@ -194,3 +194,7 @@ The sixteen built-in components (stagger text, typewriter, cards, counters, soci
 Export `meta.shots` (`[{ end, stop?, title? }, …]`, from the beat table) so the player's timeline marks each shot and `npx mografy review` writes `review-<version>-shots.png` with the frame each one settles on. `stop` is that settled frame; by default one frame before `end`. Video export ignores shots.
 
 Subtitles belong in `captions`, each inside one shot, never in the scene ([editing.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/editing.md#subtitles)).
+
+## Board from the scene
+
+To redraw a board from the scene, so it shows the film's real pixels: bundle a `board.ts` that imports `drawFilm`, `prepare` and `BEATS` with esbuild (alias `@mografy/runtime` to `packages/runtime/src/scene.ts` in a checkout, `node_modules/mografy/lib/node_modules/@mografy/runtime/dist/scene.js` in a workspace), tag each panel canvas with `filmFrame(c, 1920, 1080)` and call `drawFilm(c, beat.stop, prepare())`. Never fork the drawing into the board.

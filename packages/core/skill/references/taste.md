@@ -14,7 +14,7 @@ The look and motion of a Mografy film, read before the board and before delivery
 
 ## Type and layout
 
-6. **Big type, few words.** Headlines 96–160 px (portrait ≥ 110 px), body ≥ 40 px (portrait captions ≥ 44 px), nothing meant to be read under 24 px. At most about 12 English words or 20 CJK characters on screen outside the product UI.
+6. **Big type, few words.** Headlines 96–160 px (portrait ≥ 110 px), body ≥ 40 px (portrait captions ≥ 44 px), nothing meant to be read under 24 px at output size, UI inside a phone or window included: scale the device up or show fewer rows, never shrink the text. At most about 12 English words or 20 CJK characters on screen outside the product UI.
    Good: one 8-character headline with air around it. Bad: three lines of body copy inside a card, unreadable on a phone.
 7. **Safe margins, no overlap.** Copy and logos stay ≥ 96 px from the sides and ≥ 72 px from top and bottom in 16:9 (portrait margins in [output.md](output.md)). Text never overlaps other text or UI, and never cross-dissolves over UI.
 8. **Redrawn UI is larger than the app.** UI type at 1.3–1.6× the app's own size, 3–4 rows per list, the window cropped by the frame rather than floating whole.
@@ -56,7 +56,7 @@ Decide these once, before the first shot, as tokens at the top of the scene (`co
     Good: 0.4 s before the click the camera pushes toward the button and is still when it is pressed. Bad: every shot pushes in again from the centre, like a stack of slides.
 ## Transitions
 
-21. **Every in-between frame is clean.** The outgoing group is gone, or plainly fading under the incoming one, before new type rises; no half-grown word over a ghost of the old layout. A logo forms completely before the tagline appears.
+21. **Every in-between frame is clean.** The outgoing group is gone, or plainly fading under the incoming one, before new type rises; no half-grown word over a ghost of the old layout. A logo forms completely before the tagline appears. A rolling number stays inside its slot: two digits never show stacked or touch a label.
     Check: pause the transition strip on each frame; each should read as a picture.
 22. **A break must read as a break.** A hard cut, a dip or a wipe only where the story changes register (a new act, a music drop), on the beat or matched on shape or colour. Never use one to hide a jump between unrelated layouts.
     Good: on the drop, a hard cut to a full colour field. Bad: a wipe covering two layouts that have nothing in common.
