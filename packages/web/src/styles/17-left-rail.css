@@ -53,7 +53,6 @@
 .rail-icons button { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
 .rail-icons button.on::before { display: none; }
 .rail-icons button svg { width: 20px; height: 20px; }
-.rail-icons .rail-fold { margin-top: auto; }
 .rail-tip { position: absolute; left: calc(100% + 8px); top: 50%; transform: translate(-4px, -50%); display: flex; align-items: center; gap: 10px; padding: 5px 9px; border-radius: 7px;
   background: var(--ui-raised); color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.35);
   opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease; z-index: 20; }

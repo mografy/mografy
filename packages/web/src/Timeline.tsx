@@ -27,7 +27,7 @@ import { COMPONENT_DRAG, deletePart, placeComponent } from './parts.js';
 import { VideoIcon } from '@phosphor-icons/react/dist/csr/Video';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
-import { MusicNoteIcon } from '@phosphor-icons/react/dist/csr/MusicNote';
+import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
 import { readLocal, writeLocal } from './storage.js';
 import { MIN_CLIP } from './video-edit';
 
@@ -649,7 +649,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     const title = `${name}: ${c.start.toFixed(2)}–${(c.start + length).toFixed(2)}s · ${t.videoVolume} ${Math.round(c.volume * 100)}%`;
     return {
       name: <li key={`m-${c.id}`} className={`media-row ${kind} ${current ? 'current' : ''}`} style={{ '--lc': colour } as CSSProperties}>
-        <button className="tl-name" onClick={pick} title={title}><i style={{ background: colour }} />{kind === 'video' ? <VideoIcon size={14} className="media-kind" aria-hidden="true" /> : <MusicNoteIcon size={14} className="media-kind" aria-hidden="true" />}<span>{name}</span></button>
+        <button className="tl-name" onClick={pick} title={title}><i style={{ background: colour }} />{kind === 'video' ? <VideoIcon size={14} className="media-kind" aria-hidden="true" /> : <WaveformIcon size={14} className="media-kind" aria-hidden="true" />}<span>{name}</span></button>
       </li>,
       lane: <div key={`m-${c.id}`} className={`tl-row layer media-lane ${current ? 'current' : ''}`}>
         <div className={`solid media-clip ${current ? 'current' : ''}`} {...(kind === 'video' ? { 'data-video-clip': c.id } : { 'data-sound': c.id })}

@@ -1,10 +1,10 @@
 // The left icon rail (L2): a 64px column of four tabs — media, music, components, projects — whose panel
-// opens beside it; the same icon or ⌘B closes it. The media tab lists the project's media to look at and listen to;
+// opens beside it; the same icon, the top bar's panel button or ⌘B closes it. The media tab lists the project's media to look at and listen to;
 // media reaches the film through the AI (timeline_edit), not by import or drag here.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ProjectList, Snapshot } from '@mografy/core';
-import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
+import { ImagesSquareIcon } from '@phosphor-icons/react/dist/csr/ImagesSquare';
 import { MusicNotesIcon } from '@phosphor-icons/react/dist/csr/MusicNotes';
 import { ShapesIcon } from '@phosphor-icons/react/dist/csr/Shapes';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
@@ -13,7 +13,6 @@ import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause';
 import { useT } from './i18n.js';
 import { apiPath, callApi, projectHeaders, readApiResponse } from './api.js';
 import { basename } from './format.js';
-import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple';
 import { ignoreKey, useKeydown } from './shortcuts.js';
 import { RAIL_TABS } from './settings.js';
 import type { RailTab, Settings } from './settings.js';
@@ -25,7 +24,7 @@ import { COMPONENT_DRAG, placeComponent } from './parts.js';
 
 export interface AssetItem { path: string; kind: 'video' | 'image' | 'audio'; size: number; duration?: number; width?: number; height?: number; used: boolean }
 const ICONS: Record<RailTab, ReactNode> = {
-  media: <FilmStripIcon size={22} />, music: <MusicNotesIcon size={22} />, components: <ShapesIcon size={22} />, projects: <FolderSimpleIcon size={22} />,
+  media: <ImagesSquareIcon size={22} />, music: <MusicNotesIcon size={22} />, components: <ShapesIcon size={22} />, projects: <FolderSimpleIcon size={22} />,
 };
 const seconds = (s?: number) => s === undefined ? '' : s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${s.toFixed(1)}s`;
 const fileUrl = (path: string) => apiPath(`files/${path.split('/').map(encodeURIComponent).join('/')}`);
@@ -60,9 +59,6 @@ export function LeftRail({ settings, onSettings, snapshot, session, editor, time
       {tabs.map((k, i) => <button key={k} type="button" className={open && tab === k ? 'on' : ''} aria-pressed={open && tab === k} aria-label={t.railTabs[k]} aria-keyshortcuts={`Alt+${i + 1}`} onClick={() => pick(k)} data-rail={k}>
         {ICONS[k]}<span className="rail-tip" role="tooltip">{t.railTabs[k]}<kbd>⌥{i + 1}</kbd></span>
       </button>)}
-      <button type="button" className="rail-fold" aria-label={open ? t.railClose : t.railOpen} aria-keyshortcuts="Meta+B" onClick={() => set({ railOpen: !open })}>
-        {open ? <SidebarSimpleIcon size={20} /> : <SidebarSimpleIcon size={20} weight="fill" />}<span className="rail-tip" role="tooltip">{open ? t.railClose : t.railOpen}<kbd>⌘B</kbd></span>
-      </button>
     </nav>
     {open ? <section className="rail-panel" aria-label={t.railTabs[tab]} data-tab={tab}>
       {tab === 'projects' ? <ProjectsTab current={current} welcome={welcome} refreshKey={refreshKey} />

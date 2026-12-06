@@ -9,7 +9,7 @@ import { FrameCornersIcon } from '@phosphor-icons/react/dist/csr/FrameCorners';
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix';
 import { PaletteIcon } from '@phosphor-icons/react/dist/csr/Palette';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
-import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple';
+import { PanelIcon } from './icons.js';
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
 import { callApi } from './api.js';
 import { basename, clock } from './format.js';
@@ -42,7 +42,7 @@ export function useSpotlight({ snapshot, player, view, timeline, showProjects, s
       { id: 'c-batch', group: 'command', label: t.batchExport, keywords: 'batch export queue 批次 匯出', icon: <StackIcon size={16} />, run: openBatch },
       { id: 'c-design', group: 'command', label: t.designSystem, keywords: 'design system colours colors 設計 顏色', icon: <PaletteIcon size={16} />, run: openDesign },
       { id: 'c-settings', group: 'command', label: t.settings, keywords: 'settings preferences language 設定 語言', icon: <GearSixIcon size={16} />, run: openSettings },
-      { id: 'c-projects', group: 'command', label: showProjects ? t.hideProjects : t.showProjects, keywords: 'projects sidebar 專案', hint: 'P', icon: <SidebarSimpleIcon size={16} />, run: toggleProjects },
+      { id: 'c-projects', group: 'command', label: showProjects ? t.hideProjects : t.showProjects, keywords: 'projects sidebar 專案', hint: 'P', icon: <PanelIcon side="left" size={16} />, run: toggleProjects },
       // The timeline's names-column menu, findable here too.
       ...(timeline.state ? [
         { id: 'c-keys', group: 'command' as const, label: t.shortcuts, keywords: 'keyboard shortcuts keys 快捷鍵', hint: '?', icon: <GearSixIcon size={16} />, run: () => timeline.request('keys') },

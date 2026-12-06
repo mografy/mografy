@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { ParameterValue, ParameterValues, Snapshot } from '@mografy/core';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
-import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple';
+import { PanelIcon } from './icons.js';
 import { shotColour } from '@mografy/runtime';
 import type { Session } from './session.js';
 import { Parameters } from './Parameters.js';
@@ -286,7 +286,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const picking = !!(shotPick || cap || tr || layer || editor.caption || clip);
   if (collapsed) return <aside className="inspector collapsed">
     <button className="x-strip" aria-label={t.xExpand} title={`${t.xExpand} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse?.(false)}>
-      <SidebarSimpleIcon size={18} weight="fill" className="x-strip-icon" aria-hidden="true" />
+      <span className="x-strip-icon"><PanelIcon side="right" /></span>
       <span className="x-strip-text"><b>{titleText}</b><small>{brief}</small></span>
     </button>
     {scanBox}
@@ -298,7 +298,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
             : <span className="insp-kind">{kind}{picking ? <button className="insp-clear" onClick={clear}>{t.inspShowFilm}</button> : null}</span>}
           <h2 className="insp-title">{titleText}</h2>
           {sub ? <p className="x-meta">{sub}</p> : null}
-          {onCollapse ? <button className="x-collapse" aria-label={t.xCollapse} title={`${t.xCollapse} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse(true)}><SidebarSimpleIcon size={16} aria-hidden="true" /></button> : null}
+          {onCollapse ? <button className="x-collapse" aria-label={t.xCollapse} title={`${t.xCollapse} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse(true)}><PanelIcon side="right" size={16} /></button> : null}
         </header>
         <section className="inspector-content" aria-label={titleText}>{body}{foot ? <div className="x-bottom">{foot}</div> : null}</section>
         {scanBox}
