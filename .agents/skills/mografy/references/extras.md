@@ -22,7 +22,7 @@ Ready-made beats (hooks, captions, device screens, numbers, end cards) are templ
 
 ## Adding one
 
-A `*-demo.ts` tour is copied beside its helper; nothing imports it, so it costs the film nothing. Delete it when the film does not need it. A scene that imports an extra the project does not have yet fails to compile with the exact `npx mografy add <extra> <project>` to run.
+Add an extra only when the scene will import it, and remove the extra and its import again if the film stops using it ([scene-authoring.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/scene-authoring.md#only-what-the-film-uses)). A `*-demo.ts` tour is copied beside its helper; nothing imports it, so it costs the film nothing. Delete it when the film does not need it. A scene that imports an extra the project does not have yet fails to compile with the exact `npx mografy add <extra> <project>` to run.
 
 ```sh
 npx mografy add                          # list extras, templates and reference films

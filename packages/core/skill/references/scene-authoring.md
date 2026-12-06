@@ -47,6 +47,14 @@ Read `mografy.json.aspectRatio` (`"16:9"` or `"9:16"`) before planning or editin
 7. Never create a canvas in `renderFrame`. Use `layer`, `blurLayer`, `bloom` or `buffer(name, w, h)`, which reuse pooled memory sized in film coordinates.
 8. Never draw subtitles in the scene: they go on the editor's subtitle row ([layers.md](layers.md#subtitle-row)), and new scenes declare no `role: 'subtitle'` params. Titles, chat text, buttons, hints, code examples, and brand copy should stay in the scene for the AI to edit. Do not turn every string into an inspector field. Every color or numeric param must control a visible result. Do not add a dot grid unless the user explicitly asks for one.
 
+## Only what the film uses
+
+A project holds what its film plays and draws, nothing more:
+
+- Put a video, sound or image into `assets/` only when the scene or the timeline uses it; do not import a person's whole folder or a set of candidates ahead of time.
+- Add an extra (`npx mografy add three|d3|p5|glass|music|…`) or a file from another project only when the scene imports or runs it. A `*-demo.ts` tour that came with an extra goes once the film does not need it.
+- Before delivery, remove the imports, helpers and code the scene no longer uses. A media file in `assets/` that ended up unused is the person's: list it and ask before deleting it.
+
 ## Randomness
 
 Decide random things once, in `setup`, and store them in `ctx.assets`: particle positions, sizes, colours, delays, star fields, the order of a scatter. `ctx.random()` is seeded by the project seed, so the same seed always gives the same film, and changing `seed` in mografy.json gives a new but equally stable variation. In `renderFrame`, read those values and move them with `time`:

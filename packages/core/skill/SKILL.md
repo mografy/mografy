@@ -14,18 +14,19 @@ Precedence: the user's request in this conversation, then the project's `style.m
 - Put animation, layout or shot descriptions in `mografy.json`. It holds settings, audio, colour swaps and review times; animation lives in scene modules, because the server never evaluates scene code.
 - Read a clock, keep state between frames, or use unseeded randomness, GSAP, SVG scene layers or resvg. The player seeks in any order, and `npx mografy check` renders each time twice to catch state.
 - Set `ctx.filter` around many draws or create a canvas in `renderFrame`. Each costs a full pass per draw or per frame; use `blurLayer`, `blurText`, `bloom`, `layer` and `buffer`.
-- Write `scenes/timeline.json` by hand, or `colors` in `mografy.json` to animate or restyle. They hold the user's own edits from the editor; change the scene instead, and change the timeline file only through the MCP's `timeline_edit` or the editor ([layers.md](references/layers.md)).
+- Write `scenes/timeline.json` by hand, or `colors` in `mografy.json` to animate or restyle. They hold the user's own edits (shot ends, subtitles, clips, colour swaps, and layer edits from older editors); change the scene instead, and change the timeline file only through the MCP's `timeline_edit` or the editor ([layers.md](references/layers.md)).
 - Rename or remove a layer `id` that has edits in `scenes/timeline.json`: the user's work on it would be orphaned.
 - Operate the user's website or account unless they asked you to and gave you a test account ([how-to-film.md](references/how-to-film.md)); otherwise work from screenshots the user provides. Never show real customer data or a working private link; use invented demo data.
 - Copy another brand's copy, marks or music, or edit the films in `examples/` (they are the reference other agents read). Copy one into `projects/` with `npx mografy add projects/ <name>` (showcase films download the same way) and change the copy.
 - Export, or overwrite a file in `renders/`, unless the user asks for a file.
+- Bring into a project anything the film does not use: media (video, music, images) the scene or timeline never plays, extras or libraries (`three`, `d3`, `p5`, `glass`, `music`, …) it never imports, files from other projects. Add each when the film first needs it; before delivery remove unused imports and code you added, and ask the person before deleting a file in `assets/` that ended up unused ([scene-authoring.md](references/scene-authoring.md#only-what-the-film-uses)).
 
 ## Terms
 
 - **film**: the whole animation. **scene**: the module that draws it (`scenes/main.ts` and its imports).
 - **shot**: one idea or composition, one row of the shot table, with an ID `S01`, `S02`, … that every board, beat title and layer keeps. **beat table**: `beats([...])`, the single source of shot times, `meta.shots`, layer windows and review times.
 - **handoff**: the object that ends one shot and starts the next. **hold**: time when nothing moves so the viewer can read. **stop frame**: a shot's settled frame, shown in review.
-- **layer**: one part the user can retime, hide, copy, rename, lock or reorder in the editor's timeline, declared with `timeline([...])`. **edits**: the user's changes to layers, in `scenes/timeline.json`; they win over the declarations. **shot layer**: the layer per shot the build gives a scene that declares none.
+- **layer**: one part of the film you can retime, hide, copy, rename, lock or reorder when the person asks, declared with `timeline([...])`. The editor's timeline does not show layers (its rows are shots, subtitles, the clips you place and the music), so every layer change goes through you, in the scene. **edits**: the user's changes in `scenes/timeline.json`; layer edits there (from older editors) win over the declarations. **shot layer**: the layer per shot the build gives a scene that declares none.
 - **card**: one UI panel or piece of content drawn in the film's world. **extra**: an optional helper module added with `npx mografy add <extra>` ([extras.md](references/extras.md) lists them). **template**: a ready-made beat added the same way. **reference film**: a finished film to learn from: installed in `examples/`, or a showcase film on https://www.mografy.app/showcase, downloaded with `npx mografy add <name>`.
 
 ## Tools
@@ -42,7 +43,7 @@ Find the job, read its references, start where it says. When a request fits more
 | **New film** from a brief, or redesigning a film's motion | [film-architecture.md](references/film-architecture.md), [motion-design.md](references/motion-design.md), [taste.md](references/taste.md), [examples.md](references/examples.md) | `npx mografy add film-starter <folder>`, or the closest reference film from examples.md |
 | **Product film** from an app's screens | The row in **Product films** below | As that row says |
 | **Craft** a specific look or medium | The row in **Craft** below | As that row says |
-| **Round trip with the editor**: the user changed the timeline, colours or subtitles, or wants a film made editable; 圖層、時間軸、設計、設計系統 | [layers.md](references/layers.md) | `scenes/timeline.json`, `colors` in `mografy.json`, `style.md` |
+| **Round trip with the editor**: the user changed shot ends, colours or subtitles, asks you to adjust a part (layer), or wants a film made editable; 圖層、時間軸、設計、設計系統 | [layers.md](references/layers.md) | `scenes/timeline.json`, `colors` in `mografy.json`, `style.md` |
 | **Shot markers, subtitles, simple video and audio editing, tracks**: move a shot's end, subtitle a film from its script (the subtitle row is the only place for subtitles), place, cut, trim or remove a video or sound from `assets/`, its volume, track order; 分鏡標記、字幕列、剪輯、剪片、音訊、軌道、音量 | [layers.md](references/layers.md#shots-and-rows), [video.md](references/video.md) | `timeline_read`, then `timeline_edit` |
 | **Output and speed** | The row in **Output and speed** below | As that row says |
 | **Setup**: install, update, workspace folders, where projects or renders go, environment variables; 安裝、更新、資料夾 | [configuration.md](references/configuration.md) | `npx mografy@latest init` |
@@ -121,6 +122,7 @@ Every film, from a 5 s bumper to a 2 min story, meets these; each can be checked
 - [ ] Every id in `scenes/timeline.json` still names a declared layer, and colours the user swapped in `colors` still appear in the film.
 - [ ] Your note names any layer that starts hidden, and any of the user's edits or swaps that affect what you changed.
 - [ ] The project has a `style.md` that matches what the film now does.
+- [ ] The scene has no unused imports, and you added no extra, library or media file the film does not use (ask before deleting unused files in `assets/`).
 
 ## Contract
 

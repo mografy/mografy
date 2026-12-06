@@ -1,6 +1,6 @@
 # Layers
 
-A layer is one part of the film the user may want to retime, hide, copy, rename, lock or reorder in the timeline: a title, a card, a background. Declare the parts with `timeline(...)` from `@mografy/runtime`. The editor never edits scene code: it writes only its changes (the **edits**) to `scenes/timeline.json`, and the server compiles and trial-renders them like any other edit, so the player, review sheets and exports agree.
+A layer is one part of the film the user may want to retime, hide, copy, rename, lock or reorder: a title, a card, a background. Declare the parts with `timeline(...)` from `@mografy/runtime`. The editor's timeline does not show layers and has no layer selection or layer page: the person asks you, and you change the declarations in the scene. The editor never edits scene code: it writes only its changes (the **edits**: shot ends, subtitles, colour swaps; layer edits only in files from older editors) to `scenes/timeline.json`, and the server compiles and trial-renders them like any other edit, so the player, review sheets and exports agree.
 
 ## Declare from the beat table
 
@@ -24,16 +24,16 @@ export const meta = { /* width, height, duration, fps, background */ shots: BEAT
 
 - `id`: stable, `[\w-]`, at most 64 characters. Once the project has edits, never rename an id: the user's changes to it would be orphaned.
 - `enter` / `exit`: `none`, `fade`, `fade-up`, `pop`, `blur-in`, `wipe` (see [motion-design.md](motion-design.md)). Each motion has a fixed length; lengthening a layer lengthens only its hold.
-- `locked: true` keeps the editor from moving it (a background, a camera bed). `hidden: true` starts it hidden.
+- `locked: true` marks it as fixed (a background, a camera bed); older editors would not move it. `hidden: true` starts it hidden.
 - `still: true` for a part that does not change with time while at rest (a background, a static panel): it is drawn once and its pixels are reused; its motions still apply.
 - `subtitles`: in older films only, the `role: 'subtitle'` parameters the layer shows. New films put subtitles on the subtitle row (**Subtitle row**).
-- `colour`: the layer's tag colour in the editor's timeline (not the film). Always set it; see **Tag colours**.
+- `colour`: the layer's tag colour (not the film), shown wherever the layer is listed, such as `timeline_read`. Always set it; see **Tag colours**.
 
 ## Tag colours
 
 Give every declared layer a `colour` before handing the film over, so the user can see at a glance which parts belong to which shot:
 
-- Layers of shot `S0n` use `shotColour(n)`: green, pink, blue, violet, amber, teal, copper, then round again. All layers of one shot share its colour, and neighbouring shots never share one. The editor gives shot layers the same colours, so a film keeps its colours when it gains real layers.
+- Layers of shot `S0n` use `shotColour(n)`: green, pink, blue, violet, amber, teal, copper, then round again. All layers of one shot share its colour, and neighbouring shots never share one. Shot layers get the same colours, so a film keeps its colours when it gains real layers.
 - Parts under the whole film (background, grain, a camera bed, music) use the grey `FILM_COLOUR`.
 - The layer `name` starts with the shot ID (`S02 Offer card`) and the `id` with its lower-case form (`s02-card`), matching the storyboard's Layers column ([storyboard.md](storyboard.md#shot-ids-become-shots-and-layers)).
 - When layering an existing film whose ids already have edits, keep the ids and add only `colour` and the `name` prefix.
@@ -46,8 +46,8 @@ Give every declared layer a `colour` before handing the film over, so the user c
 | `TIMELINE.drawFrame(ctx, time, { … }, anchors)` | The scene draws with the FrameContext (`ctx.draw`) | Yes |
 | `TIMELINE.each(c, 'title', time, (c, own, look) => …, anchor)` | Parts share a camera, a mask or one pass and must stay in the scene's own order | No |
 
-- The callbacks are keyed by the **base** id: a copy made in the editor has its own id but draws with its original's function.
-- `own` is the layer's own time: its declared window stretched onto where the editor put it, so a part keeps its internal timing when the user moves or retimes it. Animate inside a layer from `own`, not from film time.
+- The callbacks are keyed by the **base** id: a copy (made by an older editor) has its own id but draws with its original's function.
+- `own` is the layer's own time: its declared window stretched onto where an edit put it, so a part keeps its internal timing when it is moved or retimed. Animate inside a layer from `own`, not from film time.
 - `look` holds `opacity`, `y`, `scale`, `blur`, `reveal`, `local` and `progress`; the methods apply it for you (one `layer` so groups fade as one, `blurLayer` for blur, a clip for `wipe`). `anchors` (per base id) is where rise and scale happen; default the frame's centre.
 - `TIMELINE.time(id, t)` gives the own time for code outside the three methods; `TIMELINE.visible(t)` lists what is on screen.
 
@@ -60,11 +60,11 @@ Give every declared layer a `colour` before handing the film over, so the user c
 
 ## Films without layers
 
-A scene that declares no layers still gets editable layers: the build splits it into one layer per shot (from `meta.shots`, else the older `slides.shots` some `mografy.json` files still carry), and the editor can retime, reorder, copy and give each shot an enter and exit motion. Old projects get this without any change. When a multi-shot film has no `meta.shots`, add them from the beat table (`shots: BEATS.shots`, beat titles starting `S01`, `S02`, …) so the timeline shows its shots. Declare real layers when the user wants to adjust parts inside a shot.
+A scene that declares no layers still gets editable layers: the build splits it into one layer per shot (from `meta.shots`, else the older `slides.shots` some `mografy.json` files still carry), and you can retime, reorder or copy them when the person asks; edits older editors made to them (including enter and exit motions) still apply. Old projects get this without any change. When a multi-shot film has no `meta.shots`, add them from the beat table (`shots: BEATS.shots`, beat titles starting `S01`, `S02`, …) so the timeline shows its shots. Declare real layers when the user wants to adjust parts inside a shot.
 
 ## Shots and rows
 
-The editor's timeline has the shot row (the shots of the beat table, with their transitions), the subtitle row, one row per layer and the music. In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. Video and audio clips the AI places show as rows like layers: the person can select one, see its name, times and volume, and delete it.
+The editor's timeline has only these rows: the shot row (鏡頭: the shots of the beat table, with their transitions), the subtitle row (字幕), the video and audio clips you place, and the music (配樂). It shows no layers: a person who wants a part retimed, hidden, copied or reordered asks you, and you change the scene's declarations (`timeline_read` still lists the layers and any older edits to them). In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. The person can select a clip you placed, see its name, times and volume, and delete it.
 
 - Dragging the edge between two shots moves that shot's end (`timeline_edit` `shot_set {index, end}`): it writes every shot end to `shots` in `scenes/timeline.json`, which moves `meta.shots` (markers, stop frames, review); no layer moves. In a film without layers the edge moves the two shot layers instead.
 - Transitions between shots are drawn by the scene code and listed in `mografy.json` `review.transitions`; `timeline_read` lists them, and `timeline_edit` does not change them. To change how a transition looks, change the scene.
@@ -82,7 +82,7 @@ The subtitle row (字幕列) is the only place for a film's subtitles: `captions
 ## Edits are the user's
 
 - Never write `timeline.json` by hand. Change the declarations to animate; change subtitles, video and audio clips, tracks and shot ends only through `timeline_edit` (or let the user do it in the editor), which checks every op and writes nothing when one fails.
-- An edit wins over the declaration. When the user asks you to change a time they already dragged, the declaration alone will not show; say so, and tell them they can revert that layer in the editor.
+- An edit wins over the declaration. A layer edit left in `timeline.json` by an older editor pins that layer, so changing its declaration alone will not show; say so and name the layer before you change it.
 - Read `scenes/timeline.json` before changing a layered film, so you know what the user has adjusted.
 
 ## Colours the user changed
