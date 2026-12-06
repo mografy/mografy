@@ -181,11 +181,23 @@ export function snap(times: number[], targets: SnapTarget[], tolerance: number):
 }
 
 /** Undo history of edit states, capped. */
+/** A change kept outside timeline.json (transitions live in mografy.json): undone and redone by its own two calls. */
+export interface HistoryAction { undo(): void; redo(): void }
+const isAction = (x: TimelineState | HistoryAction): x is HistoryAction => typeof (x as HistoryAction).undo === 'function';
+/** Undo and redo: timeline states, with the odd change made elsewhere in between, in the order they happened. */
 export class History {
-  private past: TimelineState[] = []; private future: TimelineState[] = [];
-  push(before: TimelineState) { this.past.push(before); if (this.past.length > 200) this.past.shift(); this.future = []; }
-  undo(current: TimelineState) { const s = this.past.pop(); if (s) this.future.push(current); return s; }
-  redo(current: TimelineState) { const s = this.future.pop(); if (s) this.past.push(current); return s; }
+  private past: (TimelineState | HistoryAction)[] = []; private future: (TimelineState | HistoryAction)[] = [];
+  push(before: TimelineState | HistoryAction) { this.past.push(before); if (this.past.length > 200) this.past.shift(); this.future = []; }
+  undo(current: TimelineState): TimelineState | HistoryAction | undefined {
+    const s = this.past.pop(); if (!s) return undefined;
+    if (isAction(s)) { s.undo(); this.future.push(s); return s; }
+    this.future.push(current); return s;
+  }
+  redo(current: TimelineState): TimelineState | HistoryAction | undefined {
+    const s = this.future.pop(); if (!s) return undefined;
+    if (isAction(s)) { s.redo(); this.past.push(s); return s; }
+    this.past.push(current); return s;
+  }
   clear() { this.past = []; this.future = []; }
   get canUndo() { return this.past.length > 0; }
   get canRedo() { return this.future.length > 0; }

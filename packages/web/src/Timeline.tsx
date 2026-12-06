@@ -11,6 +11,7 @@ import { useSettings } from './settings.js';
 import { ignoreKey, useKeydown } from './shortcuts.js';
 import type { T } from './i18n.js';
 import type { TimelineEditor } from './useTimeline.js';
+import { SCENE_CAPTION } from './useTimeline.js';
 import { declaredOf, duplicateInSequence, duplicateLayer, MOTIONS, moveLayer, phases, reorderLayer, reorderSequence, setLayer, slideSequence, snap, snapTargets, trimLayer, trimSequence } from './timeline-edit.js';
 import { subtitleNumbers } from './Subtitles.js';
 import type { SnapTarget, TimelineState } from './timeline-edit.js';
@@ -18,7 +19,7 @@ import { PanelHandle, usePanelWidth } from './PanelResize.js';
 import { basename, transitionName } from './format.js';
 import { apiPath, projectHeaders, readApiResponse } from './api.js';
 import type { Caption, Clip, Segment } from '@mografy/core';
-import { createSegment, createShotSegments, deleteSegment, dissolveSegment, lockedIn, moveSegment, nextSegmentName, renameSegment, scopeView, segmentPath, segmentsByShot, segmentsOf, segmentColour, setShotEnd, setShy, shyOf, trimSegment } from './segments.js';
+import { colourSegment, createSegment, createShotSegments, deleteSegment, dissolveSegment, lockedIn, moveSegment, nextSegmentName, renameSegment, scopeView, segmentPath, segmentsByShot, segmentsOf, segmentColour, setShotEnd, setShy, shyOf, trimSegment } from './segments.js';
 import type { SegmentResult, ShotSegment } from './segments.js';
 import { addClip, clipsOf, moveClip, rippleDelete, setClipVolume, splitClip, trimClip } from './video-edit.js';
 import { setOpMedia } from './timeline-ops.js';
@@ -148,6 +149,13 @@ export const fitLabel = (full: string, id: string, room: number) => textWidth(fu
 const NAMES_KEY = 'mografy.timeline.names2';
 if (readLocal(NAMES_KEY) === null) { const old = readLocal('mografy.timeline.names'); if (old !== null && old !== '280') writeLocal(NAMES_KEY, old); }
 
+/** Keeps a context menu inside the window once its real height is known. */
+const fitMenu = (el: HTMLDivElement | null) => {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (r.bottom > innerHeight - 8) el.style.top = `${Math.max(8, innerHeight - 8 - r.height)}px`;
+};
+
 export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions, rows }: { rows: number; view: PlayerView; snapshot: Snapshot; audio: AudioTrack | undefined; onSeek(t: number): void; editor: TimelineEditor; onTransitions(list: Transition[]): Promise<void> }) {
   const t = useT(), settings = useSettings();
   const project = snapshot.project!, duration = view.duration || snapshot.scene?.meta.duration || 1;
@@ -196,6 +204,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // The short label is the title's own shot ID ("S05 後台" → S05), so a film whose shot list was trimmed keeps its IDs.
   const markers = sceneShots.map((x, i) => ({ i, id: /^S\d+/.exec(x.title ?? '')?.[0] ?? `S${String(i + 1).padStart(2, '0')}`, title: x.title || `S${String(i + 1).padStart(2, '0')}`, start: i ? shotEndList[i - 1]! : 0, end: shotEndList[i]!, colour: shotColour(i + 1) }));
   const segColour = (x: Segment) => segmentColour(x, sceneShots);
+  // The label colours a segment can take, as in its panel: each shot's colour, and the film's.
+  const segChoices = [...sceneShots.map((shot, i) => ({ c: shotColour(i + 1), label: shot.title || `S${String(i + 1).padStart(2, '0')}` })), { c: FILM_COLOUR, label: t.segmentProject }].filter((v, i, all) => all.findIndex(w => w.c === v.c) === i);
   // ---------------------------------------------------------------- shy (害羞): rows the list may hide; they still draw
   const shy = state ? shyOf(state) : new Set<string>();
   const [hideShy, setHideShyState] = useState(() => readLocal(SHY_KEY) === '1');
@@ -480,8 +490,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       return;
     }
     if (!mod && !e.altKey && e.code === 'KeyT') { e.preventDefault(); capAct.add(); return; }
-    if (editor.caption && !mod && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); capAct.remove(editor.caption); return; }
-    if (editor.caption && !mod && e.code === 'Enter') { if (target?.closest('button')) return; e.preventDefault(); setCapEdit({ id: editor.caption, at: 0 }); return; }
+    if (editor.caption && !editor.caption.startsWith(SCENE_CAPTION) && !mod && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); capAct.remove(editor.caption); return; }
+    if (editor.caption && !editor.caption.startsWith(SCENE_CAPTION) && !mod && e.code === 'Enter') { if (target?.closest('button')) return; e.preventDefault(); setCapEdit({ id: editor.caption, at: 0 }); return; }
     const l = selected; if (!l) return;
     if (mod && e.code === 'KeyD') { e.preventDefault(); act.duplicate(l); return; }
     if (mod || e.altKey) return;
@@ -653,7 +663,12 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     const d = span.current; if (!d) return;
     e.stopPropagation(); span.current = null; setGuide(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (trs && JSON.stringify(trs) !== JSON.stringify(d.trs)) void onTransitions(trs).catch((error: Error) => { setTrs(null); editor.flash(error.message, true); });
+    if (trs && JSON.stringify(trs) !== JSON.stringify(d.trs)) {
+      // Transitions are saved in mografy.json, not timeline.json: ⌘Z still undoes the change, in turn with the rest.
+      const before = d.trs, after = trs, put = (list: Transition[]) => { setTrs(list); void onTransitions(list).catch((error: Error) => { setTrs(null); editor.flash(error.message, true); }); };
+      put(after);
+      editor.record({ undo: () => put(before), redo: () => put(after) });
+    }
   };
   const spanProps = (index: number, mode: 'move' | 'in' | 'out') => ({ onPointerDown: (e: ReactPointerEvent<HTMLElement>) => startSpan(e, index, mode), onPointerMove: moveSpan, onPointerUp: endSpan, onPointerCancel: endSpan });
   useEffect(() => {
@@ -762,8 +777,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const captionRow = (): Row[] => state ? [{
     name: <li key="captions" className="captions" title={t.captionRowHint}><span>{t.captionRow}</span></li>,
     lane: <div key="captions" className="tl-row caption-lane" onDoubleClick={e => { if ((e.target as HTMLElement).closest('.solid')) return; const time = at(e.clientX); onSeek(time); if (!captions.some(c => time >= c.in && time < c.out)) setCapEdit({ id: null, at: Math.round(time * 1e4) / 1e4 }); }}>
-      {sceneSubs.map(x => <div key={`s-${x.id}`} className="solid cap scene" style={{ left: pct(x.in), width: pct(x.out - x.in) }} title={`${t.captionScene} · ${x.text}`}
-        onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); editor.select(x.layer); onSeek(x.in); }}><span>{x.text}</span></div>)}
+      {sceneSubs.map(x => <div key={`s-${x.id}`} className={`solid cap scene ${editor.caption === SCENE_CAPTION + x.id ? 'current' : ''}`} data-param-caption={x.id} style={{ left: pct(x.in), width: pct(x.out - x.in) }} title={`${t.captionScene} · ${x.text}`}
+        onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); editor.selectCaption(SCENE_CAPTION + x.id); onSeek(x.in); }}><span>{x.text}</span></div>)}
       {captions.map(c => {
         const editing = capEdit?.id === c.id;
         return <div key={c.id} className={`solid cap ${editor.caption === c.id ? 'current' : ''} ${editing ? 'editing' : ''}`} data-caption={c.id} style={{ left: pct(c.in), width: pct(c.out - c.in) }}
@@ -1150,6 +1165,22 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     ...(liveScope ? [] : trackList.filter(x => shy.has(x.id)).map(x => x === mainAudio && project.audio ? basename(project.audio.path) : x.name)),
   ] : [];
   const scopeSeg = liveScope ? allSegments.find(x => x.id === liveScope) : undefined;
+  // Double-click a shot to rename it. In a film without its own layers the shots are the shot layers, so the name is
+  // that layer's (saved in timeline.json); a film with layers names its shots in the scene's beat table.
+  const [renamingShot, setRenamingShot] = useState<number | null>(null);
+  const shotLayer = (i: number) => {
+    const m = markers[i]; if (!m || !state) return undefined;
+    return state.layers.find(l => /^shot-\d+$/.test(l.base) && Math.abs(l.in - m.start) < 1e-3 && Math.abs(l.out - m.end) < 1e-3);
+  };
+  const renameShot = {
+    start: (i: number) => { if (editor.meta?.sequence && shotLayer(i)) setRenamingShot(i); else editor.flash(t.shotRenameInScene); },
+    save: (i: number, value: string) => {
+      setRenamingShot(null);
+      const l = shotLayer(i), name = value.trim().slice(0, 120);
+      if (!l || !name || name === markers[i]?.title) return;
+      editor.commit(s => setLayer(s, l.id, { name }, declared(l)));
+    },
+  };
   const markerProps = (i: number) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.button !== 0 || !state) return;
@@ -1226,8 +1257,13 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
           {markers.length || cutList.length ? <div className="shot-markers" role="group" aria-label={t.shotMarkers}>
             {markers.map(m => { const span = Math.max(0, Math.min(duration, m.end) - m.start); return <div key={m.i} className={`shot-marker ${view.t >= m.start && view.t < m.end ? 'current' : ''} ${editor.shot === m.i ? 'on' : ''}`} data-shot={m.i} style={{ left: pct(m.start), width: `calc(${pct(span)} - 1px)`, '--c': m.colour } as CSSProperties}
               title={`${m.title}: ${m.start.toFixed(2)}–${m.end.toFixed(2)}s · ${t.shotMarkerHint}`}
-              onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); editor.selectShot(m.i); onSeek(m.start); }}>
-              <span>{fitLabel(m.title, m.id, (span / duration) * areaWidth - 10)}</span>
+              onPointerDown={e => { if (e.button !== 0 || renamingShot === m.i) return; e.stopPropagation(); editor.selectShot(m.i); onSeek(m.start); }}
+              onDoubleClick={e => { e.stopPropagation(); renameShot.start(m.i); }}>
+              {renamingShot === m.i ? <input className="shot-rename" autoFocus defaultValue={m.title} maxLength={120} aria-label={t.shotRename}
+                onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
+                onBlur={e => renameShot.save(m.i, e.currentTarget.value)}
+                onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = m.title; e.currentTarget.blur(); } }} />
+                : <span>{fitLabel(m.title, m.id, (span / duration) * areaWidth - 10)}</span>}
               {m.i < markers.length - 1 && state ? <b className="shot-edge" aria-label={t.shotMarkerDrag(m.title)} {...markerProps(m.i)} /> : null}
             </div>; })}
             {/* Transitions sit on the cuts, as in an editor: as wide as they last, drag to move, ends to stretch, right-click for more. */}
@@ -1251,7 +1287,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     </div>
     {shyHidden.length ? <div className="tl-shy-note" role="status"><Shy on />{t.shyNote(shyHidden.length, shyHidden.join('、'))}</div> : null}
     {layered ? null : <div className="timeline-foot"><span>{t.noLayersHint}</span></div>}
-    {menu && menuLayer ? <div className="layer-menu" role="menu" aria-label={menuLayer.name} style={{ left: Math.min(menu.x, innerWidth - 276), top: Math.min(menu.y, innerHeight - 400) }}>
+    {menu && menuLayer ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={menuLayer.name} style={{ left: Math.min(menu.x, innerWidth - 276), top: Math.min(menu.y, innerHeight - 400) }}>
       <div className="menu-title">{menuLayer.name}</div>
       <button role="menuitem" onClick={() => { setRenaming(menuLayer.id); setMenu(null); }}>{t.rename}<kbd>↵</kbd></button>
       <button role="menuitem" onClick={() => { act.duplicate(menuLayer); setMenu(null); }}>{t.duplicate}<kbd>⌘D</kbd></button>
@@ -1261,7 +1297,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       {state?.edits.parts?.some(p => p.id === menuLayer.id) ? <><hr /><button role="menuitem" className="danger" onClick={() => { const name = menuLayer.name; editor.commit(s => deletePart(s, menuLayer.id)); editor.select(null); setMenu(null); editor.flash(t.partDeleted(name), false, true); }}>{t.partDeleteNow}</button></> : null}
     </div> : null}
     {/* The names column's own menu (right-click its empty space): what the toolbar row used to hold. */}
-    {addMenu ? <div className="layer-menu add-track-menu" role="menu" aria-label={t.timeline} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 320) }}>
+    {addMenu ? <div ref={fitMenu} className="layer-menu add-track-menu" role="menu" aria-label={t.timeline} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 320) }}>
       {vid && !liveScope ? <>
         <button role="menuitem" onClick={() => { trackAct.add('video'); setAddMenu(null); }}><span><i className="track-kind video" aria-hidden="true" />{t.trackAddVideo}</span></button>
         <button role="menuitem" onClick={() => { trackAct.add('audio'); setAddMenu(null); }}><span><i className="track-kind audio" aria-hidden="true" />{t.trackAddAudio}</span></button>
@@ -1275,7 +1311,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       <button role="menuitem" disabled={zoom <= ZOOM_MIN} onClick={() => { zoomTo(zoom / 1.5); setAddMenu(null); }}>{t.zoomOut}<kbd>⌘ scroll</kbd></button>
       <button role="menuitem" disabled={zoom >= ZOOM_MAX} onClick={() => { zoomTo(zoom * 1.5); setAddMenu(null); }}>{t.zoomIn}</button>
     </div> : null}
-    {menuTrack && trackMenu ? <div className="layer-menu track-menu" role="menu" aria-label={menuTrack.name} style={{ left: Math.min(trackMenu.x, innerWidth - 276), top: Math.min(trackMenu.y, innerHeight - 260) }}>
+    {menuTrack && trackMenu ? <div ref={fitMenu} className="layer-menu track-menu" role="menu" aria-label={menuTrack.name} style={{ left: Math.min(trackMenu.x, innerWidth - 276), top: Math.min(trackMenu.y, innerHeight - 260) }}>
       <div className="menu-title">{menuTrack.name}</div>
       <div className="menu-choice"><span>{t.trackHeight}</span><div className="segmented" role="group" aria-label={t.trackHeight}>{(['s', 'm', 'l'] as const).map(k =>
         <button key={k} role="menuitemradio" aria-checked={heightOf(menuTrack) === TRACK_HEIGHT[menuTrack.kind][k]} className={heightOf(menuTrack) === TRACK_HEIGHT[menuTrack.kind][k] ? 'on' : ''} onClick={() => saveHeight(menuTrack.id, TRACK_HEIGHT[menuTrack.kind][k])}>{t.trackHeights[k]}</button>)}</div></div>
@@ -1293,27 +1329,30 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
         <footer><button className="text-button" autoFocus onClick={() => setConfirmTrack(null)}>{t.segmentCancel}</button><button className="seg-danger" onClick={() => trackAct.removeNow(deletingTrack.id)}>{t.segmentDeleteButton}</button></footer>
       </div>
     </div> : null}
-    {menuClip && clipMenu ? <div className="layer-menu" role="menu" aria-label={menuClip.name ?? menuClip.id} style={{ left: Math.min(clipMenu.x, innerWidth - 276), top: Math.min(clipMenu.y, innerHeight - 160) }}>
+    {menuClip && clipMenu ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={menuClip.name ?? menuClip.id} style={{ left: Math.min(clipMenu.x, innerWidth - 276), top: Math.min(clipMenu.y, innerHeight - 160) }}>
       <div className="menu-title">{menuClip.name ?? menuClip.id}</div>
       <button role="menuitem" onClick={() => { onSeek(menuClip.start); setClipMenu(null); }}>{t.jump}</button>
       <button role="menuitem" onClick={() => { editor.commit(s => withClips(s, list => list.map(x => x.id === menuClip.id ? { ...x, hidden: !x.hidden } : x))); setClipMenu(null); }}>{menuClip.hidden ? t.clipShow : t.clipHide}</button>
       <button role="menuitem" onClick={() => { editor.commit(s => withClips(s, list => list.filter(x => x.id !== menuClip.id))); setClipMenu(null); }}>{t.clipRemove}</button>
     </div> : null}
     {dropping ? <div className="clip-drop-hint" aria-hidden="true">{state ? t.clipDrop : t.clipLayersOnly}</div> : null}
-    {trMenu ? <div className="layer-menu" role="menu" aria-label={t.transitions} style={{ left: Math.min(trMenu.x, innerWidth - 276), top: Math.min(trMenu.y, innerHeight - 120) }}>
+    {trMenu ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={t.transitions} style={{ left: Math.min(trMenu.x, innerWidth - 276), top: Math.min(trMenu.y, innerHeight - 120) }}>
       <div className="menu-title">{snapshot.project?.review.transitions[trMenu.index]?.name ?? t.transitions}</div>
       <button role="menuitem" onClick={() => { onSeek(snapshot.project?.review.transitions[trMenu.index]?.start ?? 0); setTrMenu(null); }}>{t.jump}</button>
     </div> : null}
-    {menuSeg && segMenu ? <div className="layer-menu" role="menu" aria-label={menuSeg.name} style={{ left: Math.min(segMenu.x, innerWidth - 276), top: Math.min(segMenu.y, innerHeight - 200) }}>
+    {menuSeg && segMenu ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={menuSeg.name} style={{ left: Math.min(segMenu.x, innerWidth - 276), top: Math.min(segMenu.y, innerHeight - 200) }}>
       <div className="menu-title">{menuSeg.name}</div>
+      <button role="menuitem" onClick={() => { toggleComp(menuSeg.id); setSegMenu(null); }}>{openComps.has(menuSeg.id) ? t.segmentCollapse : t.segmentExpand}</button>
       <button role="menuitem" onClick={() => segAct.enter(menuSeg.id)}>{t.segmentEnter}<kbd>{t.segmentEnterKey}</kbd></button>
       <button role="menuitem" onClick={() => { setRenamingSeg(menuSeg.id); setSegMenu(null); }}>{t.rename}</button>
+      <div className="menu-choice"><span>{t.labelColour}</span><div className="menu-swatches" role="group" aria-label={t.labelColour}>{segChoices.map(v =>
+        <button key={v.c} role="menuitemradio" aria-checked={segColour(menuSeg) === v.c} aria-label={`${v.label} ${v.c}`} title={v.label} className={`swatch ${segColour(menuSeg) === v.c ? 'on' : ''}`} style={{ background: v.c }} onClick={() => { editor.commit(st => colourSegment(st, menuSeg.id, v.c)); setSegMenu(null); }} />)}</div></div>
       <button role="menuitem" disabled={!!menuPart} title={menuPart ? t.partNoDissolve : undefined} onClick={() => { segAct.dissolve(menuSeg.id); setSegMenu(null); }}>{t.segmentDissolve}<kbd>⇧⌘G</kbd></button>
       {menuPart ? <p className="menu-note">{t.partNoDissolve}</p> : null}
       <hr />
       <button role="menuitem" className="danger" onClick={() => { setConfirmDelete(menuSeg.id); setSegMenu(null); }}>{menuPart ? t.partDelete : t.segmentDelete}</button>
     </div> : null}
-    {menuClipV && vMenu ? <div className="layer-menu" role="menu" aria-label={basename(menuClipV.file)} style={{ left: Math.min(vMenu.x, innerWidth - 276), top: Math.min(vMenu.y, innerHeight - 220) }}>
+    {menuClipV && vMenu ? <div ref={fitMenu} className="layer-menu" role="menu" aria-label={basename(menuClipV.file)} style={{ left: Math.min(vMenu.x, innerWidth - 276), top: Math.min(vMenu.y, innerHeight - 220) }}>
       <div className="menu-title">{basename(menuClipV.file)}</div>
       <button role="menuitem" onClick={() => { clipAct.split(menuClipV.id); setVMenu(null); }}>{t.videoSplit}<kbd>S</kbd></button>
       <button role="menuitem" onClick={() => { onSeek(menuClipV.start); setVMenu(null); }}>{t.videoJump}</button>

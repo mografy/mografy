@@ -130,3 +130,12 @@
 .insp-kind { font-size: 11.5px; }
 .insp-title { font-size: 18px; line-height: 1.3; }
 .tl-names li, .tl-row, .shot-markers, .shot-rows .shot-row { border-bottom-color: color-mix(in srgb, var(--line) 35%, transparent); }
+/* A segment's menu: its label colours in a row. */
+.layer-menu .menu-choice { display: grid; gap: 6px; padding: 6px 10px; font-size: 12.5px; color: var(--muted); }
+.layer-menu .menu-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.layer-menu .menu-swatches .swatch { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 0; }
+/* As in the design, a picked layer, segment or video clip fills with the signal colour, like shots, transitions and subtitles. */
+.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked), .tl-row.segment .solid.segment-clip.current, .tl-row.video-lane .solid.video-clip.current { background: var(--signal); background-image: none; filter: none; }
+:is(.tl-row.layer, .tl-row.segment, .tl-row.video-lane) .solid.current span { color: #06201d; }
+.tl-row.layer .solid.current .phase { opacity: 0; }
+.shot-marker .shot-rename { width: 100%; min-width: 0; height: 22px; padding: 0 4px; border: 0; border-radius: 3px; background: var(--canvas); color: var(--text); font: 500 11.5px/22px inherit; outline: none; }

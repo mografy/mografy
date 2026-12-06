@@ -3,6 +3,9 @@ import type { LayersMeta, Snapshot, TimelineEdits } from '@mografy/core';
 import { callApi } from './api.js';
 import type { Session } from './session.js';
 import { History, stateOf } from './timeline-edit.js';
+/** A selected subtitle that is one of the scene's own (a subtitle parameter): `scene:<parameter id>`. */
+export const SCENE_CAPTION = 'scene:';
+import type { HistoryAction } from './timeline-edit.js';
 import type { TimelineState } from './timeline-edit.js';
 
 /** Key order differs between the editor and the scene's copy of the edits, so compare canonically. */
@@ -104,13 +107,17 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const undo = useCallback(() => {
     if (!state) return false;
     const previous = history.current.undo(state); if (!previous) return false;
+    if (!('edits' in previous)) return true;
     setLocal({ dir, state: previous }); save(previous.edits); return true;
   }, [state, dir, save]);
   const redo = useCallback(() => {
     if (!state) return false;
     const next = history.current.redo(state); if (!next) return false;
+    if (!('edits' in next)) return true;
     setLocal({ dir, state: next }); save(next.edits); return true;
   }, [state, dir, save]);
+  /** Record a change saved somewhere other than timeline.json, so ⌘Z undoes it in turn. */
+  const record = useCallback((action: HistoryAction) => { history.current.push(action); }, []);
 
   const file = meta?.file ?? 'scenes/timeline.json';
 
@@ -119,6 +126,6 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
   const tabs = nav.tabs.filter(id => live.has(id)), scope = nav.scope && live.has(nav.scope) ? nav.scope : null;
   const pickedSegment = segment && live.has(segment) ? segment : null;
 
-  return { meta, file, server, state, selected, select, segment: pickedSegment, selectSegment: pickSegment, transition, selectTransition, caption: caption && (state?.edits.captions ?? []).some(c => c.id === caption) ? caption : null, selectCaption, shot, selectShot, ask, request, tabs, scope, enter, show, closeTab, commit, preview, endDrag, undo, redo, saving, toast, flash };
+  return { meta, file, server, state, selected, select, segment: pickedSegment, selectSegment: pickSegment, transition, selectTransition, caption: caption && (caption.startsWith(SCENE_CAPTION) || (state?.edits.captions ?? []).some(c => c.id === caption)) ? caption : null, selectCaption, shot, selectShot, ask, request, tabs, scope, enter, show, closeTab, commit, preview, endDrag, undo, redo, record, saving, toast, flash };
 }
 export type TimelineEditor = ReturnType<typeof useTimeline>;

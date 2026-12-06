@@ -18,6 +18,7 @@ import { captionsOf, deleteCaption, setCaption, styleCaptions } from './captions
 import { captionStyleOf } from '@mografy/core/browser';
 import type { CaptionStyle } from '@mografy/core';
 import type { TimelineEditor } from './useTimeline.js';
+import { SCENE_CAPTION } from './useTimeline.js';
 import type { ScenePlayer } from './player.js';
 
 /** The film's own pages, opened from its panel: one row each, a back button returns. */
@@ -84,6 +85,16 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         <button className="insp-quiet" onClick={() => editor.request('caption', start)}>＋ {t.captionAdd}</button>
       </div> : null}
     </div>;
+  } else if (editor.caption?.startsWith(SCENE_CAPTION) && snapshot?.scene?.params[editor.caption.slice(SCENE_CAPTION.length)]) {
+    // One of the scene's own subtitles (a subtitle parameter): its text is the parameter's value, its time its layer's.
+    const id = editor.caption.slice(SCENE_CAPTION.length), def = snapshot.scene.params[id]!;
+    kind = t.captionKind; title = t.captionSceneTitle;
+    body = <div className="insp-props">
+      <div className="insp-group"><h3>{t.captionTextLabel}</h3>
+        <CaptionText key={id} text={String(values[id] ?? def.default ?? '')} label={t.captionText} onSave={text => onParam(id, text)} />
+      </div>
+      {values[id] !== undefined && values[id] !== def.default ? <button className="insp-quiet" onClick={() => onReset(id)}>{t.revert}</button> : null}
+    </div>;
   } else if (cap && state) {
     kind = t.captionKind; title = t.captionNth(capIndex + 1);
     body = <div className="insp-props">
@@ -109,7 +120,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
         <div><dt>{t.inspStart}</dt><dd>{tr.start.toFixed(2)}s</dd></div>
         <div><dt>{t.length}</dt><dd>{(tr.end - tr.start).toFixed(2)}s</dd></div>
       </dl>
-      <button className="insp-quiet" onClick={() => onSeek(tr.start)}>{t.jump}</button>
+      <button className="insp-quiet" onClick={() => { onSeek(tr.start); player?.play(); }}>{t.jumpPlay}</button>
       <p className="insp-note">{t.inspTransitionNote}</p>
     </div>;
   } else if (segment || layer) {
@@ -149,7 +160,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       </nav>
     </>;
   }
-  const picking = !!(shotPick || cap || tr || segment || layer);
+  const picking = !!(shotPick || cap || tr || segment || layer || editor.caption);
   return (
       <aside className="inspector">
         <header className="insp-head">
