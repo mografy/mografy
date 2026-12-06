@@ -1,6 +1,6 @@
 # Layers
 
-A layer is one part of the film the user may want to retime, hide, copy, rename, lock or reorder in the timeline: a title, a card, a background. Declare the parts with `timeline(...)` from `@mografy/runtime`. The editor never edits scene code: it writes only its changes (the **edits**) to `scenes/timeline.json`, and the server compiles and trial-renders them like any other edit, so the player, review sheets and exports agree.
+A layer is one part of the film that may be retimed, hidden, copied, renamed, locked or reordered: a title, a card, a background. Declare the parts with `timeline(...)` from `@mografy/runtime`. The editor does not list or select layers: the person asks you, and you change them with `timeline_edit` or the declarations. Neither the editor nor `timeline_edit` edits scene code: they write only changes (the **edits**) to `scenes/timeline.json`, and the server compiles and trial-renders them like any other edit, so the player, review sheets and exports agree.
 
 ## Declare from the beat table
 
@@ -60,11 +60,11 @@ Give every declared layer a `colour` before handing the film over, so the user c
 
 ## Films without layers
 
-A scene that declares no layers still gets editable layers: the build splits it into one layer per shot (from `meta.shots`, else the older `slides.shots` some `mografy.json` files still carry), and the editor can retime, reorder, copy and give each shot an enter and exit motion. Old projects get this without any change. When a multi-shot film has no `meta.shots`, add them from the beat table (`shots: BEATS.shots`, beat titles starting `S01`, `S02`, …) so the timeline shows its shots. Declare real layers when the user wants to adjust parts inside a shot.
+A scene that declares no layers still gets editable layers: the build splits it into one layer per shot (from `meta.shots`, else the older `slides.shots` some `mografy.json` files still carry), which `timeline_edit` can retime, reorder, copy and give an enter and exit motion. Old projects get this without any change. When a multi-shot film has no `meta.shots`, add them from the beat table (`shots: BEATS.shots`, beat titles starting `S01`, `S02`, …) so the timeline shows its shots. Declare real layers when the user wants to adjust parts inside a shot.
 
 ## Shots and rows
 
-The editor's timeline has the shot row (the shots of the beat table, with their transitions), the subtitle row, one row per layer and the music. In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. Video and audio clips the AI places show as rows like layers: the person can select one, see its name, times and volume, and delete it.
+The editor's timeline has the shot row (the shots of the beat table, with their transitions; each shot marker counts its subtitles), the rows of video and audio clips you place, and the music. It lists no layers and no subtitle row. In a film that declares no layers, each shot is also a layer (a shot layer), drawn as the whole frame. The person can select a video or audio clip, see its name, times and volume, and delete it.
 
 - Dragging the edge between two shots moves that shot's end (`timeline_edit` `shot_set {index, end}`): it writes every shot end to `shots` in `scenes/timeline.json`, which moves `meta.shots` (markers, stop frames, review); no layer moves. In a film without layers the edge moves the two shot layers instead.
 - Transitions between shots are drawn by the scene code and listed in `mografy.json` `review.transitions`; `timeline_read` lists them, and `timeline_edit` does not change them. To change how a transition looks, change the scene.
@@ -73,7 +73,7 @@ The editor's timeline has the shot row (the shots of the beat table, with their 
 
 ## Subtitle row
 
-The subtitle row (字幕列) is the only place for a film's subtitles: `captions` in `scenes/timeline.json` (`{ id, text, in, out }`, ids `t1`, `t2`, …), drawn by the build over everything else in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2). The player and every export draw them the same way.
+The subtitle row (字幕列) is the only place for a film's subtitles: `captions` in `scenes/timeline.json` (`{ id, text, in, out }`, ids `t1`, `t2`, …), drawn by the build over everything else in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2). The player and every export draw them the same way. The editor shows them on their shots: a subtitle belongs to the shot its `in` falls in (one that crosses a cut stays with the shot it starts in), and the shot's panel lists its subtitles, where the person edits the text, deletes a line or types a new one (T types one at the playhead). Their times change only through `timeline_edit`; the film's panel sets the one style.
 
 - You add them, with `timeline_edit`: one `caption_add {text, in, out}` per subtitle, all in one call, so the person undoes the whole set with one ⌘Z. Write them from the script, the scene's own text or text the person pastes; never transcribe speech ([video.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/video.md#subtitles)). Once the person has edited them, they are the person's words.
 - New films never draw subtitles in scene code and declare no `role: 'subtitle'` params.
