@@ -33,6 +33,12 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **MCP `asset_import`** — copies a local video or sound into the project's `assets/` without overwriting anything, converts a video a browser cannot play everywhere (MOV, HEVC, WebM, …) to H.264 MP4, and returns its path, kind and length, ready for `timeline_edit`.
 - **Skill** — `references/layers.md` covers the shot row and the subtitle row (and moving an older film's scene-drawn subtitles onto it, with the person's OK); `references/editing.md` covers `asset_import`, subtitles, video and audio clips and tracks, and asking before cutting footage the AI cannot see.
 
+### Fixed
+
+- **Projects open and switch faster** — leaving a 3D film no longer waits for its background thumbnail (6–20 s before, about 0.2 s now); the thumbnail is still saved, so the next open need not draw it again.
+- **Subtitle edits no longer reload the film** — the player draws changed subtitles and subtitle style at once, without reloading the film or running the colour scan again.
+- **The colour scan no longer stalls the editor** — it stops when you switch project, yields after every frame and remembers films it has seen.
+
 ## Mografy Triangulum v0.1.5 — 2026-12-02
 
 ### Added
