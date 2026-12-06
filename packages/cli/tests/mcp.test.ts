@@ -6,7 +6,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ffmpegOutput } from '@mografy/render';
+import { ffmpegOutput, probeVideo } from '@mografy/render';
 import { TEMPLATE_DIR } from '@mografy/server';
 
 const BIN = resolve(fileURLToPath(import.meta.url), '../../bin/mografy.js');
@@ -41,7 +41,7 @@ test('mografy mcp answers the MCP handshake, lists its tools and reports tool er
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
 
     const names = (await request('tools/list')).result.tools.map((tool: { name: string }) => tool.name);
-    for (const name of ['list_projects', 'project_info', 'check', 'render_frame', 'review', 'read_source', 'write_source', 'export', 'read_guide', 'timeline_read', 'timeline_edit']) assert.ok(names.includes(name), name);
+    for (const name of ['list_projects', 'project_info', 'check', 'render_frame', 'review', 'read_source', 'write_source', 'export', 'read_guide', 'asset_import', 'timeline_read', 'timeline_edit']) assert.ok(names.includes(name), name);
 
     const guide = await request('tools/call', { name: 'read_guide', arguments: { topic: 'taste' } });
     assert.match(guide.result.content[0].text, /^# Default taste/);
@@ -54,6 +54,48 @@ test('mografy mcp answers the MCP handshake, lists its tools and reports tool er
 
   } finally {
     await close();
+  }
+});
+
+test('asset_import copies a video into assets/ as H.264 MP4 and never overwrites', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mografy-mcp-import-')), dir = join(root, 'film'), src = join(root, 'src');
+  await cp(TEMPLATE_DIR, dir, { recursive: true });
+  await mkdir(src, { recursive: true });
+  // A WebM (VP9) clip a browser may not play everywhere, and a sound copied as it is.
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x90:rate=30', '-c:v', 'libvpx-vp9', '-y', join(src, 'clip one.webm')]);
+  await ffmpegOutput(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-y', join(src, 'beep.wav')]);
+  const { request, close } = mcp();
+  const call = async (name: string, args: Record<string, unknown>) => (await request('tools/call', { name, arguments: { project: dir, ...args } })).result;
+  try {
+    await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    const video = await call('asset_import', { path: join(src, 'clip one.webm') });
+    assert.ok(!video.isError, video.content[0].text);
+    assert.equal(video.structuredContent.path, 'assets/clip-one.mp4');
+    assert.equal(video.structuredContent.kind, 'video');
+    assert.ok(Math.abs(video.structuredContent.duration - 2) < 0.1, String(video.structuredContent.duration));
+    assert.equal((await probeVideo(join(dir, 'assets/clip-one.mp4'))).codec, 'h264');
+    // Another file under the same name gets -2; the first stays.
+    await ffmpegOutput(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=160x90:rate=30', '-c:v', 'libvpx-vp9', '-y', join(src, 'clip one.webm')]);
+    const second = await call('asset_import', { path: join(src, 'clip one.webm') });
+    assert.equal(second.structuredContent.path, 'assets/clip-one-2.mp4');
+    const sound = await call('asset_import', { path: join(src, 'beep.wav'), name: 'hit' });
+    assert.ok(!sound.isError, sound.content[0].text);
+    assert.deepEqual([sound.structuredContent.path, sound.structuredContent.kind], ['assets/hit.wav', 'audio']);
+    assert.deepEqual(await readFile(join(dir, 'assets/hit.wav')), await readFile(join(src, 'beep.wav')));
+    // Nothing goes on the timeline.
+    assert.equal(await readFile(join(dir, 'scenes/timeline.json'), 'utf8').catch(() => ''), '');
+    for (const [path, message] of [[join(src, 'missing.mp4'), /No such file/], [src, /Not a regular file/], ['relative.mp4', /absolute path/], [join(src, 'beep.wav').replace('beep.wav', 'notes.txt'), /No such file/]] as const) {
+      const bad = await call('asset_import', { path });
+      assert.equal(bad.isError, true);
+      assert.match(bad.content[0].text, message);
+    }
+    await writeFile(join(src, 'notes.txt'), 'hello');
+    const wrongType = await call('asset_import', { path: join(src, 'notes.txt') });
+    assert.equal(wrongType.isError, true);
+    assert.match(wrongType.content[0].text, /Import a video/);
+  } finally {
+    await close();
+    await rm(root, { recursive: true, force: true });
   }
 });
 

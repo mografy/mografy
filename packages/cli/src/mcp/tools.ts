@@ -10,7 +10,7 @@ import {
 } from '@mografy/core';
 import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
 import { videoDuration } from '@mografy/render';
-import { createInLibrary, findServer, installation, listProjects } from '@mografy/server';
+import { createInLibrary, findServer, importAsset, installation, listProjects } from '@mografy/server';
 import { switchActive } from '../commands/dev.js';
 import type { CheckResult, Hosts } from './hosts.js';
 import type { CallContext, Content, ToolResult } from './rpc.js';
@@ -388,6 +388,25 @@ export function tools(hosts: Hosts): Tool[] {
             }
           } finally { context.signal.removeEventListener('abort', cancel); }
         });
+      },
+    },
+    {
+      name: 'asset_import', title: 'Import a video or sound',
+      description: 'Copy a local video or sound file into the project\'s assets/, ready for timeline_edit video_add or audio_add. A video that a browser cannot play everywhere (MOV, HEVC, WebM, MKV, AVI, …) is converted to H.264 MP4; an H.264 MP4 and sounds are copied as they are. An existing asset is never overwritten: the same content keeps its file, another file of that name gets -2, -3…. Returns the assets/ path, its kind and its length. It places nothing on the timeline.',
+      inputSchema: {
+        type: 'object', properties: {
+          project: PROJECT,
+          path: { type: 'string', description: 'Absolute path of the file on this computer.' },
+          name: { type: 'string', description: 'File name in assets/ (default: the source\'s name; a converted video ends in .mp4).' },
+        },
+        required: ['path'],
+      },
+      async run(args) {
+        const dir = await hosts.resolve(args.project);
+        const source = str(args, 'path');
+        if (!source) throw new Error('path is required');
+        const result = await importAsset(dir, source, str(args, 'name'));
+        return done([`✓ Imported ${result.path} (${result.kind}${result.duration !== undefined ? `, ${sec(result.duration)}` : ''}). Place it with timeline_edit ${result.kind}_add {file: "${result.path}", start}.`], result);
       },
     },
     {

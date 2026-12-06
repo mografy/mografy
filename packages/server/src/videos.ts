@@ -1,12 +1,13 @@
 // Video clips for the timeline: the videos in the project's assets/, importing one (converted to H.264 when a
 // browser could not play it), and the thumbnails and waveform the timeline draws for a clip.
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { isAssetPath } from '@mografy/core';
-import { convertToH264, isVideoFile, playsEverywhere, probeVideo, projectFile, videoPeaks, videoThumbs } from '@mografy/render';
+import { convertToH264, isVideoFile, mediaDuration, playsEverywhere, probeVideo, projectFile, videoDuration, videoPeaks, videoThumbs } from '@mografy/render';
 import type { VideoInfo } from '@mografy/render';
 import { ApiError } from './errors.js';
+import { queueProjectWrite, saveAsset } from './files.js';
 
 export interface AssetVideo extends VideoInfo { path: string; size: number }
 
@@ -62,6 +63,30 @@ export async function prepareVideoUpload(name: string, data: Buffer): Promise<{ 
     await convertToH264(source, output);
     return { name: clean.replace(/\.[^.]+$/, '') + '.mp4', data: await readFile(output) };
   } finally { await rm(work, { recursive: true, force: true }).catch(() => {}); }
+}
+
+/**
+ * A local file into the project's assets/ (the MCP's asset_import): a video goes through prepareVideoUpload, as the
+ * editor's import did (H.264 MP4 kept, anything else converted); a sound is copied as it is. saveAsset never
+ * overwrites: the same content keeps its file, another file of that name gets -2, -3…. Nothing goes on the timeline.
+ */
+export async function importAsset(dir: string, source: string, name?: string): Promise<{ path: string; kind: 'video' | 'audio'; duration: number | undefined }> {
+  if (!isAbsolute(source)) throw new ApiError(400, 'INVALID', `Give an absolute path: ${source}`);
+  const info = await lstat(source).catch(() => { throw new ApiError(404, 'NOT_FOUND', `No such file: ${source}`); });
+  if (!info.isFile()) throw new ApiError(400, 'INVALID', `Not a regular file: ${source}`);
+  if (info.size > 1024 * 1024 * 1024) throw new ApiError(413, 'TOO_LARGE', 'Files over 1 GB cannot be imported');
+  const ext = basename(source).match(/\.[^.]+$/)?.[0] ?? '';
+  // A new name keeps the source's type: its extension is the source's unless it gives the same one.
+  const wanted = name?.trim() ? (/\.[^.]+$/.test(name.trim()) && name.trim().toLowerCase().endsWith(ext.toLowerCase()) ? name.trim() : `${name.trim().replace(/\.[^.]+$/, '')}${ext}`) : basename(source);
+  const video = isVideoFile(wanted);
+  if (!video && !SOUND.test(wanted)) throw new ApiError(400, 'INVALID', 'Import a video (mp4, mov, m4v, webm, mkv, avi) or a sound (mp3, wav, m4a, aac, ogg, oga, flac)');
+  const data = await readFile(source);
+  const prepared = video ? await prepareVideoUpload(wanted, data) : { name: wanted, data };
+  if (!prepared.data.length) throw new ApiError(400, 'INVALID', 'The file is empty');
+  const path = await queueProjectWrite(dir, () => saveAsset(dir, prepared.name, prepared.data))
+    .catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
+  const file = join(dir, path);
+  return { path, kind: video ? 'video' : 'audio', duration: video ? await videoDuration(file).catch(() => undefined) : await mediaDuration(file) };
 }
 
 export async function clipPeaks(dir: string, path: string) {
