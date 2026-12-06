@@ -47,8 +47,6 @@ button.x-faint:hover { color: var(--text); background: none; }
 .x-zone i { display: block; width: 60%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); }
 .x-zone-mid { flex: 1.4; }
 .x-sample { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; font-weight: 600; color: #fff; padding: 1px 2px; }
-.x-sample.s { font-size: 8px; }
-.x-sample.l { font-size: 10.5px; }
 .x-sample.band { padding: 2px 6px; border-radius: 4px; background: var(--signal); color: #06201d; }
 
 /* Music volume. */

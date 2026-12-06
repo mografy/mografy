@@ -62,7 +62,7 @@ Text over footage sits on a band, a dimmed or blurred region, or a calm part of 
 | `track_delete {id, confirm?}` | Remove a track; one holding clips needs `confirm: true` after the person agrees |
 | `track_reorder {id, index}` | 0 = top, drawn in front; audio tracks stay at the bottom, `v1` below the other video tracks |
 | `track_set {id, hidden?, muted?, locked?, layout?, under?}` | Hide, mute, lock; `layout` (`full`, `tl`, `tr`, `bl`, `br`) for an overlay track; `under` (v1 only) lists the scene layers drawn under the video (`[]`: none) |
-| `caption_add {text, in, out}` · `caption_set {id, text?, in?, out?}` · `caption_split {id, at, text?}` · `caption_delete {id}` · `caption_style {position?, size?, background?, lines?}` | Subtitles, below |
+| `caption_add {text, in, out}` · `caption_set {id, text?, in?, out?}` · `caption_split {id, at, text?}` · `caption_delete {id}` · `caption_style {position?, background?, lines?}` | Subtitles, below |
 
 Clips on one track never overlap, times are never negative, a clip lasts at least one frame. A locked track rejects every edit; unlock it only when the person says so. The ops in one call run in order and all must pass, or nothing changes. To cut out a middle part: split at both points, `timeline_read` for the new ids, delete the middle clip.
 
@@ -74,8 +74,9 @@ Music for the whole film is `audio` in `mografy.json` ([music.md](music.md)) on 
 
 ## Subtitles
 
-Every subtitle is in `captions` in `scenes/timeline.json` (`{ id, text, in, out }`), drawn over everything in one film-wide `captionStyle` (`position` bottom or top, `size` s, m or l, `background` band or outline, `lines` 1 or 2), the same in the player and every export. The editor has no subtitle row: each subtitle belongs to the shot its `in` falls in, and each shot marker counts its subtitles. The shot's panel lists them, where the person edits the text in place, deletes a line or types a new one (＋ 加字幕 or T types one into the shot at the playhead); a film without shots lists them on its own panel. Their times change only through `timeline_edit`, and the one style is on the film's panel.
+Every subtitle is in `captions` in `scenes/timeline.json` (`{ id, text, in, out }`), drawn over everything in one film-wide `captionStyle` (`position` bottom or top, `background` band or outline, `lines` 1 or 2; every film uses one type size, scaled to the frame, and an old `size` is ignored), the same in the player and every export. The editor has no subtitle row: each subtitle belongs to the shot its `in` falls in, and each shot marker counts its subtitles. The shot's panel lists them, where the person edits the text in place, deletes a line or types a new one (＋ 加字幕 or T types one into the shot at the playhead); a film without shots lists them on its own panel. Their times change only through `timeline_edit`, and the one style sits under each shot's list, applying to every shot (on the film's panel when the film has no shots).
 
+- **You add them**: once a film with words is built, fill every shot's subtitle list with `caption_add` without waiting to be asked, so the panel beside each shot is never left empty for the person to type.
 - Write them from the script, the scene's own text or text the person pastes; with none, ask. Once the person edits them, they are the person's words.
 - Add a film's subtitles in one `timeline_edit` call, one `caption_add` per subtitle. Take the times from the script or the shots, and **keep each subtitle inside one shot**: a sentence that crosses a cut becomes two subtitles. When you move a shot's end, check the subtitles around it.
 - One sentence or phrase each, held long enough to read ([taste.md](taste.md) rule 1), within `captionStyle.lines`.

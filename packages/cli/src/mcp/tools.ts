@@ -441,7 +441,7 @@ export function tools(hosts: Hosts): Tool[] {
       name: 'timeline_edit', title: 'Edit the timeline',
       description: [
         'Edit scenes/timeline.json in one all-or-nothing write (one undo step; dryRun reports the changes). Seconds; ids from timeline_read. Details: read_guide editing.',
-        'shot_set {index, end} · part_delete {id, confirm} · caption_add {text, in, out} (one per subtitle, all in one call; inside one shot; from written words, never transcribed) · caption_set {id, text?, in?, out?} · caption_split {id, at, text?} · caption_delete {id} · caption_style {position?, size?, background?, lines?} ·',
+        'shot_set {index, end} · part_delete {id, confirm} · caption_add {text, in, out} (one per subtitle, all in one call; inside one shot; from written words, never transcribed) · caption_set {id, text?, in?, out?} · caption_split {id, at, text?} · caption_delete {id} · caption_style {position?, background?, lines?} ·',
         'video_add {file, start, from?, to?, volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: in|out, to} · video_delete {id, ripple?} · video_volume {id, volume} · audio_* (the same, plus audio_move track?) ·',
         'track_add {kind, name?} · track_delete {id, confirm?} · track_reorder {id, index} · track_set {id, hidden?, muted?, locked?, layout?, under?}.',
         'You cannot see or hear footage: cuts need the person\'s yes on the dryRun lines.',

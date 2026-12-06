@@ -6,7 +6,8 @@ import type { Caption, CaptionStyle } from '@mografy/core';
 import type { FrameContext } from './canvas.js';
 
 /** Type size as a share of the film's shorter side. */
-const SIZE = { s: .036, m: .045, l: .058 } as const;
+// One type size for every film: an old captionStyle.size is still read but no longer changes the size.
+const SIZE = .045;
 const FONT = '"Noto Sans TC", "PingFang TC", "Hiragino Sans", "Microsoft JhengHei", "Avenir Next", Figtree, system-ui, sans-serif';
 
 /** The subtitle on screen at `time` (the later one where two overlap). */
@@ -48,7 +49,7 @@ export function drawCaptions(ctx: FrameContext, captions: readonly Caption[] | u
   const c = captionAt(captions, time);
   if (!c) return;
   const s = captionStyleOf(style), g = ctx.canvas, w = ctx.width, h = ctx.height;
-  const size = Math.round(Math.min(w, h) * SIZE[s.size]), lineHeight = size * 1.35, padX = size * .55;
+  const size = Math.round(Math.min(w, h) * SIZE), lineHeight = size * 1.35, padX = size * .55;
   g.save();
   g.font = `500 ${size}px ${FONT}`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
