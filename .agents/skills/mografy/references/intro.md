@@ -24,7 +24,7 @@ The active windows overlap deliberately during transitions. They describe this i
 
 Use its sequence structure to plan setup, demonstration, change, and payoff. Retain relevant motion principles, clear focal points, readable holds, and continuity between shots. Reuse the technique in the selected project's own scene modules, with its assets and proportions. For small reusable motifs, read [built-in-components.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/built-in-components.md).
 
-Save a project-specific English storyboard under `storyboards/` when requested, following [storyboard.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/storyboard.md). Codex creates visual boards with image generation; Claude uses Artifacts or a standalone local HTML/Canvas preview. A new storyboard may require longer text holds than this existing twelve-second film.
+Save a project-specific English storyboard under `storyboards/` when requested, following [film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#3-board). Codex creates visual boards with image generation; Claude uses Artifacts or a standalone local HTML/Canvas preview. A new storyboard may require longer text holds than this existing twelve-second film.
 
 ## Validation and review
 

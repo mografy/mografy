@@ -1,8 +1,8 @@
-# Mografy scene authoring guide
+# Scene authoring
 
-This folder is a Mografy project. Animation content lives only in scene modules (normally `scenes/main.ts`). `mografy.json` stores project settings; never put layers, keyframes, or animation data in it.
+The scene contract and the runtime API: read it when writing scene code. Animation lives only in scene modules (normally `scenes/main.ts`); `mografy.json` holds settings. `npx mografy dev` opens the player; after a change compiles and passes a Chromium trial render, the player switches to it at the same time.
 
-Run `npx mografy dev` to open the player. After a file change passes compilation and a real Chromium trial render, the player switches to the new version and stays at the same time.
+To start a film, add the closest reference film (`npx mografy add <film> projects/<name>`) or create an empty project with `npx mografy init <name>` in the workspace (it holds only `scenes/main.ts`, `mografy.json` and a font), replace `scenes/main.ts`, and open it with `npx mografy dev projects/<name>`. Create the project yourself; do not ask the person to.
 
 ## File format
 
@@ -15,7 +15,7 @@ import type { FrameContext, SetupContext } from '@mografy/runtime';
 export const meta = { width: 1920, height: 1080, duration: 8, fps: 30, background: '#0f1115' };
 
 export const params = {
-  subtitle: { name: 'Subtitle', type: 'string' as const, role: 'subtitle' as const, default: 'Hello' },
+  title: { name: 'Title', type: 'string' as const, default: 'Hello' },
   accent: { name: 'Accent', type: 'color' as const, default: '#12b5a5' },
   energy: { name: 'Energy', type: 'number' as const, default: 1, min: 0, max: 2, step: 0.01 },
   layout: { name: 'Layout', type: 'enum' as const, default: 'center', options: ['center', 'left'] },
@@ -30,7 +30,7 @@ export function renderFrame(ctx: FrameContext, time: number, p: any) {
 }
 ```
 
-This is the shape of a single shot. A film with several shots or a moving camera is one world drawn through one camera from one shot table: read [film-architecture.md](film-architecture.md) and start from the `film-starter` showcase film (`npx mografy add film-starter <folder>` downloads it).
+This is the shape of a single shot. A film with several shots or a moving camera is one world, one camera, one shot table ([film.md](film.md#5-structure-one-world-one-camera-one-table)).
 
 ## Aspect ratio
 
@@ -45,15 +45,7 @@ Read `mografy.json.aspectRatio` (`"16:9"` or `"9:16"`) before planning or editin
 5. Put fonts in `assets/`, list them in `mografy.json` under `fonts`, then select them with `mografy.textFont('Family', 400)`. Only loaded weights are reliable.
 6. Express effect distances such as `shadowBlur`, shadow offsets, and filter pixels in logical units on `ctx.canvas`; the runtime scales them for output resolution, but not for your own transforms (a camera zoom) and not on your own offscreen contexts. Never set `ctx.filter` around a group of draws: blur a layer with `blurLayer`, type with `blurText` / `blurWords`, light with `bloom` (see [performance.md](performance.md)). Use `ctx.vignette(strength)` for a canvas vignette.
 7. Never create a canvas in `renderFrame`. Use `layer`, `blurLayer`, `bloom` or `buffer(name, w, h)`, which reuse pooled memory sized in film coordinates.
-8. Never draw subtitles in the scene: they go in `captions`, grouped under their shots in the editor ([layers.md](layers.md#subtitles)), and new scenes declare no `role: 'subtitle'` params. Titles, chat text, buttons, hints, code examples, and brand copy should stay in the scene for the AI to edit. Do not turn every string into an inspector field. Every color or numeric param must control a visible result. Do not add a dot grid unless the user explicitly asks for one.
-
-## Only what the film uses
-
-A project holds what its film plays and draws, nothing more:
-
-- Put a video, sound or image into `assets/` only when the scene or the timeline uses it; do not import a person's whole folder or a set of candidates ahead of time.
-- Add an extra (`npx mografy add three|d3|p5|glass|music|…`) or a file from another project only when the scene imports or runs it. A `*-demo.ts` tour that came with an extra goes once the film does not need it.
-- Before delivery, remove the imports, helpers and code the scene no longer uses. A media file in `assets/` that ended up unused is the person's: list it and ask before deleting it.
+8. Never draw subtitles in the scene: they go in `captions` ([editing.md](editing.md#subtitles)), and new scenes declare no `role: 'subtitle'` params. Titles, chat text, buttons, hints, code examples and brand copy stay in the scene for you to edit; do not turn every string into a param. Every color or numeric param must control a visible result. Do not add a dot grid unless the user explicitly asks for one.
 
 ## Randomness
 
@@ -111,13 +103,13 @@ const LOGO_IN = grid.onBar(10, 2);             // bar 10, beat 3
 
 ## Time and motion helpers
 
-All are pure functions of absolute time, imported from `@mografy/runtime`. Use them instead of writing curves, springs and cameras in each project. Defaults: `springs.out` for entrances and moves, `springs.pop` for cards and buttons, `springs.camera` for camera-like moves, `keys` for any move through several poses, `ease.inOutCubic` for exits and `ease.inOutSine` only for deliberate loops.
+All are pure functions of absolute time, imported from `@mografy/runtime`. Use them instead of writing curves, springs and cameras in each project; which one for which job is [taste.md](taste.md) rule 14 (`ease.inOutSine` only for deliberate loops).
 
 | Helper | Use |
 | --- | --- |
 | `pr(time, start, end)` | Map a time range to 0–1 (clamped). |
 | `lerp(a, b, p)`, `clamp(n, min?, max?)`, `colorLerp(a, b, p, 'srgb' or 'linear')`, `hashNoise(seed, ...n)` | Interpolation and seeded hashing. |
-| `ease.linear / inQuad / outCubic / inOutCubic / outExpo / outQuart / outQuint / inOutQuart / inOutSine` | Easing curves for p in 0–1. Entrances and moves use the springs above; `outQuint` is for word rises, `inOutCubic` for exits, `inOutSine` for loops and drifts. |
+| `ease.linear / inQuad / outCubic / inOutCubic / outExpo / outQuart / outQuint / inOutQuart / inOutSine` | Easing curves for p in 0–1. `outQuint` is for word rises. |
 | `at(time, start, end, curve?)` | Eased progress of a time window (default `ease.outCubic`). |
 | `win(time, a, b, c, d, enter?, exit?)` | In over [a, b], out over [c, d]: 0 → 1 → 0. |
 | `spring(time, start, duration?, bounce?)` | A spring from 0 to 1 that settles exactly on 1 by `start + duration × 1.6` (defaults 0.7 s, bounce 0.18; bounce 0 has no overshoot). |
@@ -189,7 +181,7 @@ mografy.fill('#ffffff');
 mografy.textFont('ABeeZee', 400);
 mografy.textSize(44);
 mografy.textAlign('center', 'middle');
-mografy.text(p.subtitle, 260, 190);
+mografy.text(p.title, 260, 190);
 mografy.pop();
 ```
 
@@ -197,41 +189,8 @@ mografy.pop();
 
 The sixteen built-in components (stagger text, typewriter, cards, counters, social widgets and more) are pure time functions you can copy into a scene; their functions, options and source files are in [built-in-components.md](built-in-components.md).
 
-## Edit and visual-review workflow
-
-For a new animation, start from a reference film (`npx mografy add film-starter projects/<name>`) or create an empty project with `npx mografy init <name>` inside the workspace (it lands in `projects/<name>`), then replace `scenes/main.ts` and open it with `npx mografy dev projects/<name>` so the running player switches to it. `npx mografy dev` only opens existing projects and fails on a folder without `mografy.json`. Create the project yourself; do not ask the user to.
-
-1. Read `mografy.json`, the configured scene entry, and every local module it imports. Preserve the scene's existing visual language unless the user asks for a redesign.
-2. Edit scene source files directly. Keep animation data out of `mografy.json`; use it only for project, parameter, font, audio, render and review settings.
-3. Run `npx mografy check --motion [project]`. This compiles the scene, trial-renders it in real Chromium, measures frame cost and finds choppy motion. Fix every reported error and every `!` warning before judging the design.
-4. Run `npx mografy review [project]`. Inspect every generated PNG in `renders/`, including raw stills, output frames, and transition strips. Do not approve a scene from source code or a successful build alone.
-5. Judge the images for clipping, overlap, safe margins, legibility, hierarchy, spacing, contrast, consistent easing, transition continuity (the followed object is visible in every frame of a transition strip, nothing jumps, no frame is empty), and whether each important message stays visible long enough. Review the beginning, end, configured key times, and dense transition intervals. Check both raw stills and final output frames when glow, grain, or motion sampling is used.
-6. Iterate on the scene and repeat check plus review until the visual problems are resolved. Use `npx mografy dev [project]` when the user should watch the live result.
-7. Export only when the user asks for a file: `npx mografy export [project] --format mp4|webm|mov|lottie|svga` (or `--preset share|high|fast|master`). Presets, sizes and cancelling are in [output.md](output.md).
-
 ## Shots
 
 Export `meta.shots` (`[{ end, stop?, title? }, …]`, from the beat table) so the player's timeline marks each shot and `npx mografy review` writes `review-<version>-shots.png` with the frame each one settles on. `stop` is that settled frame; by default one frame before `end`. Video export ignores shots.
 
-Subtitles belong in `captions`, each inside one shot, not in the scene ([layers.md](layers.md#subtitles)); make copy changes in source when requested.
-
-## Motion direction
-
-- Show a meaningful element within the first 0.3 seconds.
-- Keep important text readable for at least the caption hold in [taste.md](taste.md).
-- Use `springs.out` (or `spring()`) for entrances, `springs.pop` for cards and buttons, `keys` / `cameraPath` for moves through several poses, and `ease.inOutCubic` for exits. Keep one vocabulary per film.
-- Use a consistent curve for related elements and fixed 0.05–0.08 second intervals for a text stagger.
-- Hold readable poses still: no idle drift or bobbing while the viewer reads.
-- Connect shots through shared geometry and overlapping exits (see [film-architecture.md](film-architecture.md)).
-- Preserve whitespace and keep one dominant moving focus at a time.
-- With music, declare `meta.tempo` and time major changes from `tempoGrid(tempo).onBar(n)`, so cuts stay on bar starts when the tempo changes; use `ctx.beat(time)` for pulses inside a bar.
-
-## Project style
-
-Every project keeps its design and motion decisions in `style.md` at the project root, so every shot and every later session follows them. It lives in the project, never in `mografy.json` or a Skill. A new film writes it at the storyboard step; a project that has a scene but no `style.md` gets one written from the scene before the next change. Write it in English: do and don't rules, the motion character, palette, type, tempo and timing choices, composition habits, and reference stills (paths under `storyboards/` or `assets/`). Keep each rule short enough to check against a frame.
-
-Values themselves stay in scene code. Define each fixed value (a colour, font family, easing curve, duration, tempo) once, in the scene module or in a shared module the scenes already import, and change it there rather than inline in one shot. Font files are registered under `fonts` in `mografy.json`.
-
-When `style.md` exists, read it before planning a storyboard or editing a scene. It ranks below the user's current request and above the Skill's defaults (the full order is at the top of SKILL.md); the scene contract above (deterministic `renderFrame`, browser-only code, check and review) always applies. If a request conflicts with the style, follow the request for that change and ask whether the style should change too.
-
-What goes in: the film's idea, its design system (type roles, palette, the layout repeated shots share, the travelling motif), its motion character and tempo, and every decision the user states or approves as lasting ("always", "from now on", "use this for every shot"). What stays out: one-off fixes and your passing preferences. When a decision is a value, also change it in the scene code. Mark rules you wrote yourself, before the user confirmed them, so they can be overruled without discussion. During review, check the frames against the `style.md` rules as well as the general criteria. To reuse a style in another project, copy `style.md` and adapt the values in that project's scene code.
+Subtitles belong in `captions`, each inside one shot, never in the scene ([editing.md](editing.md#subtitles)).

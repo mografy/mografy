@@ -16,7 +16,7 @@ Import it locally (`import { plate, move, particleWipe } from './cinema.js'`). `
 
 ## Continuity first
 
-These transitions are deliberate breaks: use them between acts, on a musical change, or when the film moves from one plate to another. Within a scene drawn on canvas, prefer a shared-geometry handoff and one film camera ([film-architecture.md](film-architecture.md)); a dissolve or wipe between two unrelated layouts hides a jump instead of making it readable. For a camera over drawn (not plate) content, use the runtime's `cameraPath` and `withCamera`; `move` is for framing a still plate.
+These transitions are deliberate breaks: use them between acts, on a musical change, or when the film moves from one plate to another. Within a scene drawn on canvas, prefer a shared-geometry handoff and one film camera ([film-architecture.md](film.md#5-structure-one-world-one-camera-one-table)); a dissolve or wipe between two unrelated layouts hides a jump instead of making it readable. For a camera over drawn (not plate) content, use the runtime's `cameraPath` and `withCamera`; `move` is for framing a still plate.
 
 ## Plates and camera
 
@@ -26,7 +26,7 @@ These transitions are deliberate breaks: use them between acts, on a musical cha
 | `plate(ctx, plate, camera, { crop?, alpha?, bloom? })` | Draw a plate covering the canvas. `crop` selects a source rectangle for a close-up. |
 | `move(time, start, end, from, to, curve?)` | Ease between two framings. A camera is `{ zoom, focusX, focusY, panX, panY }`; `zoom ≥ 1` scales about the focus (0–1 of the canvas); pans are canvas pixels. |
 
-Camera direction: give each shot one motivated move (push in, pull out, pan, tilt) with `ease.inOutCubic` or `ease.outCubic`. Keep zoom ranges small (for example 1.0 → 1.08 over three or four seconds). Pans are clamped to the image, so add zoom headroom before panning. Avoid roll, shake, and bounce unless the brief asks for energy; natural camera work reads as one continuous, decelerating move. Flat key art cannot blink or move limbs; motion comes from camera, light, particles, and type.
+Camera direction on a still plate: one motivated move per plate (push in, pull out, pan, tilt) with `ease.inOutCubic` or `ease.outCubic`; over drawn content the film keeps its one `cameraPath` ([taste.md](taste.md) rule 20). Keep zoom ranges small (for example 1.0 → 1.08 over three or four seconds). Pans are clamped to the image, so add zoom headroom before panning. Avoid roll, shake, and bounce unless the brief asks for energy; natural camera work reads as one continuous, decelerating move. Flat key art cannot blink or move limbs; motion comes from camera, light, particles, and type.
 
 ## Transitions
 

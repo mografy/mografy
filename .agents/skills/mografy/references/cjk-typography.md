@@ -60,7 +60,7 @@ Longer Latin words read poorly in vertical copy; prefer a separate horizontal la
 - Use `stagger` of 0.04–0.08 s for titles and 0.015–0.03 s for longer captions.
 - On bright or busy images, add a dark gradient scrim or `outline` (about 0.1 × size) rather than relying on glow alone.
 - In portrait, wrap captions to the social safe area and shorten columns with `columnHeight`.
-- Subtitles go in `captions` ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md#subtitles)), not in the scene; scene copy must stay within the font subset.
+- Subtitles go in `captions` ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/editing.md#subtitles)), not in the scene; scene copy must stay within the font subset.
 
 ## Review
 

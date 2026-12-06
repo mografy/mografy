@@ -1,47 +1,69 @@
-# Default taste
+# Taste
 
-Read this before a storyboard and again before delivery. These are Mografy's defaults when the project's `style.md` and the brief say nothing else; the project's own decisions always win. Each rule gives its reason, so apply the reason to cases the rule does not name. Sizes are for a 1920 × 1080 canvas unless stated.
+The look and motion of a Mografy film, read before the board and before delivery. Defaults: the person's request and `style.md` win. Apply each rule's reason to cases it does not name. Sizes for 1920 × 1080 unless stated.
 
-## Pacing: the viewer reads every word and sees every change
+## Rhythm
 
-- **Caption hold.** Keep a caption fully readable (after its reveal settles) for at least 0.5 s + characters ÷ 4.5 for Chinese or Japanese, or 0.5 s + words ÷ 3 for English. A 6-character line holds ≥ 1.8 s, a 12-character line ≥ 3.2 s, a 9-word line ≥ 3.5 s. Viewers meet the line for the first time while also watching the picture, and need a beat to take it in after reading it. When the hold does not fit the shot, cut copy before shortening the hold.
-- **Result hold.** After a state changes (a number lands, a check draws, a card arrives), hold 0.6–1.0 s before the next move. A change nobody had time to see did not happen. A short UI loop holds its one payoff longer, 1.5–2.5 s ([ui-stage.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/ui-stage.md)).
-- **One action per shot**, 2.5–4 s per shot for UI and explanation, longer for a reading hold. Two actions at once split attention and neither reads.
-- **Length changes come from holds.** To hit a length, shorten or lengthen still holds; never speed up an action, because a rushed action looks like a glitch. If the copy cannot be read in the requested length, cut copy or say so; do not speed up the whole film.
-- **Camera and cursor.** Start a camera move up to 0.5 s before the action it serves; never move the camera during a click or a reading hold. Give a cursor up to 1.1 s per move on a gentle arc and let it rest on the control before clicking. The eye needs to arrive before the event.
-- **Smooth, not fast.** A move across more than half the frame takes at least 0.6 s, and an exit at least 0.4 s; ease through every key instead of stopping and starting again. A whip that crosses the frame in a few frames reads as a stutter on most screens, even when every frame renders on time. `npx mografy check --motion` finds the hard starts, hard stops and jumps ([performance.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/performance.md)).
-- **Overlap cuts.** Start the incoming action 0.2–0.5 s before the outgoing exit ends, so no frame is empty.
+1. **Caption hold.** A line stays fully readable, after its reveal settles, for at least 0.5 s + CJK characters ÷ 4.5, or 0.5 s + English words ÷ 3 (6 characters ≥ 1.8 s, 12 characters ≥ 3.2 s, 9 words ≥ 3.5 s). When it does not fit, cut copy, never the hold.
+   Good: a 12-character line sits still for 3.2 s, then leaves. Bad: the line finishes typing and is pushed out 1 s later.
+2. **Result hold.** After a state changes (a number lands, a check draws, a card arrives), hold 0.6–1.0 s before the next move. A short loop holds its one payoff 1.5–2.5 s, because no next shot carries it.
+   Good: the total lands on 128, nothing moves for 0.8 s, then the camera travels. Bad: the camera starts on the frame the number lands.
+3. **One action per shot.** Each shot has one lead action; everything else waits or supports it. 2.5–4 s per shot for UI and explanation, longer for a reading hold.
+   Good: the button is pressed and only the card opens. Bad: the press, a headline swap and a background colour change happen together, and nothing reads.
+4. **Length comes from holds.** To hit a length, change holds; never speed up an action or the whole film (it looks like a glitch). Something meaningful is on screen within the first 0.3 s.
 
-## Type and layout: legible at the size it is watched
+## Type and layout
 
-- **Headlines 96–160 px, body copy ≥ 40 px, nothing under 24 px** except UI detail that is not meant to be read. A 1080p film is often watched in a small window or on a phone, where 24 px is already small.
-- **Portrait (1080 × 1920):** headlines ≥ 110 px, captions ≥ 44 px, captions in the top third. Phones are held at arm's length and the bottom is covered by platform UI.
-- **Redrawn UI at 1.3–1.6× the app's own type size,** with 3–4 rows per list. A real screen shrunk into a frame is unreadable.
-- **Few words at once:** at most about 12 English words or 20 CJK characters on screen outside the product UI. More is a slide, not a film.
-- **Safe margins:** keep copy and logos at least 96 px from the sides and 72 px from the top and bottom in 16:9; use the portrait margins in [output.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/output.md). Players and platforms crop and overlay the edges.
-- **One card style:** one corner radius, one shadow, one padding (≥ 48 px inside a card) across the film. Mixed styles read as different products.
-- **No text over text.** Captions never overlap UI or other captions, and text never cross-dissolves over UI. Overlapping type is unreadable for the overlap's whole duration.
+6. **Big type, few words.** Headlines 96–160 px (portrait ≥ 110 px), body ≥ 40 px (portrait captions ≥ 44 px), nothing meant to be read under 24 px. At most about 12 English words or 20 CJK characters on screen outside the product UI.
+   Good: one 8-character headline with air around it. Bad: three lines of body copy inside a card, unreadable on a phone.
+7. **Safe margins, no overlap.** Copy and logos stay ≥ 96 px from the sides and ≥ 72 px from top and bottom in 16:9 (portrait margins in [output.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/output.md)). Text never overlaps other text or UI, and never cross-dissolves over UI.
+8. **Redrawn UI is larger than the app.** UI type at 1.3–1.6× the app's own size, 3–4 rows per list, the window cropped by the frame rather than floating whole.
 
-## Design system: decide it once, before the first shot
+## Design system
 
-A film looks designed when every shot is built from the same few decisions. Write them as tokens at the top of the scene (`const C = {…}`, one object per type role) before drawing anything, and draw every shot from them.
+Decide these once, before the first shot, as tokens at the top of the scene (`const C = {…}`, one object per type role) and in `style.md`; draw every shot from them.
 
-- **Four type roles, no more.** A display face for headlines and item names (a serif, or a heavy sans) and a text face for everything else. Portrait sizes as a starting scale: kicker 40–48 px (text face 500, accent colour, tracking 8–12), headline 120–150 px (display 700, tracking 4–8), item name 100–120 px, descriptor 48–56 px (text face 500, muted colour). For 16:9 use about 0.8× these. Contrast between a big display line and a small, wide-tracked kicker is what reads as designed; five sizes that are all similar read as a document.
-- **A numbered kicker for lists.** When the film walks through items (products, steps, features), put `No.01`, `No.02`… or a short label above each name in the kicker role. It tells the viewer where they are and gives each shot the same structure.
-- **One fixed layout for repeated shots.** Shots that do the same job share one composition: the copy block at the same position (portrait: centred in the top third), the subject at the same spot (portrait: centred around 55–60 % height), the same subject size. Only the content changes, so the eye knows where to look and the cut feels like a page turn, not a new film.
-- **Palette: five roles.** A light or dark background with a slightly lighter centre (a soft radial gradient, never flat grey), an ink tinted towards the background's hue (never pure #000 on cream or #FFF on navy), a muted colour for secondary text, one accent for the kicker, highlights and the logo, and the subject colours from one family around the accent. A second accent splits attention.
-- **Leave about 40 % of the frame empty.** Big type and one subject on calm space look expensive; filling the frame with surfaces (a dark floor across the bottom third, panels behind every line) makes it look heavy and cheap.
-- **Simple, flat illustrations.** When you draw the product or objects yourself, use few geometric shapes, a flat fill or one gentle gradient, one soft contact shadow, and one recurring accent motif (a leaf, a spark, a dot) that can travel between shots. Detail belongs to the subject's one identifying feature (the latte art, the ice), not to everything.
-- **The ending is the biggest type in the film.** The wordmark at about 1.2–1.4× the headline size with wide tracking, a small Latin or secondary line under it, the tagline in the accent colour, and, when the film listed items, a small recap of them as a row of icons.
+9. **Four type roles, two faces.** Kicker, headline, item name, descriptor; a display face for headlines and names, a text face for the rest. Sizes jump: in portrait kicker 40–48 px (text 500, accent, tracking 8–12), headline 120–150 px (display 700), item name 100–120 px, descriptor 48–56 px (text 500, muted); 16:9 about 0.8× these. Lists get a numbered kicker (`No.01`, `No.02`).
+   Good: a small, wide-tracked `No.02` over a big headline. Bad: 52, 56, 60 and 64 px side by side, which reads as a document.
+10. **Five palette roles, one accent.** Background with a soft lighter centre (never flat grey), ink tinted toward the background (never #000 on cream or #FFF on navy), a muted colour, one accent (kicker, highlights, logo), subject colours from the accent's family.
+    Good: cream ground, deep brown ink, one orange accent. Bad: pure black on cream, plus a second blue accent fighting the orange.
+11. **One layout for repeated shots, 40 % empty.** Shots that do the same job share one composition (portrait: copy centred in the top third, subject around 55–60 % height, same size); only the content changes. One card style: one radius, one shadow, ≥ 48 px padding. Leave about 40 % of the frame empty.
+    Good: each product shot is a page turn of the same layout. Bad: a dark floor across the bottom third and a panel behind every line.
+12. **Simple drawings, one motif.** Few geometric shapes, a flat fill or one gentle gradient, one soft contact shadow, one recurring motif (a leaf, a spark, a dot) that can travel between shots; detail only on the subject's identifying feature. No dot grids or textures behind type.
 
-## Look: nothing that competes with the message
+## Motion
 
-- **Still holds.** No idle drift, bobbing or slow zoom while the viewer reads; every motion has a cause and ends. Motion pulls the eye away from the words.
-- **No decoration for its own sake.** No dot grids or busy patterns; a quiet gradient, one glow or the brand's colour field. Texture behind type lowers its contrast.
-- **The logo once.** The brand mark lands at the end, about 20–30 % of the frame width, held still with the tagline for ≥ 1.5 s; it does not open the film or repeat in every shot. Repetition spends the payoff.
-- **On-screen language follows the brief.** Plans, shot labels and prompts stay in English; preserve supplied copy unless translation is requested.
+13. **Every motion has a cause and ends.** Something visible causes each change (a click, a line arriving, a beat), and every move settles. Nothing drifts, bobs, breathes or slowly zooms during a hold.
+    Good: the card pops because the cursor clicked, settles in 0.5 s and is perfectly still. Bad: particles float and the headline creeps larger while the viewer reads.
+14. **One motion vocabulary.** Entrances `springs.out`, cards and buttons `springs.pop`, any move through several poses one `keys` curve, the camera `cameraPath`, a single short exit `ease.inOutCubic`, a text stagger 0.05–0.08 s. Related parts share a curve.
+    Good: every card enters on the same spring; a long move flows through its poses on one curve. Bad: three separately eased segments chained, so the object stops at each join (`check --motion` reports a hard stop).
+15. **Smooth, not fast.** A move across more than half the frame takes ≥ 0.6 s, an exit ≥ 0.4 s; a few-frame whip reads as a stutter.
+16. **Weight follows material.** Pick the pivot, contact, overshoot and follow-through for the material: rigid type and logos settle with at most a small overshoot and never squash; soft objects squash around their contact (sx = s, sy = 1/s); a trailing part (a ribbon, a tail) settles after the body (`settle`). Add a small anticipation before a big move, or an arc instead of a straight path, only where it makes the action readable.
+    Good: the logo lands with a 4 % overshoot; the ribbon finishes swinging 0.2 s later. Bad: everything uses the same bounce and the type squashes.
+17. **Lead the eye.** One dominant moving focus at a time; decide what is discovered first (a shape, a word, a number, a result) and keep the rest quiet. A simple fade is right for a quiet reveal.
+    Bad: every element slides in with equal weight, so nothing leads.
 
-## Sound
+## Continuity
 
-- **Sustained, warm music:** long pads, warm piano, one long bass note per bar, few hits on the moments that change the story. Busy patterns fight the picture.
-- **No sharp high sounds:** no bells, sparkles, ticks or pops; soft whooshes and low hits instead. They are tiring on repeat and on headphones. Details in [music.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/music.md).
+18. **Hand something over at every cut.** The object a shot ends on is what the next starts from: grow it (the underline extends into the next card's top edge) or morph it (same point count, corresponding order). The film's idea is usually this travelling object.
+    Good: the dot that closes S02 becomes the centre of S03's chart. Bad: the headline fades out and an unrelated card fades in at the same spot.
+19. **Overlap 0.2–0.5 s, no empty frame.** The incoming action starts before the outgoing exit ends. A group (a card with its rows, a whole outgoing shot) fades as one through `layer`, so overlaps do not flash.
+    Check: every frame of each transition strip shows the handed-over object; a frame of bare background fails.
+
+## Camera
+
+20. **One camera, moved for a reason.** One `cameraPath` for the whole film, keyed to story beats. Start a move up to 0.5 s before the action it serves; never move during a click or a reading hold. Cards and phones get local transforms, never a second camera. A cursor takes up to 1.1 s per move on a gentle arc and rests before clicking.
+    Good: 0.4 s before the click the camera pushes toward the button and is still when it is pressed. Bad: every shot pushes in again from the centre, like a stack of slides.
+## Transitions
+
+22. **A break must read as a break.** A hard cut, a dip or a wipe only where the story changes register (a new act, a music drop), on the beat or matched on shape or colour. Never use one to hide a jump between unrelated layouts.
+    Good: on the drop, a hard cut to a full colour field. Bad: a wipe covering two layouts that have nothing in common.
+
+## Ending
+
+23. **The ending is the biggest type, and the logo appears once.** The wordmark at 1.2–1.4× the headline, wide tracking, the tagline in the accent, held still ≥ 1.5 s; a list film may add a small row of its items. The mark does not open the film or sit in every corner.
+    Bad: a corner logo in every shot and a final logo smaller than the headlines.
+
+## Sound and language
+
+24. **Warm, sustained music**: long pads, warm piano, few hits on story changes; no bells, sparkles, ticks or pops ([music.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/music.md)). Copy follows the brief's language; plans, labels and prompts stay in English; keep supplied copy unless asked to translate.

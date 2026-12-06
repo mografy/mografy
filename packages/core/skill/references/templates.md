@@ -18,7 +18,7 @@ the other ratio. The sources live in [templates/](__REPOSITORY__/templates), wit
 Reach for a template when a brief needs a standard beat of a demo video (an opening hook, subtitles, a phone or laptop
 screen, a callout on a feature, a before/after, numbers, testimonials, a closing card). Start from the template, then
 adapt its copy, colours and timing to the brief. Build new motion from scratch only when no template fits, or when the
-film needs its own visual concept. The caption templates are designed type beats; a film's running subtitles go in `captions` ([layers.md](layers.md#subtitles)). Use one look per film: the editorial templates for a 9:16 post, the montage templates for
+film needs its own visual concept. The caption templates are designed type beats; a film's running subtitles go in `captions` ([layers.md](editing.md#subtitles)). Use one look per film: the editorial templates for a 9:16 post, the montage templates for
 a 16:9 film.
 
 ## Add templates
@@ -62,7 +62,7 @@ export function renderFrame(ctx: FrameContext, time: number) {
 }
 ```
 
-Every template enters, holds still while it reads, and exits in its last ~0.5 s, so templates chain without empty frames. In a film, each template you play is one shot: put it in the film's beat table with its storyboard ID (`S01 Hook`, `S02 Steps`, …) and export `meta.shots`, so the timeline shows one tagged shot per template ([layers.md](layers.md#tag-colours)).
+Every template enters, holds still while it reads, and exits in its last ~0.5 s, so templates chain without empty frames. In a film, each template you play is one shot: put it in the film's beat table with its storyboard ID (`S01 Hook`, `S02 Steps`, …) and export `meta.shots`, so the timeline shows one tagged shot per template ([layers.md](layers.md#declare-from-the-beat-table)).
 Keep the film's quality floor: one world and one camera for shots you write yourself, and hand geometry over at
 cuts.
 

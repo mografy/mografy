@@ -151,6 +151,20 @@ Shared Skill: [Mografy](${source}/.agents/skills/mografy/SKILL.md). In a Mografy
 `;
 }
 
+/** project-guide.md as projects received it until December 2026, recognised so their unedited AGENTS.md is replaced. */
+export const GUIDE_2026_12 = `# Mografy project instructions
+
+This folder is a Mografy animation project. Animation belongs only in scene modules; \`mografy.json\` contains settings. Use synchronous \`renderFrame(ctx, time, params)\` with deterministic seeking. Scenes run only in the browser; do not introduce GSAP, SVG scene layers, resvg, clocks, or previous-frame state. Use \`ctx.draw\` for common drawing and \`ctx.withCanvas\` for native Canvas scopes.
+
+Read the shared \`mografy\` Skill before scene work: its \`SKILL.md\`, then only the references its table names for the task. Install it in the Mografy workspace with \`npx skills add mografy/mografy\` (it lands in \`.claude/skills/mografy\` and \`.agents/skills/mografy\`; add \`-g\` only to install it for every folder); with the Mografy MCP tools connected, \`read_guide\` serves the same files. Do not create Skill copies inside animation projects.
+
+\`scenes/timeline.json\` and \`colors\` in \`mografy.json\` hold the user's own changes from the editor: read them before changing the film, and never write them by hand. The project's \`style.md\` records its design and motion decisions; read it before every change.
+
+Storyboards label every shot \`S01\`, \`S02\`, …; those IDs become the beat titles, \`meta.shots\` and the layer names, and every layer gets its shot's tag colour. Codex storyboards use image generation; Claude uses Artifacts when available, otherwise a standalone HTML/Canvas preview. Write plans and prompts in English and save project-specific boards under \`storyboards/\`.
+
+Open the player with \`npx mografy dev\`. After scene edits, run \`npx mografy check --motion\` and \`npx mografy review\`, then inspect the generated PNGs. Export with \`npx mografy export --format mp4|webm|mov|lottie|svga\` only when requested.
+`;
+
 /** Earlier generated AGENTS.md files, replaced when found unedited: the guide before November 2026 under each pointer it shipped with. */
 export function previousPointerGuides() {
   return [

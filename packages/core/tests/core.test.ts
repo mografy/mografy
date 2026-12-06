@@ -115,7 +115,7 @@ test('portrait canvas settings and AI guidance retain the requested composition'
  assert.match(SKILL, /9:16.*1080.*1920/);
  assert.match(SKILL, /Fit belong only to export/);
  assert.match(SKILL_REFERENCES['scene-authoring.md'], /SetupContext.*FrameContext/);
- assert.match(SKILL_REFERENCES['storyboard.md'], /9:16 portrait/);
+ assert.match(SKILL_REFERENCES['film.md'], /9:16 portrait/);
 });
 
 test('meta.tempo is optional, takes defaults and is compared with the audio grid', async () => {

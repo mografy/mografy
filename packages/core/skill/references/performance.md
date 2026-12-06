@@ -5,7 +5,7 @@
 | Problem | What you see | How to find it | Fix with |
 | --- | --- | --- | --- |
 | **Slow frames** | The preview drops frames; the same film exported to MP4 plays smoothly | `npx mografy check`: frame cost, filters per frame, canvases per frame | The cost tables below |
-| **Choppy motion** | The exported MP4 also looks rough: something jumps, starts at full speed or stops dead | `npx mografy check --motion`: jumps, hard starts and hard stops with their times | **Smooth motion** below, [film-architecture.md](film-architecture.md) and [taste.md](taste.md) |
+| **Choppy motion** | The exported MP4 also looks rough: something jumps, starts at full speed or stops dead | `npx mografy check --motion`: jumps, hard starts and hard stops with their times | **Smooth motion** below, [taste.md](taste.md) rules 14–20 |
 
 Most stutter reports on finished films turn out to be choppy motion, not slow frames. Run both checks before delivery.
 

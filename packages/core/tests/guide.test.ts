@@ -26,7 +26,7 @@ test('every shared Skill reference is reachable and its internal links resolve',
 });
 
 test('legacy storyboard cleanup excludes the newer references', () => {
-  for (const name of ['motion-design', 'film-architecture', 'performance', 'output', 'taste', 'examples', 'how-to-film']) {
+  for (const name of ['film', 'review', 'editing', 'performance', 'output', 'taste', 'examples', 'how-to-film']) {
     const file = `references/${name}.md`;
     assert.ok(file in sharedSkillFiles().mografy);
     assert.equal(file in obsoleteStoryboardFiles('/old/installation'), false);
