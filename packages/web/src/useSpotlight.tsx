@@ -45,7 +45,6 @@ export function useSpotlight({ snapshot, player, view, timeline, showProjects, s
       { id: 'c-projects', group: 'command', label: showProjects ? t.hideProjects : t.showProjects, keywords: 'projects sidebar 專案', hint: 'P', icon: <SidebarSimpleIcon size={16} />, run: toggleProjects },
       // The timeline's names-column menu, findable here too.
       ...(timeline.state ? [
-        { id: 'c-shy', group: 'command' as const, label: t.shyHide, keywords: 'fold hide rows list 收起 隱藏 清單', icon: <SidebarSimpleIcon size={16} />, run: () => timeline.request('shy') },
         { id: 'c-keys', group: 'command' as const, label: t.shortcuts, keywords: 'keyboard shortcuts keys 快捷鍵', hint: '?', icon: <GearSixIcon size={16} />, run: () => timeline.request('keys') },
       ] : []),
       { id: 'c-guides', group: 'command', label: t.guides, keywords: 'guides safe area 安全框', hint: 'G', icon: <FrameCornersIcon size={16} />, run: toggleGuides },

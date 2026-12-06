@@ -1,11 +1,8 @@
-// Shot markers and shy rows on the timeline: thin layers over core's timeline ops (applyTimelineOps, shared with the
+// Shot markers on the timeline: thin layers over core's timeline ops (applyTimelineOps, shared with the
 // MCP's timeline_edit), so the editor and the MCP change the timeline file the same way.
 import type { TimelineState } from './timeline-edit.js';
 import { runOps } from './timeline-ops.js';
 
-/** Mark layers or tracks shy, or not (op shy_set): the timeline can hide them; they still draw. */
-export const setShy = (s: TimelineState, ids: string[], shy: boolean) => ids.length ? runOps(s, [{ op: 'shy_set', ids, shy }]).state : s;
-export const shyOf = (s: TimelineState) => new Set(s.edits.shy ?? []);
 /**
  * Move where shot `index` ends (and the next starts): core's shot_set, as the MCP does. In a film with its own layers it
  * writes every shot end to `shots` and no layer moves; in a film without (`sequence`: its layers are its shots) it

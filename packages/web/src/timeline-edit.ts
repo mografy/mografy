@@ -157,8 +157,6 @@ export function retimeShot(ends: readonly number[], index: number, edge: 'in' | 
   return ends.map((v, i) => i === index - 1 ? r(at) : v);
 }
 
-/** Track colours offered in the editor: distinct in lightness as well as hue, all readable under white labels. */
-export const LAYER_COLOURS = ['#5fa37a', '#2f7c74', '#5b9bd5', '#5f50bd', '#9a7bd0', '#c2668a', '#c98a5a', '#d4a24c', '#8a8f98'] as const;
 
 /** Snap targets in seconds: bars and beats, the playhead, other layers' edges, the start and the end. */
 export interface SnapTarget { t: number; kind: 'bar' | 'beat' | 'playhead' | 'edge' | 'start' | 'end' }

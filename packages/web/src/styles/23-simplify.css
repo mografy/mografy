@@ -14,3 +14,37 @@
 .tl-row.media-lane .solid.media-clip { cursor: pointer; }
 .rail-asset { flex-wrap: wrap; }
 .rail-asset .rail-video { flex: 1 0 100%; width: 100%; max-height: 180px; border-radius: 6px; background: #000; }
+
+/* The timeline's header, as in v0.1.5: how many layers on the left, the zoom slider on the right (no hover pill). */
+.timeline > .tl-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 34px; padding: 0 8px 0 12px; }
+.timeline > .tl-tools .tl-count { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--text); }
+.timeline > .tl-tools .tl-saving { margin: 0; }
+.timeline > .tl-tools .tl-zoom { opacity: 1; pointer-events: auto; background: none; border: 0; box-shadow: none; padding: 0; gap: 6px; }
+.timeline > .tl-tools .tl-zoom input[type=range] { width: 120px; }
+/* Row kind icons beside 鏡頭 and 字幕. */
+.tl-names li > span .row-kind { flex: none; color: var(--faint); }
+
+/* Tag colours (shotColour by shot, grey for whole-film parts): a colour bar left of every name. A picked clip keeps
+   its tag colour and gets brighter while the others dim; its row gets a faint fill. No outline anywhere. */
+.tl-names li.layer::before, .tl-names li.layer.current::before { display: block; top: 6px; bottom: 6px; border-radius: 0 2px 2px 0; opacity: .9; }
+.tl-row.layer .solid { background: color-mix(in srgb, var(--c) 62%, var(--canvas)); }
+.tl-row.layer .solid.current:not(.is-hidden):not(.is-locked) { background: color-mix(in srgb, var(--c) 78%, #fff); filter: none; outline: 0; box-shadow: none; }
+.tl-row.layer .solid.current span, :is(.tl-row.layer, .tl-row.video-lane) .solid.current span { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+.tl-body:has(.tl-row.layer .solid.current) .tl-row.layer .solid:not(.current) { filter: brightness(.7) saturate(.8); }
+.tl-names li.layer.current, .tl-names li.media-row.current, .tl-row.layer.current { background: color-mix(in srgb, var(--signal) 7%, transparent); }
+.tl-names li.layer.current button.tl-name, .tl-names li.media-row.current button.tl-name { color: var(--text); font-weight: 600; }
+/* A picked shot keeps its colour, brighter; the others dim. A picked subtitle turns light. */
+.shot-marker.on, .shot-marker.on.current { background: color-mix(in srgb, var(--c) 80%, #fff); }
+.shot-marker.on span { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+.shot-markers:has(.shot-marker.on) .shot-marker:not(.on) { filter: brightness(.72) saturate(.85); }
+.caption-lane .solid.cap.current { background: #eef1ef; }
+.caption-lane .solid.cap.current span { color: #111416; }
+
+/* The layer page's entrance and exit: six motions each, in two rows of three. */
+.x-motions { display: grid; gap: 8px; }
+.x-motions .x-choice { display: grid; grid-template-columns: repeat(3, 1fr); }
+.x-motions > .x-faint { font-size: 12px; margin-top: 2px; }
+.tl-names li.tl-marker-gap svg.row-kind { display: block; }
+.tl-names li.tl-marker-gap > span, .tl-names li.captions > span { gap: 8px; }
+/* The timeline keeps to its column when the transport is wider than it (a narrow window with the left panel open). */
+.viewer { grid-template-columns: minmax(0, 1fr); }

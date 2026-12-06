@@ -86,10 +86,13 @@ test('timeline shows the scene\'s shots and declared layers', { timeout: 90_000 
   // The shots reach the player too: the snapshot carries all three, and the review sheet would show their stop frames.
   const meta = (await f.api('snapshot')).data.scene.meta;
   assert.deepEqual(meta.shots.map((s: { title: string }) => s.title), ['S01 Open', 'S02 Card', 'S03 End']);
-  assert.doesNotMatch(await page.locator('.timeline').innerText(), /2 layers/, 'no count labels');
+  // The header counts the layers, as in v0.1.5, beside the zoom slider; no row folds open.
+  assert.equal(await page.locator('.tl-tools .tl-count').innerText(), '2 layers');
+  await page.locator('.tl-tools .tl-zoom input[type=range]').waitFor();
+  assert.equal(await page.locator('.tl-names .tl-caret, .tl-names .tl-shy, li.prop').count(), 0, 'no 展開屬性 and no 從清單收起');
 });
 
-test('shot markers move shot times; an older file\'s segments are ignored and kept; folded rows still draw', { timeout: 150_000 }, async () => {
+test('shot markers move shot times; an older file\'s segments and shy marks are ignored and kept', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'precomp');
   await createProject(dir, 'Precomp film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
@@ -128,20 +131,17 @@ test('shot markers move shot times; an older file\'s segments are ignored and ke
   assert.ok(Math.abs(shots[0]!.end - 2.5) < .1, `S01 now ends near 2.5 s (${shots[0]!.end})`);
   assert.deepEqual(shots.map(x => x.title), ['S01 Open', 'S02 Card', 'S03 End']);
   assert.deepEqual((await snap()).layers.layers.map((l: { in: number }) => l.in), [0, 2], 'layers stay where they were');
-  const plain = await frame();
-  // Fold a layer out of the list: it still draws.
-  const row = page.locator('.tl-names li.layer').nth(1);
-  await row.hover();
+  // An older file's shy marks hide nothing: every layer keeps its row.
+  const kept = JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   before = (await f.stage()).version;
-  await row.locator('.tl-shy').click();
+  await writeFile(join(dir, 'scenes/timeline.json'), `${JSON.stringify({ ...kept, shy: ['S02-card'] })}\n`);
   await newVersion(before);
   assert.deepEqual((await snap()).layers.edits.shy, ['S02-card']);
+  assert.equal(await page.locator('.tl-names li.layer').count(), 2);
   await page.locator('.tl-ruler-gap').click({ button: 'right' });
-  await page.getByRole('menuitemcheckbox', { name: 'Hide folded layers', exact: true }).click();
-  await page.locator('.tl-shy-note').waitFor();
-  assert.equal(await page.locator('.tl-names li.layer').count(), 1);
-  assert.match(await page.locator('.tl-shy-note').innerText(), /1 layer folded away/);
-  assert.equal(await frame(), plain, 'folded rows still draw');
+  assert.equal(await page.getByRole('menuitemcheckbox').count(), 0, 'no fold switch in the menu');
+  await page.keyboard.press('Escape');
+  await frame();
   // The timeline file keeps the old segment as it was, with the shy mark and the shot ends; the scene code is untouched.
   const file = JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   assert.deepEqual(file.segments, [old]);
@@ -170,7 +170,7 @@ test('AI-placed clips: a video and a sound clip in the timeline file are rows li
   // They come after the layers, and nothing of the old tracks shows: no headers, no switches, no handles.
   const order = await page.locator('.tl-names > li').evaluateAll(els => els.map(e => e.classList.contains('media-row') ? 'm' : e.classList.contains('layer') ? 'l' : '').filter(Boolean).join(''));
   assert.equal(order, 'llmm');
-  assert.equal(await page.locator('.tl-names li.track-head, .solid.media-clip .handle, .tl-mute').count(), 0);
+  assert.equal(await page.locator('.tl-names li.track-head, .solid.media-clip .handle, .tl-shy, .tl-mute').count(), 0);
   // The video plays in the preview, as in the export.
   const ruler = (await page.locator('.ruler').boundingBox())!;
   await page.mouse.click(ruler.x + ruler.width * (3 / 6), ruler.y + 5);
@@ -292,16 +292,14 @@ test('transitions: the panel jumps there and plays, a length change undoes and r
   await until(x => Math.abs(x[0]! - 2.2) < 1e-6, 'undo restores the length');
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await until(x => Math.abs(x[0]! - stretched) < 1e-6, 'redo stretches it again');
-  // The timeline's zoom shows only near its top-right corner.
-  const tl = await page.locator('.tl-zoom-zone').evaluate(e => { const r = e.parentElement!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
-  await page.mouse.move(tl.x + tl.width / 2, tl.y + tl.height / 2);
-  assert.equal(await page.locator('.tl-zoom-zone.near').count(), 0);
-  await page.mouse.move(tl.x + tl.width - 60, tl.y + 12, { steps: 6 });
-  await page.locator('.tl-zoom-zone.near').waitFor();
-  await page.locator('.tl-zoom').getByRole('button', { name: 'Zoom the timeline in' }).click();
+  // The timeline's zoom slider is always in its header.
+  await page.locator('.tl-tools .tl-zoom').getByRole('button', { name: 'Zoom the timeline in' }).click();
   await page.waitForFunction(() => parseFloat((document.querySelector('.track-area') as HTMLElement).style.width) > 100);
-  await page.locator('.tl-zoom-fit').click();
+  await page.locator('.tl-tools .tl-zoom').getByRole('button', { name: 'Zoom the timeline out' }).click();
   await page.waitForFunction(() => (document.querySelector('.track-area') as HTMLElement).style.width === '100%');
+  // No menu on a transition.
+  await page.locator('.shot-tr').first().click({ button: 'right' });
+  assert.equal(await page.locator('.layer-menu').count(), 0);
   // The panel's button jumps to the transition and plays from there.
   await page.locator('.shot-tr').first().click();
   await page.getByRole('button', { name: 'Play from here' }).click();
@@ -311,7 +309,7 @@ test('transitions: the panel jumps there and plays, a length change undoes and r
   await page.waitForFunction(x => Number(document.querySelector('.playhead b')?.textContent) > x + .3, t0, { timeout: 10_000 });
 });
 
-test('shot row: rename, the shot menu, one shot picked at a time; an older file\'s merged shots draw as plain shots', { timeout: 150_000 }, async () => {
+test('shot row: a click picks one shot, nothing else; an older file\'s merged shots draw as plain shots', { timeout: 150_000 }, async () => {
   const f = fixture!, { page } = f;
   const dir = join(process.env.MOGRAFY_HOME!, 'shots-merge');
   // A film without its own layers: each shot is a shot layer.
@@ -327,21 +325,13 @@ test('shot row: rename, the shot menu, one shot picked at a time; an older file\
   assert.deepEqual(await markers.allInnerTexts(), ['S01 Open', 'S02 Card', 'S03 End']);
   const fileOf = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   const until = async (check: (x: any) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await fileOf())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await fileOf())}`); };
-  // Double-click a shot to rename it: the shot layer's name; ⌘Z takes it back.
+  // No rename on double-click, no menu on right-click, no rows to fold open.
   await markers.nth(0).dblclick();
-  await page.locator('input.shot-rename').fill('S01 Hello'); await page.keyboard.press('Enter');
-  await until(x => x.layers?.['shot-1']?.name === 'S01 Hello', 'the new name is saved');
-  await page.keyboard.press('ControlOrMeta+z');
-  await until(x => !x.layers?.['shot-1']?.name, 'undo takes the name back');
-  // Right-click a shot: rename, jump, add a subtitle there — only what a shot already does.
+  assert.equal(await page.locator('input.shot-rename').count(), 0);
   await markers.nth(1).click({ button: 'right' });
-  const shotMenu = page.locator('.layer-menu.shot-menu');
-  assert.deepEqual((await shotMenu.getByRole('menuitem').allInnerTexts()).map(x => x.split('\n')[0]!.trim()), ['Rename', 'Jump to this shot', 'Add a subtitle in this shot']);
-  await shotMenu.getByRole('menuitem', { name: /Add a subtitle in this shot/ }).click();
-  await page.locator('.cap-input').fill('Hi'); await page.locator('.cap-input').press('Enter');
-  await until(x => (x.captions ?? []).some((c: { in: number }) => Math.abs(c.in - 2) < 1e-3), 'a subtitle at the shot start');
-  await page.keyboard.press('ControlOrMeta+z');
-  await until(x => !(x.captions ?? []).length, 'undo takes it away');
+  assert.equal(await page.locator('.layer-menu').count(), 0);
+  assert.equal(await page.locator('.tl-marker-gap .tl-caret, .shot-rows').count(), 0);
+  assert.equal(await page.locator('.shot-marker.on').count(), 1, 'one shot stays picked');
   // ⌘K finds the names column's commands.
   await page.keyboard.press('ControlOrMeta+k');
   await page.locator('.spot-input input').fill('shortcuts');
@@ -370,6 +360,8 @@ test('subtitle row: T adds at the playhead, Enter splits, the panel edits the fi
   await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
   const lane = page.locator('.caption-lane');
   await lane.waitFor();
+  // An empty subtitle row says how subtitles get there.
+  assert.equal(await page.locator('.caption-lane .cap-empty').innerText(), 'Ask Claude to add subtitles, or press T to type one');
   const edits = async () => (await f.api('snapshot')).data.scene.meta.layers.edits;
   await f.api('seek', 'POST', { t: 1 });
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.time) === 1);
@@ -393,12 +385,8 @@ test('subtitle row: T adds at the playhead, Enter splits, the panel edits the fi
   await waitFor(async () => (await edits()).captions?.length === 1, 'Delete removes the picked subtitle');
   // A shot picked on the band shows its times, its transitions and its subtitles, with a way to add one at its start.
   await page.locator('.shot-marker').nth(1).click();
-  assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], 'Shot');
+  assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], 'Shot · no. 2');
   assert.match(await page.locator('.inspector .insp-title').innerText(), /^S02\b/);
-  // The shots row opens into one row per shot.
-  await page.getByRole('button', { name: 'Show one row per shot' }).click();
-  assert.equal(await page.locator('.shot-rows .shot-row').count(), await page.locator('.shot-marker').count());
-  await page.getByRole('button', { name: 'Show one row per shot' }).click();
   assert.deepEqual(await page.locator('.inspector .x-caps input').evaluateAll(els => els.map(e => (e as HTMLInputElement).value)), ['world']);
   await page.locator('.inspector').getByRole('button', { name: '＋ Add subtitle' }).click();
   await page.locator('.cap-input').waitFor();
@@ -407,6 +395,11 @@ test('subtitle row: T adds at the playhead, Enter splits, the panel edits the fi
   await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
   await waitFor(async () => (await edits()).captionStyle?.position === 'top', 'the style is saved');
   assert.equal(await f.banner(), 0);
+  // Subtitles written from outside (as the MCP does) show at once.
+  await new Promise(r => setTimeout(r, 1500));
+  const current = JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
+  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ ...current, captions: [...current.captions, { id: 'c9', text: 'From Claude', in: 4.6, out: 5.5 }] }, null, 2) + '\n');
+  await page.locator('.caption-lane .solid.cap', { hasText: 'From Claude' }).waitFor({ timeout: 20_000 });
 });
 
 test('right panel: the small screen sets the subtitle position, the length stepper moves the shot\'s cut, the panel folds and stays folded', { timeout: 150_000 }, async () => {
@@ -422,8 +415,9 @@ test('right panel: the small screen sets the subtitle position, the length stepp
   const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
   const until = async (check: (x: any) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await file())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await file())}`); };
   // Nothing picked: the film's panel. Its small screen's top and bottom set the film-wide subtitle position.
-  await page.locator('.inspector .insp-kind').filter({ hasText: 'Whole film' }).waitFor();
-  assert.match(await page.locator('.inspector .x-meta').innerText(), /^640 × 360 · 0:06 · 30 fps$/);
+  // As in the design: the size, length and frame rate small above, 整部影片 as the title.
+  await page.locator('.inspector .insp-title').filter({ hasText: 'Whole film' }).waitFor();
+  assert.equal((await page.locator('.inspector .insp-kind').innerText()).split('\n')[0], '640 × 360 · 0:06 · 30 fps');
   await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
   await until(x => x.captionStyle?.position === 'top', 'the top of the small screen puts the subtitles at the top');
   assert.equal(await page.getByRole('radio', { name: 'Subtitles at the top' }).getAttribute('aria-checked'), 'true');
@@ -445,6 +439,16 @@ test('right panel: the small screen sets the subtitle position, the length stepp
   await page.locator('.track-area').focus();
   await page.keyboard.press('ControlOrMeta+z');
   await until(x => JSON.stringify(x.shots) === JSON.stringify([2, 4, 6]), 'undo');
+  // A layer: its time, its entrance and exit as choices, no colour swatches; a choice saves and ⌘Z takes it back.
+  await page.locator('.tl-row.layer .solid[data-layer="S01-title"]').click();
+  await page.locator('.inspector .insp-title').filter({ hasText: 'S01 Title' }).waitFor();
+  assert.equal(await page.locator('.inspector .x-swatch, .inspector input[type=color]').count(), 0, 'no recolouring');
+  await page.getByRole('radiogroup', { name: 'Enter' }).getByRole('radio', { name: 'Pop' }).click();
+  await until(x => x.layers?.['S01-title']?.enter === 'pop', 'the entrance is saved');
+  await page.locator('.track-area').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(x => !x.layers?.['S01-title']?.enter, 'undo');
+  await page.locator('.shot-marker').nth(2).click();
   // Fold the panel: a strip names the selection; it stays folded after a reload; one click opens it; ⌘⌥B folds it.
   const workspace = page.locator('main.workspace');
   const wide = (await page.locator('[data-testid=stage]').boundingBox())!.width;

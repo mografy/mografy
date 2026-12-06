@@ -278,7 +278,7 @@ export const en: Dict = {
   xFilm: 'Whole film', xColours: 'Colours', xColoursAll: (n: number) => `${n} colours · All`, xColoursAllPlain: 'All', xColourEdit: (hex: string) => `Change this colour ${hex}`,
   xCaptionStyle: 'Subtitle style', xCaptionSample: 'Subtitles look like this', xCaptionZone: { top: 'Subtitles at the top', bottom: 'Subtitles at the bottom' }, xCaptionScreenHint: 'Click the top or bottom of the small screen to move the subtitles',
   xMusicVolume: 'Music volume', xSceneControls: 'Scene controls',
-  xDragEnds: 'or drag the ends', xSecUnit: 's', xSecs: (v: string) => `${v} s`, xStartAt: (v: string) => `Starts ${v}`, xEndAt: (v: string) => `Ends ${v}`,
+  xShotNth: (n: number) => `no. ${n}`, xDragEnds: 'or drag the ends', xSecUnit: 's', xSecs: (v: string) => `${v} s`, xStartAt: (v: string) => `Starts ${v}`, xEndAt: (v: string) => `Ends ${v}`,
   xCutNote: 'Moves the cut between this shot and the next; the film keeps its length', xCutNoteLast: 'The last shot ends with the film: this moves the cut between it and the shot before; the film keeps its length', xCutNoteOnly: 'The only shot lasts the whole film; change its length in the scene',
   xShotEdge: { in: 'Shot start', out: 'Shot end' }, xShotCaptions: "This shot's subtitles", xCount: (n: number) => `${n}`,
   xCaptionTime: 'Time', xCaptionHold: 'On screen', xCaptionEdge: { in: 'Subtitle start', out: 'Subtitle end' }, xSplitAtCaret: 'Split at the cursor', xStyleWholeFilm: 'One style for the whole film: change it under “Whole film”',

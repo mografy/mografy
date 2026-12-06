@@ -125,7 +125,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     const prevStart = i ? startOf(i - 1) : start, nextEnd = i < n - 1 ? shots[i + 1]!.end : end;
     const last = i === n - 1, only = n < 2;
     const mine = caps.filter(c => c.in >= start - 1e-6 && c.in < end - 1e-6);
-    kind = t.inspShot; titleText = shotName(i); brief = `${t.inspShot} · ${t.xSecs(secs(len))}`;
+    kind = `${t.inspShot} · ${t.xShotNth(i + 1)}`; titleText = shotName(i); brief = `${t.inspShot} · ${t.xSecs(secs(len))}`;
     // The length moves one cut: this shot's end, or for the last shot (which ends with the film) its start.
     const setLength = (v: number) => last ? commitCut(i - 1, r4(end - v)) : commitCut(i, r4(start + v));
     const maxLen = last ? end - prevStart - GAP : nextEnd - start - GAP;
@@ -142,7 +142,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
           <Stepper value={r4(len)} label={t.length} unit={t.xSecUnit} min={0.1} max={r4(maxLen)} disabled={only} onChange={setLength} />
           <span className="x-faint">{t.xStartAt(secs(start))}</span>
         </div>
-        <p className="insp-note">{only ? t.xCutNoteOnly : last ? t.xCutNoteLast : t.xCutNote}</p>
       </Block>
       <Block label={t.xShotCaptions} aside={mine.length ? t.xCount(mine.length) : null}>
         {mine.length ? <ul className="x-caps">{mine.map(c => <li key={c.id}>
@@ -210,9 +209,9 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       <div className="x-actions"><button className="x-pill" onClick={() => { onSeek(tr.start); player?.play(); }}>{t.jumpPlay}</button></div>
     </>;
   } else if (layer) {
-    kind = t.layer;
+    kind = shots.length ? `${t.layer} · ${shotName(shotAt(layer.in))}` : t.layer;
     titleText = layer.name; brief = `${t.layer} · ${t.xSecs(secs(layer.out - layer.in))}`;
-    body = <LayerPanel editor={editor} duration={duration || 1} onSeek={onSeek} flat />;
+    body = <LayerPanel editor={editor} duration={duration || 1} />;
   } else if (clip && mediaKind && state) {
     const len = clip.to - clip.from, s = shotAt(clip.start);
     const setVolume = (from: TimelineState, v: number) => mediaKind === 'video' ? setClipVolume(from, clip.id, v) : setSoundVolume(from, clip.id, v);
@@ -253,10 +252,10 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       : page === 'effects' ? <EffectsPanel effects={effects} preview={previewEffects} playing={playing} saving={savingEffects} error={effectsError} onChange={onEffects} onPreview={onEffectsPreview} />
       : <AudioPanel key={snapshot.projectDir} snapshot={snapshot} session={session} sound={sound} />;
   } else {
-    kind = t.xFilm; titleText = film;
+    // As in the design: the film's size, length and frame rate small above, 整部影片 as the title.
     const length = `${Math.floor(duration / 60)}:${String(Math.round(duration % 60)).padStart(2, '0')}`;
+    kind = meta ? `${meta.width} × ${meta.height} · ${length} · ${meta.fps} fps` : film; titleText = t.xFilm;
     brief = `${t.xFilm} · ${length}`;
-    sub = meta ? `${meta.width} × ${meta.height} · ${length} · ${meta.fps} fps` : '';
     const swaps = snapshot.project?.colors ?? {};
     const style = state ? captionStyleOf(state.edits.captionStyle) : null;
     const setStyle = (change: Partial<CaptionStyle>) => { if (!state) return; const r = styleCaptions(state, change); if (!r.error) editor.commit(() => r.state); };

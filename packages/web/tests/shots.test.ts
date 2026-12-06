@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { timelineEditsSchema } from '@mografy/core';
 import type { TimelineEdits, TimelineLayer } from '@mografy/core';
-import { setShotEnd, setShy, shyOf } from '../src/shots.ts';
+import { setShotEnd } from '../src/shots.ts';
 import { setLayer } from '../src/timeline-edit.ts';
 import type { TimelineState } from '../src/timeline-edit.ts';
 
@@ -47,14 +47,8 @@ test('an older file with segments keeps them untouched through layer edits and p
   assert.deepEqual(gone.edits.segments, old.edits.segments);
 });
 
-test('shy rows and shot markers round-trip', () => {
+test('shot markers round-trip', () => {
   const before = state(), shots = [{ end: 2, title: 'S01' }, { end: 4, title: 'S02' }, { end: 6, title: 'S03' }];
-  // Shy marks change no layer.
-  const shy = setShy(before, ['bg'], true);
-  assert.deepEqual([...shyOf(shy)], ['bg']);
-  assert.deepEqual(shy.layers, before.layers);
-  assert.doesNotThrow(() => timelineEditsSchema.parse(shy.edits));
-  assert.equal(file(setShy(shy, ['bg'], false)), file(before), 'unfolding gives back the file');
   // Shot markers: dragging a boundary writes every shot end; layers stay.
   const moved = setShotEnd(before, shots, 0, 2.5);
   assert.equal(moved.error, undefined);

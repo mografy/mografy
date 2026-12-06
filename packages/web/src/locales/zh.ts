@@ -276,7 +276,7 @@ export const zh = {
   xFilm: '整部影片', xColours: '配色', xColoursAll: (n: number) => `${n} 色　全部`, xColoursAllPlain: '全部', xColourEdit: (hex: string) => `改這個顏色 ${hex}`,
   xCaptionStyle: '字幕樣式', xCaptionSample: '字幕長這樣', xCaptionZone: { top: '字幕放上方', bottom: '字幕放下方' }, xCaptionScreenHint: '在小螢幕上點上方或下方，換字幕位置',
   xMusicVolume: '配樂音量', xSceneControls: '場景控制項',
-  xDragEnds: '拖兩端也可以', xSecUnit: '秒', xSecs: (v: string) => `${v} 秒`, xStartAt: (v: string) => `開始 ${v}`, xEndAt: (v: string) => `結束 ${v}`,
+  xDragEnds: '拖兩端也可以', xShotNth: (n: number) => `第 ${n} 個`, xSecUnit: '秒', xSecs: (v: string) => `${v} 秒`, xStartAt: (v: string) => `開始 ${v}`, xEndAt: (v: string) => `結束 ${v}`,
   xCutNote: '改的是這個鏡頭和下一個鏡頭的交界，片長不變', xCutNoteLast: '最後一個鏡頭跟著片尾：改的是它和上一個鏡頭的交界，片長不變', xCutNoteOnly: '只有一個鏡頭，長度就是片長，要在場景裡改',
   xShotEdge: { in: '鏡頭開始', out: '鏡頭結束' }, xShotCaptions: '這個鏡頭的字幕', xCount: (n: number) => `${n} 則`,
   xCaptionTime: '時間', xCaptionHold: '停留', xCaptionEdge: { in: '字幕開始', out: '字幕結束' }, xSplitAtCaret: '從游標拆開', xStyleWholeFilm: '樣式整部片一套，到「整部影片」改',

@@ -1,107 +1,58 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 import type { TimelineLayer } from '@mografy/core';
-import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
-import { CrosshairIcon } from '@phosphor-icons/react/dist/csr/Crosshair';
-import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
-import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash';
-import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
-import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
-import { Section } from './InspectorSection.js';
 import { useT } from './i18n.js';
 import type { TimelineEditor } from './useTimeline.js';
-import { declaredOf, LAYER_COLOURS, revertLayer, setLayer } from './timeline-edit.js';
-import { basename } from './format.js';
-import { Block, secs, TimeBar } from './PanelControls.js';
+import { declaredOf, duplicateLayer, MOTIONS, moveLayer, revertLayer, setLayer, trimLayer } from './timeline-edit.js';
+import type { LayerMotion, TimelineState } from './timeline-edit.js';
+import { Block, Choices, Stepper, TimeBar } from './PanelControls.js';
+
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 
 /**
- * The scene tab's layer card. With nothing selected it lists every layer (click one to select it and jump there);
- * with a layer selected it shows its name, colour, timing and actions. Timing is dragged on the timeline itself.
+ * The right panel's layer page (the panel above names the layer): its time, dragged on a small bar or set with − and
+ * ＋, how it enters and leaves, and its actions. The same edits as the timeline's drags and keys.
  */
-export function LayerPanel({ editor, onSeek, flat = false, duration = 1 }: { editor: TimelineEditor; duration?: number; onSeek(t: number): void; flat?: boolean }) {
+export function LayerPanel({ editor, duration = 1 }: { editor: TimelineEditor; duration?: number }) {
   const t = useT();
-  const [palette, setPalette] = useState(false);
+  const drag = useRef<TimelineState | null>(null);
   const state = editor.state;
-  if (!state) return null;
-  const l = state.layers.find(x => x.id === editor.selected);
+  const l = state?.layers.find(x => x.id === editor.selected);
+  if (!state || !l) return null;
   const sequence = !!editor.meta?.sequence;
-  if (!l) return <Section title={t.layerList} aside={<span className="hint">{state.layers.length}</span>}>
-    <ul className="lp-list">
-      {state.layers.map(x => <li key={x.id}>
-        <button className={x.hidden ? 'is-hidden' : ''} onClick={() => { editor.select(x.id); onSeek(x.in); }}>
-          <i style={{ background: x.colour ?? '#8a8f98' }} />
-          <span>{x.name}</span>
-          {x.locked ? <LockSimpleIcon size={12} /> : null}
-          {x.edited.length ? <em>{t.changed}</em> : null}
-          <small>{x.in.toFixed(1)}–{x.out.toFixed(1)}s</small>
-        </button>
-      </li>)}
-    </ul>
-    <p className="sec-foot">{t.lpPick}</p>
-  </Section>;
   const declared = declaredOf(l, editor.server?.layers.find(x => x.id === l.id));
-  const set = (change: Partial<Pick<TimelineLayer, 'hidden' | 'name' | 'colour' | 'locked'>>) => editor.commit(s => setLayer(s, l.id, change, declared));
-  const copy = l.base !== l.id;
-  const pills = [l.edited.length ? t.changed : '', copy ? t.copyPill : '', l.locked ? t.locked : '', l.hidden ? t.hiddenPill : ''].filter(Boolean);
-  // In the right panel, which already names the layer: where it lies in the film, how it enters and leaves, its label
-  // colour as swatches, and its actions. Its timing is dragged on the timeline itself.
-  if (flat) return <>
-    <Block label={t.xCaptionTime} aside={`${secs(l.in)}–${secs(l.out)}s`}>
-      <TimeBar lo={0} hi={Math.max(duration, l.out)} className="x-bar-thin" blocks={[{ from: l.in, to: l.out, on: true }]} />
-      <dl className="insp-rows">
-        <div><dt>{t.length}</dt><dd>{secs(l.out - l.in)}s</dd></div>
-        <div><dt>{t.enter}</dt><dd>{t.motions[l.enter] ?? l.enter}</dd></div>
-        <div><dt>{t.exit}</dt><dd>{t.motions[l.exit] ?? l.exit}</dd></div>
-      </dl>
+  const set = (change: Partial<Pick<TimelineLayer, 'hidden' | 'locked' | 'enter' | 'exit'>>) => editor.commit(s => setLayer(s, l.id, change, declared));
+  const len = l.out - l.in;
+  const handle = (edge: 'in' | 'out') => ({
+    at: edge === 'in' ? l.in : l.out, min: edge === 'in' ? 0 : l.in + 0.1, max: edge === 'in' ? l.out - 0.1 : duration, label: edge === 'in' ? t.in : t.out,
+    onStart: () => { drag.current = state; },
+    onMove: (time: number) => { const from = drag.current; if (from) editor.preview(trimLayer(from, l.id, edge, time, duration, declared)); },
+    onEnd: () => { const from = drag.current; drag.current = null; if (from) editor.endDrag(from); },
+  });
+  const duplicate = () => {
+    const r = duplicateLayer(state, l.id, t.copySuffix); if (!r.id) return;
+    editor.commit(() => r.state); editor.select(r.id);
+    editor.flash(t.toastDuplicated(r.state.layers.find(x => x.id === r.id)!.name));
+  };
+  const motions = MOTIONS.map(m => [m, t.motions[m] ?? m] as [LayerMotion, string]);
+  return <>
+    <Block label={t.xCaptionTime} aside={l.locked ? t.locked : t.xDragEnds}>
+      <TimeBar lo={0} hi={Math.max(duration, l.out)} className="x-bar-thin" blocks={[{ from: l.in, to: l.out, on: true }]} handles={l.locked ? [] : [handle('in'), handle('out')]} />
+      <div className="x-pair"><span>{t.inspStart}</span><Stepper value={r4(l.in)} label={t.inspStart} unit={t.xSecUnit} min={0} max={r4(Math.max(0, duration - len))} disabled={l.locked} onChange={v => editor.commit(s => moveLayer(s, l.id, v, duration, declared))} /></div>
+      <div className="x-pair"><span>{t.length}</span><Stepper value={r4(len)} label={t.length} unit={t.xSecUnit} min={0.1} max={r4(duration - l.in)} disabled={l.locked} onChange={v => editor.commit(s => trimLayer(s, l.id, 'out', r4(l.in + v), duration, declared))} /></div>
     </Block>
-    <Block label={t.layerColour}>
-      <div className="x-swatches" role="radiogroup" aria-label={t.layerColour}>
-        {LAYER_COLOURS.map(c => <button key={c} role="radio" aria-checked={l.colour === c} aria-label={c} className={`x-swatch ${l.colour === c ? 'on' : ''}`} style={{ background: c }} onClick={() => set({ colour: c })} />)}
-        <label className="x-swatch x-custom" title={t.customColour}><input type="color" value={l.colour ?? '#8a8f98'} aria-label={t.customColour} onChange={e => set({ colour: e.currentTarget.value })} /></label>
+    <Block label={`${t.enter}／${t.exit}`}>
+      <div className="x-motions">
+        <span className="x-faint">{t.enter}</span>
+        <Choices label={t.enter} value={l.enter} options={motions} onChange={enter => set({ enter })} />
+        <span className="x-faint">{t.exit}</span>
+        <Choices label={t.exit} value={l.exit} options={motions} onChange={exit => set({ exit })} />
       </div>
     </Block>
-    {pills.length ? <p className="insp-note">{pills.join(' · ')}</p> : null}
     <div className="x-actions">
-      <button className="x-pill" onClick={() => onSeek(l.in)}>{t.jump}</button>
+      {sequence ? null : <button className="x-pill" aria-pressed={l.hidden} onClick={() => set({ hidden: !l.hidden })}>{l.hidden ? t.show : t.hide} <kbd>H</kbd></button>}
       <button className="x-pill" aria-pressed={l.locked} onClick={() => set({ locked: !l.locked })}>{l.locked ? t.unlock : t.lock}</button>
-      {sequence ? null : <button className="x-pill" aria-pressed={l.hidden} title="H" onClick={() => set({ hidden: !l.hidden })}>{l.hidden ? t.show : t.hide}</button>}
+      <button className="x-pill" onClick={duplicate}>{t.duplicate} <kbd>⌘D</kbd></button>
       {l.edited.length ? <button className="x-pill" onClick={() => { editor.commit(s => ({ ...s, edits: revertLayer(s, l.id) })); editor.flash(t.toastReverted); }}>{t.revert}</button> : null}
     </div>
   </>;
-  return <Section title={t.layer} aside={<button className="sec-link" onClick={() => editor.select(null)}><CaretLeftIcon size={12} /> {t.lpAll(state.layers.length)}</button>}>
-    <div className="layer-panel" aria-label={t.layer}>
-      <div className="lp-head">
-        <button className="lp-swatch" style={{ background: l.colour ?? '#8a8f98' }} aria-label={t.layerColour} aria-expanded={palette} title={t.layerColour} onClick={() => setPalette(v => !v)} />
-        <input className="lp-name" type="text" value={l.name} maxLength={120} aria-label={t.rename} title={l.source ? `${t.declaredIn} ${l.source}` : undefined} onChange={e => { if (e.currentTarget.value.trim()) set({ name: e.currentTarget.value }); }} />
-      </div>
-      {palette ? <div className="colour-row lp-palette" role="radiogroup" aria-label={t.layerColour}>
-        {LAYER_COLOURS.map(c => <button key={c} role="radio" aria-checked={l.colour === c} aria-label={c} className="swatch" style={{ background: c }} onClick={() => { set({ colour: c }); setPalette(false); }} />)}
-        <label className="swatch custom" title={t.customColour}><input type="color" value={l.colour ?? '#8a8f98'} aria-label={t.customColour} onChange={e => set({ colour: e.currentTarget.value })} /></label>
-      </div> : null}
-      {pills.length ? <div className="lp-pills">{pills.map(p => <span key={p}>{p}</span>)}</div> : null}
-      <dl className="lp-facts">
-        <div><dt>{t.in}</dt><dd>{l.in.toFixed(2)}s</dd></div>
-        <div><dt>{t.length}</dt><dd>{(l.out - l.in).toFixed(2)}s</dd></div>
-        <div><dt>{t.enter}</dt><dd>{t.motions[l.enter] ?? l.enter}</dd></div>
-        <div><dt>{t.exit}</dt><dd>{t.motions[l.exit] ?? l.exit}</dd></div>
-      </dl>
-      <div className="lp-actions">
-        <button onClick={() => onSeek(l.in)}><CrosshairIcon size={14} /> {t.jump}</button>
-        <button className={l.locked ? 'on' : ''} aria-pressed={l.locked} onClick={() => set({ locked: !l.locked })}><LockSimpleIcon size={14} /> {l.locked ? t.unlock : t.lock}</button>
-        {sequence ? null : <button aria-pressed={l.hidden} title="H" onClick={() => set({ hidden: !l.hidden })}>{l.hidden ? <EyeSlashIcon size={14} /> : <EyeIcon size={14} />} {l.hidden ? t.show : t.hide}</button>}
-        {l.edited.length ? <button onClick={() => { editor.commit(s => ({ ...s, edits: revertLayer(s, l.id) })); editor.flash(t.toastReverted); }}><ArrowCounterClockwiseIcon size={14} /> {t.revert}</button> : null}
-      </div>
-      <p className="sec-foot">{sequence ? t.sequenceNote : t.lpHint}</p>
-    </div>
-  </Section>;
-}
-
-/** What the editor has written to the scene's timeline file. */
-export function TimelineFile({ editor }: { editor: TimelineEditor }) {
-  const t = useT();
-  if (!editor.state || !editor.meta) return null;
-  const edits = editor.state.edits;
-  return <details className="timeline-file">
-    <summary>{basename(editor.meta.file)}</summary>
-    <pre>{Object.keys(edits).length ? JSON.stringify(edits, null, 2) : t.noChanges}</pre>
-  </details>;
 }

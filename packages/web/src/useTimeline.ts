@@ -6,7 +6,7 @@ import { History, stateOf } from './timeline-edit.js';
 /** A selected subtitle that is one of the scene's own (a subtitle parameter): `scene:<parameter id>`. */
 export const SCENE_CAPTION = 'scene:';
 /** What other parts of the editor (the transport, the panel, ⌘K) ask the timeline to do. */
-export type TimelineAsk = 'caption' | 'shy' | 'keys';
+export type TimelineAsk = 'caption' | 'keys';
 /** A video or sound clip the AI placed on the film (edits.video / edits.audio), picked on the timeline. */
 export interface MediaPick { kind: 'video' | 'audio'; id: string }
 import type { HistoryAction } from './timeline-edit.js';
