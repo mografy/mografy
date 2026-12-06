@@ -24,7 +24,7 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 | `video_split {id, at}` | Cut a clip in two at timeline second `at`; the second half gets a new id |
 | `video_move {id, start}` | Move a clip to start at timeline second `start`; it may not overlap another clip on its track |
 | `video_trim {id, edge: "in" \| "out", to}` | Move the clip's start or end to timeline second `to`; the start cannot go before the file's beginning |
-| `video_delete {id, ripple?}` | Remove a clip; by default later clips on its track move up to close the gap (`ripple: false` leaves a gap) |
+| `video_delete {id, ripple?}` | Remove a clip; by default later clips on its track move up to close the gap (`ripple: false` leaves a gap, as the editor's Delete does) |
 | `video_volume {id, volume}` | 0 (silent) to 1 |
 | `audio_add {file, start, from?, to?, volume?, track?}` | Place a sound file from `assets/` (mp3, wav, m4a, aac, …) on an audio track; track defaults to `a1`. The same rules as `video_add` |
 | `audio_split`, `audio_trim`, `audio_delete`, `audio_volume` | As the video ops, for audio clips (`au1`, `au2`, …) |
@@ -35,6 +35,8 @@ Never transcribe, and never make subtitles, captions or a 逐字稿 from the spe
 | `track_set {id, hidden?, muted?, locked?, layout?, under?}` | Hide, mute or lock a track; `layout` places an overlay video track over `v1`: the full frame or a picture-in-picture corner (`full`, `tl`, `tr`, `bl`, `br`); `under` (v1 only) lists the scene layers drawn under the video, its background (`[]`: none) |
 
 Clips on one track never overlap, times are never negative, and a clip is at least one frame long. A locked track rejects every edit: unlock it (`track_set {locked: false}`) only when the person says so. The ops in one call run in order and all must pass, or nothing changes. To cut out a middle part, split at both cut points, read the new clip ids with `timeline_read`, then delete the middle clip (ripple closes the gap).
+
+Tracks are yours to manage: the editor has no track controls and only shows the video and audio clips you add, as rows like layers. Add, reorder and lay out tracks (`track_add`, `track_reorder`, `track_set` with `layout` for picture-in-picture and `under` on `v1`) with `timeline_edit`. When the person deletes a clip in the editor, later clips do not move; `video_delete` and `audio_delete` close the gap by default, so pass `ripple: false` to leave it as the editor would.
 
 `v1` is the base video and always the lowest video track; every other video track is an overlay drawn above it, and only overlays take a `layout`.
 
