@@ -163,25 +163,14 @@ async function timelineState(dir: string, snapshot: Snapshot) {
   return { path, file, context, duration: meta?.duration, error: snapshot.error?.message, transitions: snapshot.project?.review?.transitions ?? [] };
 }
 
-/**
- * The editor's rules for a merge (⌘G) that core leaves to the editor, applied to the AI's segment_create too:
- * segments are one level (no segment and no layer already in one is merged), and shot layers merge only with
- * neighbouring shots. Each op is checked against the file as the ops before it leave it.
- */
-export function checkMerges(file: unknown, ops: readonly unknown[], context: TimelineContext) {
-  const shotOrder = context.sequence ? [...context.layers].sort((a, b) => a.in - b.in).map(l => l.id) : [];
+/** Op names timeline_edit takes: core's ops without the segment ones (segments were removed from the editor). */
+const EDIT_OPS = TIMELINE_OPS.filter(op => !op.startsWith('segment_'));
+
+/** Refuses segment ops before core sees them: segments (分段) are gone; old files keep the field, which is ignored. */
+export function refuseSegmentOps(ops: readonly unknown[]) {
   ops.forEach((raw, i) => {
-    const op = raw as { op?: unknown; layers?: unknown } | null;
-    if (op?.op !== 'segment_create' || !Array.isArray(op.layers)) return;
-    const fail = (message: string): never => { throw new Error(`Op ${i + 1}: ${message}`); };
-    const segments = normalizeTimeline(i ? applyTimelineOps(file, ops.slice(0, i), context).edits : file).segments ?? [];
-    const ids = op.layers.filter((x): x is string => typeof x === 'string');
-    const seg = ids.find(id => segments.some(s => s.id === id));
-    if (seg) fail(`${seg} is a segment, and segments are one level: dissolve it (segment_dissolve) and merge its layers instead`);
-    const inside = ids.find(id => segments.some(s => s.layers.includes(id)));
-    if (inside) fail(`${inside} is already in segment ${segments.find(s => s.layers.includes(inside))!.id}; segments are one level`);
-    const at = ids.map(id => shotOrder.indexOf(id)).filter(n => n >= 0).sort((a, b) => a - b);
-    if (at.some((n, k) => k > 0 && n !== at[k - 1]! + 1)) fail(`shots merge only with their neighbours: ${at.map(n => shotOrder[n]).join(', ')} are not next to each other`);
+    const op = (raw as { op?: unknown } | null)?.op;
+    if (typeof op === 'string' && op.startsWith('segment_')) throw new Error(`Op ${i + 1}: ${op} is gone: segments (分段) were removed from Mografy. Layers stay one row each; old segments in the file are ignored.`);
   });
 }
 
@@ -190,7 +179,7 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   const media = normalizeTimeline(file);
   const tracks = sortTracks(media.tracks ?? []);
   const animTrack = tracks.find(t => t.kind === 'anim')?.id ?? 'anim';
-  const segments = media.segments ?? [], video = media.video ?? [], audio = media.audio ?? [], shy = new Set(media.shy ?? []);
+  const video = media.video ?? [], audio = media.audio ?? [], shy = new Set(media.shy ?? []);
   const folded = (id: string) => shy.has(id) ? ' · folded out of the list (從清單收起, shy; still drawn)' : '';
   const lines = [`Timeline file: ${state.path}${state.duration !== undefined ? ` · film ${sec(state.duration)}` : ''}${state.error ? ` · ! scene error: ${state.error}` : ''}`];
   lines.push('', `Tracks (top to bottom; audio stays at the bottom)${tracks.length ? '' : ': none stored (clips use v1, layers the animation row)'}`);
@@ -198,7 +187,7 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   const shots = context.shots ?? [];
   lines.push('', `Shots (${shots.length}; markers above the ruler, moved with shot_set {index, end}${Array.isArray((file as { shots?: unknown } | null)?.shots) ? '; ends set in the timeline file' : ''})`);
   shots.forEach((s, i) => lines.push(`${i}. ${s.title ?? `S${String(i + 1).padStart(2, '0')}`} ${sec(i ? shots[i - 1]!.end : 0)}–${sec(s.end)}`));
-  if (context.sequence) lines.push('The layers below are these shots in order (shot layers): merge neighbouring shots with segment_create {layers: [their ids]}.');
+  if (context.sequence) lines.push('The layers below are these shots in order (shot layers).');
   const transitions = state.transitions;
   lines.push('', `Transitions (${transitions.length}; read only: drawn by the scene code, listed in mografy.json review.transitions)`);
   transitions.forEach((t, i) => lines.push(`${i + 1}. ${t.name ? `"${t.name}" ` : ''}${sec(t.start)}–${sec(t.end)}`));
@@ -210,14 +199,6 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   const captions = media.captions ?? [], style = captionStyleOf(media.captionStyle);
   lines.push('', `Subtitles (${captions.length}; the editor's subtitle row, drawn over the film in one style: ${style.position}, size ${style.size}, ${style.background ? 'on a band' : 'outlined'}, at most ${style.lines} line${style.lines === 1 ? '' : 's'})`);
   captions.forEach((c, i) => lines.push(`${i + 1}. ${c.id} ${sec(c.in)}–${sec(c.out)} ${JSON.stringify(c.text)}`));
-  lines.push('', `Segments (${segments.length})`);
-  const tree = (parent: string | undefined, indent: string) => {
-    for (const s of segments.filter(x => x.parent === parent)) {
-      lines.push(`${indent}- ${s.id} "${s.name}" ${sec(s.in)}–${sec(s.out)}${s.colour ? ` colour ${s.colour}` : ''}${s.fixed ? ' fixed span' : ''}: ${s.layers.join(', ')}${s.layers.some(l => parts.some(p => p.id === l)) ? ' (holds a part)' : ''}${folded(s.id)}`);
-      tree(s.id, `${indent}  `);
-    }
-  };
-  tree(undefined, '');
   lines.push('', `Video clips (${video.length})`);
   [...video].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach((c, i) =>
     lines.push(`${i + 1}. ${c.id} ${c.file} file ${sec(c.from)}–${sec(c.to)} at ${sec(c.start)}–${sec(clipEnd(c))} track ${c.track} volume ${c.volume}`));
@@ -228,7 +209,7 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}${m.duration !== undefined ? ` ${sec(m.duration)}` : m.kind === 'video' ? ' (length unreadable: give to)' : ''}`));
   const end = Math.max(state.duration ?? 0, ...video.map(clipEnd), ...audio.map(clipEnd));
   lines.push('', `Total: ${sec(end)}`);
-  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), segments, video, audio, captions, captionStyle: style, transitions, tracks, parts, shots, shy: [...shy], media: context.media } };
+  return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), video, audio, captions, captionStyle: style, transitions, tracks, parts, shots, shy: [...shy], media: context.media } };
 }
 
 const guideFiles = () => sharedSkillFiles().mografy as Record<string, string>;
@@ -411,7 +392,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'timeline_read', title: 'Read the timeline',
-      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, shot markers, segments (分段, grouped layers, with label colours) as a tree, rows folded out of the list (從清單收起), component parts, video clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, shot markers, transitions (read only), rows folded out of the list (從清單收起), component parts, subtitles with their style, video and audio clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -425,17 +406,17 @@ export function tools(hosts: Hosts): Tool[] {
     {
       name: 'timeline_edit', title: 'Edit the timeline',
       description: [
-        'Edit segments (分段), shot markers, shy marks, subtitles (字幕), video and audio clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing, and the whole call is one write (the editor undoes it in one step). The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read. Transitions are read only: the scene code draws them.',
-        'Ops: segment_create {layers: [layer ids], name?} (merges layers into one segment, like ⌘G in the editor; shot layers must be neighbouring shots; segments are one level: a segment, or a layer already in one, is not merged again) · segment_dissolve {id} (splits a segment back into its layers, like ⇧⌘G) · segment_rename {id, name} · segment_colour {id, colour (#rrggbb label colour; default: its shot\'s)} · segment_delete {id, confirm: true} (also removes its layers: ask first; not a segment holding a component part) · part_delete {id, confirm: true} (removes a component part and its own segment: ask first; a part\'s own segment cannot be dissolved) · shy_set {ids: [layer, segment or track ids], shy} (從清單收起: folds rows out of the editor\'s list when the person turns on hiding; they still draw) · shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; the last shot ends with the film) ·',
+        'Edit shot markers, shy marks, subtitles (字幕), video and audio clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing, and the whole call is one write (the editor undoes it in one step). The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read. Transitions are read only: the scene code draws them.',
+        'Ops: shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; the last shot ends with the film) · shy_set {ids: [layer or track ids], shy} (從清單收起: folds rows out of the editor\'s list when the person turns on hiding; they still draw) · part_delete {id, confirm: true} (removes a component placed in the editor, which is one layer: ask first) ·',
         'Subtitle row: caption_add {text, in, out} (to subtitle a film, send one caption_add per subtitle in a single call: one write, undone in one step) · caption_set {id, text?, in?, out?} · caption_split {id, at, text? (the second half\'s text; default the same)} · caption_delete {id} · caption_style {position?: bottom|top, size?: s|m|l, background?: true (a dark band) | false (outlined), lines?: 1|2} (one style for every subtitle). Write subtitles from the script, the scene\'s text or text the person gives you; never transcribe speech ·',
         'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} · audio_add, audio_split, audio_move {id, start, track?}, audio_trim, audio_delete, audio_volume (the same for sound files on audio tracks, default a1) ·',
         'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br), under? (v1 only: layer ids drawn under the video, [] for none)}.',
-        'You cannot see or hear video or audio: ask the person which part to cut before splitting, trimming or deleting.',
+        'The editor has no import or cut controls: video and audio reach the timeline only through these ops, from files in assets/. You cannot see or hear video or audio: ask the person which part to cut before splitting, trimming or deleting. Segments (分段) were removed; segment ops are refused.',
       ].join(' '),
       inputSchema: {
         type: 'object', properties: {
           project: PROJECT,
-          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Edits, applied in order.', items: { type: 'object', properties: { op: { type: 'string', enum: TIMELINE_OPS } }, required: ['op'] } },
+          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Edits, applied in order.', items: { type: 'object', properties: { op: { type: 'string', enum: EDIT_OPS } }, required: ['op'] } },
           dryRun: { type: 'boolean', description: 'Check the ops and report the changes without writing (default false).' },
         },
         required: ['ops'],
@@ -448,7 +429,7 @@ export function tools(hosts: Hosts): Tool[] {
         const dryRun = args.dryRun === true;
         return hosts.with(dir, async host => {
           const state = await timelineState(dir, await host.snapshot());
-          checkMerges(state.file, args.ops as unknown[], state.context);
+          refuseSegmentOps(args.ops as unknown[]);
           const { edits, changes } = applyTimelineOps(state.file, args.ops as unknown[], state.context);
           if (dryRun) return done([`Dry run: ${state.path} unchanged. These ${changes.length} change(s) would apply:`, ...changes], { dryRun: true, changes, edits });
           const result = await host.writeTimeline(edits);
