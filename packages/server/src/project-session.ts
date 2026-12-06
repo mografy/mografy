@@ -12,6 +12,8 @@ import { clearActive, rememberProject, writeActive } from './workspace-state.js'
 /** Owns the currently opened Project, its lock, switches, and catalog invalidation. */
 export class ProjectSession extends EventEmitter<{ event: [ServerEvent] }> {
   private switching: Promise<unknown> = Promise.resolve();
+  /** Projects switched away from that are still closing, by folder. */
+  private leaving = new Map<string, Promise<void>>();
   private closing: Promise<void> | undefined;
   private closed = false;
   private url = '';
@@ -74,6 +76,7 @@ export class ProjectSession extends EventEmitter<{ event: [ServerEvent] }> {
         return this.current.snapshot();
       }
       if (!await isProject(target)) throw new ApiError(404, 'NOT_A_PROJECT', `${target} has no mografy.json`);
+      await this.leaving.get(target);
       let nextLock: ServerLock;
       try { nextLock = await ServerLock.acquire(target, this.token); }
       catch (error) {
@@ -96,7 +99,11 @@ export class ProjectSession extends EventEmitter<{ event: [ServerEvent] }> {
       this.unsubscribe = this.listen(next);
       next.watch();
       this.catalog = undefined;
-      try { await old.close(); } finally { await oldLock.release(); }
+      // The old project finishes its background Chromium work (a 3D thumbnail can take seconds) after the new one is
+      // shown, not before: the switch no longer waits for it. Opening it again waits for that close (its lock).
+      const closing = (async () => { try { await old.close(); } finally { await oldLock.release(); } })().catch(() => {});
+      this.leaving.set(old.dir, closing);
+      void closing.then(() => { if (this.leaving.get(old.dir) === closing) this.leaving.delete(old.dir); });
       await this.remember();
       const snapshot = this.current.snapshot();
       if (!this.closed) this.emit('event', { type: 'snapshot', reason: 'switch', snapshot });
@@ -111,6 +118,7 @@ export class ProjectSession extends EventEmitter<{ event: [ServerEvent] }> {
     this.closed = true;
     return this.closing ??= (async () => {
       await this.switching;
+      await Promise.all(this.leaving.values());
       this.unsubscribe();
       try { await this.current.close(); }
       finally { await this.lock.release(); await clearActive(this.token); this.removeAllListeners(); }

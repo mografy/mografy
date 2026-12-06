@@ -40,6 +40,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
   private builds = new Map<string, SceneBuild>();
   private stateTimer: ReturnType<typeof setTimeout> | undefined;
   private thumbnail: string | null = null;
+  private saving: Promise<unknown> | undefined;
   private closed = false;
   private reviews = new Set<Promise<unknown>>();
   private readonly watcher: ProjectWatcher;
@@ -380,14 +381,17 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
       const revision = sha256(this.raw), version = scene.version;
       return { png: await page.thumb(Math.max(0, Math.min(time ?? scene.meta.duration * .45, scene.meta.duration)), 480), revision, version };
     });
-    return this.run(async () => {
+    const save = async () => {
       if (this.scene?.version !== version || sha256(this.raw) !== revision) return;
       await atomicWrite(projectPaths(this.dir).thumb, png);
       await atomicWrite(projectPaths(this.dir).thumbInfo, JSON.stringify({ version, revision }) + '\n').catch(() => {});
       this.thumbnail = sha256(png);
       this.publish('thumbnail');
       return this.thumbnail;
-    });
+    };
+    // A capture that finishes while the project closes (switching no longer waits for it) is still saved, so the next
+    // open does not draw it again.
+    return this.closed ? (this.saving = queueProjectWrite(this.dir, save)) : this.run(save);
   }
 
   startRender(input: ExportRequest | string = {}) { return this.jobs.start(input, this.current()); }
@@ -425,6 +429,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
     await this.queue;
     if (this.stateTimer) await queueProjectWrite(this.dir, () => atomicWrite(projectPaths(this.dir).stateFile, JSON.stringify(this.state) + '\n')).catch(() => {});
     await this.frames.close();
+    await this.saving?.catch(() => {});
     await this.host.close();
     this.removeAllListeners();
   }
