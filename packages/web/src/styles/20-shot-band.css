@@ -24,7 +24,6 @@
 /* Names come first: a row's name keeps its room; a badge and a track's sub label shrink away first,
    and the fold switch shows only on hover, on the picked row, or while it is on. */
 .tl-names button.tl-name > span { flex: 0 0 auto; max-width: 100%; min-width: 2em; }
-.tl-names button.tl-name > .tl-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 
 /* Tidy pass: a quiet shot band, icon tools. */
 .timeline { --marker: 16px; }

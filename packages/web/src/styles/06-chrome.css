@@ -27,10 +27,6 @@
 
 /* ---------------------------------------------------------------- calmer chrome */
 .thumb b { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(135deg, var(--ui-hover), var(--ui-raised)); color: var(--muted); font-size: 15px; font-weight: 600; }
-.tl-names li.layer.shown .tl-eye { opacity: 0; }
-.tl-names li.layer:hover .tl-eye, .tl-names li.layer.current .tl-eye, .tl-names .tl-eye:focus-visible { opacity: 1; }
-.tl-names li.layer .tl-grip { opacity: 0; }
-.tl-names li.layer:hover .tl-grip { opacity: .7; }
 .tl-row.transition .solid span { opacity: 0; transition: opacity .12s; }
 .tl-row.transition .solid:hover span { opacity: 1; }
 .timeline-foot { display: flex; justify-content: space-between; gap: 16px; color: var(--faint); font-size: 12px; flex-wrap: wrap; margin-top: 8px; }

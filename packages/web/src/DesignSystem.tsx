@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { ListChecksIcon } from '@phosphor-icons/react/dist/csr/ListChecks';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { createSceneRuntime } from '@mografy/runtime';
 import type { ParameterValues, Snapshot } from '@mografy/core';
 import { useT } from './i18n.js';
@@ -196,7 +194,7 @@ export function DesignPanel({ snapshot, session, editor, player, values, onSeek,
     <div className="dsp-block">
       <div className="dsp-label">
         <span>{t.dsShotColours}</span>
-        {changed ? <button className="dsp-link" onClick={() => setSwaps({})}><ArrowCounterClockwiseIcon size={12} /> {t.dsResetAll(changed)}</button> : <small>{shot.in.toFixed(1)}–{shot.out.toFixed(1)} s</small>}
+        {changed ? <button className="dsp-link" onClick={() => setSwaps({})}>{t.dsResetAll(changed)}</button> : <small>{shot.in.toFixed(1)}–{shot.out.toFixed(1)} s</small>}
       </div>
       {scanError ? <p className="error-text">{scanError}</p> : !palettes ? <div className="dsp-card dsp-loading"><div className="dsp-bar skeleton" /><p>{t.dsScanning}</p></div> :
         <div className="dsp-card">
@@ -239,7 +237,7 @@ function ColourEditor({ from, now, others, onPick, onReset }: { from: string; no
     </div>
     <div className="dsp-hexrow">
       <input value={text} spellCheck={false} maxLength={7} aria-label="hex" onChange={e => setText(e.currentTarget.value)} onBlur={e => commit(e.currentTarget.value)} onKeyDown={e => { if (e.key === 'Enter') commit(e.currentTarget.value); }} />
-      {onReset ? <button className="dsp-link" onClick={onReset}><ArrowCounterClockwiseIcon size={12} /> {t.dsResetColour}</button> : null}
+      {onReset ? <button className="dsp-link" onClick={onReset}>{t.dsResetColour}</button> : null}
     </div>
     <div className="dsp-suggest">
       <small>{t.dsTones}</small>
@@ -290,10 +288,9 @@ function StyleRules({ projectDir }: { projectDir: string }) {
 
   return <>
     <button className="dsp-entry" onClick={() => setOpen(true)} disabled={text === null}>
-      <span className="dsp-entry-icon"><ListChecksIcon size={18} /></span>
       <span className="dsp-entry-text"><b>{t.dsRules}</b><small>{text === null ? '…' : rules.length ? `${t.dsRuleCount(rules.length)} · style.md` : t.dsRulesNone}</small></span>
       {rules.length ? <span className="dsp-entry-peek">{rules.slice(0, 2).map(r => <i key={r.i}>{r.text}</i>)}</span> : null}
-      <CaretRightIcon size={14} />
+      <span className="dsp-entry-open">{t.panelOpen}</span>
     </button>
     <dialog ref={dialog} className="export-dialog style-dialog" aria-labelledby="style-title" onClose={() => { setOpen(false); setEditing(false); }}
       onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>

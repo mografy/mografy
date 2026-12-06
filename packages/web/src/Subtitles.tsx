@@ -16,9 +16,9 @@ export function subtitleNumbers(snapshot: Snapshot, layers: TimelineLayer[]): Ma
  * The scene's subtitle parameters as one list. Each row names the layer that shows it and when, so a click jumps
  * there; edits save like any parameter.
  */
-export function Subtitles({ snapshot, values, onChange, onReset, layers, selected, player, onSelect, onSeek }: {
+export function Subtitles({ snapshot, values, onChange, onReset, layers, player, onSeek }: {
   snapshot: Snapshot; values: ParameterValues; onChange(id: string, v: ParameterValue): void; onReset(id: string): void;
-  layers: TimelineLayer[]; selected: string | null; player: ScenePlayer | null; onSelect(id: string): void; onSeek(t: number): void;
+  layers: TimelineLayer[]; player: ScenePlayer | null; onSeek(t: number): void;
 }) {
   const t = useT(), time = usePlayerView(player, 'frames').t;
   const defs = snapshot.scene?.params ?? {}, saved = snapshot.project?.params ?? {};
@@ -46,8 +46,8 @@ export function Subtitles({ snapshot, values, onChange, onReset, layers, selecte
       {shown.map((r, i) => {
         const value = String(values[r.id] ?? r.def), isOpen = isOpenId(r.id), live = r.layer && time >= r.layer.in && time < r.layer.out;
         const edited = r.id in saved && value !== r.def;
-        return <li key={r.id} data-param={r.id} title={r.id} className={`param ${isOpen ? 'open' : ''} ${live ? 'live' : ''} ${edited ? 'edited' : ''} ${r.layer && r.layer.id === selected ? 'selected' : ''}`}>
-          <button className="sub-row" aria-expanded={isOpen} onClick={() => { toggle(r.id); if (r.layer) { onSelect(r.layer.id); onSeek(r.layer.in + Math.min(.8, (r.layer.out - r.layer.in) / 2)); } }}>
+        return <li key={r.id} data-param={r.id} title={r.id} className={`param ${isOpen ? 'open' : ''} ${live ? 'live' : ''} ${edited ? 'edited' : ''}`}>
+          <button className="sub-row" aria-expanded={isOpen} onClick={() => { toggle(r.id); if (r.layer) { onSeek(r.layer.in + Math.min(.8, (r.layer.out - r.layer.in) / 2)); } }}>
             <span className="sub-n">S{String(i + 1).padStart(2, '0')}</span>
             <span className="sub-main"><span className="sub-name">{r.name}</span><span className="sub-text">{value}</span></span>
             {r.layer ? <span className="sub-time">{r.layer.in.toFixed(1)}–{r.layer.out.toFixed(1)}s</span> : null}

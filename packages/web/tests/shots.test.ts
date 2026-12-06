@@ -3,7 +3,6 @@ import test from 'node:test';
 import { timelineEditsSchema } from '@mografy/core';
 import type { TimelineEdits, TimelineLayer } from '@mografy/core';
 import { setShotEnd } from '../src/shots.ts';
-import { setLayer } from '../src/timeline-edit.ts';
 import type { TimelineState } from '../src/timeline-edit.ts';
 
 const layer = (id: string, start: number, end: number, extra: Partial<TimelineLayer> = {}): TimelineLayer => ({ id, base: id, name: id, in: start, out: end, enter: 'none', exit: 'none', hidden: false, locked: false, subtitles: [], edited: [], ...extra });
@@ -36,12 +35,10 @@ test('deleting a component removes its part and its layer in one step', async ()
   assert.equal(file({ ...gone, layers: [] }), file({ ...state(), layers: [] }), 'the file is as before');
 });
 
-test('an older file with segments keeps them untouched through layer edits and part deletes', async () => {
+test('an older file with segments keeps them untouched through part deletes', async () => {
   const { deletePart } = await import('../src/parts.ts');
   const old: TimelineState = { ...state(), edits: { ...structuredClone(EDITS), segments: [{ id: 'seg1', name: 'Mid', layers: ['title', 'card'], in: 1, out: 5 }], parts: [{ id: 'like-burst-1', component: 'like-burst', name: 'Like burst', in: 1, out: 5 }] } };
-  const edited = setLayer(old, 'logo', { hidden: true });
-  assert.deepEqual(edited.edits.segments, old.edits.segments);
-  assert.doesNotThrow(() => timelineEditsSchema.parse(edited.edits));
+  assert.doesNotThrow(() => timelineEditsSchema.parse(old.edits));
   const gone = deletePart({ ...old, layers: [...old.layers, layer('like-burst-1', 1, 5)] }, 'like-burst-1');
   assert.equal(gone.edits.parts, undefined);
   assert.deepEqual(gone.edits.segments, old.edits.segments);

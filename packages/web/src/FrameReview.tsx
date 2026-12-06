@@ -10,7 +10,7 @@ export function FrameReview({ snapshot, session }: { snapshot: Snapshot; session
   const [review, setReview] = useState<{ files: string[] } | null>(null);
   const [reviewing, setReviewing] = useState(false), [reviewMessage, setReviewMessage] = useState('');
   return <div className="inspector-footer">
-    <details className="review-tools"><summary>{t.frTitle}</summary><p className="panel-help">{t.frHelp}</p><button className="review-button" disabled={reviewing || !snapshot.scene} onClick={() => { setReviewing(true); setReviewMessage(''); session.review().then(setReview, e => setReviewMessage(String(e.message))).finally(() => setReviewing(false)); }}>{reviewing ? t.frMaking : t.frCreate}</button>
+    <details className="review-tools"><summary data-show={t.frShow} data-hide={t.frHide}>{t.frTitle}</summary><p className="panel-help">{t.frHelp}</p><button className="review-button" disabled={reviewing || !snapshot.scene} onClick={() => { setReviewing(true); setReviewMessage(''); session.review().then(setReview, e => setReviewMessage(String(e.message))).finally(() => setReviewing(false)); }}>{reviewing ? t.frMaking : t.frCreate}</button>
     {review ? <ul className="files">{review.files.map(f => <li key={f}><a href={projectFileUrl(snapshot.projectDir, f)} target="_blank" rel="noreferrer">{basename(f)}</a></li>)}</ul> : null}
     {reviewMessage ? <p className="error-text">{reviewMessage}</p> : null}</details>
   </div>;
