@@ -22,7 +22,7 @@ beforeEach(async () => {
 afterEach(async () => { await fixture?.close(); });
 
 test('export dialog: four usable formats, keyboard choices, advanced controls and unchanged project defaults', { timeout: 120_000 }, async () => {
-  await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click(); // the scene's controls are on the design page
+  await page.locator('.inspector').getByRole('button', { name: /^Design/ }).click(); // the scene's controls are on the design page
   assert.equal(await page.locator('[data-param=name]').count(),0);
   assert.equal(await page.locator('[data-param=subtitle]').count(),1);
   assert.equal(await page.getByText('Final frame',{exact:true}).count(),0);

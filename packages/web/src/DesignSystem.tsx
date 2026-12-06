@@ -82,23 +82,30 @@ function scanPalettes(box: HTMLElement, snapshot: Snapshot, shots: Shot[], value
  * How many colours the film draws with, for the film panel's 設計 row ("配色 6"): the same scan as the design page,
  * started after a pause so it never slows opening a project. Null until it is known.
  */
-export function useColourCount(snapshot: Snapshot | null, editor: TimelineEditor, values: ParameterValues): [number | null, ReactNode] {
+export function useColourCount(snapshot: Snapshot | null, editor: TimelineEditor, values: ParameterValues): [number | null, ReactNode, string[]] {
   const box = useRef<HTMLDivElement>(null);
-  const [count, setCount] = useState<number | null>(null);
+  const [colours, setColours] = useState<string[] | null>(null);
+  const count = colours ? colours.length : null;
   const t = useT();
   const version = snapshot?.scene?.version;
   useEffect(() => {
-    setCount(null);
+    setColours(null);
     if (!snapshot?.scene || !snapshot.project) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       if (!box.current) return;
       scanPalettes(box.current, snapshot, shotsOf(snapshot, editor, t.dsWholeFilm), values)
-        .then(found => { if (!cancelled) setCount(new Set(found.flat().map(c => c.hex)).size); }, () => {});
+        .then(found => {
+          if (cancelled) return;
+          // Most used first: the film panel shows the first few as swatches.
+          const share = new Map<string, number>();
+          for (const c of found.flat()) share.set(c.hex, (share.get(c.hex) ?? 0) + c.share);
+          setColours([...share.entries()].sort((a, b) => b[1] - a[1]).map(([hex]) => hex));
+        }, () => { if (!cancelled) setColours([]); });
     }, 1200);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
-  return [count, <div key="scan" ref={box} className="dsp-scanbox" aria-hidden="true" />];
+  return [count, <div key="scan" ref={box} className="dsp-scanbox" aria-hidden="true" />, colours ?? []];
 }
 /** The shot under the playhead; where shots overlap, the later-starting one shows (as in the player). */
 const shotAt = (shots: Shot[], t: number) => {
@@ -111,8 +118,10 @@ const shotAt = (shots: Shot[], t: number) => {
  * The inspector's Design tab: the shots, the colours the current one draws with (a swap changes the colour across the
  * film, saved as mografy.json `colors`), and the project's style.md as a list of rules the AI follows.
  */
-export function DesignPanel({ snapshot, session, editor, player, values, onSeek }: {
+export function DesignPanel({ snapshot, session, editor, player, values, onSeek, focus }: {
   snapshot: Snapshot; session: Session; editor: TimelineEditor; player: ScenePlayer | null; values: ParameterValues; onSeek(t: number): void;
+  /** A colour picked on the film's panel: its shot is shown and its editor opened. */
+  focus?: string | undefined;
 }) {
   const t = useT();
   const project = snapshot.project!, meta = snapshot.scene!.meta, version = snapshot.scene!.version;
@@ -153,6 +162,15 @@ export function DesignPanel({ snapshot, session, editor, player, values, onSeek 
   }, [swaps]);
   useEffect(() => () => player?.setColors(undefined), [player]);
 
+  // A colour picked on the film's panel: go to the first shot that draws it, and open it once that shot shows.
+  const focused = useRef<'seek' | 'done' | null>(null);
+  useEffect(() => {
+    if (!focus || !palettes || focused.current === 'done') return;
+    const i = palettes.findIndex(list => list.some(c => c.hex === focus));
+    if (i < 0) { focused.current = 'done'; return; }
+    if (palettes[Math.min(current, palettes.length - 1)]?.some(c => c.hex === focus)) { setOpen(focus); focused.current = 'done'; setTimeout(() => scanBox.current?.parentElement?.querySelector('.dsp-colours li.open')?.scrollIntoView({ block: 'center' }), 600); return; }
+    if (!focused.current) { focused.current = 'seek'; onSeek(shots[i]!.in + 1e-3); setCurrent(i); }
+  }, [palettes, focus, current]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (from: string, to: string) => setSwaps(s => { const next = { ...s }; if (to.toLowerCase() === from) delete next[from]; else next[from] = to.toLowerCase(); return next; });
   const unpick = (from: string) => pick(from, from);
   const index = Math.min(current, shots.length - 1), shot = shots[index]!;

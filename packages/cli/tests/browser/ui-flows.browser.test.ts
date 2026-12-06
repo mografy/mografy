@@ -618,8 +618,8 @@ test('subtitle row: T adds at the playhead, Enter splits, the panel edits the fi
   assert.equal(saved[0].in, 1); assert.equal(saved[1].out, 3); assert.equal(saved[0].out, saved[1].in);
   // Picking one shows it in the right panel; the film's panel holds the one style for all of them.
   await lane.locator('.solid.cap').first().click();
-  assert.equal(await page.locator('.inspector .insp-kind').innerText().then(x => x.split('\n')[0]), 'Subtitle');
-  assert.equal(await page.locator('.inspector .insp-title').innerText(), 'No. 1');
+  assert.match(await page.locator('.inspector .insp-kind').innerText().then(x => x.split('\n')[0]), /^Subtitle · S01 Open/);
+  assert.equal(await page.locator('.inspector .insp-title').innerText(), 'Hello');
   await page.keyboard.press('Delete');
   await waitFor(async () => (await edits()).captions?.length === 1, 'Delete removes the picked subtitle');
   // A shot picked on the band shows its times, its transitions and its subtitles, with a way to add one at its start.
@@ -630,13 +630,72 @@ test('subtitle row: T adds at the playhead, Enter splits, the panel edits the fi
   await page.getByRole('button', { name: 'Show one row per shot' }).click();
   assert.equal(await page.locator('.shot-rows .shot-row').count(), await page.locator('.shot-marker').count());
   await page.getByRole('button', { name: 'Show one row per shot' }).click();
-  assert.deepEqual(await page.locator('.inspector .insp-list .insp-cap').allInnerTexts(), ['world']);
+  assert.deepEqual(await page.locator('.inspector .x-caps input').evaluateAll(els => els.map(e => (e as HTMLInputElement).value)), ['world']);
   await page.locator('.inspector').getByRole('button', { name: '＋ Add subtitle' }).click();
   await page.locator('.cap-input').waitFor();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.getByRole('combobox', { name: 'Subtitles Position' }).selectOption('top');
+  await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
   await waitFor(async () => (await edits()).captionStyle?.position === 'top', 'the style is saved');
+  assert.equal(await f.banner(), 0);
+});
+
+test('right panel: the small screen sets the subtitle position, the length stepper moves the shot\'s cut, the panel folds and stays folded', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f;
+  const dir = join(process.env.MOGRAFY_HOME!, 'panel');
+  await createProject(dir, 'Panel film', SCENE.replace("import type { FrameContext } from '@mografy/runtime';", "import type { FrameContext } from '@mografy/runtime';\nimport edits from './timeline.json';").replace(/\]\);\nexport const meta/, '], edits);\nexport const meta'));
+  await writeFile(join(dir, 'scenes/timeline.json'), '{}\n');
+  const before = (await f.stage()).version;
+  await page.reload();
+  await page.getByRole('button', { name: /Panel film/ }).first().click();
+  await page.waitForFunction(v => { const s = document.querySelector<HTMLElement>('[data-testid=stage]'); return s?.dataset.version && s.dataset.version !== v; }, before, { timeout: 30_000 });
+  await page.locator('.caption-lane').waitFor();
+  const file = async () => JSON.parse(await readFile(join(dir, 'scenes/timeline.json'), 'utf8'));
+  const until = async (check: (x: any) => boolean, what: string) => { for (let i = 0; i < 80; i++) { if (check(await file())) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(`${what}: ${JSON.stringify(await file())}`); };
+  // Nothing picked: the film's panel. Its small screen's top and bottom set the film-wide subtitle position.
+  await page.locator('.inspector .insp-kind').filter({ hasText: 'Whole film' }).waitFor();
+  assert.match(await page.locator('.inspector .x-meta').innerText(), /^640 × 360 · 0:06 · 30 fps$/);
+  await page.getByRole('radio', { name: 'Subtitles at the top' }).click();
+  await until(x => x.captionStyle?.position === 'top', 'the top of the small screen puts the subtitles at the top');
+  assert.equal(await page.getByRole('radio', { name: 'Subtitles at the top' }).getAttribute('aria-checked'), 'true');
+  await page.getByRole('radio', { name: 'Subtitles at the bottom' }).click();
+  await until(x => (x.captionStyle?.position ?? 'bottom') === 'bottom', 'the bottom puts them back');
+  // A shot: ＋ lengthens it by 0.1 s by moving its end (the next shot starts there), a typed length does the same.
+  await page.locator('.shot-marker').nth(1).click();
+  await page.locator('.inspector .insp-title').filter({ hasText: /^S02/ }).waitFor();
+  await page.getByRole('button', { name: 'Length ＋0.1' }).click();
+  await until(x => JSON.stringify(x.shots) === JSON.stringify([2, 4.6, 6]), 'the stepper moves the shot\'s end');
+  await page.getByRole('textbox', { name: 'Length', exact: true }).fill('2');
+  await page.keyboard.press('Enter');
+  await until(x => JSON.stringify(x.shots) === JSON.stringify([2, 4, 6]), 'a typed length moves the end');
+  // The last shot ends with the film: its length moves its start, and the film keeps its length.
+  await page.locator('.shot-marker').nth(2).click();
+  await page.getByRole('button', { name: 'Length −0.1' }).click();
+  await until(x => JSON.stringify(x.shots) === JSON.stringify([2, 4.1, 6]), 'the last shot shortens from its start');
+  // ⌘Z takes it back, like any timeline edit.
+  await page.locator('.track-area').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(x => JSON.stringify(x.shots) === JSON.stringify([2, 4, 6]), 'undo');
+  // Fold the panel: a strip names the selection; it stays folded after a reload; one click opens it; ⌘⌥B folds it.
+  const workspace = page.locator('main.workspace');
+  const wide = (await page.locator('[data-testid=stage]').boundingBox())!.width;
+  await page.getByRole('button', { name: 'Collapse panel' }).click();
+  await page.locator('.inspector.collapsed').waitFor();
+  assert.match(await page.locator('.x-strip').innerText(), /S03/);
+  await waitFor(async () => (await page.locator('[data-testid=stage]').boundingBox())!.width > wide, 'the preview widens');
+  assert.equal(await workspace.evaluate(el => getComputedStyle(el).getPropertyValue('--right-w').trim()), '44px');
+  await page.reload();
+  await page.locator('.inspector.collapsed').waitFor({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Open panel' }).click();
+  await page.locator('.inspector:not(.collapsed) .insp-head').waitFor();
+  await page.reload();
+  await page.locator('.inspector .insp-head').waitFor({ timeout: 30_000 });
+  assert.equal(await page.locator('.inspector.collapsed').count(), 0, 'it stays open after a reload');
+  await page.locator('.track-area').focus();
+  await page.keyboard.press('ControlOrMeta+Alt+KeyB');
+  await page.locator('.inspector.collapsed').waitFor();
+  await page.keyboard.press('ControlOrMeta+Alt+KeyB');
+  await page.locator('.inspector:not(.collapsed) .insp-head').waitFor();
   assert.equal(await f.banner(), 0);
 });
 

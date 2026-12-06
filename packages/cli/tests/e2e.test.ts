@@ -144,7 +144,7 @@ export function renderFrame(ctx, time) {
 });
 
 test('parameter panel saves values; scene updates drop incompatible ones', async () => {
-  await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click(); // the scene's controls are on the design page
+  await page.locator('.inspector').getByRole('button', { name: /^Design/ }).click(); // the scene's controls are on the design page
   const input = page.locator('[data-param=speed] input[type=number]');
   await input.fill('1.5');
   for (let i = 0; i < 50 && (await api('snapshot')).data.project.params.speed !== 1.5; i++) await new Promise(r => setTimeout(r, 100));
@@ -157,7 +157,7 @@ test('parameter panel saves values; scene updates drop incompatible ones', async
 });
 
 test('only subtitles are editable; multiple edits save, survive reload and reset safely', async () => {
-  await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click(); // the scene's subtitle parameters are on the design page
+  await page.locator('.inspector').getByRole('button', { name: /^Design/ }).click(); // the scene's subtitle parameters are on the design page
   const source = await readFile(join(dir, 'scenes/main.ts'), 'utf8');
   const fixture = source.replace('export const params = {', `export const params = {
     caption: { name: 'Second subtitle', type: 'string' as const, role: 'subtitle' as const, default: 'Second line' },`);
@@ -186,7 +186,7 @@ test('only subtitles are editable; multiple edits save, survive reload and reset
   assert.equal(await subtitle.inputValue(), original);
   await page.reload();
   await page.frameLocator('iframe.stage-frame:visible >> nth=-1').locator('canvas.stage-canvas').waitFor();
-  await page.locator('.insp-pages').getByRole('button', { name: /^Design/ }).click();
+  await page.locator('.inspector').getByRole('button', { name: /^Design/ }).click();
   assert.equal(await caption.inputValue(), 'Second copy\n第二行文字');
   assert.equal(await subtitle.inputValue(), original);
   await api('seek', 'POST', { t: 3.25 });
@@ -203,7 +203,7 @@ test('the right panel has no tabs: it shows the film, opens its pages and comes 
   const inspector = page.locator('.inspector'), pages = inspector.locator('.insp-pages');
   assert.equal(await inspector.getByRole('tablist').count(), 0, 'no tabs');
   assert.equal(await page.getByRole('heading', { name: 'Controls', exact: true }).count(), 0, 'the film shows no scene controls');
-  await pages.getByRole('button', { name: /^Design/ }).click();
+  await inspector.getByRole('button', { name: /^Design/ }).click();
   assert.equal(await inspector.locator('.insp-title').innerText(), 'Design');
   assert.ok(await page.getByRole('heading', { name: 'Colors', exact: true }).isVisible());
   assert.ok(await page.getByRole('heading', { name: 'Controls', exact: true }).isVisible(), 'the scene controls are on the design page');

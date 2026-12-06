@@ -22,6 +22,7 @@ import { useTimeline } from './useTimeline.js';
 import type { CSSProperties } from 'react';
 import { Spotlight } from './Spotlight.js';
 import { readLocal, writeLocal } from './storage.js';
+import { ignoreKey, useKeydown } from './shortcuts.js';
 import { TopBar } from './TopBar.js';
 import { Notices } from './Notices.js';
 import { useSpotlight } from './useSpotlight.js';
@@ -61,6 +62,13 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const view = usePlayerView(scene.player, 'status');
   const [guides, setGuides] = useState(false);
   const [savedProjects, setShowProjects] = useState(() => readLocal('mografy.projects') !== 'hidden');
+  // The right panel folds to a narrow strip (its header's button, or ⌘⌥B; ⌘B is the left rail's); remembered per browser.
+  const [panelFolded, setPanelFolded] = useState(() => readLocal('mografy.panel.right.collapsed') === '1');
+  useEffect(() => { writeLocal('mografy.panel.right.collapsed', panelFolded ? '1' : '0'); }, [panelFolded]);
+  useKeydown(e => {
+    if (ignoreKey(e) || !(e.metaKey || e.ctrlKey) || !e.altKey || e.shiftKey || e.code !== 'KeyB') return;
+    e.preventDefault(); setPanelFolded(v => !v);
+  }, { enabled: !settingsOpen });
   const toggleGuides = useCallback(() => setGuides(value => !value), []);
   // With the left rail on, the projects toggle (top bar, P) opens and closes the rail's panel instead.
   const rail = settings.rail;
@@ -88,9 +96,9 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
     <TopBar session={session} view={view} showProjects={showProjects} onToggleProjects={toggleProjects} onExport={showExport} onBatch={showBatch} onSettings={() => setSettingsOpen(true)} />
     <Notices snapshot={snapshot} stopped={scene.error || playerError || ''} />
 
-    <main className={`workspace ${showProjects || rail ? 'with-projects' : ''} ${rail ? 'with-rail' : ''}`} style={{ '--left-w': rail ? `${settings.railOpen ? 64 + 250 : 64}px` : `${leftPanel.width}px`, '--right-w': `${rightPanel.width}px` } as CSSProperties}>
+    <main className={`workspace ${showProjects || rail ? 'with-projects' : ''} ${rail ? 'with-rail' : ''}`} style={{ '--left-w': rail ? `${settings.railOpen ? 64 + 250 : 64}px` : `${leftPanel.width}px`, '--right-w': panelFolded ? '44px' : `${rightPanel.width}px` } as CSSProperties}>
       {showProjects && !rail ? <PanelHandle side="left" panel={leftPanel} label={t.resizeProjects} /> : null}
-      <PanelHandle side="right" panel={rightPanel} label={t.resizeInspector} />
+      {panelFolded ? null : <PanelHandle side="right" panel={rightPanel} label={t.resizeInspector} />}
       {rail ? <LeftRail settings={settings} onSettings={onSettings} snapshot={snapshot} session={session} editor={timeline} onSeek={seekTo} time={() => scene.player?.t ?? 0} sound={view.sound}
         current={projectDir} welcome={welcome} refreshKey={projectsKey} />
         : showProjects ? <Projects current={projectDir} welcome={welcome} refreshKey={projectsKey} /> : null}
@@ -102,7 +110,8 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
         effects={effects.values} previewEffects={effects.preview} playing={view.playing} sound={view.sound}
         savingEffects={effects.saving} effectsError={effects.error}
         onEffects={effects.onChange} onEffectsPreview={effects.onPreview}
-        editor={timeline} player={scene.player} onSeek={seekTo} designRequest={designRequest} />
+        editor={timeline} player={scene.player} onSeek={seekTo} designRequest={designRequest}
+        collapsed={panelFolded} onCollapse={setPanelFolded} />
       {/* Over the stage and inspector, which stay mounted so the first project opens without a reload. */}
       {welcome ? <Welcome /> : null}
     </main>

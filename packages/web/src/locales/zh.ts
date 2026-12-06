@@ -291,5 +291,15 @@ export const zh = {
   welcomePrompt: '用 Mografy 幫我做一支 15 秒的產品介紹動畫',
   welcomeTitleSome: '從左邊選一支影片開始', welcomeBodySome: '你的影片在 projects/，參考影片在 examples/。在左邊點一支就會打開；也可以新增空白專案，或請 Claude、Codex 做一支新的。',
   clipsTrack: '動畫片段', clipDrop: '把 .mografy 拖進來，會在播放頭放一段動畫片段', clipAdded: (n: string) => `已加入動畫片段「${n}」`, clipRemove: '移除片段', clipShow: '顯示片段', clipHide: '隱藏片段', clipDrag: '拖曳可移動開始時間，右鍵可移除', clipFailed: (m: string) => `無法加入片段：${m}`, clipLayersOnly: '這支影片還沒有圖層，無法放片段。請 AI 先用 timeline() 宣告圖層。',
+  // W5: the right panel's direct controls and the collapsed strip.
+  xFilm: '整部影片', xColours: '配色', xColoursAll: (n: number) => `${n} 色　全部`, xColoursAllPlain: '全部', xColourEdit: (hex: string) => `改這個顏色 ${hex}`,
+  xCaptionStyle: '字幕樣式', xCaptionSample: '字幕長這樣', xCaptionZone: { top: '字幕放上方', bottom: '字幕放下方' }, xCaptionScreenHint: '在小螢幕上點上方或下方，換字幕位置',
+  xMusicVolume: '配樂音量', xSceneControls: '場景控制項',
+  xDragEnds: '拖兩端也可以', xSecUnit: '秒', xSecs: (v: string) => `${v} 秒`, xStartAt: (v: string) => `開始 ${v}`, xEndAt: (v: string) => `結束 ${v}`,
+  xCutNote: '改的是這個鏡頭和下一個鏡頭的交界，片長不變', xCutNoteLast: '最後一個鏡頭跟著片尾：改的是它和上一個鏡頭的交界，片長不變', xCutNoteOnly: '只有一個鏡頭，長度就是片長，要在場景裡改',
+  xShotEdge: { in: '鏡頭開始', out: '鏡頭結束' }, xShotCaptions: '這個鏡頭的字幕', xCount: (n: number) => `${n} 則`,
+  xCaptionTime: '時間', xCaptionHold: '停留', xCaptionEdge: { in: '字幕開始', out: '字幕結束' }, xSplitAtCaret: '從游標拆開', xStyleWholeFilm: '樣式整部片一套，到「整部影片」改',
+  xSegmentKind: (n: number) => `分段 · ${n} 個圖層`, xSegmentName: '分段名稱', xColour: '顏色', xInside: '裡面的圖層', xClickToJump: '點一下跳過去', xDissolve: '拆開',
+  xExpandSegment: '展開', xListSep: '、', xCollapse: '收合面板', xExpand: '打開面板',
 };
 export type Dict = typeof zh;
