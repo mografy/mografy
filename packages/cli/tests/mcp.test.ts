@@ -44,9 +44,12 @@ test('mografy mcp answers the MCP handshake, lists its tools and reports tool er
     for (const name of ['list_projects', 'project_info', 'check', 'render_frame', 'review', 'read_source', 'write_source', 'export', 'read_guide', 'asset_import', 'timeline_read', 'timeline_edit']) assert.ok(names.includes(name), name);
 
     const guide = await request('tools/call', { name: 'read_guide', arguments: { topic: 'taste' } });
-    assert.match(guide.result.content[0].text, /^# Default taste/);
+    assert.match(guide.result.content[0].text, /^# Taste/);
     const video = await request('tools/call', { name: 'read_guide', arguments: { topic: 'video' } });
-    assert.match(video.result.content[0].text, /^# Simple video editing/);
+    assert.match(video.result.content[0].text, /^# Editing and compositing/);
+    const section = await request('tools/call', { name: 'read_guide', arguments: { topic: 'editing', section: 'confirm points' } });
+    assert.match(section.result.content[0].text, /^## Confirm points/);
+    assert.doesNotMatch(section.result.content[0].text, /## Cutting/);
     const missing = await request('tools/call', { name: 'check', arguments: { project: '/definitely/not/a/project' } });
     assert.equal(missing.result.isError, true);
     assert.match(missing.result.content[0].text, /not a Mografy project/);
@@ -115,8 +118,8 @@ test('timeline_edit refuses segment and shy ops, ignores old segments and adds s
     const read = await call('timeline_read', {});
     assert.ok(!read.isError, read.content[0].text);
     assert.deepEqual(read.structuredContent.layers.map((l: { id: string }) => l.id), ['shot-1', 'shot-2', 'shot-3']);
-    assert.match(read.content[0].text, /Transitions \(1; read only[\s\S]*1\. "S01 → S02" 0\.8s–1\.2s/);
-    assert.match(read.content[0].text, /shot layers/);
+    assert.match(read.content[0].text, /Transitions \(1; read only\)\n"S01 → S02" 0\.8s–1\.2s/);
+    assert.match(read.content[0].text, /the layers are these shots/);
     // Segments and folded rows are gone: an old file's segments and shy marks are not listed, and their ops are refused before anything is written.
     assert.doesNotMatch(read.content[0].text, /seg1|Segments|從清單收起/);
     assert.equal(read.structuredContent.segments, undefined);
@@ -163,7 +166,7 @@ test('timeline_read and timeline_edit place video clips in scenes/timeline.json'
     assert.ok(!read.isError, read.content[0].text);
     const layers: { id: string }[] = read.structuredContent.layers;
     assert.equal(layers.length, 2, read.content[0].text);
-    assert.match(read.content[0].text, /assets\/talk\.mp4 video \(length unreadable: give to\)/);
+    assert.match(read.content[0].text, /assets\/talk\.mp4 video \(length unknown: pass `to`\)/);
     assert.match(read.content[0].text, /assets\/real\.mp4 video 3s/);
     // A probed length is video_add's default end, and no clip may run past it.
     const whole = await call('timeline_edit', { ops: [{ op: 'video_add', file: 'real.mp4', start: 0, from: 1 }], dryRun: true });
@@ -186,7 +189,7 @@ test('timeline_read and timeline_edit place video clips in scenes/timeline.json'
     assert.equal(file.captions.length, 1);
     assert.deepEqual(file.video, [{ id: 'c1', file: 'assets/talk.mp4', from: 0, to: 2, start: 0, volume: 1, track: 'v1' }]);
     const again = await call('timeline_read', {});
-    assert.match(again.content[0].text, /c1 assets\/talk\.mp4 file 0s–2s at 0s–2s track v1/);
+    assert.match(again.content[0].text, /c1 assets\/talk\.mp4 \[0s–2s\] at 0s–2s v1 vol 1/);
 
     // Shot markers round-trip; parts and video stay as they were.
     await mkdir(join(dir, 'scenes/parts'), { recursive: true });

@@ -24,7 +24,7 @@ interface Tool {
   run(args: Args, context: CallContext): Promise<ToolResult>;
 }
 
-const PROJECT = { type: 'string', description: 'Project folder: an absolute path, or a folder name from list_projects. Defaults to MOGRAFY_PROJECT or the current folder.' };
+const PROJECT = { type: 'string', description: 'Absolute folder or list_projects name; default MOGRAFY_PROJECT or the current folder.' };
 const text = (value: string): Content => ({ type: 'text', text: value });
 const png = (data: Buffer): Content => ({ type: 'image', data: data.toString('base64'), mimeType: 'image/png' });
 const done = (lines: string[], structured?: Record<string, unknown>, images: Content[] = []): ToolResult =>
@@ -185,44 +185,57 @@ function describeTimeline(state: Awaited<ReturnType<typeof timelineState>>) {
   const animTrack = tracks.find(t => t.kind === 'anim')?.id ?? 'anim';
   const video = media.video ?? [], audio = media.audio ?? [];
   const lines = [`Timeline file: ${state.path}${state.duration !== undefined ? ` · film ${sec(state.duration)}` : ''}${state.error ? ` · ! scene error: ${state.error}` : ''}`];
-  lines.push('', `Tracks (top to bottom; audio stays at the bottom)${tracks.length ? '' : ': none stored (clips use v1, layers the animation row)'}`);
-  tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}${t.under ? ` under: ${t.under.length ? t.under.join(', ') : '(none)'}` : ''}`));
+  lines.push('', `Tracks (top first)${tracks.length ? '' : ': none stored'}`);
+  tracks.forEach(t => lines.push(`${t.id} ${t.kind} "${t.name}"${['hidden', 'muted', 'locked'].filter(k => t[k as 'hidden']).map(k => ` ${k}`).join('')}${t.layout ? ` layout ${t.layout}` : ''}${t.under ? ` under: ${t.under.length ? t.under.join(', ') : '(none)'}` : ''}`));
   const shots = context.shots ?? [];
-  lines.push('', `Shots (${shots.length}; markers above the ruler, moved with shot_set {index, end}${Array.isArray((file as { shots?: unknown } | null)?.shots) ? '; ends set in the timeline file' : ''})`);
+  lines.push('', `Shots (${shots.length}${Array.isArray((file as { shots?: unknown } | null)?.shots) ? '; ends edited' : ''})`);
   shots.forEach((s, i) => lines.push(`${i}. ${s.title ?? `S${String(i + 1).padStart(2, '0')}`} ${sec(i ? shots[i - 1]!.end : 0)}–${sec(s.end)}`));
-  if (context.sequence) lines.push('The layers below are these shots in order (shot layers).');
+  if (context.sequence) lines.push('(the layers are these shots)');
   const transitions = state.transitions;
-  lines.push('', `Transitions (${transitions.length}; read only: drawn by the scene code, listed in mografy.json review.transitions)`);
-  transitions.forEach((t, i) => lines.push(`${i + 1}. ${t.name ? `"${t.name}" ` : ''}${sec(t.start)}–${sec(t.end)}`));
+  lines.push('', `Transitions (${transitions.length}; read only)`);
+  transitions.forEach(t => lines.push(`${t.name ? `"${t.name}" ` : ''}${sec(t.start)}–${sec(t.end)}`));
   lines.push('', `Layers (${context.layers.length}, track ${animTrack})`);
-  context.layers.forEach((l, i) => lines.push(`${i + 1}. ${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}`));
+  context.layers.forEach(l => lines.push(`${l.id} "${l.name ?? l.id}" ${sec(l.in)}–${sec(l.out)}${l.locked ? ' locked' : ''}`));
   const parts = media.parts ?? [];
-  lines.push('', `Parts (${parts.length}; built-in components placed in the editor; only part_delete changes them)`);
-  parts.forEach((p, i) => lines.push(`${i + 1}. ${p.id} ${p.component} "${p.name}" ${sec(p.in)}–${sec(p.out)}`));
+  if (parts.length) lines.push('', `Parts (${parts.length})`);
+  parts.forEach(p => lines.push(`${p.id} ${p.component} "${p.name}" ${sec(p.in)}–${sec(p.out)}`));
   const captions = media.captions ?? [], style = captionStyleOf(media.captionStyle);
-  lines.push('', `Subtitles (${captions.length}; each grouped in the editor under the shot it starts in, drawn over the film in one style: ${style.position}, size ${style.size}, ${style.background ? 'on a band' : 'outlined'}, at most ${style.lines} line${style.lines === 1 ? '' : 's'})`);
-  captions.forEach((c, i) => lines.push(`${i + 1}. ${c.id} ${sec(c.in)}–${sec(c.out)} ${JSON.stringify(c.text)}`));
-  lines.push('', `Video clips (${video.length})`);
-  [...video].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach((c, i) =>
-    lines.push(`${i + 1}. ${c.id} ${c.file} file ${sec(c.from)}–${sec(c.to)} at ${sec(c.start)}–${sec(clipEnd(c))} track ${c.track} volume ${c.volume}`));
-  lines.push('', `Audio clips (${audio.length}; sounds placed on audio tracks; the film's music is audio in mografy.json)`);
-  [...audio].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach((c, i) =>
-    lines.push(`${i + 1}. ${c.id} ${c.file} file ${sec(c.from)}–${sec(c.to)} at ${sec(c.start)}–${sec(clipEnd(c))} track ${c.track} volume ${c.volume}`));
+  lines.push('', `Subtitles (${captions.length}; ${style.position}, ${style.size}, ${style.background ? 'band' : 'outline'}, ${style.lines} line${style.lines === 1 ? '' : 's'})`);
+  captions.forEach(c => lines.push(`${c.id} ${sec(c.in)}–${sec(c.out)} ${JSON.stringify(c.text)}`));
+  if (video.length) lines.push('', `Video clips (${video.length})`);
+  [...video].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach(c =>
+    lines.push(`${c.id} ${c.file} [${sec(c.from)}–${sec(c.to)}] at ${sec(c.start)}–${sec(clipEnd(c))} ${c.track} vol ${c.volume}`));
+  if (audio.length) lines.push('', `Audio clips (${audio.length})`);
+  [...audio].sort((a, b) => a.track.localeCompare(b.track) || a.start - b.start).forEach(c =>
+    lines.push(`${c.id} ${c.file} [${sec(c.from)}–${sec(c.to)}] at ${sec(c.start)}–${sec(clipEnd(c))} ${c.track} vol ${c.volume}`));
   lines.push('', `Media in assets/ (${context.media.length})`);
-  context.media.forEach((m, i) => lines.push(`${i + 1}. ${m.file} ${m.kind}${m.duration !== undefined ? ` ${sec(m.duration)}` : m.kind === 'video' ? ' (length unreadable: give to)' : ''}`));
+  context.media.forEach(m => lines.push(`${m.file} ${m.kind}${m.duration !== undefined ? ` ${sec(m.duration)}` : m.kind === 'video' ? ' (length unknown: pass `to`)' : ''}`));
   const end = Math.max(state.duration ?? 0, ...video.map(clipEnd), ...audio.map(clipEnd));
   lines.push('', `Total: ${sec(end)}`);
   return { lines, structured: { file: state.path, duration: end, filmDuration: state.duration, layers: context.layers.map(l => ({ ...l, track: animTrack })), video, audio, captions, captionStyle: style, transitions, tracks, parts, shots, media: context.media } };
 }
 
 const guideFiles = () => sharedSkillFiles().mografy as Record<string, string>;
+/** Former reference names, so an agent that remembers one still lands on its new home. */
+const GUIDE_ALIASES: Record<string, string> = {
+  video: 'editing', storyboard: 'film', 'film-architecture': 'film', 'motion-design': 'film', 'animation-principles': 'taste',
+};
+/** The lines under the first heading that contains `query` (any level), up to the next heading of the same or a higher level. */
+export function guideSection(markdown: string, query: string, file = 'guide') {
+  const lines = markdown.split('\n'), q = query.toLowerCase();
+  const start = lines.findIndex(line => /^#{1,6} /.test(line) && line.toLowerCase().includes(q));
+  if (start < 0) throw new Error(`No section "${query}" in ${file}. Headings: ${lines.filter(l => /^#{1,3} /.test(l)).map(l => l.replace(/^#+ /, '')).join(' · ')}`);
+  const level = lines[start]!.match(/^#+/)![0].length;
+  const end = lines.findIndex((line, i) => i > start && new RegExp(`^#{1,${level}} `).test(line));
+  return lines.slice(start, end < 0 ? undefined : end).join('\n').trim();
+}
 
 export function tools(hosts: Hosts): Tool[] {
   return [
     {
       name: 'list_projects', title: 'List projects',
-      description: 'List Mografy projects: in a workspace its projects/, showcase/ and examples/ folders, plus recently opened ones. Use a project\'s dir (or its folder name) as the `project` argument of the other tools.',
-      inputSchema: { type: 'object', properties: { include_builtin: { type: 'boolean', description: 'Also list the sixteen bundled component projects (default false).' } } },
+      description: 'List projects (workspace projects/, showcase/, examples/ and recent ones); pass a dir or folder name as `project` elsewhere.',
+      inputSchema: { type: 'object', properties: { include_builtin: { type: 'boolean', description: 'Include the 16 built-in component projects.' } } },
       annotations: { readOnlyHint: true },
       async run(args) {
         const list = await listProjects();
@@ -233,21 +246,21 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'project_info', title: 'Project info',
-      description: 'Describe a project: size, duration, shots (beat table), tempo, source files, parameters, mografy.json settings, the last build error, and whether a player is serving it. Builds the current files first.',
+      description: 'Build the project and describe it: size, length, shots, tempo, sources, params, settings, last error, player.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
         const dir = await hosts.resolve(args.project);
         return hosts.with(dir, async host => {
           const info = { ...describeSnapshot(await host.snapshot()), player: host.via === 'player' ? host.url : undefined };
-          return done([JSON.stringify(info, null, 2)], info);
+          return done([JSON.stringify(info)], info);
         });
       },
     },
     {
       name: 'check', title: 'Check',
-      description: 'Compile the scene and trial-render it in Chromium (mografy check): shot table, storyboard shot IDs and layer tag colours, tempo, frame cost and style.md. With motion: true, also scan every frame for jumps, hard starts and hard stops (slower). Run after every scene change and fix every warning.',
-      inputSchema: { type: 'object', properties: { project: PROJECT, motion: { type: 'boolean', description: 'Also run the motion scan (mografy check --motion).' } } },
+      description: 'mografy check: compile, trial-render, shots, tempo, frame cost, style.md; motion: true also scans for jumps and hard starts/stops. Fix every warning.',
+      inputSchema: { type: 'object', properties: { project: PROJECT, motion: { type: 'boolean', description: 'Also run the motion scan.' } } },
       annotations: { readOnlyHint: true },
       async run(args) {
         const dir = await hosts.resolve(args.project);
@@ -269,7 +282,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'render_frame', title: 'Render a frame',
-      description: 'Render one frame of the current scene in Chromium and return it as a PNG, to look at a moment of the film. `time` is in seconds. kind "output" gives the exported frame (post-processing, output frame grid); "raw" the scene at exactly that time.',
+      description: 'One frame as a PNG at `time` seconds: "output" as exported (default), "raw" the scene alone.',
       inputSchema: { type: 'object', properties: { project: PROJECT, time: { type: 'number', description: 'Time in seconds.' }, kind: { type: 'string', enum: ['output', 'raw'], description: 'Default output.' } }, required: ['time'] },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -281,8 +294,8 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'review', title: 'Visual review',
-      description: 'Create the visual-review sheets in renders/ (mografy review): stop frames for review.times and a strip for each review.transitions handoff. Returns the file paths and, by default, the sheet images. Look at every sheet before delivering.',
-      inputSchema: { type: 'object', properties: { project: PROJECT, images: { type: 'boolean', description: 'Return the sheet PNGs inline (default true).' } } },
+      description: 'mografy review: stills for review.times and a strip per review.transitions window in renders/, returned as images. Look at every one.',
+      inputSchema: { type: 'object', properties: { project: PROJECT, images: { type: 'boolean', description: 'Return the PNGs inline (default true).' } } },
       async run(args) {
         const dir = await hosts.resolve(args.project);
         return hosts.with(dir, async host => {
@@ -297,7 +310,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'read_source', title: 'Read scene source',
-      description: 'Read the scene entry and every source file of its current build (project-relative paths). Agents with file access can read the files directly instead.',
+      description: 'The scene entry and every source file of the current build.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -310,8 +323,8 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'write_source', title: 'Write scene source',
-      description: 'Replace scene source files (project-relative paths under scenes/ or other source folders). The files are compiled and trial-rendered in Chromium first and written only if that passes; a failure returns the error and leaves the files unchanged. Animation belongs only in scene modules, never in mografy.json.',
-      inputSchema: { type: 'object', properties: { project: PROJECT, files: { type: 'object', additionalProperties: { type: 'string' }, description: 'Map of project-relative path to the complete new file contents.' } }, required: ['files'] },
+      description: 'Replace whole source files (project-relative); written only if they compile and trial-render, else nothing changes. Never scenes/timeline.json or mografy.json.',
+      inputSchema: { type: 'object', properties: { project: PROJECT, files: { type: 'object', additionalProperties: { type: 'string' }, description: 'Path → complete new contents.' } }, required: ['files'] },
       annotations: { destructiveHint: true },
       async run(args) {
         const dir = await hosts.resolve(args.project);
@@ -319,13 +332,13 @@ export function tools(hosts: Hosts): Tool[] {
         if (!files || typeof files !== 'object' || Array.isArray(files) || Object.values(files).some(v => typeof v !== 'string')) throw new Error('files must map paths to file contents');
         return hosts.with(dir, async host => {
           const result = await host.writeSource(files as Record<string, string>);
-          return done([`✓ Wrote ${Object.keys(files).join(', ')}: version ${result.version}${result.changed ? '' : ' (build unchanged)'}`, ...(result.issues.length ? [`! Parameter issues: ${JSON.stringify(result.issues)}`] : [])], { ...result });
+          return done([`✓ Wrote ${Object.keys(files).join(', ')}: version ${result.version}${result.changed ? '' : ' (build unchanged)'}. Keep only what the film uses; run check.`, ...(result.issues.length ? [`! Parameter issues: ${JSON.stringify(result.issues)}`] : [])], { ...result });
         });
       },
     },
     {
       name: 'create_project', title: 'Create project',
-      description: 'Create a new animation project with the starter scene in the projects folder (projects/ of the workspace; a free folder name is picked from `name`). Returns its dir. Then write style.md and the scene, and check it.',
+      description: 'New project in the workspace projects/ (scenes/main.ts, mografy.json, a font); returns its dir. Make it after the board is approved.',
       inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Project name.' }, aspect_ratio: { type: 'string', enum: aspectRatioSchema.options, description: 'Default 16:9; 9:16 for a native portrait film.' } }, required: ['name'] },
       async run(args) {
         const name = str(args, 'name');
@@ -336,8 +349,8 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'open_player', title: 'Open player',
-      description: 'Show a project in the Mografy player (mografy dev): switches the player that is already open, or starts one in the background. Returns the player URL. While a player serves a project, the other tools work through it.',
-      inputSchema: { type: 'object', properties: { project: PROJECT, browser: { type: 'boolean', description: 'Open the URL in the default browser (default true).' } } },
+      description: 'Show the project in the player (mografy dev), switching an open one or starting one; returns the URL.',
+      inputSchema: { type: 'object', properties: { project: PROJECT, browser: { type: 'boolean', description: 'Open it in the browser (default true).' } } },
       annotations: { openWorldHint: false },
       async run(args) {
         const dir = await hosts.resolve(args.project);
@@ -358,7 +371,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'export', title: 'Export',
-      description: 'Export the film to a file in renders/ (mografy export) and wait for it. Only when the user asks for a file: exports take time and may replace a file in renders/. Reports progress when the client asks for it; cancelling the call cancels the export.',
+      description: 'mografy export to renders/, waiting for it; only when the person asks for a file. Cancelling the call cancels it.',
       inputSchema: {
         type: 'object', properties: {
           project: PROJECT,
@@ -368,7 +381,7 @@ export function tools(hosts: Hosts): Tool[] {
           orientation: { type: 'string', enum: ['landscape', 'portrait'], description: 'Video at 16:9 or 9:16, fitting the whole scene.' },
           resolution: { type: 'string', enum: ['720p', '1080p'] },
           codec: { type: 'string', enum: ['h265', 'h264'], description: 'MP4 codec.' },
-          editable: { type: 'boolean', description: 'With format mografy: turn the film into editable Motion layers with keyframes (shapes, text, groups). Layers that draw pictures, filters or particles stay film layers. Takes longer: the film is read frame by frame.' },
+          editable: { type: 'boolean', description: 'format mografy: editable Motion layers with keyframes (slower).' },
         },
       },
       annotations: { destructiveHint: true },
@@ -395,12 +408,12 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'asset_import', title: 'Import a video or sound',
-      description: 'Copy a local video or sound file into the project\'s assets/, ready for timeline_edit video_add or audio_add. A video that a browser cannot play everywhere (MOV, HEVC, WebM, MKV, AVI, …) is converted to H.264 MP4; an H.264 MP4 and sounds are copied as they are. An existing asset is never overwritten: the same content keeps its file, another file of that name gets -2, -3…. Returns the assets/ path, its kind and its length. It places nothing on the timeline.',
+      description: 'Copy a video or sound the film will use into assets/ (other videos become H.264 MP4; never overwrites); returns path, kind, length. Places nothing.',
       inputSchema: {
         type: 'object', properties: {
           project: PROJECT,
-          path: { type: 'string', description: 'Absolute path of the file on this computer.' },
-          name: { type: 'string', description: 'File name in assets/ (default: the source\'s name; a converted video ends in .mp4).' },
+          path: { type: 'string', description: 'Absolute path.' },
+          name: { type: 'string', description: 'Name in assets/ (default the source name).' },
         },
         required: ['path'],
       },
@@ -414,7 +427,7 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'timeline_read', title: 'Read the timeline',
-      description: 'Read the editor timeline (scenes/timeline.json with the scene\'s layers): tracks top to bottom, layers with their times, shot markers, transitions (read only), component parts, subtitles with their style, video and audio clips, the media files in assets/ (with the length of each video), and the total length. Read it before timeline_edit; ids it lists are the ids timeline_edit takes.',
+      description: 'Tracks, shots, transitions, layers, parts, subtitles, clips, media in assets/ and length, with the ids timeline_edit takes.',
       inputSchema: { type: 'object', properties: { project: PROJECT } },
       annotations: { readOnlyHint: true },
       async run(args) {
@@ -428,18 +441,17 @@ export function tools(hosts: Hosts): Tool[] {
     {
       name: 'timeline_edit', title: 'Edit the timeline',
       description: [
-        'Edit shot markers, subtitles (字幕), video and audio clips and tracks in scenes/timeline.json. The ops run in order and all must pass: one invalid op changes nothing, and the whole call is one write (the editor undoes it in one step). The result is compiled and trial-rendered before it is written; dryRun: true only reports the changes. Times are seconds; read ids with timeline_read. Transitions are read only: the scene code draws them.',
-        'Ops: shot_set {index (0 = S01), end} (moves the shot marker between shot index and the next; the last shot ends with the film) · part_delete {id, confirm: true} (removes a component placed in the editor, which is one layer: ask first) ·',
-        'Subtitles: caption_add {text, in, out} (to subtitle a film, send one caption_add per subtitle in a single call: one write, undone in one step; keep each subtitle inside one shot, never across a cut) · caption_set {id, text?, in?, out?} · caption_split {id, at, text? (the second half\'s text; default the same)} · caption_delete {id} · caption_style {position?: bottom|top, size?: s|m|l, background?: true (a dark band) | false (outlined), lines?: 1|2} (one style for every subtitle). Write subtitles from the script, the scene\'s text or text the person gives you; never transcribe speech ·',
-        'video_add {file (in assets/), start, from?, to? (default: the end of the file), volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: "in"|"out", to} · video_delete {id, ripple? (default true: later clips on the track move up)} · video_volume {id, volume 0–1} · audio_add, audio_split, audio_move {id, start, track?}, audio_trim, audio_delete, audio_volume (the same for sound files on audio tracks, default a1) ·',
-        'track_add {kind: video|audio|anim, name?} (a video track goes directly above v1) · track_delete {id, confirm: true when it holds clips} · track_reorder {id, index (0 = top; audio stays at the bottom, v1 below the other video tracks)} · track_set {id, hidden?, muted?, locked?, layout? (overlay video tracks, not v1: full|tl|tr|bl|br), under? (v1 only: layer ids drawn under the video, [] for none)}.',
-        'The editor has no import or cut controls: video and audio reach the timeline only through these ops, from files in assets/. You cannot see or hear video or audio: ask the person which part to cut before splitting, trimming or deleting. Segments (分段) and folding rows out of the list (shy_set) were removed; those ops are refused.',
+        'Edit scenes/timeline.json in one all-or-nothing write (one undo step; dryRun reports the changes). Seconds; ids from timeline_read. Details: read_guide editing.',
+        'shot_set {index, end} · part_delete {id, confirm} · caption_add {text, in, out} (one per subtitle, all in one call; inside one shot; from written words, never transcribed) · caption_set {id, text?, in?, out?} · caption_split {id, at, text?} · caption_delete {id} · caption_style {position?, size?, background?, lines?} ·',
+        'video_add {file, start, from?, to?, volume?, track?} · video_split {id, at} · video_move {id, start} · video_trim {id, edge: in|out, to} · video_delete {id, ripple?} · video_volume {id, volume} · audio_* (the same, plus audio_move track?) ·',
+        'track_add {kind, name?} · track_delete {id, confirm?} · track_reorder {id, index} · track_set {id, hidden?, muted?, locked?, layout?, under?}.',
+        'You cannot see or hear footage: cuts need the person\'s yes on the dryRun lines.',
       ].join(' '),
       inputSchema: {
         type: 'object', properties: {
           project: PROJECT,
-          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Edits, applied in order.', items: { type: 'object', properties: { op: { type: 'string', enum: EDIT_OPS } }, required: ['op'] } },
-          dryRun: { type: 'boolean', description: 'Check the ops and report the changes without writing (default false).' },
+          ops: { type: 'array', minItems: 1, maxItems: 100, description: 'Applied in order.', items: { type: 'object', properties: { op: { type: 'string', enum: EDIT_OPS } }, required: ['op'] } },
+          dryRun: { type: 'boolean', description: 'Report the changes without writing.' },
         },
         required: ['ops'],
       },
@@ -453,7 +465,8 @@ export function tools(hosts: Hosts): Tool[] {
           const state = await timelineState(dir, await host.snapshot());
           refuseRemovedOps(args.ops as unknown[]);
           const { edits, changes } = applyTimelineOps(state.file, args.ops as unknown[], state.context);
-          if (dryRun) return done([`Dry run: ${state.path} unchanged. These ${changes.length} change(s) would apply:`, ...changes], { dryRun: true, changes, edits });
+          const cuts = (args.ops as { op?: unknown }[]).some(o => typeof o?.op === 'string' && /^(video|audio)_(split|trim|delete|move)$|^track_(delete|reorder)$/.test(o.op));
+          if (dryRun) return done([`Dry run: ${state.path} unchanged. ${changes.length} change(s):`, ...changes, ...(cuts ? ['Cuts: show these lines and apply only after the person\'s yes (editing.md ②).'] : [])], { dryRun: true, changes, edits });
           const result = await host.writeTimeline(edits);
           return done([`✓ Wrote ${state.path}: version ${result.version}${result.changed ? '' : ' (build unchanged)'}`, ...changes], { changes, ...result });
         });
@@ -461,15 +474,21 @@ export function tools(hosts: Hosts): Tool[] {
     },
     {
       name: 'read_guide', title: 'Read the Mografy guide',
-      description: 'Read the Mografy Skill (hard rules, quality floor, which reference to read for which job) or one of its references, such as references/scene-authoring.md. Read SKILL.md before writing or changing a scene when the Skill is not installed.',
-      inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'SKILL.md (default) or a reference such as references/scene-authoring.md, layers or video (simple video editing).' } } },
+      description: 'The Mografy Skill (SKILL.md) or a reference; `section` returns one heading. Read each once; fetch a section when a detail slips.',
+      inputSchema: { type: 'object', properties: {
+        topic: { type: 'string', description: 'SKILL.md (default) or a reference: taste, film, review, editing, layers, scene-authoring, …' },
+        section: { type: 'string', description: 'Only the part under the first heading containing this text.' },
+      } },
       annotations: { readOnlyHint: true },
       async run(args) {
         const files = guideFiles();
-        const topic = str(args, 'topic') ?? 'SKILL.md';
+        const asked = str(args, 'topic') ?? 'SKILL.md';
+        const topic = GUIDE_ALIASES[asked.replace(/^references\//, '').replace(/\.md$/, '')] ?? asked;
         const key = files[topic] !== undefined ? topic : files[`references/${topic}`] !== undefined ? `references/${topic}` : files[`references/${topic}.md`] !== undefined ? `references/${topic}.md` : undefined;
-        if (!key) throw new Error(`Unknown topic ${topic}. Topics: ${Object.keys(files).join(', ')}`);
-        const others = key === 'SKILL.md' ? `\n\n---\nReferences (read with read_guide): ${Object.keys(files).filter(f => f !== 'SKILL.md').join(', ')}` : '';
+        if (!key) throw new Error(`Unknown topic ${asked}. Topics: ${Object.keys(files).join(', ')}`);
+        const section = str(args, 'section');
+        if (section) return done([guideSection(files[key]!, section, key)]);
+        const others = key === 'SKILL.md' ? `\n\n---\nReferences: ${Object.keys(files).filter(f => f.startsWith('references/')).map(f => f.slice(11, -3)).join(', ')}` : '';
         return done([files[key]! + others]);
       },
     },
