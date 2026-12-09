@@ -52,6 +52,7 @@ Tools: the `mografy` command, or the Mografy MCP tools when connected ([mcp.md](
 - Read a clock, keep state between frames, use unseeded randomness, GSAP, SVG scene layers or resvg.
 - Set `ctx.filter` around many draws or create a canvas per frame; use `blurLayer`, `blurText`, `bloom`, `layer`, `buffer`.
 - Bring in media, extras, components or files the film does not use; delete a person's asset without asking.
+- Model a real object in 3D yourself: find a CC0 or CC-BY model on the web, convert it and list its credit ([three-d.md](references/three-d.md#models-come-from-the-web-not-from-you)); if none fits, ask the person.
 - Transcribe speech or derive subtitles from audio; draw subtitles in the scene; let a subtitle cross a cut.
 - Cut footage, reorder clips or change what sits over what without the person's yes.
 - Operate the person's site or account unless they asked and gave a test account ([how-to-film.md](references/how-to-film.md)); show real customer data or a working private link.

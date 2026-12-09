@@ -18,6 +18,18 @@ npx mografy add three projects/<name>
 
 `three.module.js` is a single minified Three.js r186 bundle (about 0.8 MB, MIT) that also exports `GLTFLoader`, `RoomEnvironment` and `RoundedBoxGeometry`. It lives in `assets/` because scene modules may import only project sources and `@mografy/runtime`; `prepareStage` loads it at runtime from the project. Import the helper locally (`import { prepareStage, stage, orbit } from './three.js'`). `add three` also copies the tour as `scenes/three-demo.ts`; nothing imports it, so delete it unless the user wants the tour.
 
+## Models come from the web, not from you
+
+Never model an object yourself. When a shot needs a real thing (a phone, a plant, a chair, a character, a room), search the web for an existing model and bring it in; primitives (`RoundedBoxGeometry`, spheres, planes) stay for abstract shapes, floors and backdrops only.
+
+1. **Search only clearly licensed free sources**: [Poly Haven](https://polyhaven.com/) (models, textures, HDRIs; CC0), [Kenney](https://kenney.nl/assets) (CC0), [ambientCG](https://ambientcg.com/) (textures; CC0), [Quaternius](https://quaternius.com/) (CC0), and [Sketchfab](https://sketchfab.com/) only for downloadable models marked CC0 or CC-BY. Read the licence on the asset's own page. Skip anything with an unclear licence, NC or ND terms, a game rip, or another brand's product, logo or character.
+2. **Prefer a source's glTF / GLB download.** Put each file in `projects/<film>/assets/3d/`, one GLB per model, with a short lowercase name (`assets/3d/desk-lamp.glb`).
+3. **Shrink it without compression the loader can't read**: `npx @gltf-transform/cli optimize in.glb assets/3d/name.glb --compress quantize --texture-compress webp --texture-size 2048`. Never leave the default Meshopt or use Draco or KTX2: `loadModel` reads only uncompressed, quantized or WebP-textured files. Keep a model under about 10 MB and use `--texture-size 1024` for small props.
+4. **Keep the list** in `assets/3d/CREDITS.md`, one row per file: file, asset name, source URL, author, licence. Every CC-BY asset gets a credit line in the film's end card (`Model "Name" by Author, CC BY 4.0`); ask the person if the film has no end card.
+5. **Nothing suitable found**: stop and tell the person what you searched and what was missing; ask them to supply a model or approve a substitute. Do not fall back to building one from primitives.
+
+For environment light, `studioLight` is enough for most films. A Poly Haven HDRI works only as an equirectangular JPG or PNG (there is no HDR loader in the bundle): load it with `THREE.TextureLoader` in `build`, set `mapping = THREE.EquirectangularReflectionMapping`, and assign it to `scene.environment`.
+
 ## Contract
 
 The scene contract still holds; Three.js only adds where state lives.
