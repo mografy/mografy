@@ -203,7 +203,12 @@ export const isVector = (l: Pick<Layer, 'kind' | 'op'>) => VECTOR_KINDS.includes
 
 // ── Keyframes ────────────────────────────────────────────────────────────────
 /** How the value travels from this keyframe to the next one. A 4-tuple is a cubic-bezier. */
-export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'hold' | 'spring' | SpringEase | [number, number, number, number];
+export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'hold' | 'spring' | SpringEase | [number, number, number, number] | PhysicalSpring;
+/**
+ * An adjustable physical spring (mass 1), SwiftUI's `Spring(duration:bounce:)`: `bounce` 0..0.4 sets the damping ratio
+ * (1 − bounce); its speed is the time to the next keyframe, which is when it has settled.
+ */
+export interface PhysicalSpring { spring: { bounce: number; duration?: number } }
 /** Mografy's own tuned springs (@mografy/runtime `springs`): `out` for entrances, `pop` for cards and buttons, `camera` for moves. */
 export type SpringEase = 'springOut' | 'springPop' | 'springCamera';
 export const SPRING_EASES: readonly SpringEase[] = ['springOut', 'springPop', 'springCamera'];
