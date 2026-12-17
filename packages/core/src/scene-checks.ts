@@ -45,6 +45,34 @@ export function rhythmIssues(meta: Pick<SceneMeta, 'shots'>): string[] {
   return [`flat-rhythm: all ${shots.length} shots last about ${Number(mean.toFixed(2))}s, so the film has one pace. Let each shot's job set its length: a quick hook, a slow reveal, steady steps, the longest hold on the moment (the Skill's story.md).`];
 }
 
+/** A shot is read once its last part is in: this long, and this much more for each item beyond three (story.md). */
+const SETTLE = { hold: 1, perItem: 0.2, free: 3 } as const;
+const round = (n: number) => Number(n.toFixed(2));
+/**
+ * Warnings about what the beat table says of each shot (story.md): a shot that moves on before it can be read, and a
+ * moment that is not the longest shot. Only shots that carry `settle` or `job` are looked at.
+ */
+export function storyIssues(meta: Pick<SceneMeta, 'shots'>): string[] {
+  const shots = meta.shots ?? [], issues: string[] = [];
+  const starts = shots.map((_, i) => shots[i - 1]?.end ?? 0), lengths = shots.map((shot, i) => shot.end - starts[i]!);
+  const name = (i: number) => SHOT_ID.exec(shots[i]!.title ?? '')?.[0] ?? `Shot ${i + 1}`;
+  shots.forEach((shot, i) => {
+    if (shot.settle === undefined) return;
+    if (shot.settle < starts[i]! - 1e-6 || shot.settle > shot.end + 1e-6) { issues.push(`${name(i)} settles at ${shot.settle}s, outside the shot (${round(starts[i]!)}–${round(shot.end)}s): settle is film time, like end.`); return; }
+    // The hold is over when the handoff into the next shot begins; the last shot has none.
+    const leaves = i < shots.length - 1 ? shot.end - (shot.handoff ?? 0) / 2 : shot.end, hold = leaves - shot.settle;
+    const need = SETTLE.hold + SETTLE.perItem * Math.max(0, (shot.items ?? 0) - SETTLE.free);
+    if (hold < need - 1e-6) issues.push(`short-hold: ${name(i)} is all in at ${round(shot.settle)}s and ${hold > 0 ? `moves on ${round(hold)}s later` : 'is already moving on'}; ${shot.items ? `${shot.items} item${shot.items === 1 ? '' : 's'} take` : 'it takes'} ${round(need)}s to read. Show less or make the shot longer (the Skill's story.md).`);
+  });
+  const moments = shots.flatMap((shot, i) => shot.job === 'moment' ? [i] : []);
+  if (moments.length) {
+    // With a moment in each section, the longest of them is the film's.
+    const moment = moments.reduce((a, b) => lengths[b]! > lengths[a]! ? b : a), over = shots.flatMap((shot, i) => shot.job !== 'moment' && lengths[i]! >= lengths[moment]! - 1e-6 ? [i] : []);
+    if (over.length) issues.push(`moment-not-longest: the moment (${name(moment)}, ${round(lengths[moment]!)}s) must be the longest shot, but ${listed(over.map(i => `${name(i)} lasts ${round(lengths[i]!)}s`))}. Shorten what is shown there (fewer words, fewer fields, a shorter sentence), never its hold, and never cut the moment (the Skill's story.md).`);
+  }
+  return issues;
+}
+
 /** Differences between the tempo a scene is timed to and the project's audio grid. */
 export function tempoIssues(meta: Pick<SceneMeta, 'tempo'>, audio?: Pick<z.infer<typeof audioSchema>, 'bpm' | 'offset' | 'beatsPerBar'>): string[] {
   const tempo = meta.tempo;

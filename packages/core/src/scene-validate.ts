@@ -78,9 +78,12 @@ const increasing = (values: number[]) => values.every((v, i) => i === 0 || v > v
 
 const color = string({ regex: /^#[\da-f]{6}$/i });
 const localPath = refine(string({ min: 1 }), p => !p.startsWith('/') && !p.includes('\\') && !p.split('/').includes('..') && !p.includes(':'), 'use a project-relative path');
+// The same list as SHOT_JOBS in scene-meta.ts, which would bring zod with it.
+const SHOT_JOBS = ['hook', 'problem', 'pause', 'reveal', 'demo', 'moment', 'end'] as const;
 const dimension = number({ int: true, min: 2, max: 7680 });
-const shots = refine(array(object<{ end: number; stop?: number; title?: string }>({
+const shots = refine(array(object<NonNullable<SceneMeta['shots']>[number]>({
   end: number({ gt: 0 }), stop: opt(number({ min: 0 })), title: opt(string({ max: 120 })),
+  handoff: opt(number({ min: 0 })), job: opt(oneOf(SHOT_JOBS)), settle: opt(number({ min: 0 })), items: opt(number({ int: true, gt: 0, max: 200 })),
 }), { min: 1, max: 200 }), s => increasing(s.map(shot => shot.end)), 'shot ends must be in increasing time order');
 const tempo = object({ bpm: number({ gt: 0, max: 1000 }), beatsPerBar: withDefault(number({ int: true, min: 1, max: 32 }), 4), offset: withDefault(number(), 0) });
 const MOTIONS = ['none', 'fade', 'fade-up', 'pop', 'blur-in', 'wipe'] as const;

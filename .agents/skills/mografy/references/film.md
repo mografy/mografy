@@ -26,7 +26,7 @@ The board is what the person approves; nothing else is built before their yes.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | S01 | 0.0–2.5 | hook | "This is about one sentence" | 1.4 s: the line is readable, holds 1 s, only the caret blinks | One line of type at 2× size, centred, generous margins | Anticipation 0.15, reveal 0.4, settle 0.8, hold | Still, close | The sentence itself | The caret becomes S02's input field |
 
-   **Job** (`hook`, `problem`, `pause`, `reveal`, `demo`, `moment`, `end`) sets how fast the shot runs; **See** is the one sentence the viewer understands when it ends; **Done** is what the review checks on its key pose ([story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md)). The board's card for each shot shows all three, and in the scene they go into the beat's `note`, beside the title that `meta.shots` takes.
+   **Job** (`hook`, `problem`, `pause`, `reveal`, `demo`, `moment`, `end`) sets how fast the shot runs; **See** is the one sentence the viewer understands when it ends; **Done** is what the review checks on its key pose ([story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md)). The board's card for each shot shows all three, and in the scene See and Done go into the beat's `note`, the job into its `job`, and the time in Done at which the last part is in or the typed line ends into its `settle` (§5).
 
 2. **Draw** it: `storyboards/storyboard.html` (one card per shot: the ID, time, key frame drawn on Canvas from the tokens or an existing asset, job, See, Done, action, handoff; self-contained, no remote files, no GSAP or SVG layers) and **one PNG per shot's key frame** in `storyboards/` (`S01.png`, …), rendered from the HTML board in Claude (an Artifact as well when available), made with image generation in Codex. Never claim a board you did not make.
 3. **Show** the PNGs and the HTML, with the idea in one line, and ask for a yes (**Confirm ①**). Revise the board until the person is satisfied; only then create the scene, add assets or extras and build. Before the yes, write nothing outside `storyboards/` and `style.md` except the reference film you read (create the project folder for it if needed; after the yes `npx mografy init projects/<name>` inside a workspace).
@@ -59,7 +59,7 @@ import type { Context2D, FrameContext, SetupContext } from '@mografy/runtime';
 
 const C = { bg: '#0E1116', ink: '#EEF2F5', accent: '#1BC6B4' };            // tokens, once
 export const BEATS = beats([                                                // the one table of time
-  { title: 'S01 A point', end: 3.2, stop: 2.4, handoff: .8, note: 'A point draws a line.' },
+  { title: 'S01 A point', end: 3.2, stop: 2.4, handoff: .8, job: 'hook', settle: 1.8, note: 'A point draws a line.' },
   { title: 'S02 One idea', end: 7.2, stop: 6.4, handoff: .8 },
 ]);
 const T = Object.fromEntries(BEATS.list.map(b => [b.title, b.start]));
@@ -77,6 +77,7 @@ export function renderFrame(ctx: FrameContext, time: number) { ctx.withCanvas(c 
 - **Camera keys** sit on the table (`T['S02 One idea'] + 1`); `withCamera` centres the camera's (x, y); zoom moves in log space.
 - **Retime** a shot by changing its `end` only. With music, build the ends from `tempoGrid(tempo).onBar(n)` ([scene-authoring.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/scene-authoring.md#tempo-and-music)).
 - `beats()` gives `shots` (for `meta.shots`), `list`, `at(time)`, `duration`, and `reviewTimes` and `transitions` to copy into `mografy.json` `review.times` / `review.transitions` (step 0.033 s).
+- **`settle`** (optional, film seconds) is when the last part of the shot has arrived or its typed line ends, `items` how many parts there are to read, `job` the shot's job. `npx mografy check` warns when less than 1 s (+ 0.2 s per item beyond three) is left until the hand-off begins (`short-hold`), and when the moment is not the longest shot (`moment-not-longest`). A shot without them is skipped. A typed line needs its full reading time (taste.md 1), which you check yourself.
 - **Layers** only when the person wants parts adjustable ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md)).
 
 Only when the person asks for a board of the finished film, redraw it from the scene ([scene-authoring.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/scene-authoring.md#board-from-the-scene)); otherwise `review`'s shot sheet shows the real frames.

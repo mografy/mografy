@@ -330,13 +330,22 @@ export interface BeatInput {
   handoff?: number;
   /** What happens, for the storyboard. */
   note?: string;
+  /** The shot's part in the story; `mografy check` warns when the moment is not the longest shot. */
+  job?: ShotJob;
+  /** Film time at which the last part of the shot has arrived, or its typed line ends; `mografy check` warns when its hold is too short. */
+  settle?: number;
+  /** How many parts (rows, fields, cards) there are to read once settled: more than three need a longer hold. */
+  items?: number;
 }
-export interface Beat extends Required<Omit<BeatInput, 'handoff' | 'note'>> { index: number; start: number; handoff: number; note: string }
+export type ShotJob = 'hook' | 'problem' | 'pause' | 'reveal' | 'demo' | 'moment' | 'end';
+/** What a shot says about its story, only when it is given. */
+type ShotStory = Pick<BeatInput, 'job' | 'settle' | 'items'>;
+export interface Beat extends ShotStory { index: number; title: string; start: number; end: number; stop: number; handoff: number; note: string }
 export interface Beats {
   list: readonly Beat[];
   duration: number;
   /** For `meta.shots`. */
-  shots: { end: number; stop: number; title: string }[];
+  shots: ({ end: number; stop: number; title: string; handoff?: number } & ShotStory)[];
   /** Times worth a still in review: every stop, plus the frames around each handoff. */
   reviewTimes: number[];
   /** Handoff windows for mografy.json `review.transitions`. */
@@ -346,6 +355,7 @@ export interface Beats {
   /** A shot by title. */
   get(title: string): Beat;
 }
+const story = (b: ShotStory): ShotStory => ({ ...(b.job ? { job: b.job } : {}), ...(b.settle !== undefined ? { settle: b.settle } : {}), ...(b.items !== undefined ? { items: b.items } : {}) });
 /**
  * One table for the film's timing. Write the shots once here and derive `meta.shots`, review times and handoff
  * windows from it, so a retimed shot moves everything with it.
@@ -357,7 +367,8 @@ export function beats(input: readonly BeatInput[]): Beats {
     if (!(b.end > start)) throw new Error(`beats: "${b.title}" ends at ${b.end}, before it starts (${start})`);
     const stop = b.stop ?? start + (b.end - start) * .85;
     if (stop < start || stop > b.end) throw new Error(`beats: "${b.title}" stops at ${stop}, outside ${start}–${b.end}`);
-    const beat = { index, title: b.title, start, end: b.end, stop, handoff: b.handoff ?? 0, note: b.note ?? '' };
+    if (b.settle !== undefined && (b.settle < start || b.settle > b.end)) throw new Error(`beats: "${b.title}" settles at ${b.settle}, outside ${start}–${b.end}`);
+    const beat = { index, title: b.title, start, end: b.end, stop, handoff: b.handoff ?? 0, note: b.note ?? '', ...story(b) };
     start = b.end;
     return Object.freeze(beat);
   });
@@ -366,7 +377,7 @@ export function beats(input: readonly BeatInput[]): Beats {
   const reviewTimes = [...new Set([...list.map(b => b.stop), ...transitions.flatMap(w => [w.start, (w.start + w.end) / 2, w.end])].map(t => Math.round(t * 1000) / 1000))].sort((a, b) => a - b);
   return Object.freeze({
     list: Object.freeze(list), duration,
-    shots: list.map(b => ({ end: b.end, stop: b.stop, title: b.title })),
+    shots: list.map(b => ({ end: b.end, stop: b.stop, title: b.title, ...(b.settle !== undefined && b.handoff > 0 ? { handoff: b.handoff } : {}), ...story(b) })),
     reviewTimes, transitions,
     at(time: number) {
       let i = 0; while (i < last && time >= list[i]!.end) i++;

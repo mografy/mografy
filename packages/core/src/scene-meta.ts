@@ -5,12 +5,21 @@ import { aspectSize } from './aspect.js';
 import { CAPTION_POSITIONS, CAPTION_SIZES, CAPTION_TEXT_MAX, TIMELINE_LIMITS, TRACK_KINDS, TRACK_LAYOUTS, isAssetPath, isComponentId, timelineIssues } from './timeline-schema.js';
 import type { AudioClip, Caption, CaptionStyle, Part, Segment, Track, VideoClip } from './timeline-schema.js';
 
+/** A shot's part in the story; it sets how fast the shot runs (the Skill's story.md). */
+export const SHOT_JOBS = ['hook', 'problem', 'pause', 'reveal', 'demo', 'moment', 'end'] as const;
 const shotSchema = z.strictObject({
   /** When the shot ends (the next one starts). */
   end: z.number().finite().positive(),
   /** Its stop frame: a settled moment the review sheet shows. Default: one frame before `end`, or `end` for the last shot. */
   stop: z.number().finite().nonnegative().optional(),
   title: z.string().max(120).optional(),
+  /** Seconds of handoff into the next shot, centred on `end`: the hold is over when it begins. */
+  handoff: z.number().finite().nonnegative().optional(),
+  job: z.enum(SHOT_JOBS).optional(),
+  /** Film time at which the last part of the shot has arrived, or its typed line ends: its hold starts here. */
+  settle: z.number().finite().nonnegative().optional(),
+  /** How many parts (rows, fields, cards) there are to read once settled. */
+  items: z.number().int().positive().max(200).optional(),
 });
 export const shotsSchema = z.array(shotSchema).min(1).max(200).refine(shots => shots.every((shot, i) => i === 0 || shot.end > shots[i - 1]!.end), 'Shot ends must be in increasing time order');
 /** The scene's musical grid. Build timing constants from it with tempoGrid() from @mografy/runtime. */

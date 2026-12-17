@@ -10,7 +10,7 @@ const layers = {
   edits: { layers: { 'S01-title': { name: '  Title  ', in: 0.5, hidden: true } }, added: [{ id: 'copy-1', base: 'S01-title' }], removed: ['x'], order: ['S01-title'], shots: [1, 2], clips: [{ id: 'logo', file: 'clips/logo.mografy', start: 1.5, x: 0.55, y: 0.05, w: 0.4, h: 0.4, loop: true, name: 'Logo' }], segments: [{ id: 'seg-1', name: '分段 1', layers: ['S01-title'], in: 0, out: 2, colour: '#c2668a', fixed: true }, { id: 'seg-2', name: '分段 2', layers: [], in: 0.5, out: 1, parent: 'seg-1' }], video: [{ id: 'talk', file: 'assets/talk.mp4', from: 1, to: 4, start: 0, volume: 0.8, track: 'v1' }], audio: [{ id: 'au1', file: 'assets/hit.wav', from: 0, to: 1, start: 2, volume: 0.5, track: 'music' }], shy: ['seg-2'], tracks: [{ id: 'v1', kind: 'video', name: 'V1', order: 0 }, { id: 'v2', kind: 'video', name: 'V2', order: 1, layout: 'br' }, { id: 'music', kind: 'audio', name: 'Music', order: 2, muted: true }] },
   sequence: true,
 };
-const meta = { width: 1920, height: 1080, duration: 6, fps: 60, background: '#101010', shots: [{ end: 2, stop: 1.9, title: 'S01 Open' }, { end: 6 }], tempo: { bpm: 120 }, loop: false, layers };
+const meta = { width: 1920, height: 1080, duration: 6, fps: 60, background: '#101010', shots: [{ end: 2, stop: 1.9, title: 'S01 Open', handoff: 0.4, job: 'demo', settle: 0.8, items: 4 }, { end: 6 }], tempo: { bpm: 120 }, loop: false, layers };
 const params = {
   speed: { name: 'Speed', type: 'number', default: 1, min: 0, max: 2, step: 0.1 },
   tint: { name: 'Tint', type: 'color', default: '#00ff00' },
@@ -76,7 +76,7 @@ test('browser validators accept the valid fixtures with the same output as zod',
 test('browser validators reject what zod rejects (named cases)', () => {
   const bad: [string, unknown][] = [
     ['unknown key', { ...meta, extra: 1 }], ['infinite duration', { ...meta, duration: Infinity }], ['fractional fps', { ...meta, fps: 29.97 }],
-    ['short colour', { ...meta, background: '#fff' }], ['shots out of order', { ...meta, shots: [{ end: 2 }, { end: 1 }] }], ['empty shots', { ...meta, shots: [] }],
+    ['short colour', { ...meta, background: '#fff' }], ['shots out of order', { ...meta, shots: [{ end: 2 }, { end: 1 }] }], ['empty shots', { ...meta, shots: [] }],  ['unknown job', { ...meta, shots: [{ end: 2, job: 'wow' }] }], ['no items', { ...meta, shots: [{ end: 2, items: 0 }] }],
     ['bad tempo', { ...meta, tempo: { bpm: 0 } }], ['bad layer motion', { ...meta, layers: { ...layers, layers: [{ ...layers.layers[0], enter: 'slide' }] } }],
     ['absolute timeline file', { ...meta, layers: { ...layers, file: '/t.json' } }], ['timeline file not json', { ...meta, layers: { ...layers, file: 'scenes/t.txt' } }],
     ['blank edit name', { ...meta, layers: { ...layers, edits: { layers: { a: { name: '   ' } } } } }], ['bad edited key', { ...meta, layers: { ...layers, layers: [{ ...layers.layers[0], edited: ['nope'] }] } }],

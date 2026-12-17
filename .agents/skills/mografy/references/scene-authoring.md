@@ -120,7 +120,7 @@ All are pure functions of absolute time, imported from `@mografy/runtime`. Use t
 | `tempoGrid({ bpm, beatsPerBar?, offset? })` | Bar and beat times for timing constants (see Tempo and music). |
 | `keys([[t, v], …])` | One smooth curve through several keys (monotone cubic): velocity carries through inner keys, no overshoot. For long moves and camera paths. |
 | `cameraPath([[t, x, y, zoom?, roll?], …])`, `withCamera(c, camera, draw)` | The film's one camera: keyed position and roll, zoom in log space; `withCamera` puts the camera's (x, y) at the frame centre. |
-| `beats([{ title, end, stop?, handoff?, note? }, …])` | The shot table: `shots` for `meta.shots`, `list` start/end/stop times, `reviewTimes`, `transitions`, `at(time)`. |
+| `beats([{ title, end, stop?, handoff?, note?, job?, settle?, items? }, …])` | The shot table: `shots` for `meta.shots`, `list` start/end/stop times, `reviewTimes`, `transitions`, `at(time)`. |
 
 ## Layer and text helpers
 
@@ -191,7 +191,7 @@ The sixteen built-in components (stagger text, typewriter, cards, counters, soci
 
 ## Shots
 
-Export `meta.shots` (`[{ end, stop?, title? }, …]`, from the beat table) so the player's timeline marks each shot and `npx mografy review` writes `review-<version>-shots.png` with the frame each one settles on. `stop` is that settled frame; by default one frame before `end`. Video export ignores shots.
+Export `meta.shots` (`[{ end, stop?, title?, handoff?, job?, settle?, items? }, …]`, from the beat table) so the player's timeline marks each shot and `npx mografy review` writes `review-<version>-shots.png` with the frame each one settles on. `stop` is that settled frame; by default one frame before `end`. Video export ignores shots.
 
 Subtitles belong in `captions`, each inside one shot, never in the scene ([editing.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/editing.md#subtitles)).
 

@@ -10,6 +10,8 @@ The shot table ([film.md](film.md#3-board-first)) has three columns for it:
 - **See**: the one sentence the viewer understands when the shot ends ("one sentence becomes an invoice"). No See, no shot: cut it.
 - **Done**: what can be checked on its paused key pose: what is readable, how long it holds, what alone moves ("6.2 s: the total is readable, holds 1 s, only it moves"; "4.0 s: all 8 fields readable, hold 2 s, nothing moves"). The review ticks each one ([review.md](review.md)).
 
+In the scene a beat carries the same two facts, so that `npx mografy check` can measure them: `job`, and `settle`, the film time at which the last part of the shot is in or its typed line ends (with `items`, how many parts there are to read). It then warns when the hold is too short (`short-hold`) or the moment is not the longest shot (`moment-not-longest`); a shot without them is skipped ([film.md](film.md#5-structure-one-world-one-camera-one-table)).
+
 The whole film has one more check: muted, within 10 s a viewer can say in one sentence what the product does, and can point to the moment.
 
 ## Jobs and their speed
@@ -21,7 +23,7 @@ The whole film has one more check: muted, within 10 s a viewer can say in one se
 | `pause` | (a breath) | Almost still, 0.3–0.5 s, before a turn | 0.5 s |
 | `reveal` | What solves it? | Slower; the camera comes closer; the product grows out of the last object | 3–4 s |
 | `demo` | How does it work? Is it hard? | A steady beat: one step per beat, cause then result | 8–10 s |
-| `moment` | What do I get? | The slowest and closest; a pause before it; the result holds ≥ 1 s | 3–4 s |
+| `moment` | What do I get? | The slowest, closest and longest shot; a pause before it; the result holds ≥ 1 s | 4–5 s |
 | `end` | Where do I find it? | Calm; the logo once; hold ≥ 1.5 s | 3–4 s |
 
 A product loop or a how-to clip uses `demo` and `moment` only. A 15 s film drops `problem` or shortens `demo`, never the pauses. A `pause` is usually the still end of a shot, not a row of its own. An explainer or an essay film keeps the same jobs with other words: a question, the trouble, the turn, the steps, the answer.
@@ -39,6 +41,8 @@ A product loop or a how-to clip uses `demo` and `moment` only. A 15 s film drops
 - **Three times.** A move or a layout may come twice; the third time something else happens (set, confirm, break). Repeating a fourth time reads as a template; never repeating reads as random. A list film's page turns are one vocabulary, not a repeat to avoid, but its last page still breaks the pattern.
 - **Long and short.** Neighbouring shots differ in length (long, short, short, long). Equal shots all the way read as a slideshow; `npx mografy check` warns when four or more shots all last about the same.
 - **Settle before you leave.** A group (rows, fields, cards, a list) is read only once its LAST part is in: from then hold at least 1 s, plus 0.2 s for each item beyond three (4 items 1.2 s, 8 fields 2 s). A typed or revealed line holds its reading time ([taste.md](taste.md) rule 1) after its last character, before the send, the click or whatever comes next. The exit, the camera's departure and the next cause never start while something is still arriving. No room? Show fewer items or make the shot longer; never cut the hold.
+- **The moment is the longest shot of the film.** No other shot, not even a typed line, outlasts it. When holds push another shot past it, shorten what is shown there (fewer words, fewer fields, a shorter sentence), never the hold, and never cut the moment.
+- **To fit the length, cut content first.** To make room for holds: fewer items or a shorter line, then a whole shot. Never speed up actions, never shorten a hold below its minimum.
 - **Stop before a turn.** A 0.3–0.5 s near-still before the reveal and before the moment. It is the strongest single reason a film feels natural.
 
 ## Bad and good

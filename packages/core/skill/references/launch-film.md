@@ -16,7 +16,7 @@ A brief without a message or a moment is not ready: ask.
 
 ## 2. The shot table
 
-One row per shot, 2.5–4 s each, one action per shot.
+One row per shot, 2.5–4 s each (the moment longer, 4–5 s), one action per shot.
 
 | Shot | Time (s) | Job | See | Done | Action | Handoff | Camera | Words |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ One row per shot, 2.5–4 s each, one action per shot.
 
 - **Job**: the shot's part in the story (`hook`, `problem`, `pause`, `reveal`, `demo`, `moment`, `end`); [story.md](story.md) says how fast each one runs.
 - **See**: the one sentence the viewer understands when the shot ends. A shot with no `See` is cut.
-- **Done**: what can be checked on the paused key pose: what is readable, how long it holds once its last part is in ("all 8 fields readable, hold 2 s"; [story.md](story.md), "Settle before you leave"), what alone moves. The review ticks every row (§7).
+- **Done**: what can be checked on the paused key pose: what is readable, how long it holds once its last part is in ("all 8 fields readable, hold 2 s"; [story.md](story.md), "Settle before you leave"), what alone moves. The time its last part is in goes into the beat as `settle`, the job as `job`, so `npx mografy check` measures the hold. The review ticks every row (§8).
 - Then write the hand-off chain on one line (`dot → caret → line → field → invoice → logo dot`). A missing link is a hard cut there.
 
 The board is drawn by the film (the scene's `beats` are the table; [film.md](film.md#3-board-first)), so the board and the film never drift apart.
@@ -35,7 +35,7 @@ A 30 s film is two sections of 12–15 s, each: one big detail or line (1.5–2 
 
 hook → problem → **pause** → reveal → demo → **pause** → moment → end
 
-- **Problem** runs a little fast and crowded; **reveal** slows and comes closer; **demo** keeps a steady beat, one step per beat; **the moment** is the slowest and closest; the **end** holds still. The change of speed is the story: a viewer knows which part they are in without reading.
+- **Problem** runs a little fast and crowded; **reveal** slows and comes closer; **demo** keeps a steady beat, one step per beat; **the moment** is the slowest, the closest and the longest shot: when a typed line or a full form outlasts it, show less there, never cut the hold or the moment ([story.md](story.md)); the **end** holds still. The change of speed is the story: a viewer knows which part they are in without reading.
 - Openers that work: a single detail at 2–4× pulled back to the whole; a line of type that becomes the product's input; a row of app icons where only the product's stays.
 - Steps happen inside the interface: the pressed control grows into the next card (container transform), never a lifted close-up of the next step.
 
@@ -58,7 +58,7 @@ When there is no real product, or the person asks for a concept (虛構、概念
 
 ## 6. Retiming a whole film
 
-- To hit a length, take time from holds, never from actions.
+- To hit a length, cut content first (fewer items, a shorter line), then a shot; then take time from holds that are above their minimum ([story.md](story.md)), never from actions.
 - To make the whole film faster or slower, play motion and holds at different rates (motion ×1.1, holds ×1.5 is a typical "calmer" setting), and move 10–15 % at a time; people feel 20 % as a different film.
 - Speed up one part only on a cut.
 - With music, the score's tempo is part of the pace: anchor the bar grid on the film's biggest moment and pick the tempo so the other key moments land on downbeats (`tempoGrid`, [scene-authoring.md](scene-authoring.md#tempo-and-music)).

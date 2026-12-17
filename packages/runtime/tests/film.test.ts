@@ -36,3 +36,10 @@ test('beats derive shots, review times and handoffs from one table', () => {
   assert.throws(() => beats([{ title: 'A', end: 2 }, { title: 'B', end: 1 }]));
   assert.throws(() => beats([{ title: 'A', end: 2, stop: 3 }]));
 });
+
+test('beats pass a shot\'s job, settle and items on to meta.shots, and only when they are given', () => {
+  const b = beats([{ title: 'A', end: 4, stop: 3, handoff: .6, job: 'demo', settle: 2, items: 6 }, { title: 'B', end: 9, stop: 8, handoff: .4, job: 'moment' }]);
+  assert.deepEqual(b.shots, [{ end: 4, stop: 3, title: 'A', handoff: .6, job: 'demo', settle: 2, items: 6 }, { end: 9, stop: 8, title: 'B', job: 'moment' }]);
+  assert.equal(b.list[0]!.settle, 2); assert.equal('settle' in b.list[1]!, false);
+  assert.throws(() => beats([{ title: 'A', end: 2 }, { title: 'B', end: 5, settle: 1 }]), /settles at 1, outside 2–5/);
+});

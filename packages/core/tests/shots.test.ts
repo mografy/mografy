@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rhythmIssues, sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, validateSceneProject } from '../src/index.js';
+import { rhythmIssues, sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, storyIssues, validateSceneProject } from '../src/index.js';
 
 const project = { version: 1, name: 'Film', scene: 'scenes/main.ts' };
 const meta = { width: 1920, height: 1080, duration: 10, fps: 10, background: '#000000' };
@@ -50,4 +50,23 @@ test('check warns when four or more shots all last about as long', () => {
   assert.deepEqual(rhythmIssues(shots(2, 4, 3, 3)), []);
   assert.deepEqual(rhythmIssues(shots(3, 3, 3, 3, 0.5)), [], 'a pause breaks it');
   assert.deepEqual(rhythmIssues({}), []);
+});
+
+test('check warns when a shot moves on before its last part was read', () => {
+  const one = (shot: object, next = true) => storyIssues({ shots: [{ end: 4, title: 'S01 Form', ...shot }, ...(next ? [{ end: 9, title: 'S02 Next' }] : [])] });
+  assert.match(one({ settle: 3.4 })[0]!, /^short-hold: S01 is all in at 3\.4s and moves on 0\.6s later; it takes 1s to read/);
+  assert.deepEqual(one({ settle: 3 }), []);
+  assert.match(one({ settle: 2.5, items: 8 })[0]!, /8 items take 2s/); assert.deepEqual(one({ settle: 2, items: 8 }), []); assert.deepEqual(one({ settle: 3, items: 3 }), []);
+  assert.match(one({ settle: 3, handoff: 0.8 })[0]!, /moves on 0\.6s later/, 'the handoff ends the hold');
+  assert.deepEqual(one({ settle: 3, handoff: 0.8 }, false), [], 'nothing follows the last shot');
+  assert.deepEqual(one({}), [], 'no settle, nothing to measure'); assert.match(one({ settle: 6 })[0]!, /^S01 settles at 6s, outside the shot \(0–4s\)/);
+});
+
+test('check warns when the moment is not the longest shot; shots without jobs are left alone', () => {
+  const shots = (...list: [number, string?][]) => { let end = 0; return { shots: list.map(([length, job], i) => ({ end: end += length, title: `S0${i + 1}`, ...(job ? { job: job as 'demo' } : {}) })) }; };
+  assert.match(storyIssues(shots([2, 'hook'], [6, 'demo'], [4.5, 'moment'], [3, 'end']))[0]!, /^moment-not-longest: the moment \(S03, 4\.5s\) must be the longest shot, but S02 lasts 6s\. Shorten what is shown there/);
+  assert.equal(storyIssues(shots([4, 'demo'], [4, 'moment'])).length, 1, 'a tie is not the longest');
+  assert.deepEqual(storyIssues(shots([4, 'demo'], [5, 'moment'])), []);
+  assert.deepEqual(storyIssues(shots([3, 'moment'], [4, 'demo'], [5, 'moment'])), [], 'the longest of two moments counts');
+  assert.deepEqual(storyIssues(shots([4], [3], [5])), []); assert.deepEqual(storyIssues(shots([4, 'demo'], [3, 'end'])), []); assert.deepEqual(storyIssues({}), []);
 });
