@@ -446,7 +446,7 @@ export type Box = readonly [x: number, y: number, width: number, height: number,
  */
 export function flood(t: Target2D, from: Box, k: number, fill: Paint | ((c: Context2D) => void), o: { frame?: readonly [number, number]; rim?: string; /** Both ways at once: for a ground that closes into a mark. */ even?: boolean } = {}) {
   const c = native(t), frame = o.frame ?? [1920, 1080], rim = o.rim; if (k <= 0) return;
-  const b = ease.inOutCubic(clamp(k)), a = o.even ? b : ease.outCubic(clamp(k * 1.25)), [x, y, w, h, r = 24] = from, grow = 60;
+  const b = ease.inOutCubic(clamp(k)), [x, y, w, h, r = 24] = from, narrow = clamp((1400 - w) / 800), a = o.even ? b : lerp(ease.outCubic(clamp(k * 1.25)), ease.inOutCubic(clamp(k * 1.12)), narrow) /* a narrow thing has far to go: it gathers speed first */, grow = 60;
   const X = lerp(x, -grow, a), Y = lerp(y, -grow, b), W = lerp(w, frame[0] + grow * 2, a), H = lerp(h, frame[1] + grow * 2, b);
   const p = roundRect(X, Y, W, H, lerp(r, Math.max(r, 120), Math.sin(Math.PI * clamp(k))) * (k >= 1 ? 0 : 1));
   c.save();

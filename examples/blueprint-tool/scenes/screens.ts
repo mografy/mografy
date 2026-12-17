@@ -21,10 +21,20 @@ export interface Screen {
   size: readonly [width: number, height: number];
   radius?: number;
   spots: Readonly<Record<string, Rect>>;
+  /** The largest it may be shown, when it is a picture that would go soft. */
+  sharp?: number;
+  /** Whether the interface itself is dark. */
+  dark?(): boolean;
   draw(c: Context2D, look: Look, s: State): void;
 }
 /** Pictures named in the content, loaded in setup. */
 export const pictures = new Map<string, CanvasImageSource & { width: number; height: number }>();
+const darkOnes = new Set<string>();
+/** Keep a loaded picture and note whether it is a dark one. */
+export function keep(name: string, p: CanvasImageSource & { width: number; height: number }) {
+  pictures.set(name, p); const c = new OffscreenCanvas(16, 16).getContext('2d', { willReadFrequently: true }); if (!c) return; c.drawImage(p, 0, 0, 16, 16); const d = c.getImageData(0, 0, 16, 16).data; let sum = 0, seen = 0;
+  for (let i = 0; i < d.length; i += 4) { sum += (d[i]! * .3 + d[i + 1]! * .59 + d[i + 2]! * .11) * d[i + 3]! / 255; seen += d[i + 3]! / 255; } if (seen && sum / seen < 90) darkOnes.add(name); else darkOnes.delete(name);
+}
 
 const fill = (c: Context2D, r: Rect, radius: number, color: Paint) => { c.fillStyle = color; c.fill(roundRect(r[0], r[1], r[2], r[3], Math.min(radius, r[2] / 2, r[3] / 2))); };
 const line = (c: Context2D, r: Rect, radius: number, color: string, width = 2) => { c.strokeStyle = color; c.lineWidth = width; c.stroke(roundRect(r[0], r[1], r[2], r[3], Math.min(radius, r[2] / 2, r[3] / 2))); };
@@ -144,12 +154,24 @@ export function noteScreen(n: NoteContent): Screen {
     n.lines.forEach((s, i) => say(c, l, s, 36, top + 120 + i * 46, 31, l.text, 520, 'left', W - 72));
   } };
 }
+export interface ShotOptions {
+  radius?: number;
+  /** Other screenshots of the same window, by the spot that brings them: switched on, the new picture opens out of that spot. */
+  after?: Readonly<Record<string, string>>;
+  /** The largest it may be shown, in its own pixels. Default 2: what a screenshot bears before it goes soft. */
+  sharp?: number;
+}
 /** Your own screenshot: a picture named in the content, its size, and where its parts are in its own pixels. */
-export function shotScreen(name: string, size: readonly [number, number], spots: Readonly<Record<string, Rect>> = {}, radius = 26): Screen {
-  return { size, spots, radius, draw(c, l, s) {
+export function shotScreen(name: string, size: readonly [number, number], spots: Readonly<Record<string, Rect>> = {}, options: number | ShotOptions = {}): Screen {
+  const o = typeof options === 'number' ? { radius: options } : options, dark = () => darkOnes.has(name);
+  return { size, spots, radius: o.radius ?? 26, sharp: o.sharp ?? 2, dark, draw(c, l, s) {
     const p = pictures.get(name); fill(c, [0, 0, ...size], 0, l.paper); if (p) c.drawImage(p, 0, 0, ...size);
-    for (const [k, v] of Object.entries(s.on ?? {})) { const r = spots[k]; if (r && v > 0) { c.save(); c.globalAlpha *= clamp(v); line(c, r, 14, l.accent, 5); c.restore(); } }
-    for (const [k, v] of Object.entries(s.press ?? {})) { const r = spots[k]; if (r && v > 0) { c.save(); c.globalAlpha *= .22 * v; fill(c, r, 14, l.text); c.restore(); } }
-    if (s.hide && spots[s.hide]) fill(c, spots[s.hide]!, 10, l.fill);
+    for (const [k, v] of Object.entries(s.on ?? {})) {
+      const r = spots[k], next = o.after?.[k] ? pictures.get(o.after[k]!) : undefined; if (!r || v <= 0) continue;
+      if (next) { const x = r[0] + r[2] / 2, y = r[1] + r[3] / 2, far = Math.hypot(Math.max(x, size[0] - x), Math.max(y, size[1] - y)) + 10; c.save(); if (v < 1) { c.beginPath(); c.arc(x, y, far * v, 0, 7); c.clip(); } c.drawImage(next, 0, 0, ...size); c.restore(); if (v < 1) { c.save(); c.globalAlpha *= 1 - v; c.strokeStyle = l.accent; c.lineWidth = 14; c.beginPath(); c.arc(x, y, far * v, 0, 7); c.stroke(); c.restore(); } continue; }
+      c.save(); c.globalAlpha *= clamp(v); line(c, r, 14, l.accent, 5); c.restore();
+    }
+    for (const [k, v] of Object.entries(s.press ?? {})) { const r = spots[k]; if (r && v > 0) { c.save(); c.globalAlpha *= .22 * v; fill(c, r, 14, dark() ? '#ffffff' : l.text); c.restore(); } }
+    if (s.hide && spots[s.hide]) fill(c, spots[s.hide]!, 10, dark() ? '#141416' : l.fill);
   } };
 }

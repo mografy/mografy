@@ -28,6 +28,17 @@ Two fit? Take the one whose screens you can fill with true content. A second fil
 6. `stay` and `lift` go on with the **same screen object** in both shots; both shots name it.
 7. Check, look at every cut, then export when asked (the gates are below).
 
+## Real screenshots
+
+A real window is denser, darker and fuller of small controls than a drawn one. `shotScreen(picture, size, spots, options)`:
+
+- **Capture at 2× or more** (a 1440 × 900 window as 2880 × 1800) and save as JPEG under 400 KB. Spots are in the picture's own pixels. Nothing is shown larger than twice its pixels (`sharp`), so a 30 px icon stays small: press a labelled button rather than an icon, or capture that part larger.
+- **What an action changes is a second screenshot**: `{ after: { built: 'design' } }` and `lights: 'built'` in a `drop`; the new picture opens out of that spot. Without it the window looks the same after the drop. Same window, same size.
+- **Crop for `read` and `choose`**: a list or a dialog alone, as its own picture, taller than wide. The whole window does not fit those two.
+- **`detail` wants a panel or a wide row**, at least a sixth as high as it is wide; a track or a table row of 40:1 is a thread. `tap` names the control inside it that is pressed.
+- **The order follows the product**: the screen `S05` presses must be the one `S06` drops into, and the one `S09` shows must hold the button of `S10`. Find those two screens first.
+- A dark interface is recognised and less shaded at night. Show no customer's work, private link or account.
+
 ## What you may not change
 
 The table: order, kinds, seconds, `via`, tone. They are what makes the film read as one movement, and `meta.blueprint` holds the film to them at export. Leave `launch.ts`, `shots.ts` and `blueprints.ts` as they are: what a film needs goes into `content.ts`. Do not add a fade, a title card, music, or a shot "because there is more to say": leave the weakest point out.
@@ -108,7 +119,7 @@ When the person asks for another order or their own idea, write a table of your 
 | `name` | The product's name as a word, then what it does in a lit pill. | 1.9–3 s | `tagline` | 5 words, 30 letters |
 | `tilt` | A whole screen in perspective, always turning a little; the far side is out of focus. With a line, the line stands over it. | 1.9–4 s | `screen`, `line`?, `focus`? | 5 words, 30 letters |
 | `press` | One control, as large as a hand: the camera is already there, the hand comes and presses. | 1.6–3 s | `screen`, `spot` | none |
-| `detail` | One part of a screen on its own, flat and large; it switches on, with a line under it. | 1.6–3 s | `screen`, `spot`, `line` | 5 words, 30 letters |
+| `detail` | One part of a screen on its own, flat and large; it switches on, with a line under it. | 1.6–3 s | `screen`, `spot`, `line`, `tap`? | 5 words, 30 letters |
 | `read` | A document hangs in the air between two halves of a line, turns to face us, and is read from top to bottom. | 3.2–5 s | `screen` (a paper), `line` [left, right], `spots` | 3 words, 14 letters |
 | `drop` | Something is carried in by the hand and let go over a window, which takes it. | 2.5–4 s | `screen`, `spot`, `item`, `line`, `lights`? | 5 words, 30 letters |
 | `choose` | The camera walks down a form: one answer, another, the button. | 3–4.8 s | `screen` (a form), `spots` [2], `button` | none |
@@ -158,4 +169,4 @@ When the person asks for another order or their own idea, write a table of your 
 
 **Fix the film; never go round a gate.** `--despite-gates` exports anyway. It belongs to the person: use it only when they ask for the file as it is after you have told them what fails, never on your own, and never raise a limit or rename `meta.pace` to get past one.
 
-The gates do not see everything: type that arrives over another line or over a moving thing, a headline whose letters are drawn one by one and blink, whether the words are good, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.
+The gates do not see everything: a line that runs out of the frame (Chinese and other full-width type is twice as wide as the limits assume: at most half the letters, and look), type that arrives over another line or over a moving thing, a headline whose letters are drawn one by one and blink, whether the words are good, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.

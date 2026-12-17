@@ -5,7 +5,7 @@ import { at as tween, beats, clamp, colorLerp, ease, layer, lerp, measure, round
 import type { Context2D, Curve, FrameContext, SetupContext, TextStyle } from '@mografy/runtime';
 import { aim, arrive, flood, hand, handPath, inCubic, iris, light, mixPose, part, phrase, poses, prepareLaunch, project, slab, swift, view } from './launch.js';
 import type { Box, Launch, PhraseOptions, Pose, SlabOptions } from './launch.js';
-import { pictures } from './screens.js';
+import { keep, pictures } from './screens.js';
 import type { Look, Rect, Screen, State } from './screens.js';
 
 // ---------------------------------------------------------------- what a film is made of
@@ -28,7 +28,7 @@ export interface Slots {
   name: { tagline: string };
   tilt: { screen: Screen; line?: string; focus?: string };
   press: { screen: Screen; spot: string };
-  detail: { screen: Screen; spot: string; line: string };
+  detail: { screen: Screen; spot: string; line: string; /** A control inside the part, which is what gets pressed. */ tap?: string };
   read: { screen: Screen; line: readonly [left: string, right: string]; spots: readonly string[] };
   drop: { screen: Screen; spot: string; item: Screen; line: string; lights?: string };
   choose: { screen: Screen; spots: readonly [string, string]; button: string };
@@ -105,12 +105,13 @@ class Stage {
     if (this.bare) return; const held = this.o.into === 'stay' && this.o.from?.screen === screen ? this.o.from : undefined; if (held) { const k = going(this.u); state = { ...state, on: { ...held.on, ...Object.fromEntries(Object.entries(state.on ?? {}).map(([n, v]) => [n, Math.max(v, held.on?.[n] ?? 0)])) } }; o = { ...o, lens: lerp(held.lens ?? 22, o.lens ?? 22, k), ...(o.focus && held.focus ? { focus: [lerp(held.focus[0], o.focus[0], k), lerp(held.focus[1], o.focus[1], k)] } : {}), ...(o.shade && this.o.tone === 'night' ? { shade: { ...o.shade, by: lerp(SHADE.by, o.shade.by ?? SHADE.by, k), to: lerp(SHADE.to, o.shade.to ?? SHADE.to, k), from: lerp(SHADE.from, o.shade.from ?? SHADE.from, k) } } : {}) }; }
     const l = this.o.look, dark = this.o.tone === 'night', size = o.rect ? [o.rect[2], o.rect[3]] as const : screen.size, real = (u: number) => onto(way(u), this.cam(u)), m = this.now, live = [...Object.values(state.on ?? {}), ...Object.values(state.press ?? {})].some(v => v > 0 && v < 1);
     const { rect, name, ...rest } = o; void name;
+    const dim = rest.shade ?? (dark ? { color: l.night, ...SHADE } : undefined), black = screen.dark?.() ? .3 : 1; /* a dark screen has no light to lose */
     slab(this.c, this.g, {
       size, pose: real(this.u), radius: screen.radius ?? 26, lens: 22,
       rim: dark ? { color: l.accent, color2: l.warm, at: -120, glow: 110, width: 2.6 } : { color: l.accent, color2: l.warm, at: -150, glow: 46, width: 2.2, alpha: .75 },
       shadow: dark ? { color: '#000000', alpha: .5, y: 50, blur: 110 } : { color: colorLerp(l.accent, l.ink, .55), alpha: .24, y: 54, blur: 110 },
-      ...(dark ? { shade: { color: l.night, ...SHADE } } : {}), sheen: .05, sheenAt: (this.o.zero + this.u) * .5,
-      ...(live ? {} : { key: `${this.id}${o.name ?? ''}|${rect?.join() ?? ''}|${JSON.stringify(state)}` }), ...rest,
+      sheen: .05, sheenAt: (this.o.zero + this.u) * .5,
+      ...(live ? {} : { key: `${this.id}${o.name ?? ''}|${rect?.join() ?? ''}|${JSON.stringify(state)}` }), ...rest, ...(dim ? { shade: { ...dim, by: dim.by * black } } : {}),
       blur: (o.blur ?? 0) + m.blur + swift(real, this.u, size), alpha: (o.alpha ?? 1) * m.alpha,
     }, c => { if (rect) c.translate(-rect[0], -rect[1]); screen.draw(c, l, state); });
   }
@@ -125,12 +126,12 @@ const rectOf = (s: Screen, name: string): Rect => { const r = s.spots[name]; if 
 const middle = (r: Rect) => [r[0] + r[2] / 2, r[1] + r[3] / 2] as const;
 const dip = (u: number, p: number) => at(u, p - .12, p) * (1 - at(u, p + .08, p + .32));
 const going = (u: number) => tween(u, -.36, .44, ease.inOutCubic);
-/** The same screen as in the shot before: it starts from where that shot had it. */
-const stays = (o: Setup, screen: Screen, own: (u: number) => Pose) => { const f = o.into === 'stay' ? o.from : undefined; if (f && f.screen !== screen) throw new Error('`stay` needs the same screen in both shots.'); return f ? (u: number): Pose => { const k = going(u); return k >= 1 ? own(u) : mixPose(f.way(u), own(u), k); } : own; };
+/** The same screen as in the shot before: it starts from where that shot had it. The part handed on goes straight to its new place and the rest opens round it, so a control in a corner does not swing the window out of the frame. */
+const stays = (o: Setup, screen: Screen, own: (u: number) => Pose) => { const f = o.into === 'stay' ? o.from : undefined; if (f && f.screen !== screen) throw new Error('`stay` needs the same screen in both shots.'); return f ? (u: number): Pose => { const k = going(u); if (k >= 1) return own(u); const a = f.way(u), b = own(u); if (k <= 0) return a; const m = middle(rectOf(screen, f.spot)), p = project(a, screen.size, m), q = project(b, screen.size, m); return aim(screen.size, m, [lerp(p.x, q.x, k), lerp(p.y, q.y, k)], mixPose(a, b, k)); } : own; };
 /** The hand comes in from below, waits on the thing and presses at `p`. */
-function comes(s: Stage, u: number, p: number, to: { x: number; y: number }, from: readonly [number, number] = [1560, 1330], leave = Infinity) {
+function comes(s: Stage, u: number, p: number, to: { x: number; y: number }, from: readonly [number, number] = [1560, 1330], leave = Infinity, off: readonly [number, number] = [90, 620]) {
   if (u < p - 1.05) return; const way = handPath([[p - 1.05, from[0], from[1]], [p - .5, lerp(from[0], to.x, .72), lerp(from[1], to.y, .62)], [p - .16, to.x, to.y]])(u), k = at(u, p - .5, p - .16), gone = at(u, leave, leave + .4, inCubic);
-  s.hand(lerp(way.x, to.x, k) + 90 * gone, lerp(way.y, to.y, k) + 8 + 620 * gone, dip(u, p), (1 - gone) ** 2);
+  s.hand(lerp(way.x, to.x, k) + off[0] * gone, lerp(way.y, to.y, k) + 8 + off[1] * gone, dip(u, p), (1 - gone) ** 2);
 }
 /** The moment of the press: late when the press opens the next shot, else just past the middle. */
 /** Where the loose screens of a swarm stand round its line. */
@@ -176,6 +177,10 @@ const lineReach = (line: string, size: number): Reach => { const w = [...line].l
 const even = (x: number, y: number): Reach => [x, x, y, y];
 /** The pose that shows a screen `share` high or wide, whichever binds. */
 const filling = (s: Screen, w: number, h: number) => Math.min(w / s.size[0], h / s.size[1]);
+/** How large a control is shown to be pressed: as large as a hand, but never larger than its picture can bear. */
+const close = (s: Screen, r: Rect) => Math.min(clamp(Math.min(760 / r[2], 250 / r[3]), 1, 4), s.sharp ?? 4);
+/** The highest point of a screen inside the frame, as a distance from the middle, with the light on its edge. */
+const above = (s: Screen, p: Pose) => { let y = 540; for (let i = 0; i <= 24; i++) { const q = project(p, s.size, [s.size[0] * i / 24, 0]); if (q.x > -60 && q.x < 1980) y = Math.min(y, q.y); } return 540 - y + 130; };
 
 export const SHOTS: { [K in ShotKind]: Kind<K> } = {
   /** A short line, alone. With `big` it nearly fills the frame. A stroke of light is drawn under its last word. */
@@ -210,8 +215,8 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
       hands(u) { const q = project(way(u), screen.size, middle(r)); return { box: [q.x - r[2] * q.scale / 2, q.y - r[3] * q.scale / 2, r[2] * q.scale, r[3] * q.scale, 24], part: { screen, spot: focus, way, lens: 34, focus: middle(r) } }; } };
   } },
   /** One control, as large as a hand: the camera is already there, the hand comes and presses. */
-  press: { seconds: [1.6, 3], reach: s => { const r = rectOf(s.screen, s.spot), m = middle(r), k = .66 * clamp(Math.min(760 / r[2], 250 / r[3]), 1, 4); return [m[0] * k + 90, (s.screen.size[0] - m[0]) * k + 90, m[1] * k + 90, (s.screen.size[1] - m[1]) * k + 90]; }, takes: 'stay', not: ['lift', 'slide', 'rise', 'sink'], nor: ['slide', 'sink'], words: 0, letters: 0, glow: .6, gives: 'part', lines: () => [], size: () => 120, make(slot, o) {
-    const { screen, spot } = slot, r = rectOf(screen, spot), p = pressAt(o), S = clamp(Math.min(760 / r[2], 250 / r[3]), 1, 4), m = middle(r), d = o.d;
+  press: { seconds: [1.6, 3], reach: s => { const r = rectOf(s.screen, s.spot), m = middle(r), S = close(s.screen, r), k = .66 * S; return [m[0] * k + 90, (s.screen.size[0] - m[0]) * k + 90, Math.max(m[1] * k + 90, above(s.screen, aim(s.screen.size, m, [1000, 560], { scale: S * .5, rx: 12, ry: -16, rz: -2 }))), (s.screen.size[1] - m[1]) * k + 90]; }, takes: 'stay', not: ['lift', 'slide', 'rise', 'sink'], nor: ['slide', 'sink'], words: 0, letters: 0, glow: .6, gives: 'part', lines: () => [], size: () => 120, make(slot, o) {
+    const { screen, spot } = slot, r = rectOf(screen, spot), p = pressAt(o), S = close(screen, r), m = middle(r), d = o.d;
     const strip = o.into && WAY[o.into], way = stays(o, screen, poses([...(strip ? [[-.4, aim(screen.size, m, [1000, 560], { scale: S * .5, rx: 12, ry: -16, rz: -2 })], [.35, aim(screen.size, m, [990, 560], { scale: S * .57, rx: 9, ry: -13, rz: -1.6 })]] as const
       : [[-.4, aim(screen.size, m, [1010, 600], { scale: S * .78, rx: 12, ry: -20, rz: -2 })], [.6, aim(screen.size, m, [975, 560], { scale: S * .92, rx: 7, ry: -12, rz: -1.2 })]] as const), [p, aim(screen.size, m, [960, 540], { scale: S, rx: 4, ry: -5, rz: -.4 })], [Math.max(d, p) + .6, aim(screen.size, m, [960, 540], { scale: S * 1.07, rx: 3, ry: -2 })]]));
     return { draw(s) { const q = s.spot(screen, way, spot), k = at(s.u, p, p + .6, ease.outCubic); s.slab(screen, way, { press: { [spot]: dip(s.u, p) } }, { focus: m, lens: 46 }); s.glow(q.x, q.y, q.w * .9, q.h * 1.7, o.look.accent, .3 * at(s.u, p - .3, p) * (1 - at(s.u, p + .1, p + .6))); if (k > 0 && k < 1) s.flat('ring', c => { c.globalAlpha *= (1 - k) ** 2 * .7; c.strokeStyle = o.look.accent; c.lineWidth = 10 * (1 - k) + 2; const g = 110 * k; c.stroke(roundRect(960 - q.w / 2 - g, 540 - q.h / 2 - g, q.w + 2 * g, q.h + 2 * g, 30 + g)); }); comes(s, s.u, p, { x: q.x + q.w * .16, y: q.y + q.h * .12 }, [1560, 1330], p + .35); },
@@ -219,9 +224,9 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
   } },
   /** One part of a screen on its own, flat and large; it switches on, with a line under it. */
   detail: { seconds: [1.6, 3], reach: () => [880, 880, 400, 420], words: 5, letters: 30, glow: .7, gives: 'box', takes: 'lift', lines: s => [s.line], size: s => fit(s.line, 112, 1400), make(slot, o) {
-    const { screen, spot } = slot, r = rectOf(screen, spot), size = [r[2], r[3]] as const, S = Math.min(1560 / r[2], 360 / r[3]), p = Math.max(.95, o.d * .5), n = SHOTS.detail.size(slot, false);
+    const { screen, spot } = slot, r = rectOf(screen, spot), size = [r[2], r[3]] as const, S = Math.min(1560 / r[2], Math.max(360, Math.min(540, r[2] * .9)) / r[3], screen.sharp ?? 9), hit = slot.tap ? rectOf(screen, slot.tap) : undefined, p = Math.max(.95, o.d * .5), n = SHOTS.detail.size(slot, false);
     const own = poses([[-.4, { x: 960, y: 520, z: 300, scale: S * .9, rx: 16, ry: 14, rz: 1 }], [.55, { x: 960, y: 430, scale: S * .97, rx: 5, ry: 4, rz: .4 }], [o.d + .5, { x: 960, y: 418, scale: S * 1.05, rx: 1, ry: -3, rz: 0 }]]), from = o.into === 'lift' ? o.from : undefined, way = (u: number): Pose => { const k = from ? at(u, -.36, .42, ease.inOutCubic) : 1; return k >= 1 ? own(u) : mixPose(part(from!.way(u), screen.size, r), own(u), k); };
-    return { draw(s) { const on = at(s.u, p, p + .4, arrive); s.slab(screen, way, { on: { [spot]: on } }, { rect: r, radius: 20, lens: 0, alpha: from ? at(s.u, -.36, -.24) : 1, ...(o.tone === 'night' ? { shade: { color: o.look.night, by: .35, to: 40, from: .5 } } : {}) }); s.flat('line', c => { c.globalAlpha *= o.out === 'zoom' ? 1 - at(s.u, o.d - .38, o.d - .16) : 1; s.line(c, slot.line, 960, 800, n, .28, { step: .09 }); }, breathe(s.u, .03, 1.04)); const q = project(onto(way(s.u), s.now), size, [r[2] * .86, r[3] * .6]); comes(s, s.u, p, q, [1660, 1330], p + .4); },
+    return { draw(s) { const on = at(s.u, p, p + .4, arrive); s.slab(screen, way, hit ? { on: { [slot.tap!]: on }, press: { [slot.tap!]: dip(s.u, p) } } : { on: { [spot]: on } }, { rect: r, radius: 20, lens: 0, alpha: from ? at(s.u, -.36, -.24) : 1, ...(o.tone === 'night' ? { shade: { color: o.look.night, by: .35, to: 40, from: .5 } } : {}) }); s.flat('line', c => { c.globalAlpha *= o.out === 'zoom' ? 1 - at(s.u, o.d - .38, o.d - .16) : 1; s.line(c, slot.line, 960, 800, n, .28, { step: .09 }); }, breathe(s.u, .03, 1.04)); const q = project(onto(way(s.u), s.now), size, hit ? [hit[0] - r[0] + hit[2] * .62, hit[1] - r[1] + hit[3] * .7] : [r[2] * .86, r[3] * .6]); /* a tall part stands close to its line: there the hand comes and goes at the side */ if (S * r[3] > 400) comes(s, s.u, p, q, [2080, 640], p + .4, [760, 60]); else comes(s, s.u, p, q, [1660, 1330], p + .4); },
       hands(u) { const q = project(way(u), size, [r[2] / 2, r[3] / 2]); return { box: [q.x - r[2] * q.scale / 2, q.y - r[3] * q.scale / 2, r[2] * q.scale, r[3] * q.scale, 30] }; } };
   } },
   /** A document hangs in the air between two halves of a line, turns to face us, and is read from top to bottom. */
@@ -366,6 +371,7 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
     if (WAY[via]) return { ...STILL, x: x * m, y: y * m };
     if (via === 'zoom') { const b = boxOf(i, t), [X, Y, w] = opening(b, openAt(t, cut)), k = w / b[2], cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; return { ...STILL, k, x: X - cx * k, y: Y - cy * k }; }
     if (via === 'stay') return { ...STILL, y: -760 * at(t, cut - .36, cut + .4, ease.inOutCubic) };
+    if (via === 'lift' && rows[i]!.tone === 'day' && (content[rows[i]!.id] as { screen?: Screen }).screen?.dark?.()) { const k = at(q, -.36, .2); return { ...STILL, y: 1460 * k * k, blur: 6 * k }; } /* dark glass fading over daylight is only grey: it drops out of the frame */
     if (via === 'lift') { const k = at(q, -.36, .16); return { ...STILL, ...round(1 - .08 * k, MID), blur: 20 * k, alpha: (1 - k) ** 2 }; }
     return { ...STILL, ...round(1 + .05 * at(q, -.36, .4), MID) };
   };
@@ -373,7 +379,7 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
   const draw = (c: Context2D, g: Launch, i: number, t: number, bare = false) => { const { m, s } = made[i]!, night = s.tone === 'night'; m.draw(new Stage(c, g, rows[i]!.id, t - zero[i]!, s, cam(i), night ? look.snow : look.ink, night ? look.tint : look.accent, bare)); };
   return {
     meta, params: {},
-    async setup(ctx: SetupContext) { ctx.assets.launch = prepareLaunch(ctx); for (const [n, path] of Object.entries(film.pictures ?? {})) pictures.set(n, await ctx.loadImage(path)); },
+    async setup(ctx: SetupContext) { ctx.assets.launch = prepareLaunch(ctx); for (const [n, path] of Object.entries(film.pictures ?? {})) keep(n, await ctx.loadImage(path)); },
     renderFrame(ctx: FrameContext, t: number) {
       const g = ctx.assets.launch as Launch; let i = 0; while (i < rows.length - 1 && t >= ends[i]! + SPAN[rows[i]!.via!][1]) i++;
       const a = rows[i]!, next = rows[i + 1], q = t - ends[i]!, on = next && q > -SPAN[a.via!][0], k = level(t);

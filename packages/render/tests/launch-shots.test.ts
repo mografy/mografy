@@ -65,3 +65,22 @@ export function renderFrame(ctx: FrameContext, t: number) { const g = ctx.assets
     assert.ok(frames.seen!.some(s => s.what === 'Seeded rye' && /^9+$/.test(s.levels)), 'what stands there is seen on every frame'); assert.deepEqual(blinks(frames.seen!, frames.step).flatMap(b => b.what), expected);
   }
 });
+
+// What a real product brought: a dark, full-size window whose controls are small and sit in its corners, and a part as tall as it is wide.
+test('a large dark screen with small controls in its corners joins as well as a drawn one', { timeout: 240_000 }, async () => {
+  const scene = `import { launchFilm } from './shots.js';
+import type { Screen } from './screens.js';
+const look = { night: '#080b0b', day: '#f7faf9', snow: '#f1fbf9', ink: '#12211f', accent: '#12a394', tint: '#93e6da', warm: '#a78bfa', paper: '#ffffff', text: '#12211f', soft: '#6c7d7a', line: '#e2eae8', fill: '#eef4f2', head: 'sans-serif', body: 'sans-serif', weight: 600, radius: 20 };
+const W = 2880, H = 1800, spots = { first: [218, 8, 92, 80], last: [2560, 1690, 268, 86], canvas: [1088, 236, 624, 1348], panel: [962, 826, 502, 572], tap: [986, 1220, 142, 152], a: [1200, 500, 200, 62], b: [1200, 700, 200, 62] } as const;
+const screen: Screen = { size: [W, H], spots, sharp: 2, dark: () => true, draw(c) { c.fillStyle = '#0c0d0f'; c.fillRect(0, 0, W, H); c.fillStyle = '#17181b'; c.fillRect(0, 0, W, 94); c.fillRect(0, 94, 494, H); c.fillStyle = '#e8ecec'; c.font = '32px sans-serif'; for (let i = 0; i < 14; i++) { c.fillText('Layer number ' + i, 110, 220 + i * 76); c.fillText('Tool', 130 + i * 90, 60); } for (const [n, r] of Object.entries(spots)) { c.fillStyle = n === 'canvas' ? '#f4f4f4' : '#2a2c31'; c.fillRect(...(r as [number, number, number, number])); c.fillStyle = '#8ee'; c.fillText(n, r[0] + 10, r[1] + 44); } } };
+const note: Screen = { size: [560, 300], spots: {}, draw(c) { c.fillStyle = '#fff'; c.fillRect(0, 0, 560, 300); c.fillStyle = '#111'; c.font = '34px sans-serif'; c.fillText('A short request', 40, 120); } };
+const row = (id: string, kind: string, seconds: number, tone: string, via?: string) => ({ id, kind, seconds, tone, via, job: 'demo', see: kind });
+const table = { name: 'corners', shots: [row('S01', 'run', 2, 'night', 'rise'), row('S02', 'press', 1.9, 'night', 'stay'), row('S03', 'drop', 3, 'night', 'zoom'), row('S04', 'say', 1.4, 'night', 'sink'), row('S05', 'tilt', 2.6, 'night', 'stay'), row('S06', 'press', 1.8, 'night', 'iris'), row('S07', 'type', 2.2, 'day', 'rise'), row('S08', 'tilt', 2.4, 'day', 'lift'), row('S09', 'detail', 2.2, 'day', 'flood'), row('S10', 'choose', 3.6, 'night', 'zoom'), row('S11', 'done', 2.4, 'night')] };
+const content = { brand: { name: 'Corner', url: 'corner.example' }, look, shots: { S01: { line: 'Tell it what you have in mind' }, S02: { screen, spot: 'first' }, S03: { screen, spot: 'canvas', item: note, line: 'One sentence is enough' }, S04: { line: 'Nothing is locked' }, S05: { screen, focus: 'last' }, S06: { screen, spot: 'last' }, S07: { line: 'It moves. You tune it.' }, S08: { screen, focus: 'panel' }, S09: { screen, spot: 'panel', tap: 'tap', line: 'Give it a spring' }, S10: { screen, spots: ['a', 'b'], button: 'last' }, S11: { line: 'Ready' } } };
+export const { meta, params, setup, renderFrame } = launchFilm(table as never, content as never, { free: true });
+`;
+  const file = join(base, 'mografy.json'), json = JSON.parse(await readFile(file, 'utf8')); json.scene = 'scenes/corners.ts'; await writeFile(join(base, json.scene), scene);
+  const project = validateSceneProject(json), build = await buildScene(base, project), { meta } = await host.inspect(build, project), frames = await host.motionFrames(build, project, { seen: true }), shots = meta.shots!, end = shots.at(-1)!.end;
+  assert.deepEqual(joins(frames, shots).filter(j => j.faults.length).map(j => `${shots[j.shot]!.title}: ${j.faults.join()}`), []);
+  assert.deepEqual(smoothness(frames).events.filter(e => e.time < end - .6).map(e => `${e.kind} ${e.time}`), []); assert.deepEqual(blinks(frames.seen!, frames.step), []);
+});
