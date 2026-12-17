@@ -24,7 +24,7 @@ One row per shot, 2.5–4 s each, one action per shot.
 
 - **Job**: the shot's part in the story (`hook`, `problem`, `pause`, `reveal`, `demo`, `moment`, `end`); [story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md) says how fast each one runs.
 - **See**: the one sentence the viewer understands when the shot ends. A shot with no `See` is cut.
-- **Done**: what can be checked on the paused key pose: what is readable, how long it holds, what alone moves. The review ticks every row (§7).
+- **Done**: what can be checked on the paused key pose: what is readable, how long it holds once its last part is in ("all 8 fields readable, hold 2 s"; [story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md), "Settle before you leave"), what alone moves. The review ticks every row (§7).
 - Then write the hand-off chain on one line (`dot → caret → line → field → invoice → logo dot`). A missing link is a hard cut there.
 
 The board is drawn by the film (the scene's `beats` are the table; [film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#3-board-first)), so the board and the film never drift apart.

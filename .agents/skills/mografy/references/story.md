@@ -8,7 +8,7 @@ The shot table ([film.md](https://github.com/mografy/mografy/blob/main/.agents/s
 
 - **Job**: its part in the story (below).
 - **See**: the one sentence the viewer understands when the shot ends ("one sentence becomes an invoice"). No See, no shot: cut it.
-- **Done**: what can be checked on its paused key pose: what is readable, how long it holds, what alone moves ("6.2 s: the total is readable, holds 1 s, only it moves"). The review ticks each one ([review.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/review.md)).
+- **Done**: what can be checked on its paused key pose: what is readable, how long it holds, what alone moves ("6.2 s: the total is readable, holds 1 s, only it moves"; "4.0 s: all 8 fields readable, hold 2 s, nothing moves"). The review ticks each one ([review.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/review.md)).
 
 The whole film has one more check: muted, within 10 s a viewer can say in one sentence what the product does, and can point to the moment.
 
@@ -38,9 +38,13 @@ A product loop or a how-to clip uses `demo` and `moment` only. A 15 s film drops
 - **One vocabulary.** The same role always gets the same duration and curve: every card arrives on `springs.pop`, every exit takes 0.4 s on `ease.inOutCubic`. Variety comes from different roles, not from each element being different. Three roles are enough: small parts, cards, big moves.
 - **Three times.** A move or a layout may come twice; the third time something else happens (set, confirm, break). Repeating a fourth time reads as a template; never repeating reads as random. A list film's page turns are one vocabulary, not a repeat to avoid, but its last page still breaks the pattern.
 - **Long and short.** Neighbouring shots differ in length (long, short, short, long). Equal shots all the way read as a slideshow; `npx mografy check` warns when four or more shots all last about the same.
+- **Settle before you leave.** A group (rows, fields, cards, a list) is read only once its LAST part is in: from then hold at least 1 s, plus 0.2 s for each item beyond three (4 items 1.2 s, 8 fields 2 s). A typed or revealed line holds its reading time ([taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md) rule 1) after its last character, before the send, the click or whatever comes next. The exit, the camera's departure and the next cause never start while something is still arriving. No room? Show fewer items or make the shot longer; never cut the hold.
 - **Stop before a turn.** A 0.3–0.5 s near-still before the reveal and before the moment. It is the strongest single reason a film feels natural.
 
 ## Bad and good
 
 Bad: eight shots of 3.5 s, every card in 0.4 s, the logo arrives at the same speed as a list row. Every move works; nothing is said.
 Good: a quick crowded problem (3 short shots), a half-second stop, the product grows slowly out of the last paper, four steady steps on the pulse, a stop, the result very close and still for 1.2 s, a calm logo.
+
+Bad: the old invoice form's eight fields are all in at 4.0 s and fold away at 4.5 s; the sentence ends at 8.0 s and is sent at 8.5 s. Nobody read either.
+Good: the eight fields are all in at 4.0 s, stand still until 6.0 s, then fold; the sentence "幫小島設計開一張四萬八的發票" ends at 9.0 s and is sent at 12.7 s (14 characters, 3.6 s).
