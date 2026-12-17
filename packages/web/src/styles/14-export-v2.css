@@ -68,3 +68,12 @@
 .bx-head .steps { margin: 0 auto 0 0; }
 .export-job-dialog .steps li.now { background: #ffffff0d; }
 @media (max-width: 700px) { .steps li:not(.now) { font-size: 0; gap: 0; padding-right: 4px; } }
+
+/* What keeps a launch film from being exported. */
+.export-gates { margin: 0 0 18px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--error) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--error) 8%, transparent); }
+.export-gates h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--error); font-size: 13.5px; }
+.export-gates ul { display: grid; gap: 9px; max-height: 190px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.export-gates li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; font-size: 12.5px; }
+.export-gates li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.export-gates li small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+.export-gates p { margin: 12px 0 8px; color: var(--muted); font-size: 12px; line-height: 1.6; }

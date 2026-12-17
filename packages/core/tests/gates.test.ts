@@ -24,6 +24,7 @@ const BROKEN: [GateName, string, () => ReturnType<typeof gates>][] = [
   ['hard-start', 'a move at full speed from its first frame', () => gates(film('tool').meta, event('start'))],
   ['hard-stop', 'a move that ends at full speed', () => gates(film('tool').meta, event('stop'))],
   ['skipped-frame', 'the same frame twice in a move', () => gates(film('tool').meta, event('hitch'))],
+  ['blink', 'a row that is gone for four frames', () => gates(film('tool').meta, { ...clean, blinks: [{ time: 27.8, frames: 4, what: ['Butter croissant'] }] })],
   ['not-joined', 'a fade to an empty frame', () => gates(film('tool').meta, join({ left: .02, solid: .1, faults: ['empty'] }))],
   ['not-joined', 'a newcomer nothing leads to', () => gates(film('tool').meta, join({ carried: .02, faults: ['unrelated'] }))],
   ['not-joined', 'a flash', () => gates(film('tool').meta, join({ light: 80, faults: ['flash'] }))],

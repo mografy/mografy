@@ -49,6 +49,8 @@ export const styleRequestSchema = z.strictObject({ text: z.string().max(500_000)
 export const timelineRequestSchema = z.strictObject({ edits: timelineEditsSchema, clientId });
 export const playheadRequestSchema = z.strictObject({ playhead: time, clientId });
 export const seekRequestSchema = z.strictObject({ t: time, clientId });
+/** The frame rate to check a launch film at; the project's own when left out. */
+export const gatesRequestSchema = z.strictObject({ fps: z.number().positive().max(240).optional() });
 export const cancelRenderRequestSchema = z.strictObject({ id: z.string().optional() });
 export const sheetRequestSchema = z.strictObject({
   times: z.array(z.number().finite()).min(1).max(48).optional(),

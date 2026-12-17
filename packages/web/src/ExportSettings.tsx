@@ -4,8 +4,9 @@ import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
 import { CubeFocusIcon } from '@phosphor-icons/react/dist/csr/CubeFocus';
 import { EXPORT_MAX_FPS, isPackFormat, isVideoFormat, EXPORT_SIZES, MP4_PORTRAIT_SIZES, mp4Preset, outputFrameCount, SVGA_FRAME_RATES } from '@mografy/core/browser';
-import type { ExportSize, RenderSettings, Snapshot } from '@mografy/core';
+import type { ExportSize, GateFailure, RenderSettings, Snapshot } from '@mografy/core';
 import { AspectRatioToggle } from './AspectRatioToggle.js';
+import { ExportGates } from './ExportGates.js';
 import { ExportPreview } from './ExportPreview.js';
 import { Choice } from './Choice.js';
 import type { ExportQuality } from './export-draft.js';
@@ -25,9 +26,9 @@ const formatTitle = { mp4: 'MP4', webm: 'WebM', mov: 'MOV', lottie: 'Lottie', sv
 const MP4_PRESETS = ['share', 'high', 'fast'] as const;
 const choiceOptions = (values: readonly number[], suffix = '') => values.map(v => ({ value: String(v), label: `${v}${suffix}` }));
 
-export function ExportSettings({ snapshot, draft, busy, error, clearError, onSubmit, onClose }: {
-  snapshot: Snapshot; draft: ExportDraftController; busy: boolean; error: string;
-  clearError(): void; onSubmit(): void; onClose(): void;
+export function ExportSettings({ snapshot, draft, busy, error, gates, clearError, onAnyway, onSubmit, onClose }: {
+  snapshot: Snapshot; draft: ExportDraftController; busy: boolean; error: string; gates: readonly GateFailure[];
+  clearError(): void; onAnyway(): void; onSubmit(): void; onClose(): void;
 }) {
   const t = useT();
   const presetsText = MP4_PRESETS.map(value => ({ value, label: t.xsPresets[value]![0], note: t.xsPresets[value]![1] }));
@@ -64,6 +65,7 @@ export function ExportSettings({ snapshot, draft, busy, error, clearError, onSub
         {formats}
         <div className="export-settings">
           <h3>{t.xsSettings(formatTitle[format])}</h3>
+          {gates.length ? <ExportGates failures={gates} busy={busy} onAnyway={onAnyway} /> : null}
           {!raster ? <ExportPreview snapshot={snapshot} size={size} settings={settings} label={t.pvFrame(formatTitle[format])} /> : null}
           <span className="xs-label">{t.xsFrame}</span>
           <div className="xs-card">
@@ -118,6 +120,6 @@ export function ExportSettings({ snapshot, draft, busy, error, clearError, onSub
           {error ? <p className="error-text" role="alert">{error}</p> : null}
         </div>
       </div>
-      <footer className="export-footer"><span>{t.xsSummary(meta.duration.toFixed(meta.duration % 1 ? 2 : 0), frames.toLocaleString())}<small>{width} × {height} · {settings.fps} fps</small></span><div><button type="button" disabled={busy} onClick={onClose}>{t.cancel}</button><button type="submit" className="export-primary" disabled={busy}>{busy ? t.xjStarting : t.xsExport(formatTitle[format])}</button></div></footer>
+      <footer className="export-footer"><span>{t.xsSummary(meta.duration.toFixed(meta.duration % 1 ? 2 : 0), frames.toLocaleString())}<small>{width} × {height} · {settings.fps} fps</small></span><div><button type="button" disabled={busy} onClick={onClose}>{t.cancel}</button><button type="submit" className="export-primary" disabled={busy}>{busy ? meta.pace === 'launch' ? t.xgChecking : t.xjStarting : t.xsExport(formatTitle[format])}</button></div></footer>
     </form>;
 }

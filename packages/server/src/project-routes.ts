@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { projectFile } from '@mografy/render';
-import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, styleRequestSchema, timelineRequestSchema, partRequestSchema } from '@mografy/core';
+import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, gatesRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, styleRequestSchema, timelineRequestSchema, partRequestSchema } from '@mografy/core';
 import { ApiError, Project } from './project.js';
 import { body, json, num, rawBody, sendFile } from './http-io.js';
 import { sheetPlan } from './sheet-plan.js';
@@ -114,7 +114,8 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
     case 'POST /review': return json(response, 200, await project.review());
     case 'POST /check': return json(response, 200, await project.check());
     case 'POST /check/motion': return json(response, 200, await project.motion());
-    case 'POST /check/gates': return json(response, 200, await project.gates());
+    // The command line asks without a body: the project's own frame rate.
+    case 'POST /check/gates': return json(response, 200, await project.gates(request.headers['content-type'] ? (await body(request, gatesRequestSchema)).fps : undefined));
   }
   throw new ApiError(404, 'NOT_FOUND', `Unknown endpoint: ${route}`);
 }

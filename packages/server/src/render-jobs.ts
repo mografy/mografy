@@ -1,9 +1,9 @@
 // Export lifecycle; Project supplies the only persistent write operation.
 import { projectPaths } from '@mografy/render/fs-util';
 import { createReadStream } from 'node:fs';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { exportRequestSchema, isPackFormat, isVideoFormat, WEBM_DEFAULTS, outputFrameCount, validateExportFrameRate, validateSceneProject } from '@mografy/core';
+import { GATES, exportRequestSchema, isPackFormat, isVideoFormat, WEBM_DEFAULTS, outputFrameCount, validateExportFrameRate, validateSceneProject } from '@mografy/core';
 import type { ExportRequest, RenderStatus, SceneInfo, SceneProject } from '@mografy/core';
 import { editablePack, layerCheckTimes, packFilm, renderAnimation, renderVideo, slug, validateAnimationSize } from '@mografy/render';
 import type { SceneBuild, SceneHost } from '@mografy/render';
@@ -75,6 +75,8 @@ export class RenderJobs {
           const result = await renderVideo({ projectDir: this.dir, project: snapshot, build, format, output: join(temp, `output.${format}`), host: this.host, size: request.size, signal: controller.signal, onProgress });
           if (controller.signal.aborted) throw new Error('Render cancelled');
           Object.assign(status, { encoder: result.encoder, note: result.note });
+          const mbits = scene.meta.pace === 'launch' && format !== 'mov' ? (await stat(result.output)).size * 8 / scene.meta.duration / 1e6 : 0;
+          if (mbits > GATES.mbits) status.heavy = Math.round(mbits);
           await this.write(file, createReadStream(result.output), controller.signal);
         } finally { await rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {}); }
       } else {

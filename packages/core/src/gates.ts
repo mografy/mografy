@@ -1,6 +1,7 @@
 // What a launch film (meta.pace 'launch') must pass before `mografy export` writes a file. The same findings are warnings
 // of `mografy check`; here each has a limit, and over it there is no file. Set on the films the Skill's launch-film.md was
 // measured on and on the three blueprints, which all pass.
+import { BLINK, blinkNames } from './blinks.js';
 import { CONTINUITY, type Join, type JoinFault } from './continuity.js';
 import { SHOT_ID } from './scene-checks.js';
 import type { SceneMeta } from './scene-meta.js';
@@ -14,7 +15,7 @@ import { DEAD_TIME, type MotionEventKind, type Smoothness } from './smoothness.j
  */
 export const GATES = { fps: 30, mbits: 30, shot: 5, end: 6, median: 2.6, still: DEAD_TIME.share, run: DEAD_TIME.run, twice: 2, share: .25, type: 60, moment: 1.8, momentShare: .75 } as const;
 
-export type GateName = 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'moment-too-short' | 'blueprint-changed';
+export type GateName = 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'blink' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'moment-too-short' | 'blueprint-changed';
 export interface GateFailure { gate: GateName; /** Seconds into the film. */ time?: number; /** S01, S02, … */ shot?: string; value: string; limit: string; fix: string }
 export interface GateReport { /** False for a film of another pace: nothing is asked of it. */ applies: boolean; failures: GateFailure[]; /** Seconds of film. */ duration?: number }
 
@@ -53,6 +54,7 @@ export function launchGates(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration' 
   const table = meta.blueprint === undefined ? undefined : BLUEPRINTS[meta.blueprint];
   if (table && table !== tableOf(shots)) { const a = table.split(' | '), b = tableOf(shots).split(' | '), i = a.findIndex((r, n) => r !== b[n]); out.push({ gate: 'blueprint-changed', ...(i >= 0 ? { shot: name(Math.min(i, last)) } : {}), value: b[i] ?? `${b.length} shots`, limit: i >= 0 ? a[i]! : `${a.length} shots`, fix: `the '${meta.blueprint}' blueprint is what makes the film work: put its table back and change the content only. When the person asked for a design of their own, build it with launchFilm(table, content, { free: true })` }); }
   for (const e of motion.events) { const g = EVENT[e.kind]; if (g) out.push({ gate: g.gate, time: e.time, ...at(e.time), value: g.value(e.diff), limit: g.limit, fix: g.fix }); }
+  for (const b of motion.blinks ?? []) out.push({ gate: 'blink', time: b.time, ...at(b.time), value: `${blinkNames(b)} gone for ${b.frames} frame${b.frames > 1 ? 's' : ''}, then back`, limit: `nothing that stands there may go and come back within ${BLINK.most} frames`, fix: 'keep the old one drawn until the new one covers it whole, and only then take it away' });
   for (const j of motion.joins ?? []) for (const f of j.faults) out.push({ gate: 'not-joined', time: j.at, shot: `${name(j.shot)}→${name(j.shot + 1)}`, value: JOIN[f].value(j), limit: JOIN[f].limit, fix: 'one thing must carry the cut: both shots on one strip, a thing that opens or is lifted into the next shot, or the same screen that stays' });
   lengths.forEach((n, i) => { const most = i === last ? GATES.end : GATES.shot; if (n > most + 1e-6) out.push({ gate: 'shot-too-long', time: secs(starts[i]!), shot: name(i), value: `${secs(n)} s`, limit: `${most} s`, fix: 'cut it in two, or show less in it' }); });
   const sorted = [...lengths].sort((a, b) => a - b), median = sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;

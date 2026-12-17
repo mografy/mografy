@@ -32,6 +32,8 @@ export interface RenderStatus {
   startedAt: string; finishedAt?: string | undefined;
   /** Video exports: the encoder that wrote the file (e.g. `libx265`, `hevc_nvenc`) and why it differs from the request. */
   encoder?: string | undefined; note?: string | undefined;
+  /** A launch film's file that is too heavy to play smoothly (`weightGate`): its megabits a second. */
+  heavy?: number | undefined;
 }
 export interface PlayerState { playhead: number }
 export interface Snapshot {

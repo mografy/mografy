@@ -59,4 +59,4 @@ Tools: the `mografy` command, or the Mografy MCP tools when connected ([mcp.md](
 - Operate the person's site or account unless they asked and gave a test account ([how-to-film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/how-to-film.md)); show real customer data or a working private link.
 - Copy another brand's copy, marks or music, or edit the films in `examples/` (copy one into `projects/` with `npx mografy add`).
 - Fit a landscape scene into 9:16: a portrait film is authored natively at 1080 × 1920; orientation icons and Fit belong only to export.
-- Export or overwrite `renders/` unless asked; use `--despite-gates` unless the person asked for the file as it is.
+- Export or overwrite `renders/` unless asked; use `--despite-gates` or the editor's "Export it as it is" unless the person asked for the file as it is.

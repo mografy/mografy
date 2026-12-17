@@ -371,3 +371,32 @@ test('export dialog continues through progress, background work, cancellation, f
   await page.setViewportSize({width:1280,height:800});
   await page.screenshot({path:join(qa,'workspace-after-done.png')});
 });
+
+test('the Export button holds a launch film to the same checks; only the person may export it as it is', { timeout: 240_000 }, async () => {
+  const scene = (jump: boolean, pace = true) => `import { at, ease } from '@mografy/runtime';
+import type { FrameContext } from '@mografy/runtime';
+export const meta = { width: 640, height: 360, duration: 4, fps: 30, background: '#101010', ${pace ? "pace: 'launch', " : ''}shots: [{ title: 'S01 one', end: 2, via: 'rise', type: 60 }, { title: 'S02 two', end: 4, type: 60 }] };
+export const params = {};
+export function renderFrame(ctx: FrameContext, t: number) { const k = ${jump ? 't < 2 ? 0 : 1' : 'at(t, 1.4, 2.6, ease.inOutSine)'}, s = Math.sin(t * 3) * 14; ctx.withCanvas(c => { c.fillStyle = '#fff'; for (let i = 0; i < 6; i++) { c.fillRect(60 + i * 90 + s, 120 - 360 * k, 50, 120 + s); c.fillRect(60 + i * 90 - s, 480 - 360 * k, 60, 60 + i * 12 + s); } }); }
+`;
+  await api('project','PATCH',{patch:{render:{scale:.5,fps:30,samples:1,workers:1}}});
+  const show = async (source: string) => { const r = await api('source','POST',{files:{'scenes/main.ts':source}}); assert.equal(r.status,200); await page.waitForFunction(v=>document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.version===v,r.data.version); };
+  await show(scene(true));
+  await page.getByRole('button',{name:'Export',exact:true}).click();
+  const modal = page.getByRole('dialog',{name:'Export animation'}), gates = modal.getByTestId('export-gates'), go = () => modal.getByRole('button',{name:'Export MP4',exact:true}).click();
+  await go(); await gates.waitFor();
+  assert.match(await gates.innerText(), /Something jumps[\s\S]*S0[12] · 0:0[12]\.\d/); assert.equal((await api('snapshot')).data.render, null, 'nothing was exported');
+  const qa = join(tmpdir(), 'mografy-qa/export-dialog'); await mkdir(qa,{recursive:true}); await page.screenshot({path:join(qa,'gates.png')});
+  // The batch queue has nobody to ask: it makes no file and says why.
+  await api('queue','POST',{dirs:[dir],request:{format:'mp4'}});
+  let job; for (let i = 0; i < 200; i++) { job = (await api('queue')).data.jobs[0]; if (job.finishedAt) break; await page.waitForTimeout(200); }
+  assert.equal(job.state,'failed'); assert.match(job.error,/Does not pass \d+ checks? of a launch film: .*jump/);
+  await gates.getByRole('button',{name:'Export it as it is',exact:true}).click();
+  await modal.locator('[data-testid=export-job][data-state=done]').waitFor({timeout:60_000});
+  await page.keyboard.press('Escape'); await modal.waitFor({state:'hidden'});
+  for (const good of [scene(false), scene(true, false)]) { // fixed; and the same jump in a film of another pace, which is asked nothing
+    await show(good); await page.getByRole('button',{name:'Export',exact:true}).click(); await go();
+    await modal.locator('[data-testid=export-job][data-state=done]').waitFor({timeout:60_000}); assert.equal(await gates.count(),0);
+    await page.keyboard.press('Escape'); await modal.waitFor({state:'hidden'});
+  }
+});

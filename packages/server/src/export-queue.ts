@@ -124,6 +124,12 @@ export class ExportQueue extends EventEmitter<{ change: [ExportQueueStatus] }> {
       project = await Project.open(job.dir, this.browsers);
       running.project = project;
       if (running.cancelled) throw new Error('Render cancelled');
+      // A launch film passes the same checks as `mografy export`. Nobody is there to say "as it is": that is done in the film's own Export.
+      if (entry.request.format !== 'mografy' && project.snapshot().scene?.meta.pace === 'launch') {
+        const { failures } = await project.gates(entry.request.render?.fps);
+        if (failures.length) throw new Error(`Does not pass ${failures.length} check${failures.length > 1 ? 's' : ''} of a launch film: ${failures.map(f => `${f.gate}${f.shot ? ` ${f.shot}` : ''}${f.time !== undefined ? ` ${f.time.toFixed(1)}s` : ''}`).join(', ')}. Open the film and export it there to see each one.`);
+        if (running.cancelled) throw new Error('Render cancelled');
+      }
       const finished = new Promise<RenderStatus>(done => {
         const check = () => {
           const render = project!.snapshot().render;

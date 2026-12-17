@@ -59,6 +59,7 @@ export function ExportJob({ job, preview, session, onClose, onRetry, onEdit, sta
       </> : ready ? <p className="export-job-file" title={filename}>{filename}</p> : null}
       {ready && unplayable ? <p className="export-job-note" role="status">{t.xjUnplayable}</p> : null}
       {ready && (job.encoder || job.note) ? <p className="export-job-note" role="status">{[job.encoder ? t.xjEncoder(job.encoder) : '', job.note ?? ''].filter(Boolean).join(' ')}</p> : null}
+      {ready && job.heavy ? <p className="export-job-error" role="status">{t.xgHeavy(job.heavy)}</p> : null}
       {job.error || error || requestError ? <p className="export-job-error" role="alert">{requestError || error || job.error}</p> : null}
       {running && session.connection !== 'connected' ? <p className="export-job-error" role="status">{t.reconnectingDots}</p> : null}
       <div className="export-job-footer">

@@ -3,7 +3,8 @@
 import { outputFrameCount } from '@mografy/core/browser';
 import { changedBox, createSceneRuntime, frameSamples, outputSampleTimes, renderOutputFrame } from '@mografy/runtime';
 import type { SceneModule, SceneRuntime, OutputSettings, TrackVideo } from '@mografy/runtime';
-import type { BeatGrid, ExportSize, FrameCost, ParameterValues, SceneProject, StillText, TrackLayout } from '@mografy/core';
+import type { BeatGrid, ExportSize, FrameCost, ParameterValues, SceneProject, SeenThing, StillText, TrackLayout } from '@mografy/core';
+import { watchSeen } from './seen.js';
 
 export interface LoadSpec {
   sceneUrl: string; assetBase: string; seed: number; renderScale: number;
@@ -52,7 +53,7 @@ async function fetchFrames(k: number | string, list: readonly { token: string; w
 }
 /** Words that stay this many frames unchanged are standing still. */
 const STANDING = 8;
-let stillWords: StillText[] = [];
+let stillWords: StillText[] = [], seenThings: SeenThing[] = [];
 /**
  * Notes every fillText on a canvas as large as the film (its own, and layers in film coordinates) while the frames are
  * drawn, and keeps the words that stood in one place: the same string, box and transform frame after frame.
@@ -297,23 +298,25 @@ const host = {
     await upload(token, await new Promise<Blob>((done, fail) => out.toBlob(b => b ? done(b) : fail(new Error('PNG encode failed')), 'image/png')));
   },
   /** Tiny greyscale raw frames, one after another, for finding where shots change. */
-  async motion(times: number[], width: number, token: string) {
+  async motion(times: number[], width: number, token: string, seen = false) {
     const { canvas, runtime } = need();
     const out = document.createElement('canvas'); out.width = width; out.height = Math.max(1, Math.round(width * canvas.height / canvas.width));
     const c = out.getContext('2d', { willReadFrequently: true })!, size = out.width * out.height, grey = new Uint8Array(size * times.length);
     c.imageSmoothingQuality = 'low';
-    const words = watchWords(canvas);
+    const words = watchWords(canvas), things = seen ? watchSeen(canvas) : undefined;
     try { for (const [i, t] of times.entries()) {
-      words.frame();
+      words.frame(); things?.frame();
       runtime.render(t);
       c.fillStyle = '#000'; c.fillRect(0, 0, out.width, out.height); c.drawImage(canvas, 0, 0, out.width, out.height);
       const rgba = c.getImageData(0, 0, out.width, out.height).data;
       for (let p = 0; p < size; p++) grey[i * size + p] = (rgba[p * 4]! * 77 + rgba[p * 4 + 1]! * 150 + rgba[p * 4 + 2]! * 29) >> 8;
-    } } finally { stillWords = words.stop(); }
+    } } finally { seenThings = things?.stop() ?? []; stillWords = words.stop(); }
     await upload(token, grey);
   },
   /** The words that stood still in the frames `motion` drew last (frame numbers of that call). */
   words() { return stillWords; },
+  /** With `seen`: everything that could be seen in the frames `motion` drew last, one digit a frame. */
+  seen() { return seenThings; },
   /** Small raw frame as PNG, for project thumbnails. */
   async thumb(t: number, width: number, token: string) {
     const { canvas, runtime } = need();

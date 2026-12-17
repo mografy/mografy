@@ -23,3 +23,5 @@ export type { GateFailure, GateName, GateReport } from './gates.js';
 export { BLUEPRINTS, GATES, gateLines, gateRefusal, launchGates, tableOf, weightGate } from './gates.js';
 export type { Join, JoinFault } from './continuity.js';
 export { CONTINUITY, joins, joinWarnings } from './continuity.js';
+export { BLINK, blinks, blinkNames, blinkWarnings } from './blinks.js';
+export type { Blink, SeenThing } from './blinks.js';

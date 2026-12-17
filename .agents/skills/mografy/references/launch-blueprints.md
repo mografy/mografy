@@ -138,7 +138,7 @@ When the person asks for another order or their own idea, write a table of your 
 
 ## Gates
 
-`npx mografy export` makes **no file** of a launch film that fails one of these, and says when, in which shot, how much, the limit and the fix. `npx mografy check --motion` lists the same without exporting.
+`npx mografy export` makes **no file** of a launch film that fails one of these, and says when, in which shot, how much, the limit and the fix. `npx mografy check --motion` lists the same without exporting. The editor's Export button and its batch export check the same; there only the person can press "Export it as it is".
 
 | Gate | Limit |
 | --- | --- |
@@ -146,6 +146,7 @@ When the person asks for another order or their own idea, write a table of your 
 | `jump` | No frame changes over 4× the frames round it |
 | `hard-start`, `hard-stop` | The first or last frame of a move at most 60 % of its fastest |
 | `skipped-frame` | No frame inside a move under 40 % of its neighbours |
+| `blink` | No word or picture that stands there may go and come back within 10 frames |
 | `not-joined` | No cut with an empty frame, a newcomer nothing leads to, a flash, or a turn back |
 | `shot-too-long` | 5 s; the last shot 6 s |
 | `slow-cutting` | Half of the shots under 2.6 s |
@@ -157,4 +158,4 @@ When the person asks for another order or their own idea, write a table of your 
 
 **Fix the film; never go round a gate.** `--despite-gates` exports anyway. It belongs to the person: use it only when they ask for the file as it is after you have told them what fails, never on your own, and never raise a limit or rename `meta.pace` to get past one.
 
-The gates do not see everything: whether the words are good, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.
+The gates do not see everything: type that arrives over another line or over a moving thing, a headline whose letters are drawn one by one and blink, whether the words are good, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.
