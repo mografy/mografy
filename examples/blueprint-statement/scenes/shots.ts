@@ -3,9 +3,9 @@
 // along one path at one speed, so any two that may stand side by side join without a step.
 import { at as tween, beats, clamp, colorLerp, ease, layer, lerp, measure, roundRect, springs, steady, text } from '@mografy/runtime';
 import type { Context2D, Curve, FrameContext, SetupContext, TextStyle } from '@mografy/runtime';
-import { aim, arrive, flood, hand, handPath, inCubic, iris, light, mixPose, part, phrase, poses, prepareLaunch, project, slab, swift, view } from './launch.js';
+import { aim, arrive, flood, hand, inCubic, iris, light, mixPose, part, phrase, poses, prepareLaunch, project, slab, swift, trace, view } from './launch.js';
 import type { Box, Launch, PhraseOptions, Pose, SlabOptions } from './launch.js';
-import { keep, pictures } from './screens.js';
+import { keep, pictures, setFields, told } from './screens.js';
 import type { Look, Rect, Screen, State } from './screens.js';
 
 // ---------------------------------------------------------------- what a film is made of
@@ -26,7 +26,7 @@ export interface Slots {
   run: { line: string };
   swarm: { line: string; bits: readonly Screen[] };
   name: { tagline: string };
-  tilt: { screen: Screen; line?: string; focus?: string };
+  tilt: { screen: Screen; line?: string; focus?: string; /** A control that is pressed on the way: what it does shows on the screen. */ tap?: string };
   press: { screen: Screen; spot: string };
   detail: { screen: Screen; spot: string; line: string; /** A control inside the part, which is what gets pressed. */ tap?: string };
   read: { screen: Screen; line: readonly [left: string, right: string]; spots: readonly string[] };
@@ -49,7 +49,17 @@ export interface Blueprint { name: string; shots: readonly Row[] }
 /** One slot per shot, of the type its component takes. */
 export type Content<B extends Blueprint> = { [R in B['shots'][number] as R['id']]: Slots[R['kind']] };
 export interface Brand { name: string; /** A web address or handle for the last card. */ url: string; /** Draws the mark round (0, 0), `s` high. Or `logo`, a picture in `pictures`. Default: a tile with the first letter. */ mark?: (c: Context2D, s: number, look: Look, tone: Tone) => void; logo?: string }
-export interface FilmContent<B extends Blueprint> { brand: Brand; look: Look; pictures?: Readonly<Record<string, string>>; shots: Content<B> }
+export interface FilmContent<B extends Blueprint> { brand: Brand; look: Look; pictures?: Readonly<Record<string, string>>; shots: Content<B>;
+  /** What is true in the film: numbers and words that more than one shot shows. */
+  state?: FilmState;
+  /** `mouse` (default): an arrow that becomes a hand over what can be pressed, and a finger on phones. Or always one of them. */
+  pointer?: 'mouse' | 'hand' | 'arrow';
+}
+/**
+ * The film's fields. `{name}` in any text of the content shows one, so a number is written once. `totals`: which fields add up
+ * to which, checked before anything is drawn. `then`: what a shot's press changes; every later shot shows the new value.
+ */
+export interface FilmState { fields: Readonly<Record<string, string | number>>; totals?: Readonly<Record<string, readonly string[]>>; then?: Readonly<Record<string, Readonly<Record<string, string | number>>>> }
 
 const at = (t: number, a: number, b: number, curve: Curve = ease.inOutSine) => tween(t, a, b, curve);
 const FRAME = [1920, 1080] as const, MID: readonly [number, number] = [960, 540];
@@ -84,9 +94,24 @@ const after = (a: Cam, b: Cam): Cam => ({ k: a.k * b.k, x: a.x * b.k + b.x, y: a
 // ---------------------------------------------------------------- what a shot draws with
 
 /** What a shot hands on: the box on the frame the next ground opens from or the camera goes into, and the part that can be lifted. */
-export interface Part { screen: Screen; spot: string; way: (u: number) => Pose; /** What is switched on in it. */ on?: State['on']; /** How it is focused. */ lens?: number; focus?: readonly [number, number] }
+export interface Part { screen: Screen; spot: string; way: (u: number) => Pose; /** It was pressed in this shot. */ pressed?: true; /** How it is focused. */ lens?: number; focus?: readonly [number, number] }
 export interface Handed { box: Box; part?: Part }
-interface Setup { d: number; /** When the shot's own time starts in the film. */ zero: number; look: Look; brand: Brand; tone: Tone; into: Via | undefined; out: Via | undefined; big: boolean; /** What the shot before hands on when it goes on in this one, in this shot's time. */ from?: Part }
+interface Setup { d: number; /** When the shot's own time starts in the film. */ zero: number; look: Look; brand: Brand; tone: Tone; into: Via | undefined; out: Via | undefined; big: boolean; /** What the shot before hands on when it goes on in this one, in this shot's time. */ from?: Part;
+  /** What has happened on a screen by now: the film keeps it, so it stays as it is in every later shot. */
+  world?: (screen: Screen, u: number) => State; fields?: (u: number) => Readonly<Record<string, string | number>>;
+  /** Where the pointer is on the frame. */
+  pointer?: (u: number) => { x: number; y: number } | undefined }
+/**
+ * Something done with the pointer, in the shot's time. The film moves one pointer from act to act: in from outside the frame,
+ * there, a moment of rest, the press at `u`, and only then what it does; then on to the next or out.
+ */
+export interface Act {
+  u: number; kind: 'click' | 'drop'; way: (u: number) => Pose; size: readonly [number, number]; /** The control on that surface, and where in it the tip lands. */ rect: Rect; tip?: readonly [number, number];
+  screen?: Screen; /** Spots it switches on, and rows it brings. */ on?: readonly string[]; brings?: readonly string[];
+  /** It comes and goes at the side, clear of a line under the control. */ side?: boolean; /** On glass: a finger all the time. */ touch?: boolean }
+const names = new WeakMap<Screen, number>(); let named = 0;
+const nameOf = (s: Screen, spot: string) => { let n = names.get(s); if (n === undefined) names.set(s, n = ++named); return `${n} ${spot}`; };
+const corners = (p: Pose, size: readonly [number, number], r: Rect) => [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0] + r[2], r[1] + r[3]], [r[0], r[1] + r[3]]].flatMap(q => { const v = project(p, size, q as [number, number]); return [v.x, v.y]; });
 /** How a screen falls into the dark at night. */
 const SHADE = { by: .72, to: 46, from: .3 } as const;
 class Stage {
@@ -98,26 +123,28 @@ class Stage {
   }
   /** A line of type in the film's display face. Words are readable at `step`; the end of the line glows in the accent. */
   line(c: Context2D, value: string, x: number, y: number, size: number, start: number, o: PhraseOptions & { align?: 'left' | 'right'; color?: string; color2?: string } = {}) {
-    const l = this.o.look; return phrase(c, value, x, y, { family: l.head, weight: l.weight, size, color: o.color ?? this.color, align: o.align ?? 'center', tracking: -size * .022 }, this.u, start, { duration: .44, tail: o.color2 ?? this.tail, reach: 3.6, ...o });
+    const l = this.o.look, m = this.now, follow = trace(); if (follow && x > 100 && this.u > start + .1 && this.u < this.o.d && m.alpha * c.globalAlpha > .6) { const w = [...value].length * size * .5, left = o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2; follow.lines.push({ text: value, box: [m.k * left + m.x, m.k * (y - size * .5) + m.y, m.k * w, m.k * size] }); }
+    return phrase(c, value, x, y, { family: l.head, weight: l.weight, size, color: o.color ?? this.color, align: o.align ?? 'center', tracking: -size * .022 }, this.u, start, { duration: .44, tail: o.color2 ?? this.tail, reach: 3.6, ...o });
   }
   /** A screen in space. `way` is where it stands at any time of the shot. */
   slab(screen: Screen, way: (u: number) => Pose, state: State = {}, o: Partial<SlabOptions> & { rect?: Rect; name?: string } = {}) {
-    if (this.bare) return; const held = this.o.into === 'stay' && this.o.from?.screen === screen ? this.o.from : undefined; if (held) { const k = going(this.u); state = { ...state, on: { ...held.on, ...Object.fromEntries(Object.entries(state.on ?? {}).map(([n, v]) => [n, Math.max(v, held.on?.[n] ?? 0)])) } }; o = { ...o, lens: lerp(held.lens ?? 22, o.lens ?? 22, k), ...(o.focus && held.focus ? { focus: [lerp(held.focus[0], o.focus[0], k), lerp(held.focus[1], o.focus[1], k)] } : {}), ...(o.shade && this.o.tone === 'night' ? { shade: { ...o.shade, by: lerp(SHADE.by, o.shade.by ?? SHADE.by, k), to: lerp(SHADE.to, o.shade.to ?? SHADE.to, k), from: lerp(SHADE.from, o.shade.from ?? SHADE.from, k) } } : {}) }; }
-    const l = this.o.look, dark = this.o.tone === 'night', size = o.rect ? [o.rect[2], o.rect[3]] as const : screen.size, real = (u: number) => onto(way(u), this.cam(u)), m = this.now, live = [...Object.values(state.on ?? {}), ...Object.values(state.press ?? {})].some(v => v > 0 && v < 1);
+    if (this.bare) return; const been = this.o.world?.(screen, this.u), say = this.o.fields?.(this.u) ?? {}; setFields(say); if (been) state = { ...state, on: { ...been.on, ...state.on }, gone: been.gone ?? {} };
+    const held = this.o.into === 'stay' && this.o.from?.screen === screen ? this.o.from : undefined; if (held) { const k = going(this.u); o = { ...o, lens: lerp(held.lens ?? 22, o.lens ?? 22, k), ...(o.focus && held.focus ? { focus: [lerp(held.focus[0], o.focus[0], k), lerp(held.focus[1], o.focus[1], k)] } : {}), ...(o.shade && this.o.tone === 'night' ? { shade: { ...o.shade, by: lerp(SHADE.by, o.shade.by ?? SHADE.by, k), to: lerp(SHADE.to, o.shade.to ?? SHADE.to, k), from: lerp(SHADE.from, o.shade.from ?? SHADE.from, k) } } : {}) }; }
+    const l = this.o.look, dark = this.o.tone === 'night', size = o.rect ? [o.rect[2], o.rect[3]] as const : screen.size, real = (u: number) => onto(way(u), this.cam(u)), m = this.now, live = [state.on, state.press, state.gone].flatMap(v => Object.values(v ?? {})).some(v => v > 0 && v < 1);
     const { rect, name, ...rest } = o; void name;
+    const follow = trace(); if (follow && m.alpha * (o.alpha ?? 1) > .3) for (const [n, r] of Object.entries(screen.spots)) { if (n === state.hide || rect && (r[0] < rect[0] - 1 || r[1] < rect[1] - 1 || r[0] + r[2] > rect[0] + rect[2] + 1 || r[1] + r[3] > rect[1] + rect[3] + 1)) continue; follow.spots.push({ name: nameOf(screen, n), box: corners(real(this.u), size, rect ? [r[0] - rect[0], r[1] - rect[1], r[2], r[3]] : r), click: !screen.areas?.includes(n), on: state.on?.[n] ?? 0 }); }
     const dim = rest.shade ?? (dark ? { color: l.night, ...SHADE } : undefined), black = screen.dark?.() ? .3 : 1; /* a dark screen has no light to lose */
     slab(this.c, this.g, {
       size, pose: real(this.u), radius: screen.radius ?? 26, lens: 22,
       rim: dark ? { color: l.accent, color2: l.warm, at: -120, glow: 110, width: 2.6 } : { color: l.accent, color2: l.warm, at: -150, glow: 46, width: 2.2, alpha: .75 },
       shadow: dark ? { color: '#000000', alpha: .5, y: 50, blur: 110 } : { color: colorLerp(l.accent, l.ink, .55), alpha: .24, y: 54, blur: 110 },
       sheen: .05, sheenAt: (this.o.zero + this.u) * .5,
-      ...(live ? {} : { key: `${this.id}${o.name ?? ''}|${rect?.join() ?? ''}|${JSON.stringify(state)}` }), ...rest, ...(dim ? { shade: { ...dim, by: dim.by * black } } : {}),
+      ...(live ? {} : { key: `${this.id}${o.name ?? ''}|${rect?.join() ?? ''}|${JSON.stringify(state)}|${Object.values(say).join()}` }), ...rest, ...(dim ? { shade: { ...dim, by: dim.by * black } } : {}),
       blur: (o.blur ?? 0) + m.blur + swift(real, this.u, size), alpha: (o.alpha ?? 1) * m.alpha,
     }, c => { if (rect) c.translate(-rect[0], -rect[1]); screen.draw(c, l, state); });
   }
   /** Where a part of a screen stands on the frame now. */
   spot(screen: Screen, way: (u: number) => Pose, name: string) { const r = rectOf(screen, name), q = project(onto(way(this.u), this.now), screen.size, [r[0] + r[2] / 2, r[1] + r[3] / 2]); return { x: q.x, y: q.y, w: r[2] * q.scale, h: r[3] * q.scale, scale: q.scale }; }
-  hand(x: number, y: number, press: number, alpha = 1) { const l = this.o.look; hand(this.c, x, y, { size: 112, press, alpha: alpha * this.now.alpha, fill: '#ffffff', line: colorLerp(l.ink, '#000000', .3) }); }
   glow(x: number, y: number, rx: number, ry: number, color: string, alpha: number) { const m = this.now; light(this.c, { x: m.k * x + m.x, y: m.k * y + m.y, rx: rx * m.k, ry: ry * m.k, color, alpha: alpha * m.alpha }); }
 }
 /** A pose under a flat camera: what is drawn lands where the camera would have put it. */
@@ -128,14 +155,11 @@ const dip = (u: number, p: number) => at(u, p - .12, p) * (1 - at(u, p + .08, p 
 const going = (u: number) => tween(u, -.36, .44, ease.inOutCubic);
 /** The same screen as in the shot before: it starts from where that shot had it. The part handed on goes straight to its new place and the rest opens round it, so a control in a corner does not swing the window out of the frame. */
 const stays = (o: Setup, screen: Screen, own: (u: number) => Pose) => { const f = o.into === 'stay' ? o.from : undefined; if (f && f.screen !== screen) throw new Error('`stay` needs the same screen in both shots.'); return f ? (u: number): Pose => { const k = going(u); if (k >= 1) return own(u); const a = f.way(u), b = own(u); if (k <= 0) return a; const m = middle(rectOf(screen, f.spot)), p = project(a, screen.size, m), q = project(b, screen.size, m); return aim(screen.size, m, [lerp(p.x, q.x, k), lerp(p.y, q.y, k)], mixPose(a, b, k)); } : own; };
-/** The hand comes in from below, waits on the thing and presses at `p`. */
-function comes(s: Stage, u: number, p: number, to: { x: number; y: number }, from: readonly [number, number] = [1560, 1330], leave = Infinity, off: readonly [number, number] = [90, 620]) {
-  if (u < p - 1.05) return; const way = handPath([[p - 1.05, from[0], from[1]], [p - .5, lerp(from[0], to.x, .72), lerp(from[1], to.y, .62)], [p - .16, to.x, to.y]])(u), k = at(u, p - .5, p - .16), gone = at(u, leave, leave + .4, inCubic);
-  s.hand(lerp(way.x, to.x, k) + off[0] * gone, lerp(way.y, to.y, k) + 8 + off[1] * gone, dip(u, p), (1 - gone) ** 2);
-}
 /** The moment of the press: late when the press opens the next shot, else just past the middle. */
 /** Where the loose screens of a swarm stand round its line. */
 const STRAY = [[-700, -330, 260], [690, -350, -240], [-760, 300, -420], [640, 330, 320], [-60, -430, 520], [80, 440, 60], [-1330, -30, 620], [1270, -20, 480]] as const;
+/** The press opens the next shot. */
+const opens = (o: Setup) => o.out === 'flood' || o.out === 'iris';
 const pressAt = (o: Setup) => o.out && ['flood', 'iris', 'zoom'].includes(o.out) ? o.d - .42 : o.out === 'stay' ? Math.max(1, o.d - .85) : Math.max(1.15, o.d * .56);
 /** Lit glass: a dark pill whose edge light runs round it. */
 function pill(c: Context2D, l: Look, w: number, h: number, u: number, o: { r?: number; body?: string; edge?: number } = {}) {
@@ -151,7 +175,7 @@ function markOf(c: Context2D, b: Brand, l: Look, s: number, tone: Tone) {
 
 // ---------------------------------------------------------------- the shots
 
-interface Made { draw(s: Stage): void; /** What stands ready for the next shot at `u`. */ hands?(u: number): Handed }
+interface Made { draw(s: Stage): void; acts?: readonly Act[]; /** What stands ready for the next shot at `u`. */ hands?(u: number): Handed }
 export interface Kind<K extends ShotKind> {
   /** The shortest and longest it can be. */
   seconds: readonly [number, number];
@@ -172,6 +196,7 @@ export interface Kind<K extends ShotKind> {
   make(slot: Slots[K], o: Setup): Made;
 }
 const breathe = (u: number, rate = .05, from = 1.04) => from - rate * u;
+const glass = (s: Screen) => s.size[1] > s.size[0] * 1.9;
 const tall = (s: Screen) => s.size[1] > s.size[0] * 1.2;
 const lineReach = (line: string, size: number): Reach => { const w = [...line].length * size * .3 + 50; return [w, w, size * .75, size * .85]; };
 const even = (x: number, y: number): Reach => [x, x, y, y];
@@ -209,9 +234,10 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
   } },
   /** A whole screen in perspective, always turning a little; the far side is out of focus. With a line, the line stands over it. */
   tilt: { seconds: [1.9, 4], reach: s => tall(s.screen) ? [960, 960, 620, 640] : even(1180, 820), words: 5, letters: 30, glow: .75, gives: 'part', lines: s => s.line ? [s.line] : [], size: s => s.line ? fit(s.line, 108, tall(s.screen) ? 900 : 1500) : 108, make(slot, o) {
-    const { screen } = slot, phone = tall(screen), line = slot.line, S = phone ? filling(screen, 800, 1010) : filling(screen, line ? 1500 : 1660, line ? 900 : 1060), x = phone && line ? 1400 : 985, y = phone ? 560 : line ? 735 : 570, focus = slot.focus ?? Object.keys(screen.spots)[0]!, r = rectOf(screen, focus), dx = phone ? 0 : (r[0] + r[2] / 2 - screen.size[0] / 2) * S, dy = phone ? 0 : (r[1] + r[3] / 2 - screen.size[1] / 2) * S, side = dx > 0 ? -1 : 1, d = o.d;
+    const { screen } = slot, phone = tall(screen), line = slot.line, S = phone ? filling(screen, 800, 1010) : filling(screen, line ? 1500 : 1660, line ? 900 : 1060), x = phone && line ? 1400 : 985, y = phone ? 560 : line ? 735 : 570, focus = slot.focus ?? Object.keys(screen.spots)[0]!, hit = slot.tap ? rectOf(screen, slot.tap) : undefined, pt = Math.max(.95, Math.min(1.2, o.d - 1.05)), r = rectOf(screen, focus), dx = phone ? 0 : (r[0] + r[2] / 2 - screen.size[0] / 2) * S, dy = phone ? 0 : (r[1] + r[3] / 2 - screen.size[1] / 2) * S, side = dx > 0 ? -1 : 1, d = o.d;
     const way = poses([[-.45, { x, y: y + 260, z: 420, scale: S * .94, rx: 26, ry: side * 30, rz: side * 4 }], [.62, { x, y, scale: S, rx: 11, ry: side * 20, rz: side * 2.4 }], [Math.max(1.1, d * .66), { x: x - dx * .05, y: y - dy * .05 - 8, scale: S * 1.045, rx: 8, ry: side * 14, rz: side * 1.6 }], [d + .5, { x: x - dx * .24, y: y - dy * .24 - 14, scale: S * 1.15, rx: 5, ry: side * 7, rz: side * .7 }]]), size = line ? SHOTS.tilt.size(slot, false) : 0;
-    return { draw(s) { const up = o.out === 'lift' && s.u > d - .24; /* only once the lifted one stands over it */ s.slab(screen, way, up ? { hide: focus } : {}, { focus: middle(r), lens: 34 }); if (line) s.flat('line', c => s.line(c, line, phone ? 600 : 960, phone ? 540 : 138, size, .3, { step: .09 }), breathe(s.u, .025, 1.03)); },
+    return { draw(s) { const up = o.out === 'lift' && s.u > d - .24; /* only once the lifted one stands over it */ s.slab(screen, way, { ...(up ? { hide: focus } : {}), ...(hit ? { press: { [slot.tap!]: dip(s.u, pt) } } : {}) }, { focus: hit ? [lerp(middle(hit)[0], middle(r)[0], at(s.u, pt + .2, o.d - .3)), lerp(middle(hit)[1], middle(r)[1], at(s.u, pt + .2, o.d - .3))] : middle(r), lens: 34 }); if (line) s.flat('line', c => s.line(c, line, phone ? 600 : 960, phone ? 540 : 138, size, .3, { step: .09 }), breathe(s.u, .025, 1.03)); },
+      ...(hit ? { acts: [{ u: pt, kind: 'click' as const, way, size: screen.size, rect: hit, tip: [.62, .62] as const, screen, touch: glass(screen), on: [slot.tap!] }] } : {}),
       hands(u) { const q = project(way(u), screen.size, middle(r)); return { box: [q.x - r[2] * q.scale / 2, q.y - r[3] * q.scale / 2, r[2] * q.scale, r[3] * q.scale, 24], part: { screen, spot: focus, way, lens: 34, focus: middle(r) } }; } };
   } },
   /** One control, as large as a hand: the camera is already there, the hand comes and presses. */
@@ -219,14 +245,16 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
     const { screen, spot } = slot, r = rectOf(screen, spot), p = pressAt(o), S = close(screen, r), m = middle(r), d = o.d;
     const strip = o.into && WAY[o.into], way = stays(o, screen, poses([...(strip ? [[-.4, aim(screen.size, m, [1000, 560], { scale: S * .5, rx: 12, ry: -16, rz: -2 })], [.35, aim(screen.size, m, [990, 560], { scale: S * .57, rx: 9, ry: -13, rz: -1.6 })]] as const
       : [[-.4, aim(screen.size, m, [1010, 600], { scale: S * .78, rx: 12, ry: -20, rz: -2 })], [.6, aim(screen.size, m, [975, 560], { scale: S * .92, rx: 7, ry: -12, rz: -1.2 })]] as const), [p, aim(screen.size, m, [960, 540], { scale: S, rx: 4, ry: -5, rz: -.4 })], [Math.max(d, p) + .6, aim(screen.size, m, [960, 540], { scale: S * 1.07, rx: 3, ry: -2 })]]));
-    return { draw(s) { const q = s.spot(screen, way, spot), k = at(s.u, p, p + .6, ease.outCubic); s.slab(screen, way, { press: { [spot]: dip(s.u, p) } }, { focus: m, lens: 46 }); s.glow(q.x, q.y, q.w * .9, q.h * 1.7, o.look.accent, .3 * at(s.u, p - .3, p) * (1 - at(s.u, p + .1, p + .6))); if (k > 0 && k < 1) s.flat('ring', c => { c.globalAlpha *= (1 - k) ** 2 * .7; c.strokeStyle = o.look.accent; c.lineWidth = 10 * (1 - k) + 2; const g = 110 * k; c.stroke(roundRect(960 - q.w / 2 - g, 540 - q.h / 2 - g, q.w + 2 * g, q.h + 2 * g, 30 + g)); }); comes(s, s.u, p, { x: q.x + q.w * .16, y: q.y + q.h * .12 }, [1560, 1330], p + .35); },
-      hands(u) { const q = project(way(u), screen.size, m), k = .9; return { box: [q.x - r[2] * q.scale * k / 2, q.y - r[3] * q.scale * k / 2, r[2] * q.scale * k, r[3] * q.scale * k, 30], part: { screen, spot, way, lens: 46, focus: m } }; } };
+    return { draw(s) { const q = s.spot(screen, way, spot), k = at(s.u, p, p + .6, ease.outCubic); s.slab(screen, way, { press: { [spot]: dip(s.u, p) } }, { focus: m, lens: 46 }); s.glow(q.x, q.y, q.w * .9, q.h * 1.7, o.look.accent, .3 * at(s.u, p - .3, p) * (1 - at(s.u, p + .1, p + .6))); if (k > 0 && k < 1) s.flat('ring', c => { c.globalAlpha *= (1 - k) ** 2 * .7; c.strokeStyle = o.look.accent; c.lineWidth = 10 * (1 - k) + 2; const g = 110 * k; c.stroke(roundRect(960 - q.w / 2 - g, 540 - q.h / 2 - g, q.w + 2 * g, q.h + 2 * g, 30 + g)); }); },
+      acts: [{ u: p, kind: 'click', way, size: screen.size, rect: r, tip: [.66, .62], screen, touch: glass(screen), ...(screen.after?.[spot] ? { on: [spot] } : {}) }],
+      hands(u) { const q = project(way(u), screen.size, m), k = .9; return { box: [q.x - r[2] * q.scale * k / 2, q.y - r[3] * q.scale * k / 2, r[2] * q.scale * k, r[3] * q.scale * k, 30], part: { screen, spot, way, lens: 46, focus: m, pressed: true } }; } };
   } },
   /** One part of a screen on its own, flat and large; it switches on, with a line under it. */
   detail: { seconds: [1.6, 3], reach: () => [880, 880, 400, 420], words: 5, letters: 30, glow: .7, gives: 'box', takes: 'lift', lines: s => [s.line], size: s => fit(s.line, 112, 1400), make(slot, o) {
-    const { screen, spot } = slot, r = rectOf(screen, spot), size = [r[2], r[3]] as const, S = Math.min(1560 / r[2], Math.max(360, Math.min(540, r[2] * .9)) / r[3], screen.sharp ?? 9), hit = slot.tap ? rectOf(screen, slot.tap) : undefined, p = Math.max(.95, o.d * .5), n = SHOTS.detail.size(slot, false);
+    const { screen, spot } = slot, r = rectOf(screen, spot), size = [r[2], r[3]] as const, S = Math.min(1560 / r[2], Math.max(360, Math.min(540, r[2] * .9)) / r[3], screen.sharp ?? 9), hit = slot.tap ? rectOf(screen, slot.tap) : undefined, goes = opens(o), p = goes ? o.d - .42 : Math.max(1, o.d * .5), target = slot.tap ?? spot, n = SHOTS.detail.size(slot, false);
     const own = poses([[-.4, { x: 960, y: 520, z: 300, scale: S * .9, rx: 16, ry: 14, rz: 1 }], [.55, { x: 960, y: 430, scale: S * .97, rx: 5, ry: 4, rz: .4 }], [o.d + .5, { x: 960, y: 418, scale: S * 1.05, rx: 1, ry: -3, rz: 0 }]]), from = o.into === 'lift' ? o.from : undefined, way = (u: number): Pose => { const k = from ? at(u, -.36, .42, ease.inOutCubic) : 1; return k >= 1 ? own(u) : mixPose(part(from!.way(u), screen.size, r), own(u), k); };
-    return { draw(s) { const on = at(s.u, p, p + .4, arrive); s.slab(screen, way, hit ? { on: { [slot.tap!]: on }, press: { [slot.tap!]: dip(s.u, p) } } : { on: { [spot]: on } }, { rect: r, radius: 20, lens: 0, alpha: from ? at(s.u, -.36, -.24) : 1, ...(o.tone === 'night' ? { shade: { color: o.look.night, by: .35, to: 40, from: .5 } } : {}) }); s.flat('line', c => { c.globalAlpha *= o.out === 'zoom' ? 1 - at(s.u, o.d - .38, o.d - .16) : 1; s.line(c, slot.line, 960, 800, n, .28, { step: .09 }); }, breathe(s.u, .03, 1.04)); const q = project(onto(way(s.u), s.now), size, hit ? [hit[0] - r[0] + hit[2] * .62, hit[1] - r[1] + hit[3] * .7] : [r[2] * .86, r[3] * .6]); /* a tall part stands close to its line: there the hand comes and goes at the side */ if (S * r[3] > 400) comes(s, s.u, p, q, [2080, 640], p + .4, [760, 60]); else comes(s, s.u, p, q, [1660, 1330], p + .4); },
+    return { draw(s) { s.slab(screen, way, { press: { [target]: dip(s.u, p) } }, { rect: r, radius: 20, lens: 0, alpha: from ? at(s.u, -.36, -.24) : 1, ...(o.tone === 'night' ? { shade: { color: o.look.night, by: .35, to: 40, from: .5 } } : {}) }); s.flat('line', c => { c.globalAlpha *= o.out === 'zoom' ? 1 - at(s.u, o.d - .38, o.d - .16) : 1; s.line(c, slot.line, 960, 800, n, .28, { step: .09 }); }, breathe(s.u, .03, 1.04)); },
+      acts: [{ u: p, kind: 'click', way, size, rect: hit ? [hit[0] - r[0], hit[1] - r[1], hit[2], hit[3]] : [0, 0, r[2], r[3]], tip: hit ? [.62, .7] : [.86, .6], screen, side: true, touch: glass(screen), ...(goes ? {} : { on: [target] }) }],
       hands(u) { const q = project(way(u), size, [r[2] / 2, r[3] / 2]); return { box: [q.x - r[2] * q.scale / 2, q.y - r[3] * q.scale / 2, r[2] * q.scale, r[3] * q.scale, 30] }; } };
   } },
   /** A document hangs in the air between two halves of a line, turns to face us, and is read from top to bottom. */
@@ -242,18 +270,20 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
   drop: { seconds: [2.5, 4], reach: () => even(1100, 800), takes: 'stay', words: 5, letters: 30, glow: .5, gives: 'part', lines: s => [s.line], size: s => fit(s.line, 104, 1500), make(slot, o) {
     const { screen, item } = slot, r = rectOf(screen, slot.spot), d = o.d, p = Math.max(1.15, d * .5), S = tall(screen) ? filling(screen, 900, 1000) : filling(screen, 1500, 960), lit = slot.lights, size = SHOTS.drop.size(slot, false), I = filling(item, 430, 520);
     const way = stays(o, screen, poses([[-.45, { x: 900, y: 660, z: 320, scale: S * .92, rx: 18, ry: 30, rz: 3 }], [.6, { x: 900, y: 560, scale: S, rx: 8, ry: 20, rz: 2 }], [p, { x: 900, y: 570, scale: S * 1.03, rx: 7, ry: 14, rz: 1.6 }], [p + .6, { x: 960, y: 690, scale: S * .99, rx: 5, ry: 4, rz: .3 }], [d + .5, { x: 960, y: 680, scale: S * 1.04, rx: 3, ry: 0, rz: 0 }]]));
-    const to = (u: number) => { const q = project(way(u), screen.size, middle(r)); return q; }, path = handPath([[.2, 1700, 1380], [p * .66, 1400, 720], [p - .06, 1200, 640], [p + .5, 1620, 1380]]);
-    return { draw(s) { const into = at(s.u, p - .16, p + .16), over = at(s.u, p - .5, p - .15) * (1 - at(s.u, p + .1, p + .5)), got = lit ? at(s.u, p + .18, p + .6, arrive) : 0; s.slab(screen, way, { on: { [slot.spot]: over, ...(lit ? { [lit]: got } : {}) } }, { lens: 18, focus: middle(r) });
-      const h = path(s.u), hold = (u: number): Pose => { const v = path(u), q = to(u); return mixPose({ x: v.x - 60, y: v.y - 210, scale: I, rx: 8, ry: -10, rz: lerp(9, 2, at(u, .3, p)) }, { x: q.x, y: q.y, scale: I * .42, rx: 5, ry: 6, rz: 0 }, at(u, p - .16, p + .16)); }; if (into < 1) s.slab(item, hold, {}, { name: 'item', lens: 0, alpha: at(s.u, .2, .4) * (1 - at(into, .6, 1)), shadow: { color: '#000000', alpha: .34, y: 34, blur: 60 } }); if (s.u > .2) s.hand(h.x, h.y, 1 - at(s.u, p, p + .14), 1 - at(s.u, p + .3, p + .5));
+    // The thing hangs from the pointer, which holds it low on its right side; let go, it goes where its result will stand.
+    const to = (u: number) => project(way(u), screen.size, middle(r)), home = lit ? middle(rectOf(screen, lit)) : middle(r), asked = o.into === 'stay' && o.from?.pressed, grip = [item.size[0] * I * .14, item.size[1] * I * .34] as const;
+    return { draw(s) { const into = at(s.u, p, p + .34, ease.inOutCubic), over = (asked ? at(s.u, -.3, .16) : at(s.u, p - .62, p - .24)) * (1 - at(s.u, p + .02, p + .34)), h = s.o.pointer?.(s.u); s.slab(screen, way, screen.areas?.includes(slot.spot) ? { on: { [slot.spot]: over } } : { press: { [slot.spot]: .6 * over } }, { lens: 18, focus: middle(r) });
+      const hold = (u: number): Pose => { const v = s.o.pointer?.(u) ?? h ?? { x: 1700, y: 1500 }, q = project(way(u), screen.size, home), k = at(u, p, p + .34, ease.inOutCubic), f = s.o.pointer?.(Math.min(u, p)) ?? v, m = s.cam(u), w = { x: (f.x - m.x) / m.k, y: (f.y - m.y) / m.k }; return mixPose({ x: w.x - grip[0], y: w.y - grip[1], scale: I, rx: 8, ry: -10, rz: lerp(9, 2, at(u, .3, p)) }, { x: q.x, y: q.y, scale: I * .36, rx: 5, ry: 6, rz: 0 }, k); }; if (into < 1 && h) s.slab(item, hold, {}, { name: 'item', lens: 0, alpha: 1 - at(into, .8, 1), shadow: { color: '#000000', alpha: .34, y: 34, blur: 60 } });
       s.flat('line', c => s.line(c, slot.line, 960, 132, size, p + .4, { step: .07 }), breathe(s.u - p, .03, 1.04)); },
-      hands(u) { const q = to(u); return { box: [q.x - r[2] * q.scale / 2, q.y - r[3] * q.scale / 2, r[2] * q.scale, r[3] * q.scale, 30], part: { screen, spot: lit ?? slot.spot, way, ...(slot.lights ? { on: { [slot.lights]: 1 } } : {}) } }; } };
+      acts: [{ u: p, kind: 'drop', way, size: screen.size, rect: r, tip: [.5, .5], screen, touch: glass(screen), ...(lit ? { on: [lit], brings: [lit] } : {}) }],
+      hands(u) { const q = to(u); return { box: [q.x - r[2] * q.scale / 2, q.y - r[3] * q.scale / 2, r[2] * q.scale, r[3] * q.scale, 30], part: { screen, spot: lit ?? slot.spot, way } }; } };
   } },
   /** The camera walks down a form: one answer, another, the button. */
   choose: { seconds: [3, 4.8], reach: s => { const k = 1240 / s.screen.size[0], top = rectOf(s.screen, s.spots[0])[1]; return [800, 800, top * k + 60, (s.screen.size[1] - top) * k]; }, leaves: () => [860, 860, 1500, 400], not: ['sink', 'lift'], takes: 'stay', words: 0, letters: 0, glow: .55, gives: 'box', lines: () => [], size: () => 120, make(slot, o) {
     const { screen } = slot, d = o.d, [A, B, C] = [rectOf(screen, slot.spots[0]), rectOf(screen, slot.spots[1]), rectOf(screen, slot.button)], W = screen.size[0], p3 = o.out && ['flood', 'iris', 'zoom'].includes(o.out) ? d - .42 : d - .75, p1 = Math.max(1.05, p3 * .4), p2 = lerp(p1, p3, .5), K = 1240 / W;
     const way = stays(o, screen, poses([[-.45, { x: 980, y: 900, z: 300, scale: K * .8, rx: 20, ry: -22, rz: -2.5 }], [.6, aim(screen.size, [W / 2, A[1] - 40], [1000, 470], { scale: K * .92, rx: 10, ry: -13, rz: -1.6 })], [p1, aim(screen.size, [W / 2, A[1] + A[3]], [985, 560], { scale: K, rx: 9, ry: -7, rz: -1 })], [p2, aim(screen.size, [W / 2, B[1] + B[3] / 2], [960, 560], { scale: K * 1.06, rx: 9, ry: 5, rz: 1 })], [p3, aim(screen.size, middle(C), [960, 575], { scale: K * 1.14, rx: 5, ry: 2, rz: .3 })], [d + .5, aim(screen.size, middle(C), [960, 550], { scale: K * 1.22, rx: 3, ry: 0 })]]));
-    return { draw(s) { const u = s.u, on = { [slot.spots[0]]: at(u, p1, p1 + .32, arrive), [slot.spots[1]]: at(u, p2, p2 + .32, arrive) }; s.slab(screen, way, { on, press: { [slot.button]: dip(u, p3) } }, { lens: 30, ...(o.tone === 'night' ? { shade: { color: o.look.night, by: .45, to: 46, from: .42 } } : {}), focus: [W / 2, lerp(lerp(A[1], B[1], at(u, p1 + .1, p2)), C[1], at(u, p2 + .1, p3))] });
-      const q = [slot.spots[0], slot.spots[1], slot.button].map(n => s.spot(screen, way, n)), off = (i: number) => ({ x: q[i]!.x + q[i]!.w * .12, y: q[i]!.y + q[i]!.h * .14 }), k0 = at(u, p1 - .85, p1 - .14), k1 = at(u, p1 + .24, p2 - .14), k2 = at(u, p2 + .24, p3 - .14), x = lerp(lerp(lerp(1500, off(0).x, k0), off(1).x, k1), off(2).x, k2), y = lerp(lerp(lerp(1380, off(0).y, k0), off(1).y, k1), off(2).y, k2); if (u > p1 - .85) s.hand(x, y, dip(u, p1) + dip(u, p2) + dip(u, p3)); },
+    return { draw(s) { const u = s.u; s.slab(screen, way, { press: { [slot.spots[0]]: dip(u, p1), [slot.spots[1]]: dip(u, p2), [slot.button]: dip(u, p3) } }, { lens: 30, ...(o.tone === 'night' ? { shade: { color: o.look.night, by: .45, to: 46, from: .42 } } : {}), focus: [W / 2, lerp(lerp(A[1], B[1], at(u, p1 + .1, p2)), C[1], at(u, p2 + .1, p3))] }); },
+      acts: [[p1, A, slot.spots[0]], [p2, B, slot.spots[1]], [p3, C, undefined]].map(([u, rect, on]) => ({ u: u as number, kind: 'click' as const, way, size: screen.size, rect: rect as Rect, tip: [.62, .64] as const, screen, touch: glass(screen), ...(on ? { on: [on as string] } : {}) })),
       hands(u) { const q = project(way(u), screen.size, middle(C)); return { box: [q.x - C[2] * q.scale / 2, q.y - C[3] * q.scale / 2, C[2] * q.scale, C[3] * q.scale, 30] }; } };
   } },
   /** Names arrive one under the other, each is ticked, and together they close into one lit line. */
@@ -304,7 +334,8 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
   } },
   /** One lit button, as large as the frame allows. */
   cta: { seconds: [1.6, 3.2], reach: () => even(900, 420), words: 4, letters: 22, glow: .8, gives: 'box', lines: s => [s.line], size: s => fit(s.line, 132, 1100), make(slot, o) {
-    const size = SHOTS.cta.size(slot, false), w = [...slot.line].length * size * .56 + 260, h = size * 2.3, l = o.look; return { draw(s) { const k = at(s.u, -.05, .62, arrive), z = breathe(s.u, .045, 1.08); s.glow(960, 540, w * .75, h * 1.5, l.accent, .42); s.flat('pill', c => { [1.35, 1.8, 2.35].forEach((r, i) => { c.strokeStyle = colorLerp(s.o.tone === 'night' ? l.night : l.day, l.accent, (.3 - .08 * i) * k); c.lineWidth = 2; const g = (r - 1) * 240 * (.8 + .2 * k) + 12 * s.u; c.stroke(roundRect(960 - w / 2 - g, 540 - h / 2 - g, w + g * 2, h + g * 2, h / 2 + g)); }); c.save(); c.translate(960, 540); pill(c, l, lerp(h, w, k), h, s.u, { edge: 6 }); c.restore(); s.line(c, slot.line, 960, 540, size, .28, { by: '', step: .028, duration: .3, color: l.snow, color2: l.tint }); }, z); },
+    const size = SHOTS.cta.size(slot, false), w = [...slot.line].length * size * .56 + 260, h = size * 2.3, l = o.look, p = o.d - (opens(o) || o.out === 'zoom' ? .42 : .6), zoom = (u: number) => breathe(u, .045, 1.08); return { draw(s) { const k = at(s.u, -.05, .62, arrive), z = zoom(s.u) * (1 - .02 * dip(s.u, p)); s.glow(960, 540, w * .75, h * 1.5, l.accent, .42); s.flat('pill', c => { [1.35, 1.8, 2.35].forEach((r, i) => { c.strokeStyle = colorLerp(s.o.tone === 'night' ? l.night : l.day, l.accent, (.3 - .08 * i) * k); c.lineWidth = 2; const g = (r - 1) * 240 * (.8 + .2 * k) + 12 * s.u; c.stroke(roundRect(960 - w / 2 - g, 540 - h / 2 - g, w + g * 2, h + g * 2, h / 2 + g)); }); c.save(); c.translate(960, 540); pill(c, l, lerp(h, w, k), h, s.u, { edge: 6 }); c.restore(); s.line(c, slot.line, 960, 540, size, .28, { by: '', step: .028, duration: .3, color: l.snow, color2: l.tint }); }, z); },
+      acts: [{ u: p, kind: 'click', way: u => ({ x: 960, y: 540, scale: zoom(u) }), size: [w, h], rect: [0, 0, w, h], tip: [1 - 70 / w, .56] }],
       hands() { return { box: [960 - w / 2, 540 - h / 2, w, h, h / 2] }; } };
   } },
   /** The last card: a ring of light closes into the mark, the name is written beside it, the address under both. */
@@ -320,7 +351,7 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
 // ---------------------------------------------------------------- the film
 
 /** Pairs that measured badly by one way and well by every other (launch-shots.test.ts with LAUNCH_PAIRS=all). */
-const CLASH: ReadonlySet<string> = new Set(['read rise press', 'swarm rise press', 'stack zoom phones', 'stack zoom choose', 'drop sink read', 'swarm slide drop', 'drop slide drop', 'read flood done', 'tilt iris name', 'tilt slide drop', 'cta zoom fan', 'swarm slide end', 'detail sink say', 'tilt sink end']);
+const CLASH: ReadonlySet<string> = new Set(['read rise press', 'swarm rise press', 'stack zoom phones', 'stack zoom choose', 'drop sink read', 'swarm slide drop', 'drop slide drop', 'read flood done', 'tilt iris name', 'tilt slide drop', 'cta zoom fan', 'swarm slide end', 'detail sink say', 'detail sink name', 'tilt sink end']);
 /** The kinds of handoff that may stand between two shots, in the order to prefer them. `same`: both show the same screen. */
 export function allowed(a: ShotKind, b: ShotKind, change = false, same = true): Via[] {
   const from = SHOTS[a] as Kind<ShotKind>, to = SHOTS[b] as Kind<ShotKind>, all: Via[] = change ? [...(from.gives ? ['iris', 'flood'] as const : []), 'fold']
@@ -339,6 +370,44 @@ export function problems(b: Blueprint, content: Readonly<Record<string, unknown>
   for (const id of Object.keys(content)) if (!b.shots.some(r => r.id === id)) out.push(`${id} is not a shot of this film.`);
   return out;
 }
+// ---------------------------------------------------------------- what is true, and who causes it
+
+/** The fields in the texts of a slot itself. Screens fill in theirs when they are drawn, as of that moment. */
+const filled = (v: unknown, f: Readonly<Record<string, string | number>>): unknown => typeof v === 'string' ? told(v, f) : Array.isArray(v) ? v.map(x => filled(x, f)) : v;
+/** The fields as they stand after each shot. */
+function stages(rows: readonly Row[], state: FilmState | undefined) { let f = { ...state?.fields }; return rows.map(r => f = { ...f, ...state?.then?.[r.id] }); }
+const screensOf = (slot: unknown): Screen[] => !slot || typeof slot !== 'object' ? [] : 'draw' in slot && 'size' in slot ? [slot as Screen] : Object.values(slot).flatMap(screensOf);
+/** One says everything the other does, word for word: “Rye · 34” and “Rye”, but not “34” and “340”. */
+const says = (a: string, b: string) => { const all = new Set(a.toLowerCase().split(/[\s·,]+/)); return b.toLowerCase().split(/[\s·,]+/).every(w => all.has(w)); };
+/** Totals that do not add up, and things that read one way in one shot and another way in the next. */
+export function contradictions(rows: readonly Row[], content: Readonly<Record<string, unknown>>, state?: FilmState): string[] {
+  const out: string[] = [], after = stages(rows, state), said = new Map<string, { id: string; value: string; raw: string }>();
+  for (const id of Object.keys(state?.then ?? {})) { if (!rows.some(r => r.id === id)) out.push(`state.then names ${id}, which is not a shot of this film.`); for (const k of Object.keys(state!.then![id]!)) if (!(k in state!.fields)) out.push(`state.then.${id} changes "${k}", which state.fields does not have.`); }
+  [state?.fields ?? {}, ...after].forEach((f, i) => { for (const [sum, parts] of Object.entries(state?.totals ?? {})) { const add = parts.reduce((n, k) => n + Number(f[k]), 0); if (!(Math.abs(add - Number(f[sum])) < 1e-6)) { const m = `${i ? `After ${rows[i - 1]!.id}` : 'From the start'}: ${sum} is ${f[sum]}, but ${parts.join(' + ')} is ${parts.map(k => f[k]).join(' + ')} = ${add}. Correct the fields.`; if (!out.some(o => o.endsWith(m.slice(m.indexOf(':'))))) out.push(m); } } });
+  rows.forEach((r, i) => { const f = i ? after[i - 1]! : state?.fields ?? {}; for (const s of new Set(screensOf(content[r.id]))) {
+    const keys = (s.cells ?? []).map(([who, what]) => `${who}|${what}`.toLowerCase()); (s.cells ?? []).forEach(([who, what, value], n) => { if (keys.indexOf(keys[n]!) !== keys.lastIndexOf(keys[n]!)) return; const v = told(value, i ? after[i - 1]! : state?.fields ?? {}), was = said.get(keys[n]!); if (!was) said.set(keys[n]!, { id: r.id, value: v, raw: value }); else if (was.raw !== value && !says(was.value, v) && !says(v, was.value)) out.push(`${r.id}: "${who}", ${what || 'detail'} reads "${v}", but "${was.value}" in ${was.id}. Make them the same, or write one field in both.`); });
+  } });
+  return out;
+}
+/** The pointer's times, in seconds: the way in, the rest before the press, the rest after it, the way out. */
+const TRAVEL = .8, CARRY = 1.1, REST = .34, STAY = .14, OFF = .44, ON = .4;
+interface Timed { act: Act; shot: number; at: number }
+/** One pointer for the whole film, from act to act. */
+function pointing(list: readonly Timed[], hot: (n: number, t: number) => { x: number; y: number; w: number; h: number }, kind: 'mouse' | 'hand' | 'arrow') {
+  const last = (n: number) => list[n]!.at + STAY, there = (n: number) => list[n]!.at - (n && direct(n) ? Math.min(REST, Math.max(.26, (list[n]!.at - last(n - 1)) * .4)) : REST), from = (n: number) => list[n]!.at - REST - (list[n]!.act.kind === 'drop' ? CARRY : TRAVEL);
+  // No time to leave and come back: it goes straight over.
+  function direct(n: number) { return n > 0 && list[n]!.act.kind === 'click' && from(n) < last(n - 1) + OFF + .3; }
+  const start = list.map((_, n) => direct(n) ? last(n - 1) : n ? Math.max(from(n), last(n - 1) + OFF + .02) : from(n)), end = list.map((_, n) => n + 1 < list.length && direct(n + 1) ? last(n) : last(n) + OFF);
+  /** Along a shallow bow, which is how a hand moves. */
+  const bow = (a: { x: number; y: number }, b: { x: number; y: number }, k: number) => { const d = Math.sin(Math.PI * k) * .09; return { x: lerp(a.x, b.x, k) - (b.y - a.y) * d, y: lerp(a.y, b.y, k) + (b.x - a.x) * d }; };
+  return (t: number) => {
+    const n = list.findIndex((_, i) => t >= start[i]! && t <= end[i]!); if (n < 0) return; const { act, at: T } = list[n]!, q = hot(n, t), held = act.kind === 'drop' && t < T; let p: { x: number; y: number } = q;
+    if (t < there(n)) { const near = hot(n, there(n)), a = direct(n) ? hot(n - 1, start[n]!) : act.kind === 'drop' ? { x: near.x + 560, y: 1560 } : act.side ? { x: 2090, y: 640 } : { x: near.x + 440, y: 1260 }; const k = tween(t, start[n]!, there(n), direct(n) ? ease.inOutCubic : ease.outCubic), j = k * k; /* it heads for where the control will be, not after it while it still flies in */ p = bow(a, { x: lerp(near.x, q.x, j), y: lerp(near.y, q.y, j) }, k); }
+    else if (t > last(n)) { const a = hot(n, last(n)); p = bow(a, act.side ? { x: 2110, y: a.y + 120 } : { x: a.x + 260, y: 1300 }, tween(t, last(n), end[n]!, ease.inQuad)); }
+    const over = act.kind === 'click' && Math.abs(p.x - q.x - 0) < q.w && Math.abs(p.y - q.y) < q.h;
+    return { shot: list[n]!.shot, x: p.x, y: p.y, held, press: act.kind === 'drop' ? at(t, start[n]!, start[n]! + .01) * (1 - at(t, T, T + .14)) : dip(t, T), shape: kind === 'mouse' ? act.touch || over ? 'hand' as const : 'arrow' as const : kind };
+  };
+}
 function ground(c: Context2D, tone: Tone, l: Look, t: number, k: number) {
   c.fillStyle = tone === 'night' ? l.night : l.day; c.fillRect(-300, -300, 2520, 1680); const s = Math.sin(t * .9), v = Math.cos(t * .7);
   if (tone === 'night') { light(c, { x: 1780 - 160 * s, y: 80 + 90 * v, rx: 900, ry: 700, color: colorLerp(l.night, l.warm, .3), alpha: .5 }); light(c, { x: 960 + 260 * s, y: 1230, rx: 1700, ry: 800, color: colorLerp(l.accent, l.night, .15), alpha: .85 * k }); light(c, { x: 960 + 420 * s, y: 1260, rx: 1050, ry: 560, color: l.tint, alpha: .8 * k }); light(c, { x: 960 - 320 * s, y: 1250, rx: 560, ry: 280, color: l.warm, alpha: .7 * k }); }
@@ -346,10 +415,10 @@ function ground(c: Context2D, tone: Tone, l: Look, t: number, k: number) {
 }
 /** A film from a blueprint and its content: `export const { meta, params, setup, renderFrame } = launchFilm(blueprint, content)`. */
 export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>, o: { /** Set when the table is no longer the blueprint's: the person asked for a free design. */ free?: boolean } = {}) {
-  const content = film.shots as unknown as Record<string, Slots[ShotKind]>, wrong = problems(b, content); if (wrong.length) throw new Error(`This film cannot be built yet:\n${wrong.join('\n')}`);
+  const known = stages(b.shots, film.state), content = Object.fromEntries(Object.entries(film.shots as unknown as Record<string, Slots[ShotKind]>).map(([id, slot]) => [id, Object.fromEntries(Object.entries(slot).map(([k, v]) => [k, filled(v, known[b.shots.findIndex(r => r.id === id)] ?? {})]))])) as unknown as Record<string, Slots[ShotKind]>, wrong = [...problems(b, content), ...contradictions(b.shots, content, film.state)]; if (wrong.length) throw new Error(`This film cannot be built yet:\n${wrong.join('\n')}`);
   const { look, brand } = film, rows = b.shots, ends: number[] = []; rows.reduce((t, r, i) => ends[i] = Math.round((t + r.seconds) * 1000) / 1000, 0);
   const starts = rows.map((_, i) => ends[i - 1] ?? 0), made: { m: Made; s: Setup }[] = [];
-  rows.forEach((r, i) => { const into = rows[i - 1]?.via, before = made[i - 1], p = into === 'lift' || into === 'stay' ? before?.m.hands?.(before.s.d).part : undefined, lead = into ? LEAD[into] : 0; const s: Setup = { d: r.seconds + lead, zero: starts[i]! - lead, look, brand, tone: r.tone, into, out: i < rows.length - 1 ? r.via : undefined, big: !!r.big, ...(p && before ? { from: { ...p, way: (u: number) => p.way(u + before.s.d) } } : {}) }; made.push({ s, m: (SHOTS[r.kind] as Kind<ShotKind>).make(content[r.id]!, s) }); });
+  rows.forEach((r, i) => { const into = rows[i - 1]?.via, before = made[i - 1], p = into === 'lift' || into === 'stay' ? before?.m.hands?.(before.s.d).part : undefined, lead = into ? LEAD[into] : 0; const s: Setup = { d: r.seconds + lead, zero: starts[i]! - lead, look, brand, tone: r.tone, into, out: i < rows.length - 1 ? r.via : undefined, big: !!r.big, world: (screen, u) => world(screen, starts[i]! - lead + u), fields: u => fieldsAt(starts[i]! - lead + u), pointer: u => { const v = pointer(starts[i]! - lead + u); return v?.shot === i ? v : undefined; }, ...(p && before ? { from: { ...p, way: (u: number) => p.way(u + before.s.d) } } : {}) }; made.push({ s, m: (SHOTS[r.kind] as Kind<ShotKind>).make(content[r.id]!, s) }); });
   const reach = rows.map((r): Reach => (SHOTS[r.kind] as Kind<ShotKind>).reach(content[r.id]!, { big: !!r.big, brand })), strips = rows.map((r, i) => i < rows.length - 1 ? strip(r.via!, (SHOTS[r.kind] as Kind<ShotKind>).leaves?.(content[r.id]!) ?? reach[i]!, reach[i + 1]!) : [0, 0] as const), zero = starts.map((v, i) => v - (rows[i - 1]?.via ? LEAD[rows[i - 1]!.via!] : 0));
   const table = beats(rows.map((r, i) => ({ title: `${r.id} ${r.kind}`, end: ends[i]!, job: r.job, handoff: .3, note: r.see, ...(i < rows.length - 1 && r.via ? { via: r.via } : {}) })));
   const meta = { width: FRAME[0], height: FRAME[1], duration: table.duration, fps: 30, background: rows[0]!.tone === 'night' ? look.night : look.day, pace: 'launch' as const, ...(o.free ? {} : { blueprint: b.name }),
@@ -376,11 +445,25 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
     return { ...STILL, ...round(1 + .05 * at(q, -.36, .4), MID) };
   };
   const cam = (i: number) => (u: number): Cam => after(arriving(i, zero[i]! + u), leaving(i, zero[i]! + u));
+  const acts: Timed[] = made.flatMap(({ m }, i) => (m.acts ?? []).map(act => ({ act, shot: i, at: zero[i]! + act.u }))).sort((x, y) => x.at - y.at);
+  const surface = ({ act, shot }: Timed, t: number) => { const u = t - zero[shot]!; return onto(act.way(u), cam(shot)(u)); };
+  const pointer = pointing(acts, (n, t) => { const { act } = acts[n]!, [fx, fy] = act.tip ?? [.5, .5], r = act.rect, q = project(surface(acts[n]!, t), act.size, [r[0] + r[2] * fx, r[1] + r[3] * fy]); return { x: q.x, y: q.y, w: r[2] * q.scale * Math.min(fx, 1 - fx), h: r[3] * q.scale * Math.min(fy, 1 - fy) }; }, film.pointer ?? 'mouse');
+  // A row can only come in with a drop when no shot before it has shown that row.
+  const shows = (i: number, screen: Screen, spot: string) => rows.slice(0, i).some(r => { const slot = content[r.id] as { screen?: Screen }; return slot.screen === screen && Object.values(slot).flat().includes(spot as never); });
+  const events = acts.flatMap(({ act, shot, at: T }) => act.screen ? [...(act.on ?? []).map(spot => ({ screen: act.screen!, spot, T, brings: false })), ...(act.brings ?? []).filter(spot => !shows(shot, act.screen!, spot)).map(spot => ({ screen: act.screen!, spot, T, brings: true }))] : []);
+  const world = (screen: Screen, t: number): State => { const on: Record<string, number> = {}, gone: Record<string, number> = {}; for (const e of events) if (e.screen === screen) { const late = events.some(x => x.brings && x.screen === screen && x.spot === e.spot && x.T === e.T) ? .2 : 0; if (e.brings) gone[e.spot] = 1 - at(t, e.T + .02, e.T + .42, ease.inOutSine); else on[e.spot] = Math.max(on[e.spot] ?? 0, at(t, e.T + late, e.T + late + ON, arrive)); } return { on, gone }; };
+  const turns = rows.map((r, i) => ({ t: acts.filter(a => a.shot === i).at(-1)?.at ?? starts[i]!, f: film.state?.then?.[r.id] })), fieldsAt = (t: number) => turns.reduce((f, v) => v.f && t >= v.t ? { ...f, ...v.f } : f, film.state?.fields ?? {});
+  const point = (c: Context2D, t: number) => {
+    const follow = trace(); if (follow) for (const a of acts) if (!a.act.screen && Math.abs(t - a.at) < 1) follow.spots.push({ name: `${rows[a.shot]!.id} button`, box: corners(surface(a, t), a.act.size, a.act.rect), click: true, on: 0 });
+    const p = pointer(t); if (p) hand(c, p.x, p.y, { size: 112, press: p.press, shape: p.shape, held: p.held, fill: '#ffffff', line: colorLerp(look.ink, '#000000', .3) });
+  };
   const draw = (c: Context2D, g: Launch, i: number, t: number, bare = false) => { const { m, s } = made[i]!, night = s.tone === 'night'; m.draw(new Stage(c, g, rows[i]!.id, t - zero[i]!, s, cam(i), night ? look.snow : look.ink, night ? look.tint : look.accent, bare)); };
   return {
     meta, params: {},
     async setup(ctx: SetupContext) { ctx.assets.launch = prepareLaunch(ctx); for (const [n, path] of Object.entries(film.pictures ?? {})) keep(n, await ctx.loadImage(path)); },
-    renderFrame(ctx: FrameContext, t: number) {
+    renderFrame(ctx: FrameContext, t: number) { picture(ctx, t); ctx.withCanvas(c => point(c, t)); },
+  };
+  function picture(ctx: FrameContext, t: number) {
       const g = ctx.assets.launch as Launch; let i = 0; while (i < rows.length - 1 && t >= ends[i]! + SPAN[rows[i]!.via!][1]) i++;
       const a = rows[i]!, next = rows[i + 1], q = t - ends[i]!, on = next && q > -SPAN[a.via!][0], k = level(t);
       ctx.withCanvas(c => {
@@ -403,6 +486,5 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
         const box = boxOf(i, t), o = at(q, -.36, a.via === 'iris' ? .62 : .4, ease.linear), paper = (b: Context2D) => { ground(b, next.tone, look, t, k); draw(b, g, i + 1, t); };
         if (a.via === 'iris') iris(c, box[0] + box[2] / 2, box[1] + box[3] / 2, o, paper, { colors: [look.tint, look.warm] }); else layer(c, 'opens', at(o, 0, .16), b => flood(b, box, o, paper, { rim: look.tint }));
       });
-    },
-  };
+  }
 }

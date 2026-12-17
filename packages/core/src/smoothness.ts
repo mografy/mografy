@@ -2,6 +2,7 @@
 // a jump, a hard start or a hard stop; the change between consecutive frames can.
 import { blinkWarnings, type Blink, type SeenThing } from './blinks.js';
 import { joinWarnings, type Join } from './continuity.js';
+import { pointerWarnings, type FrameTrace, type PointerProblem } from './pointer.js';
 
 /** Tiny greyscale frames sampled every `step` seconds from 0 (see the render host's `motion`). */
 export interface MotionFrames {
@@ -12,6 +13,8 @@ export interface MotionFrames {
   texts?: readonly StillText[] | undefined;
   /** For a launch film: the words and pictures that were drawn, and how visible each was on every frame. */
   seen?: readonly SeenThing[] | undefined;
+  /** For a launch film: its pointer, controls and lines of type on every frame. */
+  traces?: readonly FrameTrace[] | undefined;
 }
 export interface StillText { text: string; x: number; y: number; w: number; h: number; from: number; to: number }
 
@@ -40,6 +43,8 @@ export interface Smoothness {
   joins?: Join[] | undefined;
   /** For a launch film: things that are gone for a few frames and come back (`blinks` in blinks.ts). */
   blinks?: Blink[] | undefined;
+  /** For a launch film: where the pointer, or what it does, cannot be believed (`pointerProblems` in pointer.ts). */
+  pointer?: PointerProblem[] | undefined;
   /** For a looping film (meta.loop): the change from the last frame back to the first. */
   seam?: number | undefined;
 }
@@ -228,7 +233,7 @@ export function smoothnessReport(s: Smoothness): { summary: string; warnings: st
     if (share > DEAD_TIME.share) warnings.push(`dead-time: the picture stands still ${Math.round(share * 100)} % of the time; good launch films 6–17 %. Keep a slow push on every slab, let held lines go on settling and let the light wander (the Skill's launch-film.md).`);
     if (runs.length) warnings.push(`dead-stretch: nothing moves at ${runs.slice(0, 8).map(r => `${at(r.from)}–${at(r.to)}`).join(', ')}${runs.length > 8 ? ` and ${runs.length - 8} more` : ''}.`);
   }
-  warnings.push(...joinWarnings(s.joins ?? []), ...blinkWarnings(s.blinks ?? []));
+  warnings.push(...joinWarnings(s.joins ?? []), ...blinkWarnings(s.blinks ?? []), ...pointerWarnings(s.pointer ?? []));
   if ((s.holds?.length ?? 0) > 8) warnings.push(`${s.holds!.length - 8} more holds move.`);
   const over = s.crossings ?? [];
   if (over.length) warnings.push(`crosses-text: something moves over words that stand still: ${over.slice(0, 8).map(c => `"${c.text.length > 24 ? `${c.text.slice(0, 23)}…` : c.text}" at ${at(c.from)}–${at(c.to)}`).join(', ')}${over.length > 8 ? ` and ${over.length - 8} more` : ''}. Look at those frames: lead it round the words (a pointer clicks beside the label), or let them leave first.`);

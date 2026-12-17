@@ -8,7 +8,7 @@ import { Browser, locateBrowser } from './cdp.js';
 import type { BrowserContext, Page } from './cdp.js';
 import { installChromiumShell } from './chromium.js';
 import { parameterDefinitionsSchema, resolveParams, sceneMetaForAspect, sceneMetaSchema } from '@mografy/core';
-import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject, SeenThing, StillText, TrackLayout } from '@mografy/core';
+import type { ExportSize, FrameTrace, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject, SeenThing, StillText, TrackLayout } from '@mografy/core';
 import type { Cell, HostApi, LoadSpec, SheetSpec } from './host-page.js';
 import type { SceneBuild } from './build.js';
 import { handleHostRequest } from './host-server.js';
@@ -127,6 +127,8 @@ export class HostPage {
   png(cell: Cell, settings: OutputSettings) { return this.receive(token => this.page.evaluate(([c, s, token]) => window.mografyHost.png(c, s, token), [cell, settings, token] as const)); }
   /** Greyscale frames `width` wide at each time, concatenated (see host-page motion). */
   motion(times: number[], width: number, seen = false) { return this.receive(token => this.page.evaluate(([t, w, token, seen]) => window.mografyHost.motion(t, w, token, seen), [times, width, token, seen] as const)); }
+  /** The pointer, controls and lines of the last `motion` call with `seen`. */
+  traces() { return this.bounded(this.page.evaluate(() => window.mografyHost.traces())).catch(e => { throw cleanError(e); }); }
   /** The words and pictures of the last `motion` call with `seen`. */
   seen() { return this.bounded(this.page.evaluate(() => window.mografyHost.seen())).catch(e => { throw cleanError(e); }); }
   /** The words that stood still in the last `motion` call. */
@@ -366,15 +368,15 @@ export class SceneHost {
     return this.withPage(build, project, { params: {}, renderScale: 0.25 }, async page => {
       const { duration } = page.scene.meta, count = Math.floor(duration / step + 1e-6) + 1;
       const times = Array.from({ length: count }, (_, i) => Math.min(duration, Number((i * step).toFixed(4))));
-      const parts: Uint8Array[] = [], texts: StillText[] = [], levels = new Map<string, string>();
+      const parts: Uint8Array[] = [], texts: StillText[] = [], levels = new Map<string, string>(), traces: FrameTrace[] = [];
       for (let i = 0; i < count; i += 240) {
         parts.push(new Uint8Array(await page.motion(times.slice(i, i + 240), width, seen)));
-        if (seen) for (const t of await page.seen()) levels.set(t.what, (levels.get(t.what) ?? '').padEnd(i, '0') + t.levels);
+        if (seen) { for (const t of await page.seen()) levels.set(t.what, (levels.get(t.what) ?? '').padEnd(i, '0') + t.levels); traces.push(...await page.traces()); }
         for (const t of await page.words()) texts.push({ ...t, from: t.from + i, to: t.to + i });
       }
       const data = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
       parts.reduce((offset, p) => { data.set(p, offset); return offset + p.length; }, 0);
-      return { step, size: data.length / count, data, width, texts, ...(seen ? { seen: Array.from(levels, ([what, l]): SeenThing => ({ what, levels: l.padEnd(count, '0') })) } : {}) };
+      return { step, size: data.length / count, data, width, texts, ...(seen ? { traces, seen: Array.from(levels, ([what, l]): SeenThing => ({ what, levels: l.padEnd(count, '0') })) } : {}) };
     });
   }
 

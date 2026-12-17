@@ -25,3 +25,5 @@ export type { Join, JoinFault } from './continuity.js';
 export { CONTINUITY, joins, joinWarnings } from './continuity.js';
 export { BLINK, blinks, blinkNames, blinkWarnings } from './blinks.js';
 export type { Blink, SeenThing } from './blinks.js';
+export { POINTER, POINTER_FIX, POINTER_LIMIT, pointerProblems, pointerWarnings, within } from './pointer.js';
+export type { FrameTrace, PointerFault, PointerProblem, TracedLine, TracedPointer, TracedSpot } from './pointer.js';

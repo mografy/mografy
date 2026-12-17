@@ -28,12 +28,25 @@ Two fit? Take the one whose screens you can fill with true content. A second fil
 6. `stay` and `lift` go on with the **same screen object** in both shots; both shots name it.
 7. Check, look at every cut, then export when asked (the gates are below).
 
+## The pointer, and what it causes
+
+A viewer knows how a computer works. One thing that happens by itself and the film is not believed.
+
+- **You name controls; you never place a pointer.** `press` (`spot`), `drop` (`spot`, `lights`), `detail` (`tap` or `spot`), `choose` (`spots`, `button`), `tilt` (`tap`) and `cta` say what is used. The film moves one pointer over everything: in from outside the frame, a third of a second at rest on the control, the press, then the change, then on or out. An arrow; a hand over what can be pressed; a finger on a phone. `pointer: 'hand'` or `'arrow'` in the content keeps one shape.
+- **Write the real steps first**, as someone using the product would do them, then fill the table with them. Each press must cause the next screen: a button that says Export opens the export dialog, not a list. No screen that does? Another control, or another case.
+- **What happened stays.** The film keeps the state of each screen object: a row that was ticked is ticked in every later shot, and the row in `lights` is not in the list until the drop brings it. So use one object for one screen; do not draw a "before" and "after" by hand.
+- **A number is written once.** `state: { fields: { usual: 80, more: 40, order: 120 }, totals: { order: ['usual', 'more'] }, then: { S14: { clashes: 0 } } }`, and `{order}` in any text. A total that does not add up, an unknown field, or the same person's same value read two ways stops the film, with the shot.
+- **Names, dates, people**: whoever is Agnes in one shot is Agnes in all; who lent what to whom holds; a date fits the weekday; who is signed in (`user`) is the same. Read all screens one after the other for this: no check does.
+- `areas` of a `shotScreen` are spots nobody presses: where something is dropped, lines that are read.
+- The person on screen does what that person would: the customer posts, the mender ticks off.
+
 ## Real screenshots
 
 A real window is denser, darker and fuller of small controls than a drawn one. `shotScreen(picture, size, spots, options)`:
 
 - **Capture at 2× or more** (a 1440 × 900 window as 2880 × 1800) and save as JPEG under 400 KB. Spots are in the picture's own pixels. Nothing is shown larger than twice its pixels (`sharp`), so a 30 px icon stays small: press a labelled button rather than an icon, or capture that part larger.
-- **What an action changes is a second screenshot**: `{ after: { built: 'design' } }` and `lights: 'built'` in a `drop`; the new picture opens out of that spot. Without it the window looks the same after the drop. Same window, same size.
+- **Capture before and after** every press in one sitting, with the same file open, so the option is not already chosen and the picture in the dialog is the one in the window.
+- **What an action changes is a second screenshot**: `{ after: { built: 'design' } }` and `lights: 'built'` in a `drop`, or the pressed spot itself in `press`, `tilt`, `detail` and `choose`; the new picture opens out of that spot and stays. Without it the window looks the same after the drop. Same window, same size.
 - **Crop for `read` and `choose`**: a list or a dialog alone, as its own picture, taller than wide. The whole window does not fit those two.
 - **`detail` wants a panel or a wide row**, at least a sixth as high as it is wide; a track or a table row of 40:1 is a thread. `tap` names the control inside it that is pressed.
 - **The order follows the product**: the screen `S05` presses must be the one `S06` drops into, and the one `S09` shows must hold the button of `S10`. Find those two screens first.
@@ -62,8 +75,8 @@ When the person asks for another order or their own idea, write a table of your 
 | S09 | 2.6 | the whole product with the result in it | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `stay` |
 | S10 | 1.8 | the button that opens it; the press turns night into day | `press` | `screen`, `spot` | — | `iris` |
 | S11 | 2.2 | the one thing left for a person to do | `type` | `line` | ≤ 8 | `rise` |
-| S12 | 2.4 | the list by day, one row about to be picked | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `lift` |
-| S13 | 2.2 | that row, large, switched on | `detail` | `screen`, `spot`, `line` | ≤ 5 | `flood` |
+| S12 | 2.4 | the list by day, one row about to be picked | `tilt` | `screen`, `line`?, `focus`?, `tap`? | ≤ 5 | `lift` |
+| S13 | 2.2 | that row, large; pressed, it opens the next screen | `detail` | `screen`, `spot`, `line` | ≤ 5 | `flood` |
 | S14 | 3.6 | two choices and the button | `choose` | `screen` (a form), `spots` [2], `button` | — | `zoom` |
 | S15 | 3.2 | the people or steps that agree, one after the other | `stack` | `rows` (3–4 × [name, role]), `done`, `line` | ≤ 4 | `zoom` |
 | S16 | 2.4 | it is done | `done` | `line` | ≤ 5 | `fold` |
@@ -117,11 +130,11 @@ When the person asks for another order or their own idea, write a table of your 
 | `run` | A line too long for the frame: the camera follows its writing edge. | 1.8–3 s | `line` | 8 words, 40 letters |
 | `swarm` | A line in the middle of everything that wants attention: small cards at many depths while the camera backs away. | 2.4–4 s | `line`, `bits` (4–8 screens or notes) | 5 words, 28 letters |
 | `name` | The product's name as a word, then what it does in a lit pill. | 1.9–3 s | `tagline` | 5 words, 30 letters |
-| `tilt` | A whole screen in perspective, always turning a little; the far side is out of focus. With a line, the line stands over it. | 1.9–4 s | `screen`, `line`?, `focus`? | 5 words, 30 letters |
-| `press` | One control, as large as a hand: the camera is already there, the hand comes and presses. | 1.6–3 s | `screen`, `spot` | none |
-| `detail` | One part of a screen on its own, flat and large; it switches on, with a line under it. | 1.6–3 s | `screen`, `spot`, `line`, `tap`? | 5 words, 30 letters |
+| `tilt` | A whole screen in perspective, always turning a little; the far side is out of focus. With a line, the line stands over it. `tap` is pressed on the way. | 1.9–4 s | `screen`, `line`?, `focus`?, `tap`? | 5 words, 30 letters |
+| `press` | One control, as large as a hand: the camera is already there, the pointer comes and presses. | 1.6–3 s | `screen`, `spot` | none |
+| `detail` | One part of a screen on its own, flat and large, with a line under it; pressed, it switches on, or opens the next ground (`flood`, `iris`). | 1.6–3 s | `screen`, `spot`, `line`, `tap`? | 5 words, 30 letters |
 | `read` | A document hangs in the air between two halves of a line, turns to face us, and is read from top to bottom. | 3.2–5 s | `screen` (a paper), `line` [left, right], `spots` | 3 words, 14 letters |
-| `drop` | Something is carried in by the hand and let go over a window, which takes it. | 2.5–4 s | `screen`, `spot`, `item`, `line`, `lights`? | 5 words, 30 letters |
+| `drop` | Something is carried in by the pointer and let go over a window, which takes it: the row in `lights` comes in. | 2.5–4 s | `screen`, `spot`, `item`, `line`, `lights`? | 5 words, 30 letters |
 | `choose` | The camera walks down a form: one answer, another, the button. | 3–4.8 s | `screen` (a form), `spots` [2], `button` | none |
 | `stack` | Names arrive one under the other, each is ticked, and together they close into one lit line. | 2.6–4 s | `rows` (3–4 × [name, role]), `done`, `line` | 4 words, 24 letters |
 | `phones` | Three phones stand up side by side at three depths under a line, and the camera walks past them. | 2.4–4.2 s | `screens` [3], `line` | 5 words, 30 letters |
@@ -129,7 +142,7 @@ When the person asks for another order or their own idea, write a table of your 
 | `count` | One number, as large as the frame allows, rolls to its value while light rises inside it. | 1.9–3.4 s | `from`, `to`, `before`?, `after`?, `line` | 5 words, 30 letters |
 | `done` | A ring is drawn, a tick lands in it, and a line says what is true now. | 1.7–3 s | `line` | 5 words, 30 letters |
 | `wall` | Everything there is, laid out as a floor the camera glides over; then it falls out of focus under a line. | 2.4–4.2 s | `screens` (4–8), `line` | 5 words, 28 letters |
-| `cta` | One lit button, as large as the frame allows. | 1.6–3.2 s | `line` | 4 words, 22 letters |
+| `cta` | One lit button, as large as the frame allows, pressed. | 1.6–3.2 s | `line` | 4 words, 22 letters |
 | `end` | The last card: a ring of light closes into the mark, the name is written beside it, the address under both. | 2.8–4.6 s | `line`? | 6 words, 34 letters |
 
 `say` takes `big: true` in the table for an opening word that fills the frame. `?` is optional.
@@ -158,6 +171,9 @@ When the person asks for another order or their own idea, write a table of your 
 | `hard-start`, `hard-stop` | The first or last frame of a move at most 60 % of its fastest |
 | `skipped-frame` | No frame inside a move under 40 % of its neighbours |
 | `blink` | No word or picture that stands there may go and come back within 10 frames |
+| `cursor-jumps`, `cursor-appears`, `cursor-size`, `two-cursors` | 240 px a frame; in and out only past the edge, never faded; one size; one at a time |
+| `cursor-misses`, `cursor-rushed`, `no-cause` | It presses a control (6 px beside it at most), stands on it 3 frames first, and nothing changes before its press |
+| `cursor-covers` | Over a line of type for 8 frames at most |
 | `not-joined` | No cut with an empty frame, a newcomer nothing leads to, a flash, or a turn back |
 | `shot-too-long` | 5 s; the last shot 6 s |
 | `slow-cutting` | Half of the shots under 2.6 s |
@@ -169,4 +185,4 @@ When the person asks for another order or their own idea, write a table of your 
 
 **Fix the film; never go round a gate.** `--despite-gates` exports anyway. It belongs to the person: use it only when they ask for the file as it is after you have told them what fails, never on your own, and never raise a limit or rename `meta.pace` to get past one.
 
-The gates do not see everything: a line that runs out of the frame (Chinese and other full-width type is twice as wide as the limits assume: at most half the letters, and look), type that arrives over another line or over a moving thing, a headline whose letters are drawn one by one and blink, whether the words are good, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.
+The gates do not see everything: a line that runs out of the frame (Chinese and other full-width type is twice as wide as the limits assume: at most half the letters, and look), type that arrives over another line or over a moving thing, a headline whose letters are drawn one by one and blink, whether the words are good, whether a button does what it says, whether the steps are the real ones, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.

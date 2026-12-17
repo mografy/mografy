@@ -8,7 +8,8 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLUEPRINTS, EXTRAS, blinks, blinkNames, joins, smoothness, validateSceneProject } from '@mografy/core';
+import { BLUEPRINTS, EXTRAS, blinks, blinkNames, joins, pointerProblems, smoothness, validateSceneProject } from '@mografy/core';
+import type { PointerFault } from '@mografy/core';
 import { buildScene, SceneHost } from '../src/index.js';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../../..'), which = process.env.LAUNCH_PAIRS ?? '', PER = 60;
@@ -32,6 +33,7 @@ test('every pair of ready-made launch shots joins as one movement', { timeout: 7
     const { meta, frames } = await film(part), shots = meta.shots!, name = (i: number) => `${shots[i]!.title!.split(' ')[1]} –${shots[i]!.via}→ ${shots[i + 1]?.title!.split(' ')[1]}`; more = shots.length === PER;
     for (const j of joins(frames, shots)) { if (shots[j.shot]!.title!.endsWith(' end')) continue; cuts++; if (j.faults.length) wrong.push(`${name(j.shot)}: ${j.faults.join(', ')} (film ${part}, ${j.at} s, ${j.left} left, ${j.carried} carried, light ${j.light})`); }
     for (const b of blinks(frames.seen!, frames.step)) { const i = shots.findIndex(s => b.time < s.end + .6); if (i < 0 || shots[i]!.title!.endsWith(' end') && Math.abs(b.time - shots[i]!.end) < .6) continue; wrong.push(`${name(i)}: ${blinkNames(b)} gone for ${b.frames} frames at ${b.time} s of film ${part}, ${(b.time - shots[i]!.end).toFixed(2)} s from the cut`); }
+    for (const p of pointerProblems(frames.traces!, frames.step)) { const i = Math.max(0, shots.findIndex(s => p.time < s.end)); wrong.push(`${name(i)}: ${p.fault} at ${p.time} s of film ${part}: ${p.value}, ${(p.time - shots[i]!.end).toFixed(2)} s from the cut`); }
     for (const e of smoothness(frames).events) { const i = shots.findIndex(s => e.time < s.end + .6); if (i < 0 || shots[i]!.title!.endsWith(' end') && Math.abs(e.time - shots[i]!.end) < .6) continue; wrong.push(`${name(i)}: ${e.kind} at ${e.time} s of film ${part} (${e.diff}), ${(e.time - shots[i]!.end).toFixed(2)} s from the cut`); }
   }
   t.diagnostic(`${cuts} cuts`); assert.deepEqual(wrong, []);
@@ -83,4 +85,52 @@ export const { meta, params, setup, renderFrame } = launchFilm(table as never, c
   const project = validateSceneProject(json), build = await buildScene(base, project), { meta } = await host.inspect(build, project), frames = await host.motionFrames(build, project, { seen: true }), shots = meta.shots!, end = shots.at(-1)!.end;
   assert.deepEqual(joins(frames, shots).filter(j => j.faults.length).map(j => `${shots[j.shot]!.title}: ${j.faults.join()}`), []);
   assert.deepEqual(smoothness(frames).events.filter(e => e.time < end - .6).map(e => `${e.kind} ${e.time}`), []); assert.deepEqual(blinks(frames.seen!, frames.step), []);
+});
+
+// The pointer and what it causes: the kit as it is has no fault, and each way of breaking it is found under its own name.
+test('one pointer moves, rests, presses a control, and only then something changes; every broken version is found', { timeout: 600_000 }, async () => {
+  const kit = await readFile(join(root, 'extras/launch/shots.ts'), 'utf8'), screens = await readFile(join(root, 'extras/launch/screens.ts'), 'utf8');
+  const broken: [PointerFault | 'none', [string, string][], [string, string][]?][] = [
+    ['none', []],
+    ['cursor-jumps', [["const TRAVEL = .8,", 'const TRAVEL = .06,']]],
+    ['cursor-appears', [["{ x: near.x + 440, y: 1260 }", '{ x: near.x + 440, y: 900 }']]],
+    ['cursor-size', [['size: 112, press: p.press', 'size: t < 3 ? 112 : 160, press: p.press']]],
+    ['two-cursors', [["const p = pointer(t); if (p) hand(", "const p = pointer(t); if (p) hand(c, p.x + 300, p.y, { size: 112 }); if (p) hand("]]],
+    ['cursor-misses', [["tip: [.66, .62], screen", 'tip: [1.3, 1.5], screen']]],
+    ['cursor-rushed', [["REST = .34", 'REST = -.2']]],
+    ['no-cause', [['at(t, e.T + late, e.T + late + ON, arrive)', 'at(t, e.T - .5, e.T - .5 + ON, arrive)']]],
+    ['cursor-covers', [['s.line(c, slot.line, 960, 800, n', 's.line(c, slot.line, 960, 470, n']]],
+  ];
+  const row = (id: string, kind: string, seconds: number, via?: string) => ({ id, kind, seconds, tone: 'night', via, job: 'demo', see: kind });
+  const table = { name: 'acts', shots: [row('S01', 'press', 1.9, 'stay'), row('S02', 'drop', 3, 'zoom'), row('S03', 'choose', 3.6, 'zoom'), row('S04', 'done', 2, 'rise'), row('S05', 'tilt', 2.4, 'lift'), row('S06', 'detail', 2.4, 'slide'), row('S07', 'end', 3.6)] };
+  for (const [fault, shots, more] of broken) {
+    const dir = `acts-${fault}`; await mkdir(join(base, 'scenes', dir), { recursive: true }); let text = kit; for (const [a, b] of shots) { assert.equal(text.split(a).length, 2, `${fault}: ${a}`); text = text.replace(a, b); }
+    let other = screens; for (const [a, b] of more ?? []) other = other.replace(a, b);
+    await writeFile(join(base, 'scenes', dir, 'shots.ts'), text); await writeFile(join(base, 'scenes', dir, 'screens.ts'), other); await cp(join(root, 'extras/launch/launch.ts'), join(base, 'scenes', dir, 'launch.ts'));
+    const file = join(base, 'mografy.json'), json = JSON.parse(await readFile(file, 'utf8')); json.scene = `scenes/${dir}/main.ts`;
+    await writeFile(join(base, json.scene), `import { launchFilm } from './shots.js'; import { formScreen, noteScreen, windowScreen } from './screens.js';
+const look = { night: '#05070f', day: '#f6f9f7', snow: '#f4f7ff', ink: '#10131c', accent: '#2f6bff', tint: '#b8cbff', warm: '#ff9a6b', paper: '#ffffff', text: '#141824', soft: '#6d7486', line: '#e6e9f1', fill: '#f2f4f9', head: 'sans-serif', body: 'sans-serif', weight: 650, radius: 26 };
+const win = windowScreen({ app: 'Rotamo', nav: ['Today', 'Rota', 'People'], open: 1, title: 'Week 24', button: 'New week', columns: ['Person', 'Place', 'Starts', 'State'], rows: [['Mira Castell', 'Harbour Street', '10 June', 'Open'], ['Joel Abara', 'Old Mill', '3 June', 'Set'], ['Petra Lind', 'Station', '3 June', 'Set']] });
+const form = formScreen({ title: 'Cover for Mira', a: ['Who takes it?', ['Petra Lind', 'Joel Abara']], b: ['Tell them', ['Right now', 'Tonight']], button: 'Ask Petra' });
+export const { meta, params, setup, renderFrame } = launchFilm(${JSON.stringify(table)} as never, { brand: { name: 'Rotamo', url: 'rotamo.example' }, look, shots: { S01: { screen: win, spot: 'button' }, S02: { screen: win, spot: 'drop', item: noteScreen({ name: 'Mira', lines: ['Three days off'] }), line: 'A note will do', lights: 'row0' }, S03: { screen: form, spots: ['a0', 'b0'], button: 'button' }, S04: { line: 'Covered' }, S05: { screen: win, focus: 'row1' }, S06: { screen: win, spot: 'row1', line: 'Joel has the morning shift' }, S07: {} } } as never, { free: true });
+`);
+    const project = validateSceneProject(json), build = await buildScene(base, project), frames = await host.motionFrames(build, project, { seen: true }), found = pointerProblems(frames.traces!, frames.step);
+    assert.ok(frames.traces!.some(f => f.pointers.length) && frames.traces!.some(f => f.spots.length), 'the kit tells what it draws');
+    if (fault === 'none') assert.deepEqual(found, []); else assert.ok(found.some(p => p.fault === fault), `${fault}: found ${found.map(p => `${p.fault} ${p.time}`).join(', ') || 'nothing'}`);
+  }
+});
+
+test('numbers that do not add up, and one thing said two ways, stop a film before it is drawn', { timeout: 120_000 }, async () => {
+  const scene = (state: string, second: string) => `import { launchFilm } from './shots.js'; import { windowScreen } from './screens.js';
+const look = { night: '#05070f', day: '#f6f9f7', snow: '#f4f7ff', ink: '#10131c', accent: '#2f6bff', tint: '#b8cbff', warm: '#ff9a6b', paper: '#ffffff', text: '#141824', soft: '#6d7486', line: '#e6e9f1', fill: '#f2f4f9', head: 'sans-serif', body: 'sans-serif', weight: 650, radius: 26 };
+const win = (v: string) => windowScreen({ app: 'A', nav: ['One'], title: 'T', button: 'Go', columns: ['Café', 'Bake', 'At', 'State'], rows: [['Linden', v, 'Six', 'New']] });
+const r = (id: string, kind: string, via?: string) => ({ id, kind, seconds: kind === 'end' ? 3.6 : 2.4, tone: 'night', via, job: 'demo', see: kind });
+export const { meta, params, setup, renderFrame } = launchFilm({ name: 'x', shots: [r('S01', 'tilt', 'rise'), r('S02', 'tilt', 'slide'), r('S03', 'end')] } as never, { brand: { name: 'A', url: 'a.example' }, look, state: ${state}, shots: { S01: { screen: win('{sum} loaves') }, S02: { screen: win('${second}') }, S03: {} } } as never, { free: true });`;
+  const run = async (n: number, state: string, second = '{sum} loaves') => { const file = join(base, 'mografy.json'), json = JSON.parse(await readFile(file, 'utf8')); json.scene = `scenes/sum${n}.ts`; await writeFile(join(base, json.scene), scene(state, second)); const project = validateSceneProject(json), build = await buildScene(base, project); await host.inspect(build, project); await host.motionFrames(build, project, { step: .5 }); };
+  const totals = "totals: { sum: ['a', 'b'] }";
+  await run(1, `{ fields: { a: 80, b: 40, sum: 120 }, ${totals} }`);
+  await assert.rejects(run(2, `{ fields: { a: 80, b: 40, sum: 130 }, ${totals} }`), /sum is 130, but a \+ b is 80 \+ 40 = 120/);
+  await assert.rejects(run(3, `{ fields: { a: 80, b: 40, sum: 120 }, ${totals}, then: { S02: { a: 90 } } }`), /After S02: sum is 120/);
+  await assert.rejects(run(4, `{ fields: { sum: 120 } }`, '{some} loaves'), /\{some\}/);
+  await assert.rejects(run(5, `{ fields: { sum: 120 } }`, '80 loaves'), /S02: "Linden", Bake reads "80 loaves"/);
 });

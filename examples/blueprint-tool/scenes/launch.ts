@@ -488,14 +488,23 @@ export function light(t: Target2D, g: Glow) {
   c.fillStyle = p; c.fillRect(-1, -1, 2, 2); c.restore();
 }
 const HAND = 'M-5 2 C-5 -2 5 -2 5 2 L5 30 C6 25 15 25 15.5 30 L16 34 C17 29 26 29.500 26 35 L26.500 38 C28 34 36 35 36 41 L36 58 C36 72 29 82 14 82 C3 82 -4 77 -10 67 L-23 45 C-26 39 -19 35 -14.500 39 L-5 49 Z';
-/** A pointing hand whose fingertip is at (x, y). `size` is its height (about a tenth of the frame); `press` 0–1 dips it. */
-export function hand(t: Target2D, x: number, y: number, o: { size?: number; press?: number; alpha?: number; fill?: string; line?: string; tilt?: number } = {}) {
-  const c = native(t), a = o.alpha ?? 1; if (a <= .002) return;
-  const s = (o.size ?? 104) / 84 * (1 - .12 * (o.press ?? 0)), p = new Path2D(HAND), line = o.line ?? '#17131d';
-  c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate((o.tilt ?? -8) * Math.PI / 180); c.scale(s, s); c.lineJoin = c.lineCap = 'round';
+const ARROW = 'M0 0 L0 72 L16.500 57 L28 84 L41 78.500 L29.500 52.500 L52 52.500 Z';
+/** What `mografy check --motion` follows on every frame (nothing unless it is looking): the pointer, the controls and the lines of type. */
+export interface Trace { pointers: { x: number; y: number; size: number; alpha: number; press: number; held?: boolean }[]; spots: { name: string; box: readonly number[]; click: boolean; on: number }[]; lines: { box: readonly [x: number, y: number, w: number, h: number]; text: string }[] }
+export const trace = (): Trace | undefined => (globalThis as { mografyTrace?: Trace }).mografyTrace;
+/**
+ * A pointer whose tip is at (x, y): a pointing hand, or with `shape: 'arrow'` an arrow. `size` is its height (about a tenth of
+ * the frame, the same in the whole film); `press` 0–1 dips it; `held` while it carries something. It comes from outside the
+ * frame and goes out of it: it is never faded in or out on the picture.
+ */
+export function hand(t: Target2D, x: number, y: number, o: { size?: number; press?: number; alpha?: number; fill?: string; line?: string; tilt?: number; shape?: 'hand' | 'arrow'; held?: boolean } = {}) {
+  const c = native(t), a = o.alpha ?? 1; if (a <= .002) return; const arrow = o.shape === 'arrow';
+  trace()?.pointers.push({ x, y, size: o.size ?? 104, alpha: a, press: o.press ?? 0, ...(o.held ? { held: true } : {}) });
+  const s = (o.size ?? 104) / 84 * (1 - .12 * (o.press ?? 0)), p = new Path2D(arrow ? ARROW : HAND), line = o.line ?? '#17131d';
+  c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate((o.tilt ?? (arrow ? 0 : -8)) * Math.PI / 180); c.scale(s, s); c.lineJoin = c.lineCap = 'round';
   c.save(); c.shadowColor = 'rgba(0, 0, 0, .35)'; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = line; c.strokeStyle = line; c.lineWidth = 7; c.stroke(p); c.restore();
   c.fillStyle = o.fill ?? '#fff'; c.strokeStyle = line; c.lineWidth = 4; c.fill(p); c.stroke(p);
-  c.lineWidth = 3.2; c.beginPath(); for (const [lx, y0, y1] of [[5, 30, 46], [15.700, 34, 48], [26.200, 38, 50]] as const) { c.moveTo(lx, y0); c.lineTo(lx, y1); } c.stroke();
+  if (!arrow) { c.lineWidth = 3.2; c.beginPath(); for (const [lx, y0, y1] of [[5, 30, 46], [15.700, 34, 48], [26.200, 38, 50]] as const) { c.moveTo(lx, y0); c.lineTo(lx, y1); } c.stroke(); }
   c.restore();
 }
 /** Position of the hand between stops `[time, x, y]`: it leaves slowly, arrives softly and bends a little on the way. */

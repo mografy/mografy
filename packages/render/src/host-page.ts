@@ -3,7 +3,7 @@
 import { outputFrameCount } from '@mografy/core/browser';
 import { changedBox, createSceneRuntime, frameSamples, outputSampleTimes, renderOutputFrame } from '@mografy/runtime';
 import type { SceneModule, SceneRuntime, OutputSettings, TrackVideo } from '@mografy/runtime';
-import type { BeatGrid, ExportSize, FrameCost, ParameterValues, SceneProject, SeenThing, StillText, TrackLayout } from '@mografy/core';
+import type { BeatGrid, ExportSize, FrameCost, FrameTrace, ParameterValues, SceneProject, SeenThing, StillText, TrackLayout } from '@mografy/core';
 import { watchSeen } from './seen.js';
 
 export interface LoadSpec {
@@ -53,7 +53,7 @@ async function fetchFrames(k: number | string, list: readonly { token: string; w
 }
 /** Words that stay this many frames unchanged are standing still. */
 const STANDING = 8;
-let stillWords: StillText[] = [], seenThings: SeenThing[] = [];
+let stillWords: StillText[] = [], seenThings: SeenThing[] = [], traced: FrameTrace[] = [];
 /**
  * Notes every fillText on a canvas as large as the film (its own, and layers in film coordinates) while the frames are
  * drawn, and keeps the words that stood in one place: the same string, box and transform frame after frame.
@@ -303,20 +303,23 @@ const host = {
     const out = document.createElement('canvas'); out.width = width; out.height = Math.max(1, Math.round(width * canvas.height / canvas.width));
     const c = out.getContext('2d', { willReadFrequently: true })!, size = out.width * out.height, grey = new Uint8Array(size * times.length);
     c.imageSmoothingQuality = 'low';
+    traced = [];
     const words = watchWords(canvas), things = seen ? watchSeen(canvas) : undefined;
     try { for (const [i, t] of times.entries()) {
-      words.frame(); things?.frame();
+      words.frame(); things?.frame(); if (seen) { const now = { pointers: [], spots: [], lines: [] }; traced.push(now); (globalThis as { mografyTrace?: FrameTrace }).mografyTrace = now; }
       runtime.render(t);
       c.fillStyle = '#000'; c.fillRect(0, 0, out.width, out.height); c.drawImage(canvas, 0, 0, out.width, out.height);
       const rgba = c.getImageData(0, 0, out.width, out.height).data;
       for (let p = 0; p < size; p++) grey[i * size + p] = (rgba[p * 4]! * 77 + rgba[p * 4 + 1]! * 150 + rgba[p * 4 + 2]! * 29) >> 8;
-    } } finally { seenThings = things?.stop() ?? []; stillWords = words.stop(); }
+    } } finally { delete (globalThis as { mografyTrace?: FrameTrace }).mografyTrace; seenThings = things?.stop() ?? []; stillWords = words.stop(); }
     await upload(token, grey);
   },
   /** The words that stood still in the frames `motion` drew last (frame numbers of that call). */
   words() { return stillWords; },
   /** With `seen`: everything that could be seen in the frames `motion` drew last, one digit a frame. */
   seen() { return seenThings; },
+  /** With `seen`: the pointer, the controls and the lines of type, as the launch extra noted them. */
+  traces() { return traced; },
   /** Small raw frame as PNG, for project thumbnails. */
   async thumb(t: number, width: number, token: string) {
     const { canvas, runtime } = need();

@@ -16,7 +16,7 @@ export const TOOL = { name: 'tool', shots: [
   { id: 'S10', kind: 'press', seconds: 1.8, job: 'demo', tone: 'night', via: 'iris', see: 'the button that opens it; the press turns night into day' },
   { id: 'S11', kind: 'type', seconds: 2.2, job: 'pause', tone: 'day', via: 'rise', see: 'the one thing left for a person to do' },
   { id: 'S12', kind: 'tilt', seconds: 2.4, job: 'demo', tone: 'day', via: 'lift', see: 'the list by day, one row about to be picked' },
-  { id: 'S13', kind: 'detail', seconds: 2.2, job: 'demo', tone: 'day', via: 'flood', see: 'that row, large, switched on' },
+  { id: 'S13', kind: 'detail', seconds: 2.2, job: 'demo', tone: 'day', via: 'flood', see: 'that row, large; pressed, it opens the next screen' },
   { id: 'S14', kind: 'choose', seconds: 3.6, job: 'demo', tone: 'night', via: 'zoom', see: 'two choices and the button' },
   { id: 'S15', kind: 'stack', seconds: 3.2, job: 'demo', tone: 'night', via: 'zoom', see: 'the people or steps that agree, one after the other' },
   { id: 'S16', kind: 'done', seconds: 2.4, job: 'demo', tone: 'night', via: 'fold', see: 'it is done' },

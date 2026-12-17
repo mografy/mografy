@@ -66,7 +66,7 @@ export function renderFrame(ctx: FrameContext, t: number) {
         const p = pose(t), pull = at(t, 4, 4.6, ease.inOutCubic), gone = lift(at(t, PRESS, PRESS + .5, ease.inOutCubic)), dip = pulse(t, PRESS, .07);
         slab(c, g, { size: WIN, pose: { ...p, scale: p.scale! * gone.scale! }, key: pull > 0 ? 'rest' : 'window', radius: 30, lens: 50, focus: [1000, 640], blur: 9 * pull + gone.blur!, rim: RIM, shadow: { color: '#000', alpha: .45, y: 70, blur: 120 }, sheen: .1, sheenAt: (t - 1.4) * .6, alpha: gone.alpha! }, l => windowUi(l, pull <= 0));
         if (pull > 0 && open <= .02) slab(c, g, { size: [SEND[2], SEND[3]], key: 'send', pose: { ...part(p, WIN, SEND), scale: p.scale! * (1 + .06 * pull) * (1 - .08 * dip) }, radius: 46, rim: { ...RIM, glow: 34 * pull }, shadow: { color: '#000', alpha: .4 * pull, y: 20, blur: 40 } }, l => send(l, 0, 0));
-        const h = way(t), away = at(t, 5.15, 5.5, ease.inOutCubic); hand(c, h.x, h.y + 500 * away, { press: dip, alpha: 1 - away });
+        const h = way(t), away = at(t, 5.1, 5.5, ease.inQuad); if (away < 1) hand(c, h.x, h.y + 640 * away, { press: dip });
         const at0 = project(p, WIN, [SEND[0] + SEND[2] / 2, SEND[1] + SEND[3] / 2]);
         flood(c, [at0.x - 270, at0.y - 80, 540, 160, 80], open, l => day(l, t), { rim: C.mint });
       }

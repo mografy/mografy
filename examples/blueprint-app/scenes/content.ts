@@ -15,7 +15,7 @@ export const content: FilmContent<typeof APP> = {
   shots: {
     S01: { line: 'Keep one alive' },
     S02: { line: 'Just one green thing' },
-    S03: { screen: add, spot: 'row0', item: leaf, line: 'Show it a leaf', lights: 'row0' },
+    S03: { screen: add, spot: 'drop', item: leaf, line: 'Show it a leaf', lights: 'row0' },
     S04: { screens: [home, care, light], line: 'It knows what it needs' },
     S05: { from: 0, to: 365, line: 'days and still green' },
     S06: { line: 'Look who made it' },
