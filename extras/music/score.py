@@ -38,6 +38,14 @@ class Mix:
         th = int(SR * .03); s[:th] += lowpass(self.rng.standard_normal(th) * np.exp(-np.arange(th) / SR / .008), 900) * .35
         return s * vel * .32
 
+    def strings(self, m, vel=.5, length=2.0):
+        """A soft, slow string note: it swells in and out, with no struck or plucked start."""
+        t = self.t(length); f = hz(m); a, r = min(.4, length * .35), min(.6, length * .4)
+        ph = 2 * np.pi * np.cumsum(f * (1 + .0028 * np.sin(2 * np.pi * 4.6 * t) * np.clip((t - .5) / .8, 0, 1))) / SR
+        s = sum(np.sin(k * ph * (1 + d)) / k ** 1.5 for k in range(1, 7) for d in (-.0012, .0012)) * .5
+        env = np.sin(np.clip(t / a, 0, 1) * np.pi / 2) ** 2 * np.sin(np.clip((length - t) / r, 0, 1) * np.pi / 2) ** 2
+        return lowpass(s, 1600) * env * vel * .34
+
     def pluck(self, m, vel=.5, length=.9):
         t = self.t(length); f = hz(m)
         s = sum((1 / k) * np.sin(2 * np.pi * f * k * t) * np.exp(-t * (5 + 4 * k)) for k in range(1, 9))
@@ -96,16 +104,17 @@ PROG = {  # (root offset, chord intervals) per bar, looped
     'major': [(0, [0, 4, 7, 11, 14]), (9, [0, 3, 7, 10, 14]), (5, [0, 4, 7, 11, 14]), (7, [0, 2, 7, 9, 14])],
     'minor': [(0, [0, 3, 7, 10, 14]), (8, [0, 4, 7, 11, 14]), (3, [0, 4, 7, 11, 14]), (10, [0, 4, 7, 9, 14])],
 }
-# Per mood: which instrument carries the pattern, register, pad brightness, reverb.
+# Per mood: which instrument carries the pattern, register, pad brightness, reverb. In the 'flowing' rhythm (the default)
+# the strings carry it in every mood, without bells; a cue file or a section that sets "lead" gets that instrument.
 MOODS = {
-    'calm':    dict(lead='piano', oct=0,  bright=4, send=.35, bells=False),
-    'warm':    dict(lead='piano', oct=0,  bright=5, send=.3,  bells=False),
-    'hopeful': dict(lead='piano', oct=12, bright=7, send=.35, bells=True),
+    'calm':    dict(lead='strings', oct=0,  bright=4, send=.35, bells=False),
+    'warm':    dict(lead='strings', oct=0,  bright=5, send=.3,  bells=False),
+    'hopeful': dict(lead='strings', oct=12, bright=7, send=.35, bells=True),
     'playful': dict(lead='pluck', oct=12, bright=6, send=.2,  bells=False),
     'tech':    dict(lead='pluck', oct=12, bright=8, send=.2,  bells=False),
-    'tense':   dict(lead='pluck', oct=0,  bright=3, send=.25, bells=False, minor=True),
+    'tense':   dict(lead='strings', oct=0,  bright=3, send=.25, bells=False, minor=True),
     'cosmic':  dict(lead='bell',  oct=12, bright=5, send=.55, bells=True),
-    'epic':    dict(lead='piano', oct=12, bright=10, send=.4, bells=True),
+    'epic':    dict(lead='strings', oct=12, bright=10, send=.4, bells=True),
 }
 
 def energy_at(sec, t):
@@ -119,7 +128,7 @@ def score(cues):
     beat = 60 / bpm; barlen = beat * bpb
     root = 48 + KEYS[cues.get('key', 'C')]; mode = cues.get('mode', 'major')
     mx = Mix(dur, cues.get('seed', 7))
-    flowing = cues.get('rhythm', 'pulse') == 'flowing'   # fewer, longer notes: no 8ths or 16ths, no clicks
+    flowing = cues.get('rhythm', 'flowing') == 'flowing'   # fewer, longer notes: no 8ths or 16ths, no clicks
     mx.smooth = flowing
     sections = sorted(cues['sections'], key=lambda s: s['start'])
     hits = sorted(cues.get('hits', []), key=lambda h: h['at'])
@@ -134,12 +143,20 @@ def score(cues):
         return any(a - .5 <= t < a for a in impacts) or (resolve is not None and t >= resolve - .02)
 
 
-    inst = lambda name: {'piano': mx.piano, 'pluck': mx.pluck, 'bell': mx.bell}[name]
+    LEADS = {'strings': mx.strings, 'piano': mx.piano, 'pluck': mx.pluck, 'bell': mx.bell}
+    asked = cues.get('lead')   # the closing chord and the bursts are struck only when the film asks for a piano
     for s in sections:
         mood = s.get('mood', cues.get('mood', 'calm'))
         if mood not in MOODS: raise SystemExit(f"unknown mood '{mood}' in section '{s.get('name', s['start'])}'; use one of: {', '.join(MOODS)}")
         md = MOODS[mood]; minor = md.get('minor', False)
-        lead = inst(md['lead'])
+        name = s.get('lead', asked) or ('strings' if flowing else md['lead'])
+        if name not in LEADS: raise SystemExit(f"unknown lead '{name}'; use one of: {', '.join(LEADS)}")
+        bells = md['bells'] and not (flowing and name != 'bell')
+        def lead(m, vel, t0, beats):
+            if name != 'strings': return LEADS[name](m, vel)
+            # Long enough to run into the next note, and over before an impact or the last chord.
+            stop = min([dur] + [a - .1 for a in impacts if a > t0] + ([resolve] if resolve is not None and resolve > t0 else []))
+            return mx.strings(m, vel * 1.6, max(.3, min(beats * beat + .6, stop - t0)))
         if s.get('texture', cues.get('texture')) == 'particles':
             # A shimmer of grains on the chord tones, two to three octaves up; denser and louder with energy.
             for b in np.arange(s['start'], s['end'], beat):
@@ -166,15 +183,16 @@ def score(cues):
                 mx.put(mx.sub(bass + 12, .3 + .4 * e), t0, send=0)
             elif e >= .3 and flowing and q % (4 * bpb) == 0:   # one long, soft bass note per bar
                 mx.put(mx.sub(bass + 12, .3 + .35 * e, barlen, decay=1.5), t0, send=0)
-            density = (8 if e < .6 else 4) if flowing else (4 if e < .5 else 2 if e < .75 else 1)  # halves/quarters, or quarters/8ths/16ths
+            density = 8 if flowing else (4 if e < .5 else 2 if e < .75 else 1)  # halves, or quarters/8ths/16ths
+            if name == 'strings': density = max(4, density)   # a string note needs time to swell
             if e < .3:   # sparse motif: beats 1 and 3 only
-                if q % (4 * max(1, bpb // 2)) == 0: mx.put(lead(ch[(q // 8) % 4] + md['oct'], .35), t0, pan=.2 * np.sin(q), send=md['send'])
+                if q % (4 * max(1, bpb // 2)) == 0: mx.put(lead(ch[(q // 8) % 4] + md['oct'], .35, t0, max(1, bpb // 2)), t0, pan=.2 * np.sin(q), send=md['send'])
             elif q % density == 0 and (density > 1 or e >= .75):
                 pat = [0, 2, 1, 3, 2, 4, 1, 2]
                 m = ch[pat[(q // density) % 8]] + md['oct'] + (12 if density == 1 and (q // 8) % 2 else 0)
-                note = mx.piano(m, .16 + .16 * e, 3.0) if flowing and md['lead'] == 'pluck' else lead(m, (.14 + .14 * e) if flowing else (.18 + .2 * e))
+                note = lead(m, (.14 + .14 * e) if flowing else (.18 + .2 * e), t0, density / 4)
                 mx.put(note, t0, pan=.4 * np.sin(q * .7), send=md['send'] + (.15 if flowing else 0))
-            if md['bells'] and e >= .4 and q % 16 == 6:
+            if bells and e >= .4 and q % 16 == 6:
                 mx.put(mx.bell(ch[3] + 24, .25 * e), t0, pan=.5 * np.sin(q), send=.6)
 
     # ---- hits
@@ -208,7 +226,9 @@ def score(cues):
                 mx.put(r * (tt / lead_in) ** 2.2, a - lead_in, .22 * g, 0, .5)
             mx.put(mx.sweep(110, 40, 1.6, .45), a, .6 * g, 0, .15)
             nb = mx.noise(.4, 1800); mx.put(nb * np.exp(-np.arange(len(nb)) / SR / .08), a, .15 * g, 0, .6)
-            for j, m in enumerate(ch[:3]): mx.put(mx.piano(m, .4 * g, 2.5), a + j * .015, pan=-.2 + .2 * j)
+            if asked == 'piano':
+                for j, m in enumerate(ch[:3]): mx.put(mx.piano(m, .4 * g, 2.5), a + j * .015, pan=-.2 + .2 * j)
+            else: mx.put(mx.pad(ch[:3], 2.5, 6, vel=.6 * g, attack=.08, release=1.8), a, send=.5)
         elif k == 'whoosh':
             ln = h.get('length', .6); w = mx.noise(ln, 2500) * np.sin(np.linspace(0, np.pi, int(SR * ln))) ** 2
             mx.put(w, a - ln / 2, .08 * g, .5, .4)
@@ -224,8 +244,11 @@ def score(cues):
                 else: mx.put(mx.click(m + 12, .45 * g), at, pan=pan, send=.3)
         elif k == 'resolve':
             bass, _ = chord(0)
-            for j, m in enumerate([bass, bass + 7, bass + 16, bass + 19, bass + 23, bass + 26]):
-                mx.put(mx.piano(m, .5 * g, 2.5), a + j * .012, pan=-.3 + .12 * j)
+            if asked == 'piano':
+                for j, m in enumerate([bass, bass + 7, bass + 16, bass + 19, bass + 23, bass + 26]):
+                    mx.put(mx.piano(m, .5 * g, 2.5), a + j * .012, pan=-.3 + .12 * j)
+            elif dur - a > .5:
+                for j, m in enumerate([bass + 16, bass + 19, bass + 26]): mx.put(mx.strings(m, .5 * g, dur - a), a, pan=-.2 + .2 * j)
             mx.put(mx.sub(bass, .7 * g, .9), a, send=0)
             mx.put(mx.pad([bass + 12, bass + 16, bass + 19, bass + 23, bass + 26], dur - a, 7, vel=.6, attack=.15, release=min(1.6, dur - a)), a)
         else:

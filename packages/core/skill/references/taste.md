@@ -69,4 +69,4 @@ Decide these once, before the first shot, as tokens at the top of the scene (`co
 
 ## Sound and language
 
-24. **Warm, sustained music**: long pads, warm piano, few hits on story changes; no bells, sparkles, ticks or pops ([music.md](music.md)). Copy follows the brief's language; plans, labels and prompts stay in English; keep supplied copy unless asked to translate.
+24. **Warm, sustained music**: long pads, slow strings, few hits on story changes; no piano unless asked, no plucks, bells, sparkles, ticks or pops ([music.md](music.md)). Copy follows the brief's language; plans, labels and prompts stay in English; keep supplied copy unless asked to translate.

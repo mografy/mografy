@@ -22,7 +22,7 @@ npx mografy add music projects/<name>
 
 Unless the project's `style.md` or the user says otherwise:
 
-- Prefer sustained, flowing music (`rhythm: "flowing"`): long pads, warm piano, one long bass note per bar. Avoid busy, fragmented patterns.
+- Prefer sustained, flowing music (`rhythm: "flowing"`): long pads, slow strings, one long bass note per bar. Avoid busy, fragmented patterns, and anything struck or plucked: a piano only when the person asks for one (`lead: "piano"`).
 - Avoid sharp, high, piercing sounds: no `sparkle`, `ticks` or `pop` hits, and no bell leads. Mark events with soft `whoosh`, `sweep`, `gather` and low `impact` hits instead.
 - Use few hits, on the moments that change the story, and let the score breathe under reading holds.
 
@@ -51,15 +51,16 @@ Anchor the bar line on the film's biggest moment, then pick the tempo so that th
 | `duration`, `bpm`, `beatsPerBar`, `offset` | Length and beat grid; keep them equal to the scene duration and `mografy.json` audio settings. |
 | `key`, `mode` | `C` … `B`; `major` or `minor`. One chord per bar. |
 | `mood` | Default mood for sections that do not set one. |
-| `rhythm` | `pulse` (default): beat pulses and eighth or sixteenth arpeggios. `flowing`: half and quarter notes, one long bass note per bar, soft bells for ticks. Prefer `flowing` for calm, cinematic or particle pieces, and when the user finds the music busy or choppy. |
+| `rhythm` | `flowing` (default): half notes on strings, one long bass note per bar, soft bells for ticks. `pulse`: beat pulses and eighth or sixteenth arpeggios, only when the person wants a driving beat. |
+| `lead` | The instrument of the pattern: `strings`, `piano`, `pluck` or `bell`. Unset: strings in `flowing`, the mood's own in `pulse`. A section can set its own. Only a film-wide `piano` also strikes the bursts and the last chord; otherwise they are soft chords. |
 | `texture` | `particles` adds a shimmer of tiny grains on the chord tones, denser with energy. A section can set its own. |
 | `seed` | Fixes the random choices. |
 | `sections[]` | `name`, `start`, `end`, `mood`, `energy`, `texture?`, `note`. |
 | `hits[]` | `at`, `kind`, `strength?` (1 is normal), kind-specific fields, `note`. |
 
-**Energy** is 0–1, or `[from, to]` for a ramp across the section. Below 0.3 there is only a pad and a sparse motif; from 0.3 bass and a quarter-note pattern enter; from 0.5 eighths (quarters in `flowing`); from 0.75 sixteenths in `pulse`.
+**Energy** is 0–1, or `[from, to]` for a ramp across the section. Below 0.3 there is only a pad and a sparse motif; from 0.3 bass and a quarter-note pattern enter; from 0.5 eighths and from 0.75 sixteenths in `pulse` with a plucked or struck lead (`flowing` and strings stay slow and grow louder and brighter).
 
-**Moods:** `calm`, `warm`, `hopeful`, `playful`, `tech`, `tense` (minor harmony), `cosmic`, `epic`. Each sets the lead instrument (felt piano, pluck or bell), register, pad brightness and reverb.
+**Moods:** `calm`, `warm`, `hopeful`, `playful`, `tech`, `tense` (minor harmony), `cosmic`, `epic`. Each sets register, pad brightness and reverb, and in `pulse` the lead (strings; pluck for `playful` and `tech`, bell for `cosmic`).
 
 | Hit | Use for | Fields |
 | --- | --- | --- |
