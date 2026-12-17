@@ -16,7 +16,7 @@ A brief without a message or a moment is not ready: ask.
 
 ## 2. The shot table
 
-One row per shot, 2.5–4 s each (the moment longer, 4–5 s), one action per shot.
+One row per shot, 2.5–4 s each (the moment longer, 4–6 s), one action per shot.
 
 | Shot | Time (s) | Job | See | Done | Action | Handoff | Camera | Words |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

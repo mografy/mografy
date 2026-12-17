@@ -23,7 +23,7 @@ The whole film has one more check: muted, within 10 s a viewer can say in one se
 | `pause` | (a breath) | Almost still, 0.3–0.5 s, before a turn | 0.5 s |
 | `reveal` | What solves it? | Slower; the camera comes closer; the product grows out of the last object | 3–4 s |
 | `demo` | How does it work? Is it hard? | A steady beat: one step per beat, cause then result | 8–10 s |
-| `moment` | What do I get? | The slowest, closest and longest shot; a pause before it; the result holds ≥ 1 s | 4–5 s |
+| `moment` | What do I get? | The slowest, closest and longest shot; a pause before it; the result holds ≥ 1 s | 4–6 s |
 | `end` | Where do I find it? | Calm; the logo once; hold ≥ 1.5 s | 3–4 s |
 
 A product loop or a how-to clip uses `demo` and `moment` only. A 15 s film drops `problem` or shortens `demo`, never the pauses. A `pause` is usually the still end of a shot, not a row of its own. An explainer or an essay film keeps the same jobs with other words: a question, the trouble, the turn, the steps, the answer.
