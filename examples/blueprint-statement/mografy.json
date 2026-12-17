@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "Blueprint · Statement",
+  "scene": "scenes/main.ts",
+  "seed": 1,
+  "params": {},
+  "fonts": [
+    {
+      "family": "Outfit",
+      "path": "assets/Outfit-400.woff2",
+      "weight": 400
+    },
+    {
+      "family": "Outfit",
+      "path": "assets/Outfit-500.woff2",
+      "weight": 500
+    },
+    {
+      "family": "Inter",
+      "path": "assets/Inter-500-latin.ttf",
+      "weight": 500
+    },
+    {
+      "family": "Inter",
+      "path": "assets/Inter-600-latin.ttf",
+      "weight": 600
+    },
+    {
+      "family": "Inter",
+      "path": "assets/Inter-700-latin.ttf",
+      "weight": 700
+    }
+  ],
+  "render": {
+    "glow": 0,
+    "grain": 0.006,
+    "canvas": "gpu",
+    "scale": 1,
+    "fps": 30,
+    "samples": 16,
+    "shutter": 180,
+    "codec": "h264",
+    "encoding": "crf",
+    "preset": "slow",
+    "crf": 16,
+    "includeAudio": false
+  }
+}

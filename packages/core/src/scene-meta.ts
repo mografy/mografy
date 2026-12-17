@@ -22,6 +22,8 @@ const shotSchema = z.strictObject({
   items: z.number().int().positive().max(200).optional(),
   /** How this shot becomes the next one, in a word: 'rise', 'lift', 'flood', 'through', 'turn', 'tuck', 'swap', 'cut'. */
   via: z.string().trim().min(1).max(24).optional(),
+  /** The size of its smallest line of type (not the interface's), in pixels of the frame. A launch film cannot be exported under the minimum. */
+  type: z.number().finite().positive().optional(),
 });
 export const shotsSchema = z.array(shotSchema).min(1).max(200).refine(shots => shots.every((shot, i) => i === 0 || shot.end > shots[i - 1]!.end), 'Shot ends must be in increasing time order');
 /** The scene's musical grid. Build timing constants from it with tempoGrid() from @mografy/runtime. */
@@ -145,6 +147,8 @@ export const sceneMetaSchema = z.strictObject({
   tempo: tempoSchema.optional(),
   /** 'launch': a product launch film. `mografy check` then wants many short shots, varied handoffs and a picture that never stands still (the Skill's launch-film.md). */
   pace: z.enum(['launch']).optional(),
+  /** The launch blueprint the film is made from: its shots, seconds and handoffs are then checked against that table before an export. */
+  blueprint: z.string().trim().min(1).max(40).optional(),
   /** The film is a loop: its last frame equals its first. `mografy check --motion` then also checks the seam. */
   loop: z.boolean().optional(),
   /** Editable layers from `timeline(...)` in @mografy/runtime; the editor's timeline shows and edits them. */

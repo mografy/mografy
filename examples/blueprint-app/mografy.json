@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "Blueprint · App",
+  "scene": "scenes/main.ts",
+  "seed": 1,
+  "params": {},
+  "fonts": [
+    {
+      "family": "Manrope",
+      "path": "assets/Manrope-500.ttf",
+      "weight": 500
+    },
+    {
+      "family": "Manrope",
+      "path": "assets/Manrope-700.ttf",
+      "weight": 700
+    }
+  ],
+  "render": {
+    "glow": 0,
+    "grain": 0.006,
+    "canvas": "gpu",
+    "scale": 1,
+    "fps": 30,
+    "samples": 16,
+    "shutter": 180,
+    "codec": "h264",
+    "encoding": "crf",
+    "preset": "slow",
+    "crf": 16,
+    "includeAudio": false
+  }
+}
