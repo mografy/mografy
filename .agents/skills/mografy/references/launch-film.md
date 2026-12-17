@@ -83,7 +83,7 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 | `through` | The old shot rushes past the eye, the new one is behind it | `through(k)` and `view()`, 0.75 s |
 | `turn` | A card turns to its edge; what comes round is the next screen | `ry` to 90 in, from −88 out, 0.35 s + 0.5 s |
 | `tuck` | The full frame shrinks into a picture inside the next screen | a clip and a scale to the `project()`ed box, 0.8 s |
-| `swap` | One line of type replaces another in the same place | `kinetic` with `out` 0.25 s before the next `start` |
+| `swap` | One line of type replaces another in the same place | `kinetic` with `out` 0.25 s before the next `start`; the old line is gone before the new one's first letter can be read |
 | `carry` | The line is taken sideways or down, the next comes after it as if on one strip | one `x` for both, 0.4 s `ease.inOutCubic` |
 | `pull` | From one part, filling the frame, back to the whole it belongs to | `poses` with `aim`, 0.5 s |
 | `morph` | One shape becomes another: rows a capsule, a bar a badge, tiles a ring of dots | one owner, `lerp` its box and radius; give each piece the nearest place so no two cross |
@@ -137,6 +137,13 @@ When there is no real product, or the person asks for a concept (虛構、概念
 | A glow with a visible edge, bands in the dark | `light()` (it fades smoothly) and a little grain |
 | Yellow or grey edges on a light ground | The rim takes the accent, the shadow the accent's dark shade |
 | "It stutters" (卡卡的) | One track per object, fades end at exactly 0 (`mografy check --motion`) |
+| A fade that jumps on its first frame | `at(t, a, b)` alone is `ease.outCubic`: a third of it is over after one frame. Fades, colours and leaves take `ease.inOutSine`; only arrivals take `arrive` |
+| What leaves with `inCubic` is cut off at the end | A third of it is still there one frame before the last: `alpha: (1 - k) ** 2` beside the move's own `k` |
+| Letters tremble while a line slowly shrinks | Canvas type sits on whole pixels. `kinetic` and `phrase` draw it steady; other type that moves slowly goes through `steady(ctx, name, bounds, draw)` |
+| Combs of copies on a window that rushes past | More than about 60 units a frame: give the move more time, pull the camera back while it travels, or add `swift(way, t, size)` to the slab's `blur` |
+| A colour or gradient that changes in one frame | `lerp` every value that differs across the change, the ground's light included; `t < 12.6 ? a : b` on anything visible is a jump |
+| An empty frame in the middle of a camera move | Pull back until the next thing enters before the last one has left |
+| A see-through shape shows its own seams | Fade a thing made of several shapes as one, with `layer` |
 | Logo at the start and in the middle | One logo, at the end, made from the story object |
 | "Too colourful, not premium" | One accent, one second hue for the light behind |
 | Sharp, sparkly sounds | Sustained music, soft air and low hits, nothing bright |

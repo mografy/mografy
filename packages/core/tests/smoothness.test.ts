@@ -41,6 +41,21 @@ test('full speed out of a still frame is a hard start, and into one a hard stop'
   assert.match(smoothnessReport(s).warnings.join('\n'), /Hard starts.*\n.*Hard stops/);
 });
 
+test('a hard start is found over a ground that never quite stands still', () => {
+  const data = film(from(still(40)));
+  // half the picture wanders a little all the time; the other half leaves at full speed
+  const speeds = [...still(12), ...Array<number>(12).fill(10), ...still(12)]; let b = 20;
+  for (let f = 0; f <= 36; f++) { if (f) b += speeds[f - 1]!; for (let p = 0; p < SIZE; p++) data.data[f * SIZE + p] = p < 50 ? 100 + (f % 2) : b; }
+  const s = smoothness({ ...data, data: data.data.slice(0, 37 * SIZE) });
+  assert.deepEqual(s.events.map(e => e.kind), ['start', 'stop']);
+});
+
+test('a frame that hardly moves inside a move is a hitch', () => {
+  const s = smoothness(film(from([...still(6), 1, 2, 4, 4, 4, 1, 4, 4, 4, 2, 1, ...still(6)])));
+  assert.deepEqual(s.events.map(e => [e.kind, e.diff]), [['hitch', 1]]);
+  assert.match(smoothnessReport(s).warnings.join(), /Hitches/);
+});
+
 test('grain-level change is ignored', () => {
   const grey = Array.from({ length: 60 }, (_, i) => 100 + (i % 2) * .4);
   const report = smoothnessReport(smoothness(film(grey)));

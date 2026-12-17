@@ -228,6 +228,33 @@ export function layer(t: Target, name: string, alpha: number, draw: (c: Context2
   composite(c, l.canvas, l, alpha, o.mode);
 }
 
+/**
+ * Draw type (or a hairline) that moves or scales slowly, so it glides. A canvas puts every glyph on a whole pixel, so a
+ * line that shrinks by a few pixels a second steps instead, letter by letter. Here the line stands still on a finer
+ * buffer in its own coordinates, and that picture is what moves. `bounds` is the area it covers in the current
+ * coordinates, room for blur included. `phrase` and `kinetic` of the launch extra do this themselves.
+ */
+export function steady(t: Target, name: string, bounds: Bounds, draw: (c: Context2D) => void) {
+  const c = native(t), f = frameOf(c), d = deviceTransform(c), dev = Math.sqrt(Math.abs(d.a * d.d - d.b * d.c));
+  if (!(dev > 1e-4) || !bounds.every(Number.isFinite)) { c.save(); try { draw(c); } finally { c.restore(); } return; }
+  // 1.4 to 2 buffer pixels per device pixel, in fixed steps: what stands still in the buffer lands on the same pixels of it
+  const q = 2 ** (Math.ceil(2 * Math.log2(dev) + 1) / 2), undo = d.inverse(), grid = 128;
+  const seen = [[0, 0], [f.width, 0], [0, f.height], [f.width, f.height]].map(([x, y]) => undo.transformPoint(f.base.transformPoint({ x: x!, y: y! })));
+  const side = (n: 'x' | 'y', from: number, size: number) => {
+    const z = seen.map(p => p[n]), a = Math.floor(Math.max(from, Math.min(...z)) * q / grid) * grid, b = Math.ceil(Math.min(from + size, Math.max(...z)) * q / grid) * grid;
+    return [a, b - a] as const;
+  };
+  const [x, w] = side('x', bounds[0], bounds[2]), [y, h] = side('y', bounds[1], bounds[3]);
+  if (w <= 0 || h <= 0) return;
+  const canvas = buffer(`steady:${name}`, w, h), raw = canvas.getContext('2d')!, toBuffer = new DOMMatrix([q, 0, 0, q, -x, -y]);
+  raw.setTransform(toBuffer);
+  const tag = filmFrame(raw, f.width, f.height, toBuffer.multiply(undo).multiply(f.base));
+  tag.effects = true; tag.swap = f.swap;
+  draw(filmUnits(raw, frameScale(tag), f.swap));
+  c.save();
+  try { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'low'; c.drawImage(canvas, x / q, y / q, w / q, h / q); } finally { c.restore(); }
+}
+
 /** Pixels of each `cached` part, per output canvas: its key, the transform it was drawn under, and the layer. */
 const stills = new WeakMap<object, Map<string, { key: string; layer: Layer }>>();
 /**

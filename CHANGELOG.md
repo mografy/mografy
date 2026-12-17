@@ -23,8 +23,11 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **Working from a reference film** — the Skill's `launch-film.md` says how to study one shot by shot and compare side by side, without taking its brand, words or artwork.
 - **Music** — `beat` (a soft low heartbeat) and `swell` (air and a low chord drawn into a moment); whooshes are softer.
 
+- **`steady`** — type that moves or scales slowly glides instead of stepping from pixel to pixel; `kinetic` and `phrase` use it. `swift` softens a slab that crosses the frame too fast for its motion blur.
+
 ### Changed
 
+- **`check --motion` finds more** — hard starts and stops over a ground whose light never rests, and `hitch`: one frame inside a move that hardly changes.
 - **Launch films are silent and 30 fps by default** — music only when the person asks; 16 samples and a 180° shutter. Holds drift more, the moment need not be the longest shot, and one handoff may take up to a quarter of the film.
 - **`check --motion` looks at holds and words** — it names a shot whose parts still arrive after its `settle` (`not-settled`), something that moves while the shot is read (`hold-moves`), and something that runs over standing words (`crosses-text`).
 - **Subtitles fade in and out** over 0.15 s instead of popping; two that touch change at once. The Skill asks for a subtitle only where the words are not already on screen.

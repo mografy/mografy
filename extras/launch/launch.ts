@@ -4,7 +4,7 @@
 //
 // Everything is a pure function of its arguments. The slab pass keeps GPU textures between frames only for parts with a
 // `key`, whose pixels do not depend on time, so frames may be drawn in any order.
-import { at, blurLayer, blurText, clamp, colorLerp, deviceTransform, ease, filmFrame, layer, lerp, measure, outputScale, roundRect } from '@mografy/runtime';
+import { at, blurLayer, blurText, clamp, colorLerp, deviceTransform, ease, filmFrame, layer, lerp, measure, outputScale, roundRect, steady } from '@mografy/runtime';
 import type { Context2D, Curve, FrameContext, Paint, SetupContext, TextStyle } from '@mografy/runtime';
 
 type Target2D = FrameContext | Context2D;
@@ -62,6 +62,20 @@ export function poses(list: readonly (readonly [time: number, pose: Pose, curve?
 export function drift(p: Pose, time: number, start: number, per: { scale?: number; x?: number; y?: number; rx?: number; ry?: number; rz?: number } = { scale: .015 }): Pose {
   const q = full(p), s = time - start;
   return { ...q, scale: q.scale * Math.exp((per.scale ?? 0) * s), x: q.x + (per.x ?? 0) * s, y: q.y + (per.y ?? 0) * s, rx: q.rx + (per.rx ?? 0) * s, ry: q.ry + (per.ry ?? 0) * s, rz: q.rz + (per.rz ?? 0) * s };
+}
+
+/**
+ * The softness a fast slab needs on top of its motion blur, in film units. A frame is mixed from 16 moments, so past
+ * about 60 units a frame thin lines and small type come out as combs, one copy per moment. Add it to the slab's `blur`:
+ * `blur: own + swift(way, t, size)`. It is zero at reading speed.
+ */
+export function swift(way: (time: number) => Pose, time: number, size: readonly [number, number]): number {
+  const d = 1 / 240, a = way(time - d), b = way(time + d); let far = 0;
+  for (const u of [0, .25, .5, .75, 1]) for (const v of [0, .25, .5, .75, 1]) {
+    const p = project(a, size, [size[0] * u, size[1] * v]), q = project(b, size, [size[0] * u, size[1] * v]);
+    if (q.x > -60 && q.x < 1980 && q.y > -60 && q.y < 1140) far = Math.max(far, Math.hypot(q.x - p.x, q.y - p.y));
+  }
+  return clamp(far / (2 * d) / 960 * .6 - .7, 0, 6);
 }
 
 function axes(p: FullPose) {
@@ -343,7 +357,7 @@ export function kinetic(t: Target2D, value: string, x: number, y: number, s: Tex
   try {
     c.translate(x, y - (leave === 'up' ? k * s.size * .5 : 0)); c.scale(zoom, zoom);
     let before = '';
-    parts.forEach((part, i) => {
+    steady(c, 'kinetic', [left - s.size, -s.size * 1.3, width + s.size * 2, s.size * 2.6], c => parts.forEach((part, i) => {
       const from = start + i * step, p = at(time, from, from + duration, ease.outCubic), px = left + measure(c, before, s); before += part;
       if (p <= 0 || !part.trim()) return;
       const w = measure(c, part, s), grow = 1 + .35 * (1 - p);
@@ -351,7 +365,7 @@ export function kinetic(t: Target2D, value: string, x: number, y: number, s: Tex
       c.save(); c.translate(px + w / 2, 0); c.scale(grow, grow);
       blurText(c, part, 0, base, { ...s, align: 'center', color, alpha: (s.alpha ?? 1) * p * (1 - k) }, s.size * .14 * (1 - p) + blurOut);
       c.restore();
-    });
+    }));
   } finally { c.restore(); }
   return { width, scale };
 }
@@ -387,14 +401,14 @@ export function phrase(t: Target2D, value: string, x: number, y: number, s: Text
   const open = unit.map(u => at(time, go(u) - duration * .4, go(u) + duration * .6, arrive)), width = chars.reduce((w, _, i) => w + (edge[i + 1]! - edge[i]!) * open[i]!, 0);
   const left = Math.min(s.align === 'left' ? x : s.align === 'right' ? x - edge[chars.length]! : x - width / 2, (o.stop ?? Infinity) - width), reach = (o.reach ?? 3) * em, spot = (i: number) => left + chars.slice(0, i).reduce((w, _, n) => w + (edge[n + 1]! - edge[n]!) * open[n]!, 0);
   let cx = left;
-  chars.forEach((ch, i) => {
+  steady(c, 'phrase', [left - em, y - em * 1.2, width + em * 2.5, em * 2.4], c => { chars.forEach((ch, i) => {
     const k = open[i]!, w = edge[i + 1]! - edge[i]!; if (k > .004 && ch !== ' ') {
       const tail = clamp(1 - (left + width - cx - w / 2) / reach), color = o.tail && typeof s.color === 'string' ? colorLerp(s.color, o.tail, tail) : s.color;
       blurText(c, ch, cx + w - measure(c, ch, s) + (1 - k) * em * .55, y + em * .35, { ...s, align: 'left', color, alpha: (s.alpha ?? 1) * (o.alpha ?? 1) * clamp(k * 1.25) * (1 - (o.fade ?? 0) * tail) }, (1 - k) * em * .16 + (o.blur ?? 0));
     }
     cx += w * k;
   });
-  if (o.caret) { c.save(); c.globalAlpha *= o.alpha ?? 1; c.fillStyle = o.caret; c.fillRect(left + width + em * .07, y - em * .46, Math.max(2, em * .03), em * .96); c.restore(); }
+  if (o.caret) { c.save(); c.globalAlpha *= o.alpha ?? 1; c.fillStyle = o.caret; c.fillRect(left + width + em * .07, y - em * .46, Math.max(2, em * .03), em * .96); c.restore(); } });
   return { left, width, at: spot };
 }
 
