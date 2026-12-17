@@ -34,6 +34,17 @@ export function shotLabelIssues(meta: Pick<SceneMeta, 'shots' | 'layers'>): stri
   return issues;
 }
 
+/** This many shots, all within a tenth of their mean length, read as a slideshow. */
+const FLAT_RHYTHM = { shots: 4, within: 0.1 } as const;
+/** A warning when every shot lasts about as long as the others: the film has one pace all the way (story.md). */
+export function rhythmIssues(meta: Pick<SceneMeta, 'shots'>): string[] {
+  const shots = meta.shots ?? [];
+  if (shots.length < FLAT_RHYTHM.shots) return [];
+  const lengths = shots.map((shot, i) => shot.end - (shots[i - 1]?.end ?? 0)), mean = lengths.reduce((a, b) => a + b, 0) / lengths.length;
+  if (lengths.some(length => Math.abs(length - mean) > mean * FLAT_RHYTHM.within + 1e-6)) return [];
+  return [`flat-rhythm: all ${shots.length} shots last about ${Number(mean.toFixed(2))}s, so the film has one pace. Let each shot's job set its length: a quick hook, a slow reveal, steady steps, the longest hold on the moment (the Skill's story.md).`];
+}
+
 /** Differences between the tempo a scene is timed to and the project's audio grid. */
 export function tempoIssues(meta: Pick<SceneMeta, 'tempo'>, audio?: Pick<z.infer<typeof audioSchema>, 'bpm' | 'offset' | 'beatsPerBar'>): string[] {
   const tempo = meta.tempo;

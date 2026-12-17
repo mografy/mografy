@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, validateSceneProject } from '../src/index.js';
+import { rhythmIssues, sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, validateSceneProject } from '../src/index.js';
 
 const project = { version: 1, name: 'Film', scene: 'scenes/main.ts' };
 const meta = { width: 1920, height: 1080, duration: 10, fps: 10, background: '#000000' };
@@ -41,4 +41,13 @@ test('check warns when shots lose their storyboard IDs or layers their tag colou
   assert.match(shotLabelIssues({ shots: [{ end: 2, title: 'S01 A' }, { end: 4, title: 'S01 B' }] })[0]!, /^Shot IDs run S01, S01/);
   assert.match(shotLabelIssues({ shots: [{ end: 2, title: 'S01' }], layers: layers(layer('s01-title'), layer('film-bg')) })[0]!, /^2 layers without a tag colour \(s01-title, film-bg\)/);
   assert.match(shotLabelIssues({ shots: [{ end: 2, title: 'S1 Open' }] })[0]!, /no storyboard ID/);
+});
+
+test('check warns when four or more shots all last about as long', () => {
+  const shots = (...lengths: number[]) => { let end = 0; return { shots: lengths.map(length => ({ end: end += length })) }; };
+  assert.match(rhythmIssues(shots(3, 3.2, 2.9, 3))[0]!, /^flat-rhythm: all 4 shots last about 3\.02s/);
+  assert.deepEqual(rhythmIssues(shots(3, 3, 3)), [], 'three shots are too few to tell');
+  assert.deepEqual(rhythmIssues(shots(2, 4, 3, 3)), []);
+  assert.deepEqual(rhythmIssues(shots(3, 3, 3, 3, 0.5)), [], 'a pause breaks it');
+  assert.deepEqual(rhythmIssues({}), []);
 });
