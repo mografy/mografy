@@ -6,7 +6,7 @@ The look and motion of a Mografy film, read before the board and before delivery
 
 1. **Caption hold.** A line stays fully readable, after its reveal settles, for at least 0.5 s + CJK characters ÷ 4.5, or 0.5 s + English words ÷ 3 (6 characters ≥ 1.8 s, 12 characters ≥ 3.2 s, 9 words ≥ 3.5 s). When it does not fit, cut copy, never the hold.
    Good: a 12-character line sits still for 3.2 s, then leaves. Bad: the line finishes typing and is pushed out 1 s later.
-2. **Result hold.** After a state changes (a number lands, a check draws, a card arrives), hold 0.6–1.0 s before the next move. A short loop holds its one payoff 1.5–2.5 s, because no next shot carries it.
+2. **Result hold.** After a state changes (a number lands, a check draws, a card arrives), hold 0.6–1.0 s before the next move inside the shot, and at least 1 s before the shot leaves ([story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md)). A short loop holds its one payoff 1.5–2.5 s, because no next shot carries it.
    Good: the total lands on 128, nothing moves for 0.8 s, then the camera travels. Bad: the camera starts on the frame the number lands.
 3. **One action per shot.** Each shot has one lead action; everything else waits or supports it. 2.5–4 s per shot for UI and explanation, longer for a reading hold.
    Good: the button is pressed and only the card opens. Bad: the press, a headline swap and a background colour change happen together, and nothing reads.

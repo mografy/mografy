@@ -36,7 +36,7 @@ The same kit serves every scenario; length, pacing, captions and the pointer cha
 | Feature explainer or tutorial | 45–90 s, 16:9 | One shot per step, 4–8 s each, every result held long enough to read | Cursor with slower moves (up to 1.1 s) | Big step titles beside or above the card ("1 Describe the job") | Calm; music optional and low |
 | What's new / single feature | 8–15 s, 16:9 or 1:1 | Before → the one action → result, two or three shots | Cursor | One headline plus a "New" chip | One musical hit on the result |
 | Mobile app preview | 15–30 s, 9:16 (1080 × 1920) or a phone inside 16:9 | Full-bleed screens or a phone frame (`kit.phone`), one gesture per shot | Taps (`tap`), no cursor | Short captions in the top third, inside social safe margins | Brisk; light score |
-| Social cut-down | 6–15 s, 9:16 or 1:1 | Show the result in the first second, then the one or two actions that cause it, then the logo | Cursor or taps | Large burned-in captions, since most viewers watch muted | Fast in, hold the payoff |
+| Social cut-down | 6–15 s, 9:16 or 1:1 | Show the result in the first second, then the one or two actions that cause it, then the logo | Cursor or taps | Large headline type drawn in the scene, since most viewers watch muted; subtitles only for words not already on screen | Fast in, hold the payoff |
 | Loop for a landing page or docs | 4–10 s, any size | One action that resets: the last frame equals the first | Optional | None | No music; loop on a hold; export a small MP4 or WebM |
 
 When the brief is unclear, ask which scenario it is and for how long; otherwise infer it from the request and say which one you chose.

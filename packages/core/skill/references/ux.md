@@ -30,7 +30,7 @@ Use the relationship between two screens to pick the transition (Material Compon
 
 Most interface motion is 100–400 ms; 500 ms or more feels slow (NN/g Animation Duration). Toggles and checks about 100 ms; a sheet or modal 200–300 ms; a large move across a big screen up to 400 ms. Entrances slightly longer than exits (300 ms in, 200–250 ms out). IBM Carbon's tokens are a good ladder: 70, 110, 150, 240, 400, 700 ms (the last only for dimming a background).
 
-Interface motion is productive: quick and quiet. Expressive motion is for the few important moments (IBM Carbon Motion); in a film that is the `moment` in [story.md](story.md). A film may run slower where the eye has to follow ([taste.md](taste.md) 15); an interface shown by itself, as a loop or a feature clip, may not.
+Interface motion is productive: quick and quiet. Expressive motion is for the few important moments (IBM Carbon Motion); in a film that is the `moment` in [story.md](story.md). A film may run slower where the eye has to follow ([taste.md](taste.md) 15); an interface shown by itself, as a loop or a feature clip, may not. So: a toast, menu or sheet leaves in 0.2–0.28 s; a film's own cards and headlines leave in 0.4 s; only a container growing into a whole screen, or a part flying across it, takes up to 0.6 s.
 
 ## 4. Show the whole state, not only success
 
@@ -46,6 +46,8 @@ A real interface goes default → pressed → waiting → result, and sometimes 
 - The main action sits where a thumb reaches: the lower half on a phone.
 - Things that move together are seen as one group (Gestalt common fate): move a card with its text and button as one `layer`, never part by part.
 - One platform's chrome and behaviour per phone; never iOS and Android mixed.
+
+**Pointer.** The computer's own, not a big drawn one: about 1.3–1.5 × the interface text beside it; to show it better, bring the camera closer. An arrow by default, a hand only over a link or button, a text beam over a field. It glides in from an edge or is there from the start, rests 0.15–0.3 s on the control beside its words, and the control dips on the frame of the click: no rings. It then moves off what is read, and hides while somebody types. On a phone there is none: a soft 44 pt disc only while the finger touches.
 
 ## 6. Accessibility
 

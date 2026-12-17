@@ -16,7 +16,7 @@ Import it locally (`import { plate, move, particleWipe } from './cinema.js'`). `
 
 ## Continuity first
 
-These transitions are deliberate breaks: use them between acts, on a musical change, or when the film moves from one plate to another. Within a scene drawn on canvas, prefer a shared-geometry handoff and one film camera ([film-architecture.md](film.md#5-structure-one-world-one-camera-one-table)); a dissolve or wipe between two unrelated layouts hides a jump instead of making it readable. For a camera over drawn (not plate) content, use the runtime's `cameraPath` and `withCamera`; `move` is for framing a still plate.
+These transitions are deliberate breaks: use them between acts, on a musical change, or when the film moves from one plate to another. Within a scene drawn on canvas, prefer a shared-geometry handoff and one film camera ([film.md](film.md#5-structure-one-world-one-camera-one-table)); a dissolve or wipe between two unrelated layouts hides a jump instead of making it readable. For a camera over drawn (not plate) content, use the runtime's `cameraPath` and `withCamera`; `move` is for framing a still plate.
 
 ## Plates and camera
 

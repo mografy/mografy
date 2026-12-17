@@ -42,7 +42,7 @@ hook → problem → **pause** → reveal → demo → **pause** → moment → 
 ## 4. Camera, cursor, hand-offs
 
 - **One camera** for the whole film (`cameraPath` + `withCamera`). It is still while a shot is read; between shots it glides 0.9–1.2 s to what matters next, starting up to 0.5 s before the action so both arrive together. Never move during a click or a reading hold. Zoom about one pivot, so the picture never swings sideways.
-- **A pointer as on a real computer** (the system arrow; a hand over a button, a text beam over a field), about as tall as a line and a half of the interface's text, 2–3 clicks a film: a way takes up to 1.1 s on a gentle arc, arrives 0.1 s before the click; the control dips on the same frame and the result grows out of it within 0.2 s.
+- **A pointer as on a real computer** (the system arrow; a hand over a button, a text beam over a field), about as tall as a line and a half of the interface's text, 2–3 clicks a film: a way takes up to 1.1 s on a gentle arc, rests 0.15–0.3 s before the click; the control dips on the same frame and the result grows out of it within 0.2 s.
 - **Hand-offs**: the pressed button grows into the window; a row unfolds into the form; a chip grows into the dashboard; a dot travels (caret → period → badge) on one track so nothing jumps. Colour or day/night changes flood out from an object on screen and take the full second. Exits and entrances overlap 0.2–0.5 s; a group fades as one `layer`.
 - **Words** come in glyph by glyph (blur + small rise), never a typewriter, except text typed into a real field.
 

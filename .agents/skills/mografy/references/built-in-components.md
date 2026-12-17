@@ -42,7 +42,7 @@ Open an installed example with `npx mografy dev [project]`. After adapting it, r
 
 ## Options
 
-New projects made from the built-in template include `scenes/components.ts`, `scenes/social-components.ts` and `scenes/showcase.ts`. Every function takes `(ctx, time, options)`; besides its position it accepts:
+Once its module is copied into the project, every function takes `(ctx, time, options)`; besides its position it accepts:
 
 | Component | Additional options |
 | --- | --- |
