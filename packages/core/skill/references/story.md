@@ -10,7 +10,7 @@ The shot table ([film.md](film.md#3-board-first)) has three columns for it:
 - **See**: the one sentence the viewer understands when the shot ends ("one sentence becomes an invoice"). No See, no shot: cut it.
 - **Done**: what can be checked on its paused key pose: what is readable, how long it holds, what alone moves ("6.2 s: the total is readable, holds 1 s, only it moves"; "4.0 s: all 8 fields readable, hold 2 s, nothing moves"). The review ticks each one ([review.md](review.md)).
 
-In the scene a beat carries the same two facts, so that `npx mografy check` can measure them: `job`, and `settle`, the film time at which the last part of the shot is in or its typed line ends (with `items`, how many parts there are to read). It then warns when the hold is too short (`short-hold`) or the moment is not the longest shot (`moment-not-longest`); a shot without them is skipped ([film.md](film.md#5-structure-one-world-one-camera-one-table)).
+In the scene a beat carries the same two facts, so that `npx mografy check` can measure them: `job`, and `settle`, the film time at which the last part of the shot is in or its typed line ends (with `items`, how many parts there are to read). It then warns when the hold is too short (`short-hold`) or the moment is not the longest shot (`moment-not-longest`), and `check --motion` looks at the frames of the hold: something still arriving after `settle` (`not-settled`) or moving in it (`hold-moves`). A shot without them is skipped ([film.md](film.md#5-structure-one-world-one-camera-one-table)).
 
 The whole film has one more check: muted, within 10 s a viewer can say in one sentence what the product does, and can point to the moment.
 

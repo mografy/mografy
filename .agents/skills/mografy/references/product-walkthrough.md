@@ -1,6 +1,6 @@
 # Product walkthroughs: redraw the app, film the action
 
-[walkthrough.ts](https://github.com/mografy/mografy/blob/main/extras/walkthrough/walkthrough.ts) turns a product's screens into a film. Claude or Codex look at screenshots of each step that the user provides, redraw the real UI as large, simplified cards, and film only the action on each card. Every card grows out of the control that was just used, one film camera frames the whole piece while each card pushes in on its own control with a local zoom, and a big cursor (or a finger tap) does the clicking. [walkthrough-demo.ts](https://github.com/mografy/mografy/blob/main/extras/walkthrough/walkthrough-demo.ts) is a twelve-second tour: a fictional quoting app goes from an empty list to an AI-drafted quote to a shared link in four cards.
+[walkthrough.ts](https://github.com/mografy/mografy/blob/main/extras/walkthrough/walkthrough.ts) turns a product's screens into a film. Claude or Codex look at screenshots of each step that the user provides, redraw the real UI as large, simplified cards, and film only the action on each card. Every card grows out of the control that was just used, one film camera frames the whole piece while each card pushes in on its own control with a local zoom, and a pointer (or a finger tap) does the clicking. [walkthrough-demo.ts](https://github.com/mografy/mografy/blob/main/extras/walkthrough/walkthrough-demo.ts) is a twelve-second tour: a fictional quoting app goes from an empty list to an AI-drafted quote to a shared link in four cards.
 
 What makes the interface right to use (directions, durations, states, target sizes, contrast) is in [ux.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/ux.md).
 
@@ -32,7 +32,7 @@ The same kit serves every scenario; length, pacing, captions and the pointer cha
 
 | Scenario | Length and format | Shots | Pointer | Text on screen | Pace and sound |
 | --- | --- | --- | --- | --- | --- |
-| Product demo | 20–45 s, 16:9 | Brand title, 4–6 detail shots of the main flow, one result, logo end card | Big cursor | Little: the product's own copy is the text; title at the start, tagline and URL at the end | Calm; clicks on bar lines when there is music |
+| Product demo | 20–45 s, 16:9 | Brand title, 4–6 detail shots of the main flow, one result, logo end card | Pointer | Little: the product's own copy is the text; title at the start, tagline and URL at the end | Calm; clicks on bar lines when there is music |
 | Feature explainer or tutorial | 45–90 s, 16:9 | One shot per step, 4–8 s each, every result held long enough to read | Cursor with slower moves (up to 1.1 s) | Big step titles beside or above the card ("1 Describe the job") | Calm; music optional and low |
 | What's new / single feature | 8–15 s, 16:9 or 1:1 | Before → the one action → result, two or three shots | Cursor | One headline plus a "New" chip | One musical hit on the result |
 | Mobile app preview | 15–30 s, 9:16 (1080 × 1920) or a phone inside 16:9 | Full-bleed screens or a phone frame (`kit.phone`), one gesture per shot | Taps (`tap`), no cursor | Short captions in the top third, inside social safe margins | Brisk; light score |
@@ -69,7 +69,7 @@ When the brief is unclear, ask which scenario it is and for how long; otherwise 
 | `kit.phone(c, screenRect, draw)` | A phone body; `draw` paints the screen in its own coordinates. |
 | `camAt(keys, time)`, `withCamera(c, view, cam, draw)` | A card's local zoom from `[time, x, y, zoom]` keys, interpolated by `zoomPath` (a pure scale about a fixed point) with `springs.camera`. Import it as `withCardZoom`; the film camera is the runtime's `cameraPath` and `withCamera`. |
 | `toScreen`, `rectToScreen`, `scaleRect` | Map layout points and rects through a camera, for hand-offs and cursor targets. |
-| `cursorAt(keys, time)`, `drawCursor`, `clickRing`, `tap` | The big cursor (keys may be functions of time), click rings, and finger taps for phone scenes. |
+| `cursorAt(keys, time)`, `drawCursor`, `clickRing`, `tap` | The pointer (keys may be functions of time), click rings, and finger taps for phone scenes. |
 | `springs`, `spring(stiffness, damping)`, `sineInOut`, `press`, `typed`, `countUp`, `blink`, `visible` | Motion values: `springs.out` entrances, `springs.pop` cards and buttons (about 1.5 % overshoot), `springs.camera`, `springs.cursor`. |
 | `fluid(c, view, time, colors)`, `flood(c, view, r)` | Brand-colour atmosphere behind the cards, and a soft disc to flood it in or out. |
 

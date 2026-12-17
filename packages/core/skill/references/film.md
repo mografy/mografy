@@ -39,7 +39,7 @@ The top of `storyboards/storyboard.md` is the film's memory, kept short:
 
 ```md
 ## Status
-Brief: 30 s product promo, 9:16, zh-TW copy, warm piano · Idea: one light trail fills each feature card
+Brief: 30 s product promo, 9:16, zh-TW copy, slow strings · Idea: one light trail fills each feature card
 Board: storyboards/storyboard.html, S01–S06.png · approved 2026-12-06 (v2: S03 shorter)
 Decisions: person's yes on ① board, ② cut of demo.mp4 at 4.2–9.0 s; no logo until S06
 Done: S01–S03 built and reviewed · Next: S04 card morph

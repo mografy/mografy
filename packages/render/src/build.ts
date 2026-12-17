@@ -16,6 +16,8 @@ const CAPTIONS = 'mografy.captions', CAPTION_SLOT = '/* mografy:captions */';
 export interface SceneBuild {
   /** Covers the compiled code (scene + imported modules) and every asset file. */
   version: string;
+  /** The timeline file's subtitles as written (not validated), for the motion check. */
+  subtitles?: { captions?: unknown; captionStyle?: unknown } | undefined;
   /**
    * The version without the editor's subtitles (timeline `captions` and `captionStyle`): two builds that differ only
    * in subtitles share it, so the player keeps the loaded scene and draws the new subtitles itself.
@@ -289,5 +291,5 @@ export async function buildScene(projectDir: string, project: SceneProject, over
   const look = createHash('sha256').update(code).update(assets).digest('hex').slice(0, 16);
   code = code.replace(CAPTION_SLOT, `globalThis[Symbol.for(${JSON.stringify(CAPTIONS)})] = ${JSON.stringify(captionData ?? {})};`);
   const version = createHash('sha256').update(code).update(assets).digest('hex').slice(0, 16);
-  return { version, look, code, sources: [...new Set(sources)].sort() };
+  return { version, look, code, sources: [...new Set(sources)].sort(), subtitles: captionData ?? {} };
 }

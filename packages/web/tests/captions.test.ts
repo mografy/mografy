@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { timelineEditsSchema } from '@mografy/core';
 import type { TimelineLayer } from '@mografy/core';
-import { captionAt, wrapCaption } from '@mografy/runtime';
+import { captionAlpha, captionAt, wrapCaption } from '@mografy/runtime';
 import { addCaption, captionsInShot, captionsOf, deleteCaption, freeTimeIn, pasteCaptions, sceneSubtitles, setCaption, shotIndexAt, styleCaptions } from '../src/captions.ts';
 import type { Snapshot } from '@mografy/core';
 import type { TimelineState } from '../src/timeline-edit.ts';
@@ -76,3 +76,11 @@ function runAdd(s: TimelineState, text: string, start: number, end: number): Tim
   const r = addCaption(s, start, 20, text); assert.equal(r.error, undefined, text);
   return setCaption(r.state, r.id!, { out: end }).state;
 }
+
+test('a subtitle fades in and out inside its own time, and not between two that touch', () => {
+  const a = { id: 'a', text: '一', in: 1, out: 3 }, b = { id: 'b', text: '二', in: 3, out: 5 }, alone = [a], both = [a, b];
+  assert.ok(captionAlpha(alone, a, 1) > 0 && captionAlpha(alone, a, 1) < .1);
+  assert.equal(captionAlpha(alone, a, 1.2), 1); assert.equal(captionAlpha(alone, a, 2.8), 1);
+  assert.ok(captionAlpha(alone, a, 2.97) < .2);
+  assert.equal(captionAlpha(both, a, 2.99), 1); assert.equal(captionAlpha(both, b, 3), 1);
+});

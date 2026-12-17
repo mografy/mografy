@@ -4,7 +4,7 @@ Check a film after every build and before delivery. A clean build proves only th
 
 ## The loop
 
-1. `npx mografy check --motion [project]` (MCP `check` with `motion: true`): compiles, trial-renders in Chromium, renders each time twice to catch state, measures frame cost and finds jumps, hard starts and hard stops. Fix every error and every `!` warning first; a deliberate cut it reports may stay.
+1. `npx mografy check --motion [project]` (MCP `check` with `motion: true`): compiles, trial-renders in Chromium, renders each time twice to catch state, measures frame cost and finds jumps, hard starts and hard stops, holds that are not still (`not-settled`, `hold-moves`: shots with a `settle`) and things that run over standing words (`crosses-text`). Fix every error and every `!` warning first; a deliberate cut it reports may stay.
 2. `npx mografy review [project]` (MCP `review`): writes stills at `review.times`, a shot sheet of stop frames and a strip per `review.transitions` window into `renders/`. Look at every PNG, raw and output frames when glow, grain or motion blur is on.
 3. Judge each frame against [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md) and `style.md`. Write each problem as a time, what the viewer sees, and the fix: "S02 at 4.1 s: the headline and the chart start together, so neither leads; delay the caption until the chart lands." "Looks premium" is not a finding.
 4. Tick every row's **Done** on its key pose and report it: "S01 ✓ · S03 ✗ (fixed: the total now holds 1 s)". Then the whole film ([story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md)): the energy rises to the moment, neighbouring sections differ in pace, and there is a pause before the reveal and before the moment. Muted, the first 10 s say in one sentence what it is about, and the moment is unmistakable. An interface: run [ux.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/ux.md) 1–6 as well.
@@ -23,13 +23,13 @@ Stills sample the film; when you cannot watch it play, say which frames you chec
 ## Before delivery
 
 - [ ] `check` passes with no warnings: frame cost under 100 ms, at most 8 filters per frame, no canvases created per frame.
-- [ ] `check --motion` reports no jump, hard start or hard stop except deliberate cuts.
+- [ ] `check --motion` reports nothing except deliberate cuts.
 - [ ] One `cameraPath`; one `beats([...])` table that `meta.shots`, layer windows, `review.times` and `review.transitions` all come from; beat titles start with their shot IDs.
 - [ ] Blurs and glows go through `blurLayer`, `blurText`, `bloom`; buffers through `layer` / `buffer` in film coordinates; groups fade through one `layer`.
 - [ ] Every shot's **Done** is ticked, and the ticks go to the person with the preview; muted, the first 10 s say what the film is about.
 - [ ] Every caption and result meets its hold; no text overlaps; copy inside the safe margins.
 - [ ] Fonts cover every character of the final copy (re-subset after the last copy change, [cjk-typography.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/cjk-typography.md)).
-- [ ] Subtitles, when there are any, each sit inside one shot.
+- [ ] Subtitles, when there are any, each sit inside one shot and say what the picture does not.
 - [ ] Ids in `scenes/timeline.json` still name declared layers, and colours the person swapped in `colors` still appear; any declared layer has its shot's tag colour.
 - [ ] No unused imports, extras, components or media; unused files in `assets/` listed for the person, not deleted.
 - [ ] `style.md` exists, written at the board step, and matches what the film now does.

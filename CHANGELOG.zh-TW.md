@@ -12,6 +12,18 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
+## 未發布
+
+### 變更
+
+- **`check --motion` 會看停留和文字**：鏡頭過了 `settle` 還有東西在進場（`not-settled`）、停留時有東西在動（`hold-moves`）、有東西從靜止的文字上經過（`crosses-text`），都會指出來。
+- **字幕淡入淡出**（0.15 秒），不再突然出現；前後相連的兩句直接換。Skill 只在畫面上還沒有那句話時才要求加字幕。
+- **配樂預設不用鋼琴**：主奏改為慢弦樂，節奏預設 `flowing`；要鋼琴、撥弦或鈴聲時用 `lead` 指定。
+
+### 修正
+
+- **`job`、`settle`、`items`、`handoff` 會傳到檢查**：沒有自訂圖層的影片以前會丟掉這些欄位，所以 `short-hold` 和 `moment-not-longest` 從來沒有檢查到它們。
+
 ## Mografy Triangulum v0.1.6 — 2026-12-06
 
 ### 變更

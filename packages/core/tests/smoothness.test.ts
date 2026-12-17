@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameDiffs, smoothness, smoothnessReport } from '../src/index.js';
+import { crossings, frameDiffs, holdMotion, smoothness, smoothnessReport } from '../src/index.js';
 import type { MotionFrames } from '../src/index.js';
 
 const SIZE = 100, STEP = 1 / 30;
@@ -61,4 +61,44 @@ test('a loop that ends somewhere else reports a seam; without meta.loop it is no
   assert.deepEqual(s.events.map(e => e.kind), ['seam']);
   assert.match(smoothnessReport(s).warnings.join('\n'), /Loop seam/);
   assert.equal(smoothness(film(grey)).seam, undefined);
+});
+
+/** A 64 × 36 picture per frame: white, black words at x 20–40, y 16–20, and a dark 2 × 2 thing where `at` puts it. */
+function picture(count: number, at: (f: number) => [number, number] | undefined, words: (f: number) => number = () => 1): MotionFrames {
+  const W = 64, H = 36, data = new Uint8Array(W * H * count).fill(250);
+  for (let f = 0; f < count; f++) {
+    const put = (x: number, y: number, v: number) => { data[f * W * H + y * W + x] = v; };
+    for (let y = 16; y < 20; y++) for (let x = 20; x < 40; x += 2) put(x, y, 250 - 200 * words(f));
+    const p = at(f); if (p) for (const dx of [0, 1]) for (const dy of [0, 1]) put(Math.round(p[0]) + dx, p[1] + dy, 120);
+  }
+  return { step: STEP, size: W * H, width: W, data, texts: [{ text: 'Ready', x: 20 / W, y: 16 / H, w: 20 / W, h: 4 / H, from: 0, to: count - 1 }] };
+}
+const shot = [{ end: 3, title: 'S01', settle: 1 }];
+
+test('a hold in which nothing moves, or only a caret fades, is still', () => {
+  assert.deepEqual(holdMotion(picture(91, () => undefined), shot), []);
+  assert.deepEqual(holdMotion(picture(91, f => f % 30 < 15 ? [50, 10] : undefined), shot), []);
+});
+test('something that arrives after settle, or drifts in the hold, is named with its time', () => {
+  const late = holdMotion(picture(91, f => [5 + Math.min(f, 45), 4]), shot);
+  assert.deepEqual(late.map(h => [h.from <= 1.1, h.to]), [[true, 1.5]]);
+  const drift = holdMotion(picture(91, f => f < 60 ? [5, 30] : [5 + (f - 60) * .7, 30]), shot);
+  assert.equal(drift.length, 1); assert.ok(drift[0]!.from >= 1.9);
+  const said = (holds: typeof late) => smoothnessReport({ step: STEP, frames: 91, max: { time: 0, diff: 0 }, events: [], holds }).warnings.join();
+  assert.match(said(late), /^not-settled: S01 .*Set settle to 1\.50s/);
+  assert.match(said(drift), /^hold-moves: .*bottom left/);
+});
+test('a subtitle that comes or goes is no movement; elsewhere in those frames it still is', () => {
+  const low = picture(91, f => f >= 50 && f < 59 ? [5 + f, 32] : undefined), high = picture(91, f => f >= 50 && f < 59 ? [5 + f, 4] : undefined);
+  const subtitles = { captions: [{ in: 1.8, out: 2.9 }] };
+  assert.deepEqual(holdMotion(low, shot, subtitles), []);
+  assert.equal(holdMotion(high, shot, subtitles).length, 1);
+});
+test('something that runs over standing words is a crossing; past them, or words that fade, is not', () => {
+  const over = crossings(picture(60, f => [f, 17]));
+  assert.deepEqual(over.map(c => c.text), ['Ready']);
+  assert.match(smoothnessReport({ step: STEP, frames: 60, max: { time: 0, diff: 0 }, events: [], crossings: over }).warnings[0]!, /^crosses-text: .*"Ready" at 0\.\d+s/);
+  assert.deepEqual(crossings(picture(60, f => [f, 24])), []);
+  assert.deepEqual(crossings(picture(60, () => undefined, f => f / 59)), []);
+  assert.deepEqual(crossings(picture(60, f => [f, 17]), ['Ready when you are']), [], 'a subtitle stands over the film');
 });

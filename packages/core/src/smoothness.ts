@@ -1,7 +1,14 @@
 // `mografy check --motion`: find where a film's motion is choppy rather than slow. Frame cost cannot see
 // a jump, a hard start or a hard stop; the change between consecutive frames can.
 /** Tiny greyscale frames sampled every `step` seconds from 0 (see the render host's `motion`). */
-export interface MotionFrames { step: number; size: number; data: Uint8Array }
+export interface MotionFrames {
+  step: number; size: number; data: Uint8Array;
+  /** Pixels in a row of a tiny frame; with it, `stillness` and `crossings` can tell where in the picture something changes. */
+  width?: number | undefined;
+  /** Words that stood unchanged in one place for a while, from frame `from` to frame `to`. The box is in fractions of the frame. */
+  texts?: readonly StillText[] | undefined;
+}
+export interface StillText { text: string; x: number; y: number; w: number; h: number; from: number; to: number }
 
 /**
  * Limits on the mean change between consecutive tiny greyscale frames (0–255 per pixel, 1/30 s apart).
@@ -18,6 +25,8 @@ export interface Smoothness {
   /** The largest change between two consecutive frames and the time of the later frame. */
   max: { time: number; diff: number };
   events: MotionEvent[];
+  /** Holds that are not still (`holdMotion`) and things that run over standing words (`crossings`). */
+  holds?: HoldMotion[] | undefined; crossings?: Crossing[] | undefined;
   /** For a looping film (meta.loop): the change from the last frame back to the first. */
   seam?: number | undefined;
 }
@@ -74,6 +83,90 @@ export function smoothness(frames: MotionFrames, limits = MOTION_LIMITS, options
   return { step: frames.step, frames: d.length + 1, max, events, ...(seam !== undefined ? { seam } : {}) };
 }
 
+/**
+ * Where a picture changes is looked at in blocks of this many tiny pixels a side: a small thing that moves is lost in the
+ * mean of the whole frame. `block` is the mean change of one block that counts as moving (grain stays under
+ * .2, a dot of 18 px that drifts is over 1); `run` frames of it, with gaps of at most `gap`, are a movement (a caret that
+ * fades in and out takes 4). `pixel` is the change of one pixel that counts when
+ * something runs over words.
+ */
+const LOCAL = { side: 4, block: .6, run: 6, gap: 2, pixel: 5 } as const;
+
+export interface HoldMotion { shot: number; title?: string | undefined; settle: number; until: number; from: number; to: number; x: number; y: number }
+/**
+ * The hold of a shot runs from its `settle` to its handoff: the table says that everything has arrived. This looks at the
+ * frames: the stretches of the hold in which a part of the picture still moves, and where (x, y: fractions of the frame).
+ */
+export function holdMotion(frames: MotionFrames, shots: readonly { end: number; title?: string | undefined; handoff?: number | undefined; settle?: number | undefined }[] = [], /** Subtitles come and go during a hold: their band is left out while they do. */ subtitles: { captions?: readonly { in: number; out: number }[] | undefined; top?: boolean | undefined } = {}): HoldMotion[] {
+  const { size, data, step, width } = frames, out: HoldMotion[] = [];
+  if (!width) return out;
+  const height = size / width, count = Math.floor(data.length / size), { side } = LOCAL;
+  const moving = (f: number): [number, number] | undefined => {
+    let best = 0, at: [number, number] | undefined;
+    const t = f * step, comes = subtitles.captions?.some(c => [c.in, c.out].some(x => Math.abs(t - x) < .25));
+    for (let y = 0; y < height; y += side) for (let x = 0; x < width; x += side) {
+      if (comes && (subtitles.top ? y < height * .25 : y + side > height * .75)) continue;
+      let sum = 0, n = 0;
+      for (let j = y; j < Math.min(height, y + side); j++) for (let i = x; i < Math.min(width, x + side); i++, n++) sum += Math.abs(data[f * size + j * width + i]! - data[(f - 1) * size + j * width + i]!);
+      if (sum / n > best) { best = sum / n; at = [(x + side / 2) / width, (y + side / 2) / height]; }
+    }
+    return best >= LOCAL.block ? at : undefined;
+  };
+  shots.forEach((shot, i) => {
+    if (shot.settle === undefined) return;
+    const until = i < shots.length - 1 ? shot.end - (shot.handoff ?? 0) / 2 : shot.end;
+    // The frame after settle is the first that has to be still.
+    const first = Math.max(1, Math.ceil(shot.settle / step - 1e-6) + 2), last = Math.min(count - 1, Math.floor(until / step + 1e-6));
+    let from = 0, to = 0, where: [number, number] | undefined;
+    const close = () => { if (where && to - from + 1 >= LOCAL.run) out.push({ shot: i, title: shot.title, settle: shot.settle!, until, from: round((from - 1) * step, 100), to: round(to * step, 100), x: round(where[0]), y: round(where[1]) }); where = undefined; };
+    for (let f = first; f <= last; f++) {
+      const at = moving(f);
+      if (at) { if (!where) { where = at; from = f; } to = f; } else if (where && f - to > LOCAL.gap) close();
+    }
+    close();
+  });
+  return out;
+}
+
+export interface Crossing { text: string; from: number; to: number }
+/**
+ * Something that moves over (or behind) words that stand still: inside their box a part of the picture changes frame after
+ * frame, the place of the change travels, and afterwards the words look as they did before. Words that fade, or a colour
+ * that changes under them, do not come back and are no crossing. `skip`: the subtitles, which stand over the film.
+ */
+export function crossings(frames: MotionFrames, skip: readonly string[] = []): Crossing[] {
+  const { size, data, step, width, texts } = frames, out: Crossing[] = [];
+  if (!width || !texts) return out;
+  const height = size / width, count = Math.floor(data.length / size);
+  // Words in a layer that has faded out are still drawn: on the picture their box is one flat colour.
+  const seen = (f: number, x0: number, x1: number, y0: number, y1: number) => { let lo = 255, hi = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = data[f * size + y * width + x]!; lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo >= 12; };
+  const gap = (a: number, b: number, x0: number, x1: number, y0: number, y1: number) => { let most = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) most = Math.max(most, Math.abs(data[a * size + y * width + x]! - data[b * size + y * width + x]!)); return most; };
+  for (const t of texts) {
+    // A digit drawn alone is a counter: the one beside it rolls.
+    if (/^[\d.,:%]$/.test(t.text.trim()) || skip.some(s => s.includes(t.text.trim()))) continue;
+    const x0 = Math.max(0, Math.floor(t.x * width)), x1 = Math.min(width, Math.ceil((t.x + t.w) * width)), y0 = Math.max(0, Math.floor(t.y * height)), y1 = Math.min(height, Math.ceil((t.y + t.h) * height));
+    const area = (x1 - x0) * (y1 - y0); if (x1 <= x0 || y1 <= y0) continue;
+    let run: [number, number][] = [];
+    const close = (end: number) => {
+      if (run.length >= 3) {
+        const xs = run.map(p => p[0]), ys = run.map(p => p[1]), far = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+        const a = Math.max(0, end - run.length), box = [x0, x1, y0, y1] as const;
+        const peak = Math.max(...run.map((_, i) => gap(a, a + 1 + i, ...box)));
+        if (far >= 1 && seen(a, ...box) && peak >= LOCAL.pixel * 2 && gap(a, end, ...box) <= peak * .3) out.push({ text: t.text, from: round((end - run.length) * step, 100), to: round(end * step, 100) });
+      }
+      run = [];
+    };
+    for (let f = Math.max(1, t.from + 1); f <= Math.min(count - 1, t.to); f++) {
+      let n = 0, sx = 0, sy = 0;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (Math.abs(data[f * size + y * width + x]! - data[(f - 1) * size + y * width + x]!) >= LOCAL.pixel) { n++; sx += x; sy += y; }
+      if (n && (n <= area * .6 || area <= 4)) run.push([sx / n, sy / n]); else close(f - 1);
+    }
+    close(Math.min(count - 1, t.to));
+  }
+  // Glyphs of one word that are drawn one by one are one crossing.
+  return out.sort((a, b) => a.from - b.from).reduce<Crossing[]>((all, c) => { const last = all.at(-1); if (last && c.from <= last.to + .1) { last.to = Math.max(last.to, c.to); if (!last.text.includes(c.text)) last.text += ` / ${c.text}`; } else all.push({ ...c }); return all; }, []);
+}
+
 const WHAT: Record<MotionEventKind, string> = {
   jump: 'Jumps (one frame changes far more than its neighbours: a pop, two tracks that do not meet, or a hard cut)',
   start: 'Hard starts (motion leaves a still frame at full speed: no ease-in, or an entrance that jumps on its first frame)',
@@ -93,5 +186,12 @@ export function smoothnessReport(s: Smoothness): { summary: string; warnings: st
     const shown = list.slice(0, 8).map(e => at(e.time)).join(', ') + (list.length > 8 ? ` and ${list.length - 8} more` : '');
     return [`${WHAT[kind]}: ${shown}. Look at those frames; a deliberate cut is fine.`];
   });
+  const where = (h: HoldMotion) => `${h.y < .34 ? 'top' : h.y > .66 ? 'bottom' : 'middle'} ${h.x < .34 ? 'left' : h.x > .66 ? 'right' : 'centre'}`;
+  for (const h of (s.holds ?? []).slice(0, 8)) warnings.push(h.from <= h.settle + .15
+    ? `not-settled: ${h.title ?? `Shot ${h.shot + 1}`} says it has settled at ${at(h.settle)}, but something still moves until ${at(h.to)} (${where(h)}), which leaves ${at(Math.max(0, h.until - h.to))} to read it. Set settle to ${at(h.to)}, or let it arrive sooner.`
+    : `hold-moves: in the hold of ${h.title ?? `Shot ${h.shot + 1}`} (${at(h.settle)}–${at(h.until)}) something moves from ${at(h.from)} to ${at(h.to)} (${where(h)}). Nothing moves while a shot is read: start it after the hold, or take it out.`);
+  if ((s.holds?.length ?? 0) > 8) warnings.push(`${s.holds!.length - 8} more holds move.`);
+  const over = s.crossings ?? [];
+  if (over.length) warnings.push(`crosses-text: something moves over words that stand still: ${over.slice(0, 8).map(c => `"${c.text.length > 24 ? `${c.text.slice(0, 23)}…` : c.text}" at ${at(c.from)}–${at(c.to)}`).join(', ')}${over.length > 8 ? ` and ${over.length - 8} more` : ''}. Look at those frames: lead it round the words (a pointer clicks beside the label), or let them leave first.`);
   return { summary, warnings };
 }

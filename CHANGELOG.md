@@ -12,6 +12,18 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Unreleased
+
+### Changed
+
+- **`check --motion` looks at holds and words** — it names a shot whose parts still arrive after its `settle` (`not-settled`), something that moves while the shot is read (`hold-moves`), and something that runs over standing words (`crosses-text`).
+- **Subtitles fade in and out** over 0.15 s instead of popping; two that touch change at once. The Skill asks for a subtitle only where the words are not already on screen.
+- **Music without a piano by default** — the score generator's lead is slow strings and its default rhythm is `flowing`; `lead` asks for a piano, pluck or bell.
+
+### Fixed
+
+- **`job`, `settle`, `items` and `handoff` reach the checks** — a film without its own layers lost them, so `short-hold` and `moment-not-longest` never ran on it.
+
 ## Mografy Triangulum v0.1.6 — 2026-12-06
 
 ### Changed

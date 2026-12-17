@@ -85,6 +85,10 @@ test('a shot sequence maps film time onto the scene and follows edits', () => {
   assert.equal(cut.duration, 4);
   assert.equal(cut.at(0)!.sceneTime, 2);
   assert.equal(shotSequence([], 6), null);
+  // What the story checks read (job, settle, items, handoff) stays with the shot and is stretched with it.
+  const told = [{ end: 2, title: 'S01', job: 'hook', settle: 1, items: 2, handoff: .4 }, { end: 4, title: 'S02', job: 'end', settle: 3 }];
+  assert.deepEqual(shotSequence(told, 4)!.shots, told);
+  assert.deepEqual(shotSequence(told, 4, { layers: { 'shot-1': { in: 0, out: 4 }, 'shot-2': { in: 4, out: 6 } } })!.shots, [{ ...told[0], end: 4, settle: 2, handoff: .8 }, { ...told[1], end: 6, settle: 5 }]);
 });
 
 test('the editor can lock and unlock layers; only a declared lock pins the declared times', () => {

@@ -3,7 +3,7 @@
 import { outputFrameCount } from '@mografy/core/browser';
 import { changedBox, createSceneRuntime, frameSamples, outputSampleTimes, renderOutputFrame } from '@mografy/runtime';
 import type { SceneModule, SceneRuntime, OutputSettings, TrackVideo } from '@mografy/runtime';
-import type { BeatGrid, ExportSize, FrameCost, ParameterValues, SceneProject, TrackLayout } from '@mografy/core';
+import type { BeatGrid, ExportSize, FrameCost, ParameterValues, SceneProject, StillText, TrackLayout } from '@mografy/core';
 
 export interface LoadSpec {
   sceneUrl: string; assetBase: string; seed: number; renderScale: number;
@@ -49,6 +49,37 @@ async function fetchFrames(k: number | string, list: readonly { token: string; w
     frames.push({ source: frame, width: v.width, height: v.height, layout: v.layout ?? undefined, above: v.above });
   }
   return frames;
+}
+/** Words that stay this many frames unchanged are standing still. */
+const STANDING = 8;
+let stillWords: StillText[] = [];
+/**
+ * Notes every fillText on a canvas as large as the film (its own, and layers in film coordinates) while the frames are
+ * drawn, and keeps the words that stood in one place: the same string, box and transform frame after frame.
+ */
+function watchWords(canvas: HTMLCanvasElement) {
+  const protos = [CanvasRenderingContext2D.prototype, OffscreenCanvasRenderingContext2D.prototype] as CanvasRenderingContext2D[];
+  const own = protos.map(p => p.fillText), open = new Map<string, StillText>(), done: StillText[] = [];
+  let f = -1, busy = false;
+  const end = (key: string, t: StillText) => { open.delete(key); if (t.to - t.from + 1 >= STANDING) done.push(t); };
+  const note = (c: CanvasRenderingContext2D, text: string, x: number, y: number) => {
+    if (busy || !text.trim() || c.globalAlpha < .6 || c.canvas.width !== canvas.width || c.canvas.height !== canvas.height) return;
+    busy = true;
+    try {
+      const m = c.measureText(text), t = c.getTransform(), l = x - m.actualBoundingBoxLeft, r = x + m.actualBoundingBoxRight, a = y - m.actualBoundingBoxAscent, b = y + m.actualBoundingBoxDescent;
+      const p = ([[l, a], [r, a], [l, b], [r, b]] as const).map(([u, v]) => [(t.a * u + t.c * v + t.e) / canvas.width, (t.b * u + t.d * v + t.f) / canvas.height] as const);
+      const X = p.map(q => q[0]), Y = p.map(q => q[1]), box = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] as const;
+      if (!(box[2] > 0 && box[3] > 0 && box[0] < 1 && box[1] < 1)) return;
+      const key = `${text}|${box.map(v => v.toFixed(3)).join()}`, was = open.get(key);
+      if (was && was.to >= f - 1) was.to = f;
+      else { if (was) end(key, was); open.set(key, { text, x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1], from: f, to: f }); }
+    } finally { busy = false; }
+  };
+  protos.forEach((p, i) => { p.fillText = function (this: CanvasRenderingContext2D, text: string, x: number, y: number, max?: number) { note(this, String(text), x, y); return max === undefined ? own[i]!.call(this, text, x, y) : own[i]!.call(this, text, x, y, max); }; });
+  return {
+    frame() { f++; for (const [key, t] of open) if (t.to < f - 1) end(key, t); },
+    stop() { protos.forEach((p, i) => { p.fillText = own[i]!; }); for (const [key, t] of open) end(key, t); return done; },
+  };
 }
 function rawPixels(t: number) {
   const { runtime, canvas } = need();
@@ -271,14 +302,18 @@ const host = {
     const out = document.createElement('canvas'); out.width = width; out.height = Math.max(1, Math.round(width * canvas.height / canvas.width));
     const c = out.getContext('2d', { willReadFrequently: true })!, size = out.width * out.height, grey = new Uint8Array(size * times.length);
     c.imageSmoothingQuality = 'low';
-    for (const [i, t] of times.entries()) {
+    const words = watchWords(canvas);
+    try { for (const [i, t] of times.entries()) {
+      words.frame();
       runtime.render(t);
       c.fillStyle = '#000'; c.fillRect(0, 0, out.width, out.height); c.drawImage(canvas, 0, 0, out.width, out.height);
       const rgba = c.getImageData(0, 0, out.width, out.height).data;
       for (let p = 0; p < size; p++) grey[i * size + p] = (rgba[p * 4]! * 77 + rgba[p * 4 + 1]! * 150 + rgba[p * 4 + 2]! * 29) >> 8;
-    }
+    } } finally { stillWords = words.stop(); }
     await upload(token, grey);
   },
+  /** The words that stood still in the frames `motion` drew last (frame numbers of that call). */
+  words() { return stillWords; },
   /** Small raw frame as PNG, for project thumbnails. */
   async thumb(t: number, width: number, token: string) {
     const { canvas, runtime } = need();

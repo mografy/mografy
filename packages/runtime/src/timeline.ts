@@ -355,13 +355,14 @@ export function shotWarp(shots: readonly { end: number; stop?: number | undefine
  * The scene's shots with the ends the editor's shot markers set (`edits.shots`): titles stay, each stop frame stays
  * inside its shot. Layers do not move. Returns `shots` unchanged when the ends do not fit (wrong count, not increasing).
  */
-export function shotEnds<S extends { end: number; stop?: number | undefined; title?: string | undefined }>(shots: readonly S[] | undefined, ends: unknown): S[] | undefined {
+export function shotEnds<S extends { end: number; stop?: number | undefined; title?: string | undefined; settle?: number | undefined }>(shots: readonly S[] | undefined, ends: unknown): S[] | undefined {
   if (!shots || !Array.isArray(ends) || ends.length !== shots.length) return shots as S[] | undefined;
   const next = ends.map(Number);
   if (next.some((e, i) => !Number.isFinite(e) || e <= (i ? next[i - 1]! : 0))) return shots as S[];
   return shots.map((shot, i) => {
     const start = i ? next[i - 1]! : 0, end = next[i]!, out = { ...shot, end };
     if (shot.stop !== undefined) out.stop = Math.min(end, Math.max(start, shot.stop));
+    if (shot.settle !== undefined) out.settle = Math.min(end, Math.max(start, shot.settle));
     return out;
   });
 }
@@ -375,9 +376,11 @@ export const FILM_COLOUR = SHOT_COLOURS[7]!;
 /** The tag colour of shot `n` (1 for S01): seven colours in turn, so neighbouring shots differ and none is the film grey. */
 export const shotColour = (n: number) => SHOT_COLOURS[((Math.max(1, Math.floor(n)) - 1) % 7)]!;
 
+/** What `beats([...])` says about a shot for the checks: it stays with the shot when the timeline moves or trims it. */
+type ShotIn = { end: number; stop?: number | undefined; title?: string | undefined; handoff?: number | undefined; job?: string | undefined; settle?: number | undefined; items?: number | undefined };
 export interface ShotSequence {
   duration: number;
-  shots: { end: number; stop?: number; title?: string }[];
+  shots: ShotIn[];
   layers: Timeline['meta'] & { sequence: true };
   /** The segment at film time `t`: the scene's own time and the look of the shot layer; null in a gap. */
   at(t: number): { sceneTime: number; look: LayerLook; layer: TimelineLayer } | null;
@@ -387,7 +390,7 @@ export interface ShotSequence {
  * reordering, repeating or cutting shots re-maps film time onto the scene's own time, and each shot's enter and
  * exit motions are applied to the whole frame. Null when the scene has no shots.
  */
-export function shotSequence(shots: readonly { end: number; stop?: number | undefined; title?: string | undefined }[], duration: number, edits: unknown = {}, options: { file?: string } = {}): ShotSequence | null {
+export function shotSequence(shots: readonly ShotIn[], duration: number, edits: unknown = {}, options: { file?: string } = {}): ShotSequence | null {
   if (!shots.length) return null;
   const declared: LayerDeclaration[] = shots.map((shot, i) => {
     const start = i ? shots[i - 1]!.end : 0;
@@ -399,7 +402,14 @@ export function shotSequence(shots: readonly { end: number; stop?: number | unde
   const end = segments.length ? Math.max(...segments.map(s => s.layer.out)) : duration;
   const outShots = segments.map(s => {
     const shot = shots[s.shot]!, scale = (s.layer.out - s.layer.in) / (s.src.out - s.src.in);
-    return { end: s.layer.out, title: s.layer.name, ...(shot.stop !== undefined ? { stop: Math.min(s.layer.out, s.layer.in + (shot.stop - s.src.in) * scale) } : {}) };
+    const move = (t: number) => Math.min(s.layer.out, s.layer.in + (t - s.src.in) * scale);
+    return {
+      end: s.layer.out, title: s.layer.name,
+      ...(shot.stop !== undefined ? { stop: move(shot.stop) } : {}),
+      ...(shot.settle !== undefined ? { settle: move(shot.settle) } : {}),
+      ...(shot.handoff !== undefined ? { handoff: shot.handoff * scale } : {}),
+      ...(shot.job !== undefined ? { job: shot.job } : {}), ...(shot.items !== undefined ? { items: shot.items } : {}),
+    };
   }).filter((shot, i, all) => i === 0 || shot.end > all[i - 1]!.end);
   return {
     duration: end,

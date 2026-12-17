@@ -27,7 +27,7 @@ One row per shot, 2.5–4 s each (the moment longer, 4–6 s), one action per sh
 - **Done**: what can be checked on the paused key pose: what is readable, how long it holds once its last part is in ("all 8 fields readable, hold 2 s"; [story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md), "Settle before you leave"), what alone moves. The time its last part is in goes into the beat as `settle`, the job as `job`, so `npx mografy check` measures the hold. The review ticks every row (§8).
 - Then write the hand-off chain on one line (`dot → caret → line → field → invoice → logo dot`). A missing link is a hard cut there.
 
-The board is drawn by the film (the scene's `beats` are the table; [film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#3-board-first)), so the board and the film never drift apart.
+The order is the one for every film ([film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#3-board-first)): this table, the board and its key frames in `storyboards/`, the person's yes, then the scene. The scene's `beats` copy the approved table's times, and a retimed shot changes in both.
 
 ## 3. Structure that works
 
@@ -42,7 +42,7 @@ hook → problem → **pause** → reveal → demo → **pause** → moment → 
 ## 4. Camera, cursor, hand-offs
 
 - **One camera** for the whole film (`cameraPath` + `withCamera`). It is still while a shot is read; between shots it glides 0.9–1.2 s to what matters next, starting up to 0.5 s before the action so both arrive together. Never move during a click or a reading hold. Zoom about one pivot, so the picture never swings sideways.
-- **A big cursor**, 2–3 clicks a film: a way takes up to 1.1 s on a gentle arc, arrives 0.1 s before the click; the control dips on the same frame and the result grows out of it within 0.2 s.
+- **A pointer as on a real computer** (the system arrow; a hand over a button, a text beam over a field), about as tall as a line and a half of the interface's text, 2–3 clicks a film: a way takes up to 1.1 s on a gentle arc, arrives 0.1 s before the click; the control dips on the same frame and the result grows out of it within 0.2 s.
 - **Hand-offs**: the pressed button grows into the window; a row unfolds into the form; a chip grows into the dashboard; a dot travels (caret → period → badge) on one track so nothing jumps. Colour or day/night changes flood out from an object on screen and take the full second. Exits and entrances overlap 0.2–0.5 s; a group fades as one `layer`.
 - **Words** come in glyph by glyph (blur + small rise), never a typewriter, except text typed into a real field.
 
@@ -85,5 +85,5 @@ When there is no real product, or the person asks for a concept (虛構、概念
 - [ ] Every row's `Done` ticked on its key pose (S03 ✓, S05 ✗ fixed …), and the table goes to the person with the preview.
 - [ ] Muted, the first 10 s say what the product does in one sentence, and the moment is unmistakable.
 - [ ] The speed changes with the jobs: no two neighbouring sections at the same pace, a pause before the reveal and before the moment.
-- [ ] `mografy check` and `mografy check --motion` clean; every line meets the caption hold in [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md) (rule 1).
+- [ ] `mografy check` and `mografy check --motion` clean (every hold still, nothing runs over words); every line meets the caption hold in [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md) (rule 1).
 - [ ] Every cut is a hand-off; no text dissolves over interface; one logo at the end.

@@ -18,6 +18,18 @@ export function captionAt(captions: readonly Caption[] | undefined, time: number
   return best;
 }
 
+/** A subtitle fades in and out this many seconds, inside its own time, so that it never pops on or off. */
+const FADE = .15;
+/** How much of subtitle `c` shows at `time`, 0 to 1. Where the next one follows at once there is no fade between them. */
+export function captionAlpha(captions: readonly Caption[] | undefined, c: Caption, time: number): number {
+  const fade = Math.min(FADE, (c.out - c.in) / 4), others = (Array.isArray(captions) ? captions : []).filter(o => o && o !== c);
+  if (!(fade > 0)) return 1;
+  const before = others.some(o => o.out >= c.in - .05 && o.in < c.in), after = others.some(o => o.in <= c.out + .05 && o.in > c.in);
+  // One frame into the fade something shows already, so a subtitle that starts on a cut is there with the new shot.
+  const k = Math.min(1, before ? 1 : (time - c.in) / fade + .12, after ? 1 : (c.out - time) / fade);
+  return Math.max(0, k) ** 2 * (3 - 2 * Math.max(0, k));
+}
+
 /**
  * Break `text` into lines no wider than `max`: at the author's line breaks, then between words, and between any two
  * characters of Chinese or Japanese (which has no spaces). At most `lines` lines; the last one ends in … when cut.
@@ -51,6 +63,7 @@ export function drawCaptions(ctx: FrameContext, captions: readonly Caption[] | u
   const s = captionStyleOf(style), g = ctx.canvas, w = ctx.width, h = ctx.height;
   const size = Math.round(Math.min(w, h) * SIZE), lineHeight = size * 1.35, padX = size * .55;
   g.save();
+  g.globalAlpha *= captionAlpha(captions, c, time);
   g.font = `500 ${size}px ${FONT}`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const lines = wrapCaption(c.text, w * .84 - padX * 2, s.lines, t => g.measureText(t).width);

@@ -8,7 +8,7 @@ import { Browser, locateBrowser } from './cdp.js';
 import type { BrowserContext, Page } from './cdp.js';
 import { installChromiumShell } from './chromium.js';
 import { parameterDefinitionsSchema, resolveParams, sceneMetaForAspect, sceneMetaSchema } from '@mografy/core';
-import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject, TrackLayout } from '@mografy/core';
+import type { ExportSize, MotionFrames, ParameterDefinitions, ParameterValues, RenderSettings, SceneMeta, SceneProject, StillText, TrackLayout } from '@mografy/core';
 import type { Cell, HostApi, LoadSpec, SheetSpec } from './host-page.js';
 import type { SceneBuild } from './build.js';
 import { handleHostRequest } from './host-server.js';
@@ -127,6 +127,8 @@ export class HostPage {
   png(cell: Cell, settings: OutputSettings) { return this.receive(token => this.page.evaluate(([c, s, token]) => window.mografyHost.png(c, s, token), [cell, settings, token] as const)); }
   /** Greyscale frames `width` wide at each time, concatenated (see host-page motion). */
   motion(times: number[], width: number) { return this.receive(token => this.page.evaluate(([t, w, token]) => window.mografyHost.motion(t, w, token), [times, width, token] as const)); }
+  /** The words that stood still in the last `motion` call. */
+  words() { return this.bounded(this.page.evaluate(() => window.mografyHost.words())).catch(e => { throw cleanError(e); }); }
   thumb(t: number, width = 480) { return this.receive(token => this.page.evaluate(([t, w, token]) => window.mografyHost.thumb(t, w, token), [t, width, token] as const)); }
   sheet(spec: SheetSpec) { return this.receive(token => this.page.evaluate(([s, token]) => window.mografyHost.sheet(s, token), [spec, token] as const)); }
   async close() { this.dead = true; await this.context.close().catch(() => {}); }
@@ -362,11 +364,14 @@ export class SceneHost {
     return this.withPage(build, project, { params: {}, renderScale: 0.25 }, async page => {
       const { duration } = page.scene.meta, count = Math.floor(duration / step + 1e-6) + 1;
       const times = Array.from({ length: count }, (_, i) => Math.min(duration, Number((i * step).toFixed(4))));
-      const parts: Uint8Array[] = [];
-      for (let i = 0; i < count; i += 240) parts.push(new Uint8Array(await page.motion(times.slice(i, i + 240), width)));
+      const parts: Uint8Array[] = [], texts: StillText[] = [];
+      for (let i = 0; i < count; i += 240) {
+        parts.push(new Uint8Array(await page.motion(times.slice(i, i + 240), width)));
+        for (const t of await page.words()) texts.push({ ...t, from: t.from + i, to: t.to + i });
+      }
       const data = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
       parts.reduce((offset, p) => { data.set(p, offset); return offset + p.length; }, 0);
-      return { step, size: data.length / count, data };
+      return { step, size: data.length / count, data, width, texts };
     });
   }
 

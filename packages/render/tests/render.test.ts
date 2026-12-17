@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { validateSceneProject } from '@mografy/core';
+import { crossings, holdMotion, normalizeTimeline, smoothness, validateSceneProject } from '@mografy/core';
 import { buildScene, missingExtraHint, SceneHost, hostTimeouts, renderVideo, renderReview, ffmpegOutput, ffmpegPath, runFfmpeg, trackFramesAt } from '../src/index.js';
 import { videoRect } from '@mografy/core';
 
@@ -94,6 +94,27 @@ export function renderFrame(ctx, time) {
 }`;
   const scene = await host.inspect(await buildScene(dir, p, { 'scenes/main.ts': helpers }), p);
   assert.deepEqual(scene.meta.tempo, { bpm: 120, beatsPerBar: 4, offset: 0 });
+});
+
+test('check --motion: a dot that runs over words and through a hold is found, and a subtitle neither pops nor counts', async () => {
+  const p = await project();
+  const film = (dot: boolean) => `export const meta = { width: 640, height: 360, duration: 4, fps: 30, background: '#ffffff', shots: [{ end: 4, title: 'S01', settle: .5, job: 'demo' }] };
+export const params = {}; export function setup() {}
+export function renderFrame(ctx, time) {
+  const c = ctx.canvas; c.fillStyle = '#ffffff'; c.fillRect(0, 0, 640, 360);
+  c.fillStyle = '#111111'; c.font = '700 60px sans-serif'; c.textBaseline = 'middle'; c.fillText('Ready', 200, 150);
+  if (${dot} && time > 1 && time < 2) { c.beginPath(); c.arc(60 + (time - 1) * 500, 150, 10, 0, 7); c.fill(); }
+}`;
+  const captions = JSON.stringify({ captions: [{ id: 't1', text: 'A subtitle', in: 1.5, out: 3 }] });
+  const look = async (dot: boolean) => {
+    const build = await buildScene(dir, p, { 'scenes/main.ts': film(dot), 'scenes/timeline.json': captions });
+    const scene = await host.inspect(build, p), frames = await host.motionFrames(build, p);
+    assert.equal(scene.meta.shots?.[0]?.settle, .5, 'settle reaches the checks of a scene without layers');
+    return { events: smoothness(frames).events, holds: holdMotion(frames, scene.meta.shots, normalizeTimeline(build.subtitles)), over: crossings(frames, ['A subtitle']) };
+  };
+  const still = await look(false), moved = await look(true);
+  assert.deepEqual(still, { events: [], holds: [], over: [] });
+  assert.equal(moved.holds.length, 1); assert.deepEqual(moved.over.map(c => c.text), ['Ready']);
 });
 
 test('host: recovers when Chromium crashes or is closed', async () => {
