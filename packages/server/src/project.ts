@@ -4,7 +4,7 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
+import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
 import type { ExportRequest, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
 import { buildScene, renderReview, SceneHost, TIMELINE_FILE } from '@mografy/render';
 import type { SharedBrowsers } from '@mografy/render';
@@ -235,7 +235,9 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
       const frames = await this.host.motionFrames(build, project);
       return {
         ...smoothness(frames, undefined, { loop: scene.meta.loop }),
-        holds: holdMotion(frames, scene.meta.shots, { captions: subtitles.captions, top: subtitles.captionStyle?.position === 'top' }),
+        // A launch film keeps moving while it is read: its holds are measured the other way round.
+        ...(scene.meta.pace === 'launch' ? { dead: deadTime(frames, scene.meta.shots?.at(-2)?.end) }
+          : { holds: holdMotion(frames, scene.meta.shots, { captions: subtitles.captions, top: subtitles.captionStyle?.position === 'top' }) }),
         crossings: crossings(frames, subtitles.captions?.map(c => c.text)),
       };
     });

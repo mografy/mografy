@@ -183,6 +183,8 @@ def score(cues):
                 mx.put(mx.sub(bass + 12, .3 + .4 * e), t0, send=0)
             elif e >= .3 and flowing and q % (4 * bpb) == 0:   # one long, soft bass note per bar
                 mx.put(mx.sub(bass + 12, .3 + .35 * e, barlen, decay=1.5), t0, send=0)
+            if on_beat and s.get('beat', cues.get('beat', 0)) > 0:   # a soft low heartbeat: no click, nothing high
+                mx.put(mx.sub(bass, (.5 if (q // 4) % 2 == 0 else .3) * s.get('beat', cues.get('beat', 0)), .42, decay=.13), t0, send=.04)
             density = 8 if flowing else (4 if e < .5 else 2 if e < .75 else 1)  # halves, or quarters/8ths/16ths
             if name == 'strings': density = max(4, density)   # a string note needs time to swell
             if e < .3:   # sparse motif: beats 1 and 3 only
@@ -230,8 +232,12 @@ def score(cues):
                 for j, m in enumerate(ch[:3]): mx.put(mx.piano(m, .4 * g, 2.5), a + j * .015, pan=-.2 + .2 * j)
             else: mx.put(mx.pad(ch[:3], 2.5, 6, vel=.6 * g, attack=.08, release=1.8), a, send=.5)
         elif k == 'whoosh':
-            ln = h.get('length', .6); w = mx.noise(ln, 2500) * np.sin(np.linspace(0, np.pi, int(SR * ln))) ** 2
+            ln = h.get('length', .6); w = mx.noise(ln, 1500) * np.sin(np.linspace(0, np.pi, int(SR * ln))) ** 2
             mx.put(w, a - ln / 2, .08 * g, .5, .4)
+        elif k == 'swell':   # air and the low chord drawn in towards a moment, gone as it lands
+            ln = h.get('length', 1.2); n = int(SR * ln); rise = np.linspace(0, 1, n) ** 2.4 * np.minimum(1, (n - np.arange(n)) / (SR * .06))
+            mx.put(mx.noise(ln, 1400)[:n] * rise, a - ln, .1 * g, 0, .5)
+            for j, m in enumerate(ch[:3]): mx.put(mx.pad([m], ln, 5, vel=.5 * g, attack=ln * .8, release=.08)[:n] * rise, a - ln, pan=-.3 + .3 * j, send=.5)
         elif k == 'fall':
             mx.put(mx.sweep(700, 180, .5, .15), a, .12 * g, 0, .4)
         elif k == 'sparkle':

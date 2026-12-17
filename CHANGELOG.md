@@ -14,6 +14,12 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ## Unreleased
 
+### Added
+
+- **Launch films** — the `launch` extra (`npx mografy add launch`): interface on tilted slabs with depth of field, a focus pull and a light behind the edge; lines of type that arrive large and soft and keep settling; nine ways to go from one shot to the next; a large pressing hand. The Skill's `launch-film.md` is rewritten round it, with targets measured frame by frame on product films.
+- **`meta.pace: 'launch'` and `via`** — a launch film is checked for long shots (`slow-cutting`), handoffs (`no-handoff`, `repeated-handoff`, `few-handoffs`) and a picture that stands still (`dead-time`, `dead-stretch` in `check --motion`).
+- **Music** — `beat` (a soft low heartbeat) and `swell` (air and a low chord drawn into a moment); whooshes are softer.
+
 ### Changed
 
 - **`check --motion` looks at holds and words** — it names a shot whose parts still arrive after its `settle` (`not-settled`), something that moves while the shot is read (`hold-moves`), and something that runs over standing words (`crosses-text`).

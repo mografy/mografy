@@ -66,7 +66,7 @@ Everything lives in that folder: nothing is installed globally, and deleting the
 
 **FFmpeg and Chromium.** You don't install either: Chrome or Edge on your computer renders checks and exports, and FFmpeg downloads into the workspace the first time you export a video (a Chromium shell too, only if there is no Chrome or Edge). `npx mografy setup` downloads them ahead of time; details are in [configuration](docs/configuration.md).
 
-Extras (cinema, cjk with its fonts, three, d3, p5, music, walkthrough, stage) come with Mografy, so `npx mografy add <extra> projects/<film>` works offline. Templates and reference films come with `init` too; showcase films download the first time `npx mografy add` needs them.
+Extras (cinema, cjk with its fonts, three, d3, p5, music, walkthrough, stage, launch) come with Mografy, so `npx mografy add <extra> projects/<film>` works offline. Templates and reference films come with `init` too; showcase films download the first time `npx mografy add` needs them.
 
 **Optional: install globally.** `npm install -g mografy` puts a `mografy` command on your PATH for every folder, and `npx skills add mografy/mografy -g` installs the Skill for every agent on the computer. Update them with `npm install -g mografy@latest` and `npx skills update`.
 
@@ -114,7 +114,7 @@ The Skill is written in [`packages/core/skill/`](packages/core/skill/) and gener
 - **Templates.** 43 ready-made scenes for product videos: hooks, captions, device screens, steps, numbers, reviews, end cards and transitions. 22 are designed for 9:16 and 21 for 16:9. `npx mografy add hook-impact three-steps cta-endcard projects/my-film` creates a playable film from them. You can browse them at [mografy.app/library/templates](https://www.mografy.app/en/library/templates).
 - **Reference films.** The twelve-second [intro](examples/mografy-intro) and the ten `stage-*` product UI loops come with `init`. The longer films on the [showcase](https://www.mografy.app/showcase) download when you add them, for example `npx mografy add film-starter projects/my-film`.
 - **Built-in components.** Sixteen small animations you can play and adapt: text and numbers, brand and layout, interactions, and indicators.
-- **Extras.** Helpers the agent copies into a project only when the film needs them: `cinema` (camera moves and transitions), `cjk` (vertical Chinese and Japanese type), `three` (Three.js 3D), `d3` (D3 data visualisation), `p5` (p5.js generative sketches, LGPL-2.1), `music` (a score composed to the film's moments), `walkthrough` and `stage` (product UI). For example, `npx mografy add cinema cjk projects/my-film`.
+- **Extras.** Helpers the agent copies into a project only when the film needs them: `cinema` (camera moves and transitions), `cjk` (vertical Chinese and Japanese type), `three` (Three.js 3D), `d3` (D3 data visualisation), `p5` (p5.js generative sketches, LGPL-2.1), `music` (a score composed to the film's moments), `walkthrough` and `stage` (product UI), `launch` (launch films: interface in perspective with depth of field, light and handoffs). For example, `npx mografy add cinema cjk projects/my-film`.
 
 Run `npx mografy add` on its own to list all of them.
 

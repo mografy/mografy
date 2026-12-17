@@ -27,6 +27,8 @@ export interface Smoothness {
   events: MotionEvent[];
   /** Holds that are not still (`holdMotion`) and things that run over standing words (`crossings`). */
   holds?: HoldMotion[] | undefined; crossings?: Crossing[] | undefined;
+  /** For a launch film (meta.pace 'launch'): how much of it stands still (`deadTime`). */
+  dead?: DeadTime | undefined;
   /** For a looping film (meta.loop): the change from the last frame back to the first. */
   seam?: number | undefined;
 }
@@ -44,6 +46,19 @@ export function frameDiffs(frames: MotionFrames): number[] {
     out.push(sum / size);
   }
   return out;
+}
+
+/**
+ * A launch film never stands still: under this much change between two tiny frames nothing seems to move. The films it is
+ * measured against are under it 6–17 % of the time, and for 2 s at most outside the end card; a film of held cards 77 %.
+ */
+export const DEAD_TIME = { under: .25, share: .3, run: 1.5 } as const;
+export interface DeadTime { share: number; runs: { from: number; to: number }[] }
+/** Share of the film that stands still, and the stretches longer than DEAD_TIME.run before `end` (the last shot may rest). */
+export function deadTime(frames: MotionFrames, end = Infinity): DeadTime {
+  const d = frameDiffs(frames), still = d.map(v => v < DEAD_TIME.under), runs: DeadTime['runs'] = [], time = (i: number) => round(i * frames.step, 100);
+  for (let i = 0; i < still.length; i++) { if (!still[i]) continue; const from = i; while (i < still.length && still[i]) i++; const to = Math.min(i * frames.step, end); if (to - from * frames.step > DEAD_TIME.run + 1e-6) runs.push({ from: time(from), to: round(to) }); }
+  return { share: round(still.filter(Boolean).length / Math.max(1, still.length)), runs };
 }
 
 const median = (values: number[]) => { const s = [...values].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)]! : 0; };
@@ -190,6 +205,11 @@ export function smoothnessReport(s: Smoothness): { summary: string; warnings: st
   for (const h of (s.holds ?? []).slice(0, 8)) warnings.push(h.from <= h.settle + .15
     ? `not-settled: ${h.title ?? `Shot ${h.shot + 1}`} says it has settled at ${at(h.settle)}, but something still moves until ${at(h.to)} (${where(h)}), which leaves ${at(Math.max(0, h.until - h.to))} to read it. Set settle to ${at(h.to)}, or let it arrive sooner.`
     : `hold-moves: in the hold of ${h.title ?? `Shot ${h.shot + 1}`} (${at(h.settle)}–${at(h.until)}) something moves from ${at(h.from)} to ${at(h.to)} (${where(h)}). Nothing moves while a shot is read: start it after the hold, or take it out.`);
+  if (s.dead) {
+    const { share, runs } = s.dead;
+    if (share > DEAD_TIME.share) warnings.push(`dead-time: the picture stands still ${Math.round(share * 100)} % of the time; good launch films 6–17 %. Keep a slow push on every slab, let held lines go on settling and let the light wander (the Skill's launch-film.md).`);
+    if (runs.length) warnings.push(`dead-stretch: nothing moves at ${runs.slice(0, 8).map(r => `${at(r.from)}–${at(r.to)}`).join(', ')}${runs.length > 8 ? ` and ${runs.length - 8} more` : ''}.`);
+  }
   if ((s.holds?.length ?? 0) > 8) warnings.push(`${s.holds!.length - 8} more holds move.`);
   const over = s.crossings ?? [];
   if (over.length) warnings.push(`crosses-text: something moves over words that stand still: ${over.slice(0, 8).map(c => `"${c.text.length > 24 ? `${c.text.slice(0, 23)}…` : c.text}" at ${at(c.from)}–${at(c.to)}`).join(', ')}${over.length > 8 ? ` and ${over.length - 8} more` : ''}. Look at those frames: lead it round the words (a pointer clicks beside the label), or let them leave first.`);

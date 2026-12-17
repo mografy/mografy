@@ -30,7 +30,7 @@ A fix or tweak skips 2–4: change the scene, then step 6. Footage, sound and su
 | Job | Read |
 | --- | --- |
 | New film or redesign | taste, [story](references/story.md), film, review; scene-authoring's sections as you need them |
-| Launch film, product ad, concept or brand film, 30–60 s (發表片、產品廣告、概念片、品牌形象片) | the above + [launch-film.md](references/launch-film.md), [product-walkthrough.md](references/product-walkthrough.md) for the interface, [ux.md](references/ux.md) |
+| Launch film, product ad, concept or brand film, 30–60 s (發表片、產品廣告、概念片、品牌形象片) | the above + [launch-film.md](references/launch-film.md) (its own pace: `pace: 'launch'`, the `launch` extra), [product-walkthrough.md](references/product-walkthrough.md) for the interface, [ux.md](references/ux.md) |
 | Fix or tweak: copy, one timing, an asset | scene-authoring, review |
 | Product promo, UI loop or hero: 4–12 s, one to three actions (產品宣傳片、假介面、UI 動畫) | New film's row + [ui-stage.md](references/ui-stage.md), [ux.md](references/ux.md); start from the closest `stage-*` film |
 | Demo, what's new or mobile preview through several screens (產品示範) | New film's row + [product-walkthrough.md](references/product-walkthrough.md), [ux.md](references/ux.md) |

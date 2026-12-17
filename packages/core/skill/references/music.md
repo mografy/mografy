@@ -53,6 +53,7 @@ Anchor the bar line on the film's biggest moment, then pick the tempo so that th
 | `mood` | Default mood for sections that do not set one. |
 | `rhythm` | `flowing` (default): half notes on strings, one long bass note per bar, soft bells for ticks. `pulse`: beat pulses and eighth or sixteenth arpeggios, only when the person wants a driving beat. |
 | `lead` | The instrument of the pattern: `strings`, `piano`, `pluck` or `bell`. Unset: strings in `flowing`, the mood's own in `pulse`. A section can set its own. Only a film-wide `piano` also strikes the bursts and the last chord; otherwise they are soft chords. |
+| `beat` | 0–1: a soft low heartbeat on every beat, no click and nothing high. A launch film takes 0.35–0.8 and none under the question and the name. A section can set its own. |
 | `texture` | `particles` adds a shimmer of tiny grains on the chord tones, denser with energy. A section can set its own. |
 | `seed` | Fixes the random choices. |
 | `sections[]` | `name`, `start`, `end`, `mood`, `energy`, `texture?`, `note`. |
@@ -71,6 +72,7 @@ Anchor the bar line on the film's biggest moment, then pick the tempo so that th
 | `swirl` | Elements stream round or morph | `length` |
 | `sweep` | A light or wipe crosses the frame | `length` |
 | `whoosh` | A camera move or cut | `length` |
+| `swell` | Air and the low chord drawn in, ending on `at`: the second before the moment | `length` |
 | `fall` | Something drops | |
 | `sparkle` | Highlights, small reveals | `count`, `every` |
 | `ticks` | Typing, letters landing one by one | `count`, `every` |

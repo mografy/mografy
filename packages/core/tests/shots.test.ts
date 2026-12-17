@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rhythmIssues, sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, storyIssues, validateSceneProject } from '../src/index.js';
+import { launchIssues, rhythmIssues, sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, storyIssues, validateSceneProject } from '../src/index.js';
 
 const project = { version: 1, name: 'Film', scene: 'scenes/main.ts' };
 const meta = { width: 1920, height: 1080, duration: 10, fps: 10, background: '#000000' };
@@ -69,4 +69,23 @@ test('check warns when the moment is not the longest shot; shots without jobs ar
   assert.deepEqual(storyIssues(shots([4, 'demo'], [5, 'moment'])), []);
   assert.deepEqual(storyIssues(shots([3, 'moment'], [4, 'demo'], [5, 'moment'])), [], 'the longest of two moments counts');
   assert.deepEqual(storyIssues(shots([4], [3], [5])), []); assert.deepEqual(storyIssues(shots([4, 'demo'], [3, 'end'])), []); assert.deepEqual(storyIssues({}), []);
+});
+
+test('a launch film is asked for short shots and different handoffs; other films are not', () => {
+  const film = (lengths: number[], via: (string | undefined)[], launch = true) => {
+    let end = 0; const shots = lengths.map((l, i) => ({ end: end += l, title: `S0${i + 1} X`, ...(via[i] ? { via: via[i] } : {}) }));
+    return { duration: end, shots, ...(launch ? { pace: 'launch' as const } : {}) };
+  };
+  const good = film([2, 2.5, 1.25, 1.5, 2, 3, 3], ['rise', 'lift', 'flood', 'rise', 'turn', 'tuck']);
+  assert.deepEqual(launchIssues(good), []);
+  assert.deepEqual(launchIssues(film([4, 4, 4], [], false)), []);
+  assert.match(launchIssues(film([4, 4, 4], ['rise', 'lift']))[0]!, /^slow-cutting: half of the 3 shots last 4s or more/);
+  assert.match(launchIssues(film([2, 2, 2], ['rise']))[0]!, /^no-handoff: S02 does not say/);
+  const same = launchIssues(film([2, 2, 2, 2, 2, 2], Array(5).fill('lift')));
+  assert.match(same[0]!, /^repeated-handoff: 'lift' 5 times/); assert.match(same[1]!, /^few-handoffs: one kind of handoff in 6 shots/);
+});
+test('a launch film holds half a second, and its end card may outlast the moment', () => {
+  const shots = [{ end: 2, title: 'S01 A', settle: 1.4 }, { end: 5, title: 'S02 B', job: 'moment' as const }, { end: 8.2, title: 'S03 C', job: 'end' as const }];
+  assert.deepEqual(storyIssues({ shots, pace: 'launch' }), []);
+  assert.equal(storyIssues({ shots }).length, 2);
 });

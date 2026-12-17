@@ -17,5 +17,5 @@ export type * from './protocol.js';
 export { sceneRuntimeKey } from './scene-inputs.js';
 export { GUIDE, SKILL, SKILL_REFERENCES, sharedSkillFiles, obsoleteStoryboardFiles, projectGuide, isLegacyAgentFile } from './guide.js';
 export type { Crossing, HoldMotion, MotionFrames, StillText } from './smoothness.js';
-export { crossings, frameDiffs, holdMotion, smoothness, smoothnessReport, MOTION_LIMITS } from './smoothness.js';
+export { crossings, deadTime, DEAD_TIME, frameDiffs, holdMotion, smoothness, smoothnessReport, MOTION_LIMITS } from './smoothness.js';
 export type { Smoothness, SmoothnessOptions, MotionEvent, MotionEventKind } from './smoothness.js';

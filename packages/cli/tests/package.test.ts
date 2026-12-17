@@ -50,7 +50,7 @@ test('the npm package holds only what runs: no sources, sourcemaps or dev tools,
     // Identical files are stored once: the ten stage films share one copy of each Inter font.
     const inter = Object.entries(bundle.files).filter(([path]) => /^examples\/stage-[^/]+\/assets\/Inter-Regular\.otf$/.test(path));
     assert.equal(inter.length, 10); assert.equal(new Set(inter.map(([, stored]) => stored)).size, 1);
-    for (const extra of ['extras/cinema/cinema.ts', 'extras/cjk/cjk.ts', 'extras/cjk/fonts/NotoSansCJKtc-Medium-subset.otf', 'extras/three/three.module.js', 'extras/music/score.py', 'extras/walkthrough/walkthrough.ts', 'extras/stage/stage.ts'])
+    for (const extra of ['extras/cinema/cinema.ts', 'extras/cjk/cjk.ts', 'extras/cjk/fonts/NotoSansCJKtc-Medium-subset.otf', 'extras/three/three.module.js', 'extras/music/score.py', 'extras/walkthrough/walkthrough.ts', 'extras/stage/stage.ts', 'extras/launch/launch.ts'])
       assert.ok(files.includes(extra), `extras ship in the package: missing ${extra}`);
     const manifest = JSON.parse(execFileSync('tar', ['xzOf', join(out, 'mografy-0.0.0-test.tgz'), 'package/package.json'], { encoding: 'utf8' }));
     assert.deepEqual(Object.keys(manifest.dependencies).sort(), ['esbuild', 'protobufjs', 'ws', 'zod']);

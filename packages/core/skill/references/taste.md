@@ -34,7 +34,7 @@ Decide these once, before the first shot, as tokens at the top of the scene (`co
 
 ## Motion
 
-13. **Every motion has a cause and ends.** Something visible causes each change (a click, a line arriving, a beat), and every move settles. Nothing drifts, bobs, breathes or slowly zooms during a hold.
+13. **Every motion has a cause and ends.** Something visible causes each change (a click, a line arriving, a beat), and every move settles. Nothing drifts, bobs, breathes or slowly zooms during a hold (a launch film is the exception: it never stands still, [launch-film.md](launch-film.md#2-what-the-good-ones-do-in-numbers)).
     Good: the card pops because the cursor clicked, settles in 0.5 s and is perfectly still. Bad: particles float and the headline creeps larger while the viewer reads.
 14. **One motion vocabulary.** Entrances `springs.out`, cards and buttons `springs.pop`, any move through several poses one `keys` curve, the camera `cameraPath`, a single short exit `ease.inOutCubic`, a text stagger 0.05–0.08 s. Related parts share a curve.
     Good: every card enters on the same spring; a long move flows through its poses on one curve. Bad: three separately eased segments chained, so the object stops at each join (`check --motion` reports a hard stop).

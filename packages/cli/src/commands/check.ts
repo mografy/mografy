@@ -1,7 +1,7 @@
 // `mografy check`: compile and trial-render, through the running player when there is one.
 import { realpath } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { frameCostReport, readApiResponse, rhythmIssues, sendApi, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues } from '@mografy/core';
+import { frameCostReport, launchIssues, readApiResponse, rhythmIssues, sendApi, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues } from '@mografy/core';
 import type { FrameCost, Smoothness, Snapshot } from '@mografy/core';
 import { Project, findServer } from '@mografy/server';
 import { displayPath, requireProject } from '../paths.js';
@@ -25,7 +25,7 @@ export async function checkProject(dir: string, motion = false) {
     // Built-in components are single loops with no storyboard; every film carries its S01… shots and tagged layers.
     // A Mografy Motion animation is one piece made in Motion: no storyboard shots or style.md to ask for.
     const motion = !!snapshot.project?.motion;
-    const labels = component || motion ? [] : [...shotLabelIssues(meta), ...rhythmIssues(meta), ...storyIssues(meta)];
+    const labels = component || motion ? [] : [...shotLabelIssues(meta), ...rhythmIssues(meta), ...storyIssues(meta), ...launchIssues(meta)];
     if (labels.length) console.log(labels.map(issue => `! ${issue}`).join('\n'));
     if (meta.tempo) {
       const issues = tempoIssues(meta, snapshot.project?.audio);

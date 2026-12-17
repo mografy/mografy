@@ -336,10 +336,12 @@ export interface BeatInput {
   settle?: number;
   /** How many parts (rows, fields, cards) there are to read once settled: more than three need a longer hold. */
   items?: number;
+  /** How this shot becomes the next one, in a word ('rise', 'lift', 'flood', 'through', 'turn', 'tuck', 'swap', 'cut'); `mografy check` counts the kinds of a launch film. */
+  via?: string;
 }
 export type ShotJob = 'hook' | 'problem' | 'pause' | 'reveal' | 'demo' | 'moment' | 'end';
 /** What a shot says about its story, only when it is given. */
-type ShotStory = Pick<BeatInput, 'job' | 'settle' | 'items'>;
+type ShotStory = Pick<BeatInput, 'job' | 'settle' | 'items' | 'via'>;
 export interface Beat extends ShotStory { index: number; title: string; start: number; end: number; stop: number; handoff: number; note: string }
 export interface Beats {
   list: readonly Beat[];
@@ -355,7 +357,7 @@ export interface Beats {
   /** A shot by title. */
   get(title: string): Beat;
 }
-const story = (b: ShotStory): ShotStory => ({ ...(b.job ? { job: b.job } : {}), ...(b.settle !== undefined ? { settle: b.settle } : {}), ...(b.items !== undefined ? { items: b.items } : {}) });
+const story = (b: ShotStory): ShotStory => ({ ...(b.job ? { job: b.job } : {}), ...(b.settle !== undefined ? { settle: b.settle } : {}), ...(b.items !== undefined ? { items: b.items } : {}), ...(b.via ? { via: b.via } : {}) });
 /**
  * One table for the film's timing. Write the shots once here and derive `meta.shots`, review times and handoff
  * windows from it, so a retimed shot moves everything with it.

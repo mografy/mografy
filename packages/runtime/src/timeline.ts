@@ -377,7 +377,7 @@ export const FILM_COLOUR = SHOT_COLOURS[7]!;
 export const shotColour = (n: number) => SHOT_COLOURS[((Math.max(1, Math.floor(n)) - 1) % 7)]!;
 
 /** What `beats([...])` says about a shot for the checks: it stays with the shot when the timeline moves or trims it. */
-type ShotIn = { end: number; stop?: number | undefined; title?: string | undefined; handoff?: number | undefined; job?: string | undefined; settle?: number | undefined; items?: number | undefined };
+type ShotIn = { end: number; stop?: number | undefined; title?: string | undefined; handoff?: number | undefined; job?: string | undefined; settle?: number | undefined; items?: number | undefined; via?: string | undefined };
 export interface ShotSequence {
   duration: number;
   shots: ShotIn[];
@@ -408,7 +408,7 @@ export function shotSequence(shots: readonly ShotIn[], duration: number, edits: 
       ...(shot.stop !== undefined ? { stop: move(shot.stop) } : {}),
       ...(shot.settle !== undefined ? { settle: move(shot.settle) } : {}),
       ...(shot.handoff !== undefined ? { handoff: shot.handoff * scale } : {}),
-      ...(shot.job !== undefined ? { job: shot.job } : {}), ...(shot.items !== undefined ? { items: shot.items } : {}),
+      ...(shot.job !== undefined ? { job: shot.job } : {}), ...(shot.items !== undefined ? { items: shot.items } : {}), ...(shot.via !== undefined ? { via: shot.via } : {}),
     };
   }).filter((shot, i, all) => i === 0 || shot.end > all[i - 1]!.end);
   return {

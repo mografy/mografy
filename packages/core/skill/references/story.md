@@ -1,6 +1,6 @@
 # Story: what each shot says sets its pace
 
-Read before the shot table of any film. A film feels natural when its speed follows what it is saying. Decide what each shot tells before you decide its seconds; then the change of speed is the story, and a viewer knows where they are without reading. [taste.md](taste.md) says how one move and one hold are timed; this file says how the whole film breathes.
+Read before the shot table of any film. A film feels natural when its speed follows what it is saying. Decide what each shot tells before you decide its seconds; then the change of speed is the story, and a viewer knows where they are without reading. [taste.md](taste.md) says how one move and one hold are timed; this file says how the whole film breathes. A launch film has its own lengths and holds ([launch-film.md](launch-film.md)); the jobs, See and Done are the same.
 
 ## Every shot has a job, a sentence and a check
 

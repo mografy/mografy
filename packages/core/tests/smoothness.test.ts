@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crossings, frameDiffs, holdMotion, smoothness, smoothnessReport } from '../src/index.js';
+import { deadTime, crossings, frameDiffs, holdMotion, smoothness, smoothnessReport } from '../src/index.js';
 import type { MotionFrames } from '../src/index.js';
 
 const SIZE = 100, STEP = 1 / 30;
@@ -101,4 +101,12 @@ test('something that runs over standing words is a crossing; past them, or words
   assert.deepEqual(crossings(picture(60, f => [f, 24])), []);
   assert.deepEqual(crossings(picture(60, () => undefined, f => f / 59)), []);
   assert.deepEqual(crossings(picture(60, f => [f, 17]), ['Ready when you are']), [], 'a subtitle stands over the film');
+});
+
+test('a launch film that stands still is told how much and where; the end card may rest', () => {
+  const still = deadTime(picture(181, () => undefined, f => f < 90 ? 1 : f % 2), 6);
+  assert.deepEqual(still.runs.map(r => [r.from, Math.round(r.to)]), [[0, 3]]); assert.ok(still.share > .4 && still.share < .6);
+  const said = smoothnessReport({ step: STEP, frames: 181, max: { time: 0, diff: 0 }, events: [], dead: still }).warnings;
+  assert.match(said[0]!, /^dead-time: .* % of the time/); assert.match(said[1]!, /^dead-stretch: nothing moves at 0\.00s/);
+  assert.deepEqual(deadTime(picture(181, () => undefined, f => f < 90 ? f % 2 : 1), 3).runs, []);
 });

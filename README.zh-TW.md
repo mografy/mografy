@@ -66,7 +66,7 @@ mografy/
 
 **FFmpeg 和 Chromium**：都不用自己安裝。檢查和匯出會用電腦上的 Chrome 或 Edge 算繪；第一次匯出影片時，FFmpeg 會自動下載到工作區裡（沒有 Chrome 或 Edge 時，Chromium shell 也一樣）。想事先下載可以執行 `npx mografy setup`，細節請看[設定說明](docs/configuration.md)。
 
-extras（cinema、含字型的 cjk、three、d3、p5、music、walkthrough、stage）隨 Mografy 一起安裝，`npx mografy add <extra> projects/<影片>` 不用連網。模板和參考影片也隨 `init` 安裝；Showcase 影片要等 `npx mografy add` 第一次用到時才下載。
+extras（cinema、含字型的 cjk、three、d3、p5、music、walkthrough、stage、launch）隨 Mografy 一起安裝，`npx mografy add <extra> projects/<影片>` 不用連網。模板和參考影片也隨 `init` 安裝；Showcase 影片要等 `npx mografy add` 第一次用到時才下載。
 
 **選用：全域安裝**：`npm install -g mografy` 會把 `mografy` 指令加進 PATH，在任何資料夾都能用；`npx skills add mografy/mografy -g` 會替電腦上所有代理安裝 Skill。用 `npm install -g mografy@latest` 和 `npx skills update` 更新。
 
@@ -114,7 +114,7 @@ Skill 的原稿寫在 [`packages/core/skill/`](packages/core/skill/)，產生到
 - **模板**：43 個做產品影片用的現成場景，包括開場、字幕、裝置畫面、步驟、數字、評價、結尾卡和轉場，其中 22 個為 9:16 設計，21 個為 16:9 設計。`npx mografy add hook-impact three-steps cta-endcard projects/my-film` 會用它們組出一支可以播放的影片。全部模板可以在 [mografy.app/library/templates](https://www.mografy.app/library/templates) 瀏覽。
 - **參考影片**：12 秒的[介紹影片](examples/mografy-intro)和十支 `stage-*` 產品介面短片都隨 `init` 安裝。[作品集](https://www.mografy.app/showcase)上較長的影片是加入時才下載，例如 `npx mografy add film-starter projects/my-film`。
 - **內建元件**：16 個可以播放、也可以拿來改的小動畫，分成文字與數字、品牌與版面、互動、指示器四類。
-- **Extras**：影片需要時，代理才會複製進專案的輔助工具。包括 `cinema`（攝影機運動與轉場）、`cjk`（直排中日文）、`three`（Three.js 3D）、`d3`（D3 資料視覺化）、`p5`（p5.js 生成藝術，LGPL-2.1）、`music`（對準影片段落的配樂）、`walkthrough` 和 `stage`（產品介面），例如 `npx mografy add cinema cjk projects/my-film`。
+- **Extras**：影片需要時，代理才會複製進專案的輔助工具。包括 `cinema`（攝影機運動與轉場）、`cjk`（直排中日文）、`three`（Three.js 3D）、`d3`（D3 資料視覺化）、`p5`（p5.js 生成藝術，LGPL-2.1）、`music`（對準影片段落的配樂）、`walkthrough` 和 `stage`（產品介面）、`launch`（產品發表片：立體介面、景深、背光和換鏡頭），例如 `npx mografy add cinema cjk projects/my-film`。
 
 直接執行 `npx mografy add` 可以列出全部項目。
 

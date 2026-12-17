@@ -5,7 +5,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import {
   EXPORT_PRESETS, EXPORT_SIZES, aspectRatioSchema, MP4_PORTRAIT_SIZES, exportFormatSchema, exportPresetSchema, frameCostReport, isVideoFormat,
-  rhythmIssues, sharedSkillFiles, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues,
+  launchIssues, rhythmIssues, sharedSkillFiles, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues,
   applyTimelineOps, captionStyleOf, clipEnd, mediaKind, normalizeTimeline, sortTracks,
 } from '@mografy/core';
 import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
@@ -80,7 +80,7 @@ function checkLines(snapshot: CheckResult, hasStyle: boolean, component = false)
     if (issues.length) throw new Error(issues.join('\n'));
     lines.push(`✓ ${meta.shots.length} shot${meta.shots.length === 1 ? '' : 's'}`);
   }
-  if (!component) warnings.push(...shotLabelIssues(meta), ...rhythmIssues(meta), ...storyIssues(meta));
+  if (!component) warnings.push(...shotLabelIssues(meta), ...rhythmIssues(meta), ...storyIssues(meta), ...launchIssues(meta));
   if (meta.tempo) {
     const issues = tempoIssues(meta, snapshot.project?.audio);
     if (issues.length) warnings.push(...issues);

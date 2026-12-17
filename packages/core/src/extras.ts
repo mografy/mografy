@@ -79,6 +79,12 @@ export const EXTRAS: Record<string, Extra> = {
     reference: 'ui-stage.md',
     next: "import { play, wait, set, click, tap, type, focus, mark, withStage, createKit, look, pin } from './stage.js';",
   },
+  launch: {
+    summary: 'Launch films: interface on tilted slabs with depth of field and light, settling type, handoffs, a pressing hand (WebGL 2, no library)',
+    files: [['launch/launch.ts', 'scenes/launch.ts'], ['launch/launch-demo.ts', 'scenes/launch-demo.ts']],
+    reference: 'launch-film.md',
+    next: "import { prepareLaunch, slab, poses, aim, drift, kinetic, flood, lift, through, light, hand } from './launch.js';",
+  },
 };
 
 /**
