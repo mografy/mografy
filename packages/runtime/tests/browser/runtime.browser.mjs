@@ -338,6 +338,19 @@ try {
     assert.equal(at(100, 100), at(175, 100));
     assert.ok(at(100, 100) > 100 && at(100, 100) < 160);
   });
+  await check('steady type moves by less than a pixel a frame without stepping', async () => {
+    await page.evaluate(() => window.mografy.load('film', { renderScale: 1 }));
+    const y = [];
+    for (let i = 0; i <= 20; i++) {
+      const px = await page.evaluate(t => window.mografy.pixels(t, { mode: 'glide' }), i / 30);
+      let sum = 0, weight = 0;
+      for (let k = 0; k < px.length; k += 4) { const v = Math.max(0, px[k] - 30); sum += v * Math.floor(k / 1600); weight += v; }
+      y.push(sum / weight);
+    }
+    const step = (y[20] - y[0]) / 20, off = Math.max(...y.map((v, i) => Math.abs(v - y[0] - step * i)));
+    assert.ok(Math.abs(step) > .03, `it moves: ${step}`);
+    assert.ok(off < .12, `${off} px from an even move`);
+  });
   await check('stats count filters set on the frame context', async () => {
     await page.evaluate(() => window.mografy.load('film', { renderScale: 1 }));
     await page.evaluate(() => window.mografy.render(0, { mode: 'filters' }));

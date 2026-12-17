@@ -1,9 +1,9 @@
 // Exercises the whole-film helpers: camera, layers, one-pass blur, bloom and shadow-blurred text.
-import { blurLayer, blurText, bloom, cameraPath, layer, withCamera } from '@mografy/runtime';
+import { blurLayer, blurText, bloom, cameraPath, layer, steady, text, withCamera } from '@mografy/runtime';
 import type { FrameContext } from '@mografy/runtime';
 
 export const meta = { width: 400, height: 200, duration: 4, fps: 30, background: '#101418' };
-export const params = { mode: { name: 'Mode', type: 'enum' as const, default: 'all', options: ['all', 'blurText', 'filterText', 'overlap', 'filters', 'glowFull', 'glowBounds', 'shadowFrame', 'shadowLayer'] } };
+export const params = { mode: { name: 'Mode', type: 'enum' as const, default: 'all', options: ['all', 'glide', 'blurText', 'filterText', 'overlap', 'filters', 'glowFull', 'glowBounds', 'shadowFrame', 'shadowLayer'] } };
 export function setup() {}
 
 const cam = cameraPath([[0, 200, 100, 1], [2, 230, 90, 1.6, .05], [4, 200, 100, 1.2]]);
@@ -12,6 +12,11 @@ export function renderFrame(ctx: FrameContext, time: number, p: { mode: string }
   if (p.mode === 'blurText' || p.mode === 'filterText') {
     if (p.mode === 'blurText') blurText(ctx, 'Blur', 60, 130, { size: 90, color: '#ffffff', family: 'sans-serif', weight: 700 }, 6);
     else ctx.withCanvas(x => { x.filter = 'blur(6px)'; x.font = '700 90px sans-serif'; x.fillStyle = '#ffffff'; x.fillText('Blur', 60, 130); });
+    return;
+  }
+  if (p.mode === 'glide') {
+    // moves .05 px a frame: far under a pixel, so a glyph that snaps stands still and then steps
+    withCamera(ctx, { x: 200, y: 100 - time * 1.5, zoom: 1 }, x => steady(x, 'line', [40, 60, 320, 90], y => text(y, 'Glide', 60, 120, { size: 40, color: '#ffffff', family: 'sans-serif', weight: 700 })));
     return;
   }
   if (p.mode === 'overlap') {
