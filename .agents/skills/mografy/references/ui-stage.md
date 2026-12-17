@@ -6,6 +6,8 @@
 
 Use it when the brief is "show how it feels to use" in one to three actions, 4–12 s, often looping. Use [product-walkthrough.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/product-walkthrough.md) instead for a longer tour through several screens (4–8 steps, cards that grow into each other), and both together when a walkthrough needs a stage-style hero shot.
 
+What makes the interface right to use (directions, durations, states, target sizes, contrast) is in [ux.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/ux.md).
+
 ## The product is the hero
 
 - **Big.** The UI fills at least 60 % of the frame height (in 16:9 a phone about 1,100 px tall, cropped by an edge), and the camera pushes in (1.2–1.4×) on the element being used. Copy never shrinks the UI: in a promo under 12 s the UI and the end card carry the words; a headline, if any, sits above the UI or gets its own beat.

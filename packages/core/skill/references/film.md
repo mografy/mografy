@@ -22,11 +22,13 @@ The board is what the person approves; nothing else is built before their yes.
 
 1. **Plan** in `storyboards/storyboard.md`: a **Status** section (below), then audience, message, aspect ratio, length, copy language, music, the idea sentence, the design system as tokens (taste.md 9–12) and the assets. Then the shot table:
 
-| Shot | Time (s) | Key frame: composition and assets | Action and poses | Camera | Copy / audio | Handoff to next |
-| --- | --- | --- | --- | --- | --- | --- |
-| S01 | 0.0–2.0 | Logo centred, generous margins | Anticipation 0.15, reveal 0.4, settle 1.1, hold | Still | No copy | Logo position becomes S02's dot |
+| Shot | Time (s) | Job | See | Done | Key frame: composition and assets | Action and poses | Camera | Copy / audio | Handoff to next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S01 | 0.0–2.5 | hook | "This is about one sentence" | 1.4 s: the line is readable, holds 1 s, only the caret blinks | One line of type at 2× size, centred, generous margins | Anticipation 0.15, reveal 0.4, settle 0.8, hold | Still, close | The sentence itself | The caret becomes S02's input field |
 
-2. **Draw** it: `storyboards/storyboard.html` (one card per shot: the ID, time, key frame drawn on Canvas from the tokens or an existing asset, action, handoff; self-contained, no remote files, no GSAP or SVG layers) and **one PNG per shot's key frame** in `storyboards/` (`S01.png`, …), rendered from the HTML board in Claude (an Artifact as well when available), made with image generation in Codex. Never claim a board you did not make.
+   **Job** (`hook`, `problem`, `pause`, `reveal`, `demo`, `moment`, `end`) sets how fast the shot runs; **See** is the one sentence the viewer understands when it ends; **Done** is what the review checks on its key pose ([story.md](story.md)). The board's card for each shot shows all three, and in the scene they go into the beat's `note`, beside the title that `meta.shots` takes.
+
+2. **Draw** it: `storyboards/storyboard.html` (one card per shot: the ID, time, key frame drawn on Canvas from the tokens or an existing asset, job, See, Done, action, handoff; self-contained, no remote files, no GSAP or SVG layers) and **one PNG per shot's key frame** in `storyboards/` (`S01.png`, …), rendered from the HTML board in Claude (an Artifact as well when available), made with image generation in Codex. Never claim a board you did not make.
 3. **Show** the PNGs and the HTML, with the idea in one line, and ask for a yes (**Confirm ①**). Revise the board until the person is satisfied; only then create the scene, add assets or extras and build. Before the yes, write nothing outside `storyboards/` and `style.md` except the reference film you read (create the project folder for it if needed; after the yes `npx mografy init projects/<name>` inside a workspace).
 
 Rules for every board: shot IDs `S01`, `S02`, … in order with contiguous times covering the length, on every panel, PNG and note; each beat title in the scene starts with its ID (`'S01 Open'`). Name what each cut hands over and plan one continuous camera (taste.md 18–20). Give each line its caption hold; cut copy when it does not fit. **Portrait**: label it **9:16 portrait** and draw tall panels with a vertical composition. A board is a concept; only rendered frames prove the film.

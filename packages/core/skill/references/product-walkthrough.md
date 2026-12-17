@@ -2,6 +2,8 @@
 
 [walkthrough.ts](__REPOSITORY__/extras/walkthrough/walkthrough.ts) turns a product's screens into a film. Claude or Codex look at screenshots of each step that the user provides, redraw the real UI as large, simplified cards, and film only the action on each card. Every card grows out of the control that was just used, one film camera frames the whole piece while each card pushes in on its own control with a local zoom, and a big cursor (or a finger tap) does the clicking. [walkthrough-demo.ts](__REPOSITORY__/extras/walkthrough/walkthrough-demo.ts) is a twelve-second tour: a fictional quoting app goes from an empty list to an AI-drafted quote to a shared link in four cards.
 
+What makes the interface right to use (directions, durations, states, target sizes, contrast) is in [ux.md](ux.md).
+
 A product promo (產品宣傳片) is this workflow with a brand opener and ending: the board comes first and is approved before any animation (step 5), and every rule of [taste.md](taste.md) applies.
 
 ## When to use it

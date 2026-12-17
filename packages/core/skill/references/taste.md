@@ -11,6 +11,7 @@ The look and motion of a Mografy film, read before the board and before delivery
 3. **One action per shot.** Each shot has one lead action; everything else waits or supports it. 2.5–4 s per shot for UI and explanation, longer for a reading hold.
    Good: the button is pressed and only the card opens. Bad: the press, a headline swap and a background colour change happen together, and nothing reads.
 4. **Length comes from holds.** To hit a length, change holds; never speed up an action or the whole film (it looks like a glitch). Something meaningful is on screen within the first 0.3 s.
+5. **Jobs set the speed.** Each shot's job in the story sets its pace, on one pulse, with a near-still of 0.3–0.5 s before the reveal and before the moment ([story.md](story.md)).
 
 ## Type and layout
 

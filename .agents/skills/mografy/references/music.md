@@ -40,6 +40,10 @@ Unless the project's `style.md` or the user says otherwise:
 5. **Check the timeline image.** Each section is a block whose colour is its mood and height its energy; white lines are hits; the waveform is underneath. Confirm that swells and impacts land on the hit lines and that the loudest passages match the film's climax. You cannot hear the result: say so, and ask the user to listen with the animation in the player.
 6. **Iterate from the cues, never the audio file.** When the user says it is too busy, too dark or too loud, or when the scene's timing changes, edit `music.json` and regenerate. Keep the previous audio file under a new name if the user may want to compare.
 
+## Grid
+
+Anchor the bar line on the film's biggest moment, then pick the tempo so that the other key moments land on downbeats too: set `offset` so that a bar starts on the moment, try tempos around the mood's (90–125 for most films), and keep the one where the reveal, the moment and the logo all fall on a bar or its third beat. Give `bpm`, `offset` and `beatsPerBar` to `meta.tempo`, the cues and `mografy.json` alike, and build the shot ends from `tempoGrid` ([scene-authoring.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/scene-authoring.md#tempo-and-music)). A film planned on a pulse without music ([story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md)) already has its grid: 0.5 s is 120 BPM.
+
 ## Cue file
 
 | Field | Meaning |
