@@ -22,6 +22,7 @@ npx mografy@latest init
 - **發表片的更多動作**：`launch` extra 新增 `phrase`（每個字有自己的出現時間，也能帶游標打字）、`petal`（畫面圍著一句話排成一圈）、`iris` 和 `funnel`（兩種換鏡頭）、`arrive`（柔和到位）、`shade`（視窗往暗處漸暗）；`poses` 在關鍵點之間不再衝過頭。發表片輸出超過 30 fps（`heavy-playback`）或重點鏡頭太短（`moment-rushed`）時，`check` 會提醒。
 - **照著參考片學**：Skill 的 `launch-film.md` 說明怎麼逐鏡頭研究一支影片並排比較，同時不拿它的品牌、文案和畫面。
 - **配樂**：`beat`（很輕的低音脈動）和 `swell`（氣流和低音和弦，推進到重點）；風聲更柔。
+- **發表片的連續性** — `launch` extra 新增 `pan`（兩個鏡頭在同一條帶子上）和 `pushed`（被下一個東西的邊推走）；Skill 的 `launch-film.md` 要求每個接點都有一樣東西帶過去；`check --motion` 會在接點經過空畫面、出現沒有來由的東西、閃光或半路折返時警告 `not-joined`。
 - **`steady`**：慢慢移動或縮放的文字不再一格一格抖動；`kinetic` 和 `phrase` 已經使用。`swift` 讓移動太快的面板柔一點，不出現一排排殘影。
 
 ### 變更

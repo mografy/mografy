@@ -73,6 +73,19 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 
 ## 5. From one shot to the next
 
+**The film reads as one movement.** Nothing pops, vanishes, starts again from rest or turns back for no reason, and no two unrelated pictures follow each other. Smooth frames are not enough: a line that fades out softly, an empty ground, then a window that fades in softly has no jump in it, and it is what people call choppy.
+
+**One carrier a cut.** Before building, name for every row of the shot table the one thing that is on screen on both sides. At the cut it has one place, size, colour and speed, drawn by one owner. Four ways, in this order:
+
+1. **It becomes the next thing**: a pressed button the drop, a capsule the mark, the dropped file the bill. Lerp box, radius and colour; inside words leave before the shape changes.
+2. **It stays**: the same window, row or card, and the camera moves on. Lift a part with `part()` and `mixPose`.
+3. **It is pushed**: the next thing's edge drives it out (`pushed(rest, edge)`), so both move at one speed.
+4. **One strip**: with nothing in common, both shots ride one camera move, `const p = pan(t, cut, [0, -1080])`: the old one drawn at `p.out`, the new one at `p.in`, both whole, fastest on the cut.
+
+So: no fade between shots (a fade is for light and for small things beside the carrier), entrances from off the frame or out of the carrier, speed above zero through the cut, the direction of the last cut kept unless something turns it, and 6–12 frames in which both are seen. The same holds inside a shot: a second line pushes the first, and what is put down is the thing that is there afterwards.
+
+`npx mografy check --motion` warns `not-joined` for cuts with an empty frame, a newcomer nothing leads to, a flash or a turn back. It misses a solid thing that is simply unrelated, so still look at sixteen frames across every cut.
+
 | `via` | What happens | With |
 | --- | --- | --- |
 | `rise` | The next thing comes up from below in perspective while the line leaves upwards | `poses` from `y` 1700, `rx` 50–60, 0.6–0.9 s `arrive` |
@@ -83,14 +96,14 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 | `through` | The old shot rushes past the eye, the new one is behind it | `through(k)` and `view()`, 0.75 s |
 | `turn` | A card turns to its edge; what comes round is the next screen | `ry` to 90 in, from −88 out, 0.35 s + 0.5 s |
 | `tuck` | The full frame shrinks into a picture inside the next screen | a clip and a scale to the `project()`ed box, 0.8 s |
-| `swap` | One line of type replaces another in the same place | `kinetic` with `out` 0.25 s before the next `start`; the old line is gone before the new one's first letter can be read |
-| `carry` | The line is taken sideways or down, the next comes after it as if on one strip | one `x` for both, 0.4 s `ease.inOutCubic` |
+| `swap` | One line of type replaces another in the same place | `pan`: the new line pushes the old one out, never a fade in place |
+| `carry` | The line is taken sideways or down, the next comes after it as if on one strip | `pan` sideways, 0.8 s |
 | `pull` | From one part, filling the frame, back to the whole it belongs to | `poses` with `aim`, 0.5 s |
 | `morph` | One shape becomes another: rows a capsule, a bar a badge, tiles a ring of dots | one owner, `lerp` its box and radius; give each piece the nearest place so no two cross |
 | `iris` | The pressed point opens in rings of colour until the next ground is there | `iris(ctx, x, y, k, next)`, 0.7 s |
 | `funnel` | The whole frame narrows at the waist and is drawn away | `funnel(ctx, box, k, draw)`, 0.6 s |
 
-Each overlaps its neighbour by 0.2–0.4 s: the next is already arriving as the last one leaves. Look at eight frames across every one of them, not only at the key poses.
+Each overlaps its neighbour by 0.2–0.4 s: the next is already arriving as the last one leaves.
 
 ## 6. Type, hand and pace
 
@@ -125,7 +138,8 @@ When there is no real product, or the person asks for a concept (虛構、概念
 | "It just sits there" | Nothing stands still for 1.5 s: drift, settle, light; three times more of it than feels needed on a still |
 | "Playback is not smooth" | 30 fps (§4); then look for steps of a frame in the motion |
 | Every word a little late | Time a word by when it can be read, not by when it starts |
-| The last line still there under the next | It is at alpha 0 when the next can be read; check the middle frame |
+| The last line still there under the next | Both on one strip (`pan`), so they never share a place |
+| "The animation is not continuous" | An old thing fades out, a new one fades in: give the cut a carrier (§5) |
 | A white flash when a window opens | Let light reach it from the pressed part outwards, 0.5 s |
 | Something flies through the middle to its new place | Order the pieces by angle or place before they move |
 | "Too empty" | A whole screen first, with pictures, names and numbers; then close on one part |
@@ -162,8 +176,8 @@ When the person only wants that quality and not that structure, do the same on t
 ## 11. Before delivery
 
 - [ ] Every row's `Done` ticked on its key pose (S03 ✓, S05 ✗ fixed …), and the table goes to the person with the preview.
-- [ ] Eight frames across every handoff looked at: no empty frame, no double, no hole, nothing cut by the edge by accident.
-- [ ] `mografy check` and `mografy check --motion` clean: no `slow-cutting`, `repeated-handoff`, `no-handoff`, `dead-time` or `dead-stretch`.
+- [ ] Sixteen frames across every handoff looked at, its carrier named: no empty frame, no double, no hole, nothing cut by the edge by accident.
+- [ ] `mografy check` and `mografy check --motion` clean: no `slow-cutting`, `repeated-handoff`, `no-handoff`, `not-joined`, `dead-time` or `dead-stretch`.
 - [ ] Muted, the first 10 s say what the product does in one sentence, and the moment is unmistakable.
 - [ ] Every word is spelled right at full size, every name, date and number agrees from shot to shot, and nothing overlaps.
 - [ ] One logo, at the end.

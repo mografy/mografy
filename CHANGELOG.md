@@ -23,6 +23,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **Working from a reference film** — the Skill's `launch-film.md` says how to study one shot by shot and compare side by side, without taking its brand, words or artwork.
 - **Music** — `beat` (a soft low heartbeat) and `swell` (air and a low chord drawn into a moment); whooshes are softer.
 
+- **Continuity of launch films** — the `launch` extra gains `pan` (two shots on one strip) and `pushed` (a thing driven out by the next one's edge); the Skill's `launch-film.md` asks for one carrier at every cut; `check --motion` warns `not-joined` where a cut passes through an empty frame, brings something nothing led to, flashes or turns back.
 - **`steady`** — type that moves or scales slowly glides instead of stepping from pixel to pixel; `kinetic` and `phrase` use it. `swift` softens a slab that crosses the frame too fast for its motion blur.
 
 ### Changed
