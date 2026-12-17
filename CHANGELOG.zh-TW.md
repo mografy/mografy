@@ -17,6 +17,7 @@ npx mografy@latest init
 ### 新增
 
 - **產品發表片**：新的 `launch` extra（`npx mografy add launch`）。介面放在傾斜的立體面板上，有景深、對焦轉移和邊緣背光；文字放大模糊進場，之後持續緩慢收縮；九種換鏡頭的方式；一隻大的按壓手。Skill 的 `launch-film.md` 依此重寫，目標數字是逐格量產品影片得來的。
+- **發表片的三種風格**：Skill 新增 `launch-styles.md`，有 Daylight（明亮）、Glow（深色發光）、Midnight（近黑極簡）三份配方，用數字寫清楚底色、光、介面擺法、換鏡頭、文字、節奏和配樂速度，也寫了什麼時候適合、什麼時候會失敗。需要照片時可以用免費授權的真照片：先列清單讓你同意，再下載並附上來源。
 - **`meta.pace: 'launch'` 和 `via`**：發表片會檢查鏡頭太長（`slow-cutting`）、換鏡頭的方式（`no-handoff`、`repeated-handoff`、`few-handoffs`）和畫面不動的時間（`check --motion` 的 `dead-time`、`dead-stretch`）。
 - **配樂**：`beat`（很輕的低音脈動）和 `swell`（氣流和低音和弦，推進到重點）；風聲更柔。
 

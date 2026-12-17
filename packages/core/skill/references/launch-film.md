@@ -11,6 +11,7 @@ Before any board, write in `storyboards/storyboard.md`:
 - **The moment**: the one thing only this product does, shown in a way no other film would. It gets the closest camera, the light and the longest hold.
 - **The story object**: one thing that travels through every cut (a dot, a line, a card) and, at the end, becomes part of the logo.
 - Product, length (30 s usual, 15 s for one thing shown once, 60 s at most), aspect, copy language, music.
+- **The look**: one of the three recipes in [launch-styles.md](launch-styles.md) (Daylight, Glow, Midnight), chosen by what the product can show.
 
 The person often gives one line. Do not send it back: choose the audience, the message and the moment yourself, write them down as your choice, and show them with the board. Ask only for what you cannot know or invent: real screenshots, a logo, a real price or date.
 
@@ -63,7 +64,7 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 - **Close means close**: crop in until the typed line is 5–6 % of the frame's height. Use `aim(size, point, to, pose)` to put a point of the screen where you want it.
 - Put `"canvas": "gpu"` and `"samples": 8` in `render`: the slabs and their blur export in about 2 minutes instead of 15, and fast moves leave a smooth trail instead of copies.
 - Give a slab whose drawing does not change a `key`, so its texture is kept. Paint pictures once into an `OffscreenCanvas` per size.
-- Pictures you do not have: draw a small scene in the film's palette (a dish from above, a window at dusk) with gradients, highlights and blur, not a grey box or an emoji. Do not download photographs without asking; real ones the person supplies look better than anything drawn, so say that.
+- Pictures you do not have: draw a small scene in the film's palette (a dish from above, a window at dusk) with gradients, highlights and blur, not a grey box or an emoji. That is the last resort where a photograph belongs (people, food, rooms, places): a drawn one always looks like an illustration. Use the person's own, or propose real free-licence photographs (Unsplash, Pexels): list what each is for with its link at Confirm ①, and after their yes download them, scale to the size shown, compress to 500 KB or less, and write photographer and link in `assets/CREDITS.md`.
 
 ## 5. From one shot to the next
 
@@ -132,3 +133,4 @@ When there is no real product, or the person asks for a concept (虛構、概念
 - [ ] Muted, the first 10 s say what the product does in one sentence, and the moment is unmistakable.
 - [ ] Every word is spelled right at full size, every name, date and number agrees from shot to shot, and nothing overlaps.
 - [ ] One logo, at the end.
+- [ ] The film's numbers stand beside its recipe's ([launch-styles.md](launch-styles.md)), and where it differs you can say why.
