@@ -23,7 +23,7 @@ export const content: FilmContent<typeof TOOL> = {
     S03: { tagline: 'Rotas that fill themselves' },
     S04: { line: 'Drop in who wants time off' },
     S05: { screen: empty, spot: 'button' },
-    S06: { screen: empty, spot: 'drop', item: request, line: 'As a photo, a form, a note', lights: 'row0' },
+    S06: { screen: empty, spot: 'drop', item: request, line: 'A photo or a note', lights: 'row0' },
     S07: { screen: request, line: ['Rotamo reads', 'every line'], spots: ['line0', 'line1', 'line2', 'line3', 'line4', 'total'] },
     S08: { line: 'Before the milk is hot' },
     S09: { screen: week, focus: 'button' },

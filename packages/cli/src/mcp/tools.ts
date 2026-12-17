@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import {
-  EXPORT_PRESETS, EXPORT_SIZES, aspectRatioSchema, MP4_PORTRAIT_SIZES, exportFormatSchema, exportPresetSchema, frameCostReport, isVideoFormat,
+  EXPORT_PRESETS, EXPORT_SIZES, aspectRatioSchema, MP4_PORTRAIT_SIZES, exportFormatSchema, exportPresetSchema, frameCostReport, gateRefusal, isVideoFormat,
   launchIssues, rhythmIssues, sharedSkillFiles, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues,
   applyTimelineOps, captionStyleOf, clipEnd, mediaKind, normalizeTimeline, sortTracks,
 } from '@mografy/core';
@@ -388,6 +388,8 @@ export function tools(hosts: Hosts): Tool[] {
         const dir = await hosts.resolve(args.project);
         const request = exportRequest(args);
         return hosts.with(dir, async host => {
+          const gates = request.format === 'mografy' ? undefined : await host.gates();
+          if (gates?.failures.length) throw new Error(gateRefusal(gates.failures));
           const started = await host.startRender(request);
           const cancel = () => { void host.cancelRender(started.id).catch(() => {}); };
           context.signal.addEventListener('abort', cancel, { once: true });

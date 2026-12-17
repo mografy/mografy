@@ -1,0 +1,160 @@
+# Launch films from a blueprint
+
+A launch film is **filled in, not designed**: three tables of shots whose length, order, camera, light, type and handoffs are set, and nineteen ready-made shots that draw them. You choose the table and write what is on the screens. Design a film of your own only when the person asks for one. Why each rule is there: [launch-film.md](launch-film.md).
+
+```sh
+npx mografy add projects/ blueprint-tool    # or blueprint-app, blueprint-statement: a whole film to refill
+npx mografy add launch <project>            # or only the kit, into a project you have
+```
+
+## Choose by what the product can show
+
+| | `TOOL` (44.9 s, 18 shots) | `APP` (31 s, 13 shots) | `STATEMENT` (34.2 s, 15 shots) |
+| --- | --- | --- | --- |
+| For | Software people work in all day | Something carried in a pocket | A service, an idea, anything without a pretty screen |
+| You need | One whole window, one document, one form, all about the same case | Three phone screens, four small cards; two or three photographs help | One window, four short quotes, one number that is true |
+| Ground | Night and day in turn | Day, one evening shot | Night, one morning |
+| Follows | One thing (a request, a bill, a ticket) from its arrival to done | A wish, and the one thing that answers it | A claim, the trouble with it, a promise |
+
+Two fit? Take the one whose screens you can fill with true content. A second film for the same person takes another one, another hue and other words.
+
+## Fill
+
+1. **One case.** Name the person, the thing and the number the film follows, before any line. Every screen shows that same case; the same name, date and sum come back in every shot.
+2. **`scenes/content.ts`**: `brand` (name, address, `mark` or `logo`), `look` (colours and type, below), `pictures`, and one entry a shot. Screens are `windowScreen`, `phoneScreen`, `formScreen`, `paperScreen`, `noteScreen` from `screens.ts`, or `shotScreen(picture, size, spots)` for a real screenshot. A screen is whole and dense: real names, numbers and dates, no "Lorem", no grey bars.
+3. **Words.** A line has at most the words and letters in the table, so it is large enough; `launchFilm` refuses a longer one and says which. Read the lines one after another without the pictures: they must tell the film. Say what the person gets, never "powerful", "seamless", "next-level". Verbs on buttons ("Ask Petra"), not "Submit".
+4. **The moment** (its `job` is `moment`) is the one thing only this product does. If that shot could stand in another product's film, choose another case.
+5. **`look`**: `night` and `day` are near black and near white with 2–4 % of the hue, `accent` the hue, `tint` its light, `warm` one second colour for the edge of things. Not indigo unless it is the brand's. Fonts stand in `mografy.json`; weight 600–700 for `head`.
+6. `stay` and `lift` go on with the **same screen object** in both shots; both shots name it.
+7. Check, look at every cut, then export when asked (the gates are below).
+
+## What you may not change
+
+The table: order, kinds, seconds, `via`, tone. They are what makes the film read as one movement, and `meta.blueprint` holds the film to them at export. Leave `launch.ts`, `shots.ts` and `blueprints.ts` as they are: what a film needs goes into `content.ts`. Do not add a fade, a title card, music, or a shot "because there is more to say": leave the weakest point out.
+
+When the person asks for another order or their own idea, write a table of your own: `launchFilm(myTable, content, { free: true })`. The shots, limits and handoffs still hold; every other gate too.
+
+## The three tables
+
+### TOOL
+
+| Shot | Seconds | What it shows | Kind | Fill | Words | Becomes the next by |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 | 1.4 | the job, in two or three words, filling the frame | `say` | `line` | ≤ 5 | `rise` |
+| S02 | 3 | what that job is like today: the line in the middle of everything that wants attention | `swarm` | `line`, `bits` (4–8 screens or notes) | ≤ 5 | `sink` |
+| S03 | 2.2 | the product by name, and what it does in a few words | `name` | `tagline` | ≤ 5 | `slide` |
+| S04 | 2 | the first thing you do, as an instruction too long for the frame | `run` | `line` | ≤ 8 | `rise` |
+| S05 | 1.9 | the one button that starts it, pressed | `press` | `screen`, `spot` | — | `stay` |
+| S06 | 3 | the thing itself dropped into the window, which takes it | `drop` | `screen`, `spot`, `item`, `line`, `lights`? | ≤ 5 | `zoom` |
+| S07 | 4.2 | the product reads it, line by line | `read` | `screen` (a paper), `line` [left, right], `spots` | ≤ 3 each half | `rise` |
+| S08 | 1.4 | how fast that was | `say` | `line` | ≤ 5 | `sink` |
+| S09 | 2.6 | the whole product with the result in it | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `stay` |
+| S10 | 1.8 | the button that opens it; the press turns night into day | `press` | `screen`, `spot` | — | `iris` |
+| S11 | 2.2 | the one thing left for a person to do | `type` | `line` | ≤ 8 | `rise` |
+| S12 | 2.4 | the list by day, one row about to be picked | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `lift` |
+| S13 | 2.2 | that row, large, switched on | `detail` | `screen`, `spot`, `line` | ≤ 5 | `flood` |
+| S14 | 3.6 | two choices and the button | `choose` | `screen` (a form), `spots` [2], `button` | — | `zoom` |
+| S15 | 3.2 | the people or steps that agree, one after the other | `stack` | `rows` (3–4 × [name, role]), `done`, `line` | ≤ 4 | `zoom` |
+| S16 | 2.4 | it is done | `done` | `line` | ≤ 5 | `fold` |
+| S17 | 1.8 | what your day is like now | `say` | `line` | ≤ 5 | `slide` |
+| S18 | 3.6 | the mark, the name, the address | `end` | `line`? | ≤ 6 | — |
+
+### APP
+
+| Shot | Seconds | What it shows | Kind | Fill | Words | Becomes the next by |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 | 1.3 | a wish, in two or three words | `say` | `line` | ≤ 5 | `rise` |
+| S02 | 2 | the rest of the wish, typed | `type` | `line` | ≤ 8 | `slide` |
+| S03 | 2.8 | one thing from life put into the phone | `drop` | `screen`, `spot`, `item`, `line`, `lights`? | ≤ 5 | `zoom` |
+| S04 | 3.4 | the three things it does with it, as three phones | `phones` | `screens` [3], `line` | ≤ 5 | `sink` |
+| S05 | 2.4 | what that adds up to, as one number | `count` | `from`, `to`, `before`?, `after`?, `line` | ≤ 5 | `rise` |
+| S06 | 2 | it is yours | `done` | `line` | ≤ 5 | `zoom` |
+| S07 | 2.4 | the screen you come back to, and a line about it | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `lift` |
+| S08 | 2.2 | one thing on it, large, switched on | `detail` | `screen`, `spot`, `line` | ≤ 5 | `slide` |
+| S09 | 2.8 | four people, places or versions of it | `fan` | `cards` [4], `line` | ≤ 5 | `rise` |
+| S10 | 1.9 | the button that shares or starts it; the press brings the evening | `press` | `screen`, `spot` | — | `iris` |
+| S11 | 2 | why it matters at the end of the day | `say` | `line` | ≤ 5 | `slide` |
+| S12 | 2.2 | what to do next, as one button that opens into daylight | `cta` | `line` | ≤ 4 | `flood` |
+| S13 | 3.6 | the mark, the name, the address | `end` | `line`? | ≤ 6 | — |
+
+### STATEMENT
+
+| Shot | Seconds | What it shows | Kind | Fill | Words | Becomes the next by |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 | 1.5 | the question or the claim, two or three words | `say` | `line` | ≤ 5 | `slide` |
+| S02 | 2.2 | what it is about, typed | `type` | `line` | ≤ 8 | `rise` |
+| S03 | 3.2 | how much of it there is already, as a floor of screens, and the trouble with that | `wall` | `screens` (4–8), `line` | ≤ 5 | `sink` |
+| S04 | 1.3 | the trouble in a word or two | `say` | `line` | ≤ 5 | `slide` |
+| S05 | 2.2 | what people really want, as a long line | `run` | `line` | ≤ 8 | `rise` |
+| S06 | 2.3 | the name, and what it does | `name` | `tagline` | ≤ 5 | `sink` |
+| S07 | 2.6 | what you give it or get from it | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `lift` |
+| S08 | 2.2 | the part that makes the difference | `detail` | `screen`, `spot`, `line` | ≤ 5 | `zoom` |
+| S09 | 2.2 | the promise as a number | `count` | `from`, `to`, `before`?, `after`?, `line` | ≤ 5 | `sink` |
+| S10 | 3 | what four people said | `fan` | `cards` [4], `line` | ≤ 5 | `slide` |
+| S11 | 2.2 | what changes for you | `type` | `line` | ≤ 8 | `rise` |
+| S12 | 1.9 | the one thing to press; the press brings daylight | `press` | `screen`, `spot` | — | `iris` |
+| S13 | 1.6 | one or two words: how it feels | `say` | `line` | ≤ 5 | `fold` |
+| S14 | 2.2 | what to do next, as one lit button | `cta` | `line` | ≤ 4 | `zoom` |
+| S15 | 3.6 | the mark, the name, the address | `end` | `line`? | ≤ 6 | — |
+
+## The nineteen shots
+
+| Kind | What it does | Length | Fill | Its line, at most |
+| --- | --- | --- | --- | --- |
+| `say` | A short line, alone. With `big` it nearly fills the frame. A stroke of light is drawn under its last word. | 1.1–2.6 s | `line` | 5 words, 28 letters |
+| `type` | A line that is being typed, unevenly, with its caret. | 1.7–3.6 s | `line` | 8 words, 34 letters |
+| `run` | A line too long for the frame: the camera follows its writing edge. | 1.8–3 s | `line` | 8 words, 40 letters |
+| `swarm` | A line in the middle of everything that wants attention: small cards at many depths while the camera backs away. | 2.4–4 s | `line`, `bits` (4–8 screens or notes) | 5 words, 28 letters |
+| `name` | The product's name as a word, then what it does in a lit pill. | 1.9–3 s | `tagline` | 5 words, 30 letters |
+| `tilt` | A whole screen in perspective, always turning a little; the far side is out of focus. With a line, the line stands over it. | 1.9–4 s | `screen`, `line`?, `focus`? | 5 words, 30 letters |
+| `press` | One control, as large as a hand: the camera is already there, the hand comes and presses. | 1.6–3 s | `screen`, `spot` | none |
+| `detail` | One part of a screen on its own, flat and large; it switches on, with a line under it. | 1.6–3 s | `screen`, `spot`, `line` | 5 words, 30 letters |
+| `read` | A document hangs in the air between two halves of a line, turns to face us, and is read from top to bottom. | 3.2–5 s | `screen` (a paper), `line` [left, right], `spots` | 3 words, 14 letters |
+| `drop` | Something is carried in by the hand and let go over a window, which takes it. | 2.5–4 s | `screen`, `spot`, `item`, `line`, `lights`? | 5 words, 30 letters |
+| `choose` | The camera walks down a form: one answer, another, the button. | 3–4.8 s | `screen` (a form), `spots` [2], `button` | none |
+| `stack` | Names arrive one under the other, each is ticked, and together they close into one lit line. | 2.6–4 s | `rows` (3–4 × [name, role]), `done`, `line` | 4 words, 24 letters |
+| `phones` | Three phones stand up side by side at three depths under a line, and the camera walks past them. | 2.4–4.2 s | `screens` [3], `line` | 5 words, 30 letters |
+| `fan` | Four cards come out from behind a line and stand round it. | 2.2–4 s | `cards` [4], `line` | 5 words, 28 letters |
+| `count` | One number, as large as the frame allows, rolls to its value while light rises inside it. | 1.9–3.4 s | `from`, `to`, `before`?, `after`?, `line` | 5 words, 30 letters |
+| `done` | A ring is drawn, a tick lands in it, and a line says what is true now. | 1.7–3 s | `line` | 5 words, 30 letters |
+| `wall` | Everything there is, laid out as a floor the camera glides over; then it falls out of focus under a line. | 2.4–4.2 s | `screens` (4–8), `line` | 5 words, 28 letters |
+| `cta` | One lit button, as large as the frame allows. | 1.6–3.2 s | `line` | 4 words, 22 letters |
+| `end` | The last card: a ring of light closes into the mark, the name is written beside it, the address under both. | 2.8–4.6 s | `line`? | 6 words, 34 letters |
+
+`say` takes `big: true` in the table for an opening word that fills the frame. `?` is optional.
+
+## The nine ways from one to the next
+
+| `via` | What carries the cut | When |
+| --- | --- | --- |
+| `slide`, `rise`, `sink` | Both shots on one strip; the camera goes right, down or up it | Nothing in common. Not out of `press`; only `rise` into it |
+| `stay` | The same screen; the camera moves on | Same screen, into `press`, `drop` or `choose` |
+| `lift` | The part stays and comes forward, the rest falls away | `tilt` or `drop` into `detail`, same screen |
+| `zoom` | The thing handed on opens, the next shot is inside | Out of a control, a row, a ring, a number |
+| `flood`, `iris` | The other ground opens out of the thing handed on, or out of the press | Night to day or back |
+| `fold` | The whole frame becomes a card and goes up; the next follows it | Night to day or back, with nothing to open |
+
+`allowed(a, b, groundChanges, sameScreen)` in `shots.ts` lists what may stand between two kinds, best first. No way more than a quarter of the cuts.
+
+## Gates
+
+`npx mografy export` makes **no file** of a launch film that fails one of these, and says when, in which shot, how much, the limit and the fix. `npx mografy check --motion` lists the same without exporting.
+
+| Gate | Limit |
+| --- | --- |
+| `heavy` | 30 frames a second; 30 Mbit a second on average |
+| `jump` | No frame changes over 4× the frames round it |
+| `hard-start`, `hard-stop` | The first or last frame of a move at most 60 % of its fastest |
+| `skipped-frame` | No frame inside a move under 40 % of its neighbours |
+| `not-joined` | No cut with an empty frame, a newcomer nothing leads to, a flash, or a turn back |
+| `shot-too-long` | 5 s; the last shot 6 s |
+| `slow-cutting` | Half of the shots under 2.6 s |
+| `still-too-long` | Nothing moves for at most 30 % of the film and 1.5 s at a time |
+| `repeated-handoff` | One `via` for a quarter of the cuts at most |
+| `type-too-small` | 60 px in a frame 1080 high (the interface is not counted) |
+| `moment-too-short` | 1.8 s, and three quarters of the median shot |
+| `blueprint-changed` | The table is the blueprint's |
+
+**Fix the film; never go round a gate.** `--despite-gates` exports anyway. It belongs to the person: use it only when they ask for the file as it is after you have told them what fails, never on your own, and never raise a limit or rename `meta.pace` to get past one.
+
+The gates do not see everything: whether the words are good, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.

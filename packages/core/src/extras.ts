@@ -80,10 +80,10 @@ export const EXTRAS: Record<string, Extra> = {
     next: "import { play, wait, set, click, tap, type, focus, mark, withStage, createKit, look, pin } from './stage.js';",
   },
   launch: {
-    summary: 'Launch films: interface on tilted slabs with depth of field and light, settling type, handoffs, a pressing hand (WebGL 2, no library)',
-    files: [['launch/launch.ts', 'scenes/launch.ts'], ['launch/launch-demo.ts', 'scenes/launch-demo.ts']],
+    summary: 'Launch films: three blueprints to fill in, nineteen ready-made shots, interface on tilted slabs with depth of field and light (WebGL 2, no library)',
+    files: [['launch/launch.ts', 'scenes/launch.ts'], ['launch/screens.ts', 'scenes/screens.ts'], ['launch/shots.ts', 'scenes/shots.ts'], ['launch/blueprints.ts', 'scenes/blueprints.ts'], ['launch/launch-demo.ts', 'scenes/launch-demo.ts']],
     reference: 'launch-film.md',
-    next: "import { prepareLaunch, slab, poses, aim, drift, kinetic, phrase, flood, lift, through, light, hand } from './launch.js';",
+    next: "import { launchFilm } from './shots.js'; import { TOOL, APP, STATEMENT } from './blueprints.js'; import { windowScreen, phoneScreen } from './screens.js';",
   },
 };
 

@@ -2,6 +2,80 @@
   "generated": "pnpm examples:sync — do not edit by hand",
   "examples": [
     {
+      "name": "blueprint-app",
+      "title": "Blueprint · App",
+      "files": [
+        ".gitignore",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "assets/Manrope-500.ttf",
+        "assets/Manrope-700.ttf",
+        "assets/OFL-Manrope.txt",
+        "mografy.json",
+        "scenes/blueprints.ts",
+        "scenes/content.ts",
+        "scenes/launch.ts",
+        "scenes/main.ts",
+        "scenes/screens.ts",
+        "scenes/shots.ts",
+        "storyboards/storyboard.md",
+        "style.md",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "blueprint-statement",
+      "title": "Blueprint · Statement",
+      "files": [
+        ".gitignore",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "assets/Inter-500-latin.ttf",
+        "assets/Inter-600-latin.ttf",
+        "assets/Inter-700-latin.ttf",
+        "assets/OFL-Inter.txt",
+        "assets/OFL-Outfit.txt",
+        "assets/Outfit-400.woff2",
+        "assets/Outfit-500.woff2",
+        "mografy.json",
+        "scenes/blueprints.ts",
+        "scenes/content.ts",
+        "scenes/launch.ts",
+        "scenes/main.ts",
+        "scenes/screens.ts",
+        "scenes/shots.ts",
+        "storyboards/storyboard.md",
+        "style.md",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "blueprint-tool",
+      "title": "Blueprint · Tool",
+      "files": [
+        ".gitignore",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "assets/Inter-500-latin.ttf",
+        "assets/Inter-600-latin.ttf",
+        "assets/Inter-700-latin.ttf",
+        "assets/OFL-Inter.txt",
+        "mografy.json",
+        "scenes/blueprints.ts",
+        "scenes/content.ts",
+        "scenes/launch.ts",
+        "scenes/main.ts",
+        "scenes/screens.ts",
+        "scenes/shots.ts",
+        "storyboards/storyboard.md",
+        "style.md",
+        "tsconfig.json"
+      ]
+    },
+    {
       "name": "mografy-intro",
       "title": "Mografy intro",
       "files": [

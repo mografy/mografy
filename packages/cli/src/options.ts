@@ -24,12 +24,14 @@ export interface Flags {
   all: boolean;
   /** `mografy export --format mografy --editable`: editable Motion layers with keyframes instead of film layers. */
   editable: boolean;
+  /** `mografy export`: make the file of a launch film that does not pass its gates. The person's decision, never an agent's. */
+  despiteGates: boolean;
   /** Parallel capture segments for this export (fewer use less memory); the project's setting otherwise. */
   workers?: number | 'auto' | undefined;
 }
 
 export function parse(argv: string[]) {
-  const flags: Flags = { open: true, yes: false, cancel: false, updateCheck: false, force: false, motion: false, all: false, editable: false };
+  const flags: Flags = { open: true, yes: false, cancel: false, updateCheck: false, force: false, motion: false, all: false, editable: false, despiteGates: false };
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const value = argv[i]!;
@@ -40,6 +42,7 @@ export function parse(argv: string[]) {
     else if (value === '--force') flags.force = true;
     else if (value === '--motion') flags.motion = true;
     else if (value === '--all') flags.all = true;
+    else if (value === '--despite-gates') flags.despiteGates = true;
     else if (value === '--editable') flags.editable = true;
     else if (value === '--workers') { const v = argv[++i]; const n = Number(v); if (v === 'auto') flags.workers = 'auto'; else if (Number.isInteger(n) && n >= 1 && n <= 8) flags.workers = n; else throw new Error('--workers must be auto or 1–8'); }
     else if (value === '--port') flags.port = Number(argv[++i]);

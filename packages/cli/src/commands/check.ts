@@ -1,8 +1,8 @@
 // `mografy check`: compile and trial-render, through the running player when there is one.
 import { realpath } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { frameCostReport, launchIssues, playbackIssues, readApiResponse, rhythmIssues, sendApi, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues } from '@mografy/core';
-import type { FrameCost, Smoothness, Snapshot } from '@mografy/core';
+import { frameCostReport, gateLines, launchGates, launchIssues, playbackIssues, readApiResponse, rhythmIssues, sendApi, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues } from '@mografy/core';
+import type { FrameCost, SceneInfo, Smoothness, Snapshot } from '@mografy/core';
 import { Project, findServer } from '@mografy/server';
 import { displayPath, requireProject } from '../paths.js';
 import { exists } from '../util.js';
@@ -45,8 +45,8 @@ export async function checkProject(dir: string, motion = false) {
     const identity = await realpath(resolve(dir));
     const response = await sendApi(running.url, 'check', 'POST', undefined, identity);
     if (response.status !== 409) {
-      passed(await readApiResponse<Snapshot>(response));
-      if (motion) printMotion(await readApiResponse<Smoothness>(await sendApi(running.url, 'check/motion', 'POST', undefined, identity)));
+      const now = await readApiResponse<Snapshot>(response); passed(now);
+      if (motion) printMotion(now.scene!, now.project?.render.fps, await readApiResponse<Smoothness>(await sendApi(running.url, 'check/motion', 'POST', undefined, identity)));
       return;
     }
   }
@@ -54,11 +54,13 @@ export async function checkProject(dir: string, motion = false) {
   try {
     if (project.snapshot().scene) await project.verify();
     passed({ ...project.snapshot(), cost: await project.measure().catch(() => undefined) });
-    if (motion) printMotion(await project.motion());
+    if (motion) printMotion(project.snapshot().scene!, project.snapshot().project?.render.fps, await project.motion());
   } finally { await project.close(); }
 }
 
-function printMotion(result: Smoothness) {
+function printMotion({ meta }: SceneInfo, fps: number | undefined, result: Smoothness) {
   const { summary, warnings } = smoothnessReport(result);
   console.log(`${warnings.length ? '!' : '✓'} ${summary}${warnings.map(w => `\n! ${w}`).join('')}`);
+  const gates = launchGates(meta, result, { fps });
+  if (gates.applies) console.log(gates.failures.length ? `✗ Cannot be exported yet: ${gates.failures.length} check${gates.failures.length === 1 ? '' : 's'} of a launch film failed\n${gateLines(gates.failures).map(l => `  ✗ ${l}`).join('\n')}` : '✓ Passes every check of a launch film: it can be exported');
 }

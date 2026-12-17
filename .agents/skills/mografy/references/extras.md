@@ -17,7 +17,7 @@ Common motion and drawing helpers (springs, easing, eased time windows, tempo gr
 | `music` | A score composed to the film's moments when the user supplies no track | `music-src/score.py`, `music-src/music.json` (an example to rewrite) | [music.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/music.md) |
 | `walkthrough` | Product demos from screenshots: redrawn app screens, detail shots, camera, cursor and taps | `scenes/walkthrough.ts` and `scenes/walkthrough-demo.ts` | [product-walkthrough.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/product-walkthrough.md) |
 | `stage` | Short product UI loops (4–12 s): a script over state, windows and phones, placeholder lines, rolling numbers, looks | `scenes/stage.ts` | [ui-stage.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/ui-stage.md); the ten `stage-*` reference films in [examples.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/examples.md) |
-| `launch` | Launch films and product ads: interface on tilted slabs with depth of field and a light behind it, type that keeps settling, handoffs, a pressing hand | `scenes/launch.ts` and `scenes/launch-demo.ts` (a WebGL 2 shader, no library) | [launch-film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-film.md#4-the-interface-in-space-the-launch-extra) |
+| `launch` | Launch films and product ads: three blueprints to fill in, nineteen ready-made shots, interface on tilted slabs with depth of field and a light behind it, type that keeps settling, handoffs, a pressing hand | `scenes/blueprints.ts`, `shots.ts`, `screens.ts`, `launch.ts` and `launch-demo.ts` (a WebGL 2 shader, no library) | [launch-blueprints.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-blueprints.md), then [launch-film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-film.md#4-the-interface-in-space-the-launch-extra) |
 
 Ready-made beats (hooks, captions, device screens, numbers, end cards) are templates, not extras: see [templates.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/templates.md). Finished films to learn from are reference films: see [examples.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/examples.md).
 
@@ -49,7 +49,7 @@ The import lines `add` prints:
 | `glass` | `import { prepareGlass, glass, pill, circle, rect, LOOKS } from './glass.js';` |
 | `walkthrough` | `import { createKit, camAt, withCamera, cursorAt, drawCursor } from './walkthrough.js';` |
 | `stage` | `import { play, wait, set, click, tap, type, focus, mark, withStage, createKit, look, pin } from './stage.js';` |
-| `launch` | `import { prepareLaunch, slab, poses, aim, drift, kinetic, phrase, flood, lift, through, light, hand } from './launch.js';` |
+| `launch` | `import { prepareLaunch, slab, poses, aim, drift, kinetic, phrase, flood, lift, through, light, hand } from './launch.js';` A film from a blueprint: `import { launchFilm } from './shots.js'; import { TOOL, APP, STATEMENT } from './blueprints.js'; import { windowScreen, phoneScreen } from './screens.js';` |
 
 ## Rules that come with them
 

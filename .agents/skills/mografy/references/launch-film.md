@@ -2,6 +2,8 @@
 
 For a launch film, product ad or concept film (發表片、產品廣告、概念片、品牌形象片). Read with [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md) and [story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md); the interface itself is redrawn as in [product-walkthrough.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/product-walkthrough.md). Each rule says why; apply the reason to cases it does not name.
 
+**Start from a blueprint** ([launch-blueprints.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-blueprints.md)): three finished shot tables to fill in, with nineteen ready-made shots that keep these rules by themselves. This file is the reasons behind them, and what you need when the person asks for a design of their own.
+
 ## 1. Brief
 
 Before any board, write in `storyboards/storyboard.md`:
@@ -56,7 +58,7 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 
 ## 4. The interface in space: the `launch` extra
 
-`npx mografy add launch <project>` copies `scenes/launch.ts` (WebGL 2, no library). Make it once in setup: `ctx.assets.launch = prepareLaunch(ctx)`.
+`npx mografy add launch <project>` copies `scenes/launch.ts` (WebGL 2, no library) with the ready-made shots and blueprints ([launch-blueprints.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-blueprints.md)). For a design of your own, work with `launch.ts` as below. Make it once in setup: `ctx.assets.launch = prepareLaunch(ctx)`.
 
 - **Draw the screen flat and whole**, at the size you would design it (1760 × 1080 for a desktop window, 760 × 1000 for a card): side bar, search, chips, nine cards with pictures, a map, names, numbers, badges. Density is what makes it believable; nobody reads all of it. Nothing is a grey bar.
 - **`slab(ctx, launch, { size, pose, … }, draw)`** puts that drawing in perspective. `pose` is `{ x, y, z, scale, rx, ry, rz }`: 15–25° with `ry` for a window, `rx` 40–60° for a wall, a map or a plan seen from above, 8–12° for a card beside a line of type.
@@ -85,6 +87,8 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 So: no fade between shots (a fade is for light and for small things beside the carrier), entrances from off the frame or out of the carrier, speed above zero through the cut, the direction of the last cut kept unless something turns it, and 6–12 frames in which both are seen. The same holds inside a shot: a second line pushes the first, and what is put down is the thing that is there afterwards.
 
 `npx mografy check --motion` warns `not-joined` for cuts with an empty frame, a newcomer nothing leads to, a flash or a turn back. It misses a solid thing that is simply unrelated, so still look at sixteen frames across every cut.
+
+The ready-made shots have their own nine (`slide`, `rise`, `sink`, `stay`, `lift`, `zoom`, `flood`, `iris`, `fold`), drawn for you. In a design of your own:
 
 | `via` | What happens | With |
 | --- | --- | --- |
@@ -177,7 +181,7 @@ When the person only wants that quality and not that structure, do the same on t
 
 - [ ] Every row's `Done` ticked on its key pose (S03 ✓, S05 ✗ fixed …), and the table goes to the person with the preview.
 - [ ] Sixteen frames across every handoff looked at, its carrier named: no empty frame, no double, no hole, nothing cut by the edge by accident.
-- [ ] `mografy check` and `mografy check --motion` clean: no `slow-cutting`, `repeated-handoff`, `no-handoff`, `not-joined`, `dead-time` or `dead-stretch`.
+- [ ] `mografy check` and `mografy check --motion` clean: no `slow-cutting`, `repeated-handoff`, `no-handoff`, `not-joined`, `dead-time` or `dead-stretch`. Export makes no file while a gate fails ([launch-blueprints.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-blueprints.md#gates)).
 - [ ] Muted, the first 10 s say what the product does in one sentence, and the moment is unmistakable.
 - [ ] Every word is spelled right at full size, every name, date and number agrees from shot to shot, and nothing overlaps.
 - [ ] One logo, at the end.

@@ -24,6 +24,8 @@ npx mografy@latest init
 - **配樂**：`beat`（很輕的低音脈動）和 `swell`（氣流和低音和弦，推進到重點）；風聲更柔。
 - **發表片的連續性** — `launch` extra 新增 `pan`（兩個鏡頭在同一條帶子上）和 `pushed`（被下一個東西的邊推走）；Skill 的 `launch-film.md` 要求每個接點都有一樣東西帶過去；`check --motion` 會在接點經過空畫面、出現沒有來由的東西、閃光或半路折返時警告 `not-joined`。
 - **`steady`**：慢慢移動或縮放的文字不再一格一格抖動；`kinetic` 和 `phrase` 已經使用。`swift` 讓移動太快的面板柔一點，不出現一排排殘影。
+- **用藍圖做發表片** — `launch` extra 新增 19 個現成鏡頭（`shots.ts`）、可填內容的畫面（`screens.ts`）和三份完整的鏡頭表（`blueprints.ts`：Tool 45 秒、App 31 秒、Statement 34 秒）。只要寫一個 `content.ts`；長度、順序、鏡頭、文字和每個鏡頭怎麼變成下一個都定好了，太長的句子會被退回。三支可以重填的範例：`npx mografy add projects/ blueprint-tool`、`blueprint-app`、`blueprint-statement`。Skill 的 `launch-blueprints.md` 說明選哪份、填什麼、什麼不能改。
+- **關卡** — 發表片有跳動、硬起硬停、漏一格、接點沒有東西帶過去、鏡頭過長、靜止太久、同一種接法太多次、字小於 60 px、關鍵鏡頭太短、藍圖被改過，或檔案重到播不順時，`mografy export`（和 MCP 的 `export`）不會產生檔案，並列出時間、鏡頭、數值、上限和修法。使用者要求時可用 `--despite-gates` 照樣輸出。播放器自己的匯出按鈕不受這些關卡限制。
 
 ### 變更
 

@@ -2,6 +2,8 @@
 
 Read this when the brief names an aspect ratio, a social platform, a portrait (9:16) video, or an export size or format.
 
+A launch film (`meta.pace: 'launch'`) is checked before its export and no file is made while a gate fails: [launch-blueprints.md](launch-blueprints.md#gates).
+
 ## Landscape and portrait compositions
 
 Read `mografy.json.aspectRatio` before planning or editing. It is `"16:9"` (landscape) or `"9:16"` (portrait); when absent, use the scene's `meta.width / meta.height`. This is canvas configuration only. The main player has no orientation switch: it previews the authored scene at its configured dimensions. Output orientation is chosen only in the Export dialog and never changes the project or the main preview.

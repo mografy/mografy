@@ -422,6 +422,16 @@ export function view(t: Target2D, name: string, v: View, draw: (c: Context2D) =>
   const body = (b: Context2D) => { b.save(); try { b.translate(px + (v.x ?? 0), py + (v.y ?? 0)); b.scale(s, s); b.translate(-px, -py); draw(b); } finally { b.restore(); } };
   if ((v.blur ?? 0) > .3) blurLayer(c, name, v.blur!, body, { alpha: v.alpha ?? 1 }); else layer(c, name, v.alpha ?? 1, body);
 }
+/**
+ * Two shots on one strip: while the camera goes from the first to the second, both are there and both move by the same way
+ * at the same speed. `by` is how far the first one travels (its whole size, so that it is gone at the end); `span` seconds,
+ * the cut in the middle. Draw the first at `out` and the second at `in`, opaque: nothing fades.
+ */
+export function pan(t: number, cut: number, by: readonly [number, number], span = .8): { k: number; out: readonly [number, number]; in: readonly [number, number] } {
+  const u = at(t, cut - span / 2, cut + span / 2, ease.linear), k = u * u * u * (u * (u * 6 - 15) + 10); return { k, out: [by[0] * k, by[1] * k], in: [-by[0] * (1 - k), -by[1] * (1 - k)] };
+}
+/** Where something stands that is pushed up by an edge coming from below: at `rest` until the edge comes within `gap`, then ahead of it. */
+export const pushed = (rest: number, edge: number, gap = 150, soft = 46) => { const d = (rest + gap - edge) / soft; return rest - soft * (d > 30 ? d : Math.log1p(Math.exp(d))); };
 /** Pass through: the old shot rushes past the eye while the new one comes up from behind it. `k` 0–1, linear. */
 export function through(k: number, at0: readonly [number, number] = [960, 540]): { out: View; in: View } {
   const a = inCubic(clamp(k / .62)), b = arrive(clamp((k - .3) / .7));

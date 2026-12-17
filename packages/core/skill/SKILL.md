@@ -30,7 +30,7 @@ A fix or tweak skips 2–4: change the scene, then step 6. Footage, sound and su
 | Job | Read |
 | --- | --- |
 | New film or redesign | taste, [story](references/story.md), film, review; scene-authoring's sections as you need them |
-| Launch film, product ad, concept or brand film, 30–60 s (發表片、產品廣告、概念片、品牌形象片) | the above + [launch-film.md](references/launch-film.md), [launch-styles.md](references/launch-styles.md) (its own pace: `pace: 'launch'`, the `launch` extra), [product-walkthrough.md](references/product-walkthrough.md) for the interface, [ux.md](references/ux.md) |
+| Launch film, product ad, concept or brand film, 30–60 s (發表片、產品廣告、概念片、品牌形象片) | the above + [launch-blueprints.md](references/launch-blueprints.md) (fill in one of three tables; not a design of your own unless asked), [launch-film.md](references/launch-film.md), [launch-styles.md](references/launch-styles.md) (its own pace: `pace: 'launch'`, the `launch` extra), [product-walkthrough.md](references/product-walkthrough.md) for the interface, [ux.md](references/ux.md) |
 | Fix or tweak: copy, one timing, an asset | scene-authoring, review |
 | Product promo, UI loop or hero: 4–12 s, one to three actions (產品宣傳片、假介面、UI 動畫) | New film's row + [ui-stage.md](references/ui-stage.md), [ux.md](references/ux.md); start from the closest `stage-*` film |
 | Demo, what's new or mobile preview through several screens (產品示範) | New film's row + [product-walkthrough.md](references/product-walkthrough.md), [ux.md](references/ux.md) |
@@ -59,4 +59,4 @@ Tools: the `mografy` command, or the Mografy MCP tools when connected ([mcp.md](
 - Operate the person's site or account unless they asked and gave a test account ([how-to-film.md](references/how-to-film.md)); show real customer data or a working private link.
 - Copy another brand's copy, marks or music, or edit the films in `examples/` (copy one into `projects/` with `npx mografy add`).
 - Fit a landscape scene into 9:16: a portrait film is authored natively at 1080 × 1920; orientation icons and Fit belong only to export.
-- Export or overwrite `renders/` unless asked.
+- Export or overwrite `renders/` unless asked; use `--despite-gates` unless the person asked for the file as it is.

@@ -4,8 +4,8 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, joins, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
-import type { ExportRequest, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
+import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, joins, launchGates, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
+import type { ExportRequest, GateReport, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
 import { buildScene, renderReview, SceneHost, TIMELINE_FILE } from '@mografy/render';
 import type { SharedBrowsers } from '@mografy/render';
 import type { Cell, SceneBuild } from '@mografy/render';
@@ -241,6 +241,12 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
         crossings: crossings(frames, subtitles.captions?.map(c => c.text)),
       };
     });
+  }
+
+  /** What keeps a launch film from being exported (`launchGates` in core); any other film passes at once. */
+  async gates(fps?: number): Promise<GateReport> {
+    const { scene, project } = this.current();
+    return scene.meta.pace === 'launch' ? launchGates(scene.meta, await this.motion(), { fps: fps ?? project.render.fps }) : { applies: false, failures: [] };
   }
 
   /** Submitted sources are compiled and trial-rendered first; only then written to disk. */

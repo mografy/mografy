@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { readApiResponse, sendApi } from '@mografy/core';
-import type { ExportRequest, FrameCost, RenderStatus, Smoothness, Snapshot, TimelineEdits } from '@mografy/core';
+import type { ExportRequest, FrameCost, GateReport, RenderStatus, Smoothness, Snapshot, TimelineEdits } from '@mografy/core';
 import type { ReviewResult } from '@mografy/render';
 import { Project, WORKSPACE_FILE, findServer, isProject, libraryDir } from '@mografy/server';
 import { workspaceRoot } from '../paths.js';
@@ -21,6 +21,7 @@ export interface Host {
   snapshot(): Promise<Snapshot>;
   check(): Promise<CheckResult>;
   motion(): Promise<Smoothness>;
+  gates(): Promise<GateReport>;
   still(t: number, kind: 'raw' | 'output'): Promise<Buffer>;
   review(): Promise<ReviewResult>;
   readSource(): Promise<Source>;
@@ -50,6 +51,7 @@ function playerHost(url: string, identity: string): Host {
     snapshot: () => json<Snapshot>('snapshot'),
     check: () => json<CheckResult>('check', 'POST'),
     motion: () => json<Smoothness>('check/motion', 'POST'),
+    gates: () => json<GateReport>('check/gates', 'POST'),
     still: async (t, kind) => {
       const response = await call(`still?t=${encodeURIComponent(t)}&kind=${kind}`);
       if (!response.ok) await readApiResponse(response);
@@ -73,6 +75,7 @@ function ownHost(project: Project): Host {
     snapshot: async () => { await fresh(); return project.snapshot(); },
     check: () => project.check(),
     motion: async () => { await fresh(); return project.motion(); },
+    gates: async () => { await fresh(); return project.gates(); },
     still: async (t, kind) => { await fresh(); return project.still({ kind, t }); },
     review: async () => { await fresh(); return project.review(); },
     readSource: () => project.readSource(),

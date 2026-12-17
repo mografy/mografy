@@ -45,7 +45,7 @@ export function joins(frames: MotionFrames, shots: readonly { end: number }[] = 
     for (let i = size - n; i < size; i++) peak += top[i]! / n;
     const out = { d, mass, peak, mean: total / size }; cache.set(f, out); return out;
   };
-  const B = 8, S = 12;
+  const B = 8, S = 22, T = 16; // a pan across the frame in .84 s goes 20 tiny pixels in two frames
   /** How much of frame b stood in frame a, and the mean way it went in pixels. */
   const from = (a: number, b: number): { share: number; x: number; y: number } => {
     const d = look(b).d, A = a * size, C = b * size; let all = 0, got = 0, gx = 0, gy = 0;
@@ -54,7 +54,7 @@ export function joins(frames: MotionFrames, shots: readonly { end: number }[] = 
       for (let j = y; j < y + B; j++) for (let i = x; i < x + B; i++) { w += d[j * W + i]!; const v = data[C + j * W + i]!; mq += v; qq += v * v; }
       if (w < 60) continue;
       mq /= B * B; const nq = Math.sqrt(Math.max(1e-3, qq - mq * mq * B * B)); let best = 0, bx = 0, by = 0;
-      for (let v = Math.max(0, y - S); v <= Math.min(H - B, y + S); v++) for (let u = Math.max(0, x - S); u <= Math.min(W - B, x + S); u++) {
+      for (let v = Math.max(0, y - T); v <= Math.min(H - B, y + T); v++) for (let u = Math.max(0, x - S); u <= Math.min(W - B, x + S); u++) {
         let m = 0, mm = 0, c = 0;
         for (let j = 0; j < B; j++) { const p = A + (v + j) * W + u, q = C + (y + j) * W + x; for (let i = 0; i < B; i++) { const s = data[p + i]!; m += s; mm += s * s; c += s * data[q + i]!; } }
         m /= B * B; const ns = Math.sqrt(Math.max(1e-3, mm - m * m * B * B)); if (ns < nq * .45) continue;

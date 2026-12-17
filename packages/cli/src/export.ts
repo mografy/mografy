@@ -1,8 +1,8 @@
-import { callApi, EXPORT_PRESETS, EXPORT_SIZES, isVideoFormat, MP4_PORTRAIT_SIZES } from '@mografy/core';
+import { callApi, EXPORT_PRESETS, EXPORT_SIZES, gateLines, gateRefusal, isVideoFormat, MP4_PORTRAIT_SIZES, weightGate } from '@mografy/core';
 import type { RenderStatus } from '@mografy/core';
 import { findServer, isProject } from '@mografy/server';
 import { SharedBrowsers } from '@mografy/render';
-import { readdir, realpath } from 'node:fs/promises';
+import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { displayPath, requireProject } from './paths.js';
 import { delay } from './util.js';
@@ -53,6 +53,12 @@ export async function exportProject(dir: string, flags: Flags, browsers?: Shared
   const request = { format, ...(flags.editable ? { editable: true } : {}), ...(size ? { size } : {}), ...(flags.output ? { output: exportOutput(flags.output) } : {}), ...(preset || flags.codec || flags.workers ? { render: { ...preset?.render, ...(flags.codec ? { codec: flags.codec } : {}), ...(flags.workers ? { workers: flags.workers } : {}) } } : {}) };
   const connection = await openExportConnection(dir, browsers);
   try {
+    // A .mografy file is handed on to Mografy Motion to be worked on; everything else is a finished film.
+    const gates = format === 'mografy' ? undefined : await connection.gates();
+    if (gates?.failures.length) {
+      if (!flags.despiteGates) throw new Error(gateRefusal(gates.failures));
+      console.log(`! Exported despite ${gates.failures.length} failed check${gates.failures.length === 1 ? '' : 's'}:\n${gateLines(gates.failures).map(l => `  ✗ ${l}`).join('\n')}`);
+    } else if (gates?.applies) console.log('✓ Passes every check of a launch film');
     const status = await connection.start(request);
     const current = () => connection.current();
     const cancel = () => connection.cancel(status.id);
@@ -83,6 +89,8 @@ export async function exportProject(dir: string, flags: Flags, browsers?: Shared
           report.finish(latest);
           console.log(`✓ ${formatName(format)} export complete: ${displayPath(latest.output)}${latest.encoder ? ` (${latest.encoder})` : ''}`);
           if (latest.note) console.log(`  ${latest.note}`);
+          const heavy = gates?.applies && format !== 'mov' && isVideoFormat(format) ? weightGate((await stat(latest.output)).size, gates.duration ?? 0) : undefined;
+          if (heavy) { const line = `The file is there, but it is too heavy to play smoothly.\n  ✗ ${gateLines([heavy])[0]}`; if (!flags.despiteGates) throw new Error(line); console.log(`! ${line}`); }
           return { state: 'done', output: latest.output };
         }
         await delay(200);

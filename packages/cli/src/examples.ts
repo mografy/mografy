@@ -24,6 +24,9 @@ const CURATED: Record<string, string> = {
   'stage-checkout': '9 s Stage loop in a browser with tabs: type an email, Pay with a spinner, a check draws, Done resets',
   'stage-request': '10 s Stage loop on two screens: a web request arrives on a cropped phone, two taps pay, the web total rolls',
   'stage-snooze': '8 s Stage feature card: hover actions, a snooze menu, the row leaves and the list closes up, Undo',
+  'blueprint-tool': '45 s launch film to refill: work software, night and day, one request followed from drop to done',
+  'blueprint-app': '31 s launch film to refill: a phone app in daylight, three phones, a count, one evening shot',
+  'blueprint-statement': '34 s launch film to refill: a service told in large type at night, one number, one morning',
   'mografy-intro': '12 s product intro: typing, scrubbing, an edit that updates the player, the logo',
 };
 /** Never copied: the player's caches and earlier exports. */

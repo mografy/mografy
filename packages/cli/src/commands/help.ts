@@ -65,6 +65,7 @@ export function helpText(color: boolean) {
       row('--preset <share|high|fast|master>', 'share: H.264, plays everywhere · high: H.265 10-bit · fast: hardware H.265 · master: ProRes MOV'),
       row('-o, --output <file>', 'File name, or a path inside renders/'),
       row('--orientation <landscape|portrait>', 'MP4/WebM/MOV at 16:9 or 9:16, fitting the whole scene'),
+      row('--despite-gates', 'Export a launch film although a check fails (only when you want the file as it is)'),
       row('--codec <h265|h264>', 'MP4 video codec (default: h265, about half the size; h264 plays everywhere)'),
       row('--resolution <720p|1080p>', 'MP4/WebM/MOV size (default with orientation: 720p)'),
       row('--workers <1-8|auto>', 'Frames drawn in parallel; 1 uses the least memory (about 1.3 GB each at 1080p)'),
