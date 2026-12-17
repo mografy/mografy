@@ -12,6 +12,11 @@ const native = (t: Target2D) => ('withCanvas' in t ? t.canvas : t) as Context2D;
 
 /** Slow to leave, for what rushes out of the frame. */
 export const inCubic: Curve = p => p * p * p;
+/**
+ * How a heavy thing arrives: it gathers speed over the first quarter, then lands long and soft. `ease.outCubic` starts
+ * at full speed, which reads as a jerk on anything big; use this for windows, cards, pictures and the camera.
+ */
+export const arrive: Curve = p => 1 - (1 - p) ** 4 * (1 + 4 * p);
 
 // ---------------------------------------------------------------- poses
 
@@ -28,17 +33,29 @@ export function mixPose(a: Pose, b: Pose, k: number): Pose {
   return { x: m('x'), y: m('y'), z: m('z'), scale: Math.exp(lerp(Math.log(p.scale), Math.log(q.scale), k)), rx: m('rx'), ry: m('ry'), rz: m('rz') };
 }
 /**
- * A pose over time from `[time, pose, curve?]` keys. Between two keys the curve is `ease.inOutCubic` unless the later
- * key names one. After the last key, and in every hold between equal keys, use `drift` so the picture never dies.
+ * A pose over time from `[time, pose, curve?]` keys: one camera move through all of them. Without a curve the speed is
+ * carried through each key (a fast move runs out into a slow one, a slow one gathers into the next), so nothing stops
+ * and nothing jerks. A key that names a curve gets just that curve from the key before, and starts and ends on its own.
+ * Keep the keys of a hold a little apart, or use `drift` after the last one, so the picture never dies.
  */
 export function poses(list: readonly (readonly [time: number, pose: Pose, curve?: Curve])[]): (time: number) => Pose {
+  const keys = list.map(k => full(k[1])).map(p => ({ ...p, scale: Math.log(p.scale) })), n = list.length, names = Object.keys(full({ x: 0, y: 0 })) as (keyof FullPose)[];
+  const step = (i: number, c: keyof FullPose) => i < 0 || i >= n - 1 || list[i + 1]![2] ? 0 : (keys[i + 1]![c] - keys[i]![c]) / Math.max(1e-6, list[i + 1]![0] - list[i]![0]);
+  // the speed at a key, per channel: between the two slopes when both run the same way (never past a key), else zero
+  const speed = keys.map((_, i) => Object.fromEntries(names.map(c => {
+    const a = step(i - 1, c), b = step(i, c); if (a * b <= 0) return [c, 0];
+    const ha = list[i]![0] - list[i - 1]![0], hb = list[i + 1]![0] - list[i]![0], wa = 2 * hb + ha, wb = hb + 2 * ha;
+    return [c, (wa + wb) / (wa / a + wb / b)];
+  })) as unknown as FullPose);
   return time => {
-    const first = list[0]!, last = list[list.length - 1]!;
-    if (time <= first[0]) return full(first[1]);
-    if (time >= last[0]) return full(last[1]);
+    if (time <= list[0]![0]) return full(list[0]![1]);
+    if (time >= list[n - 1]![0]) return full(list[n - 1]![1]);
     let i = 0; while (time > list[i + 1]![0]) i++;
-    const a = list[i]!, b = list[i + 1]!;
-    return mixPose(a[1], b[1], at(time, a[0], b[0], b[2] ?? ease.inOutCubic));
+    const [t0] = list[i]!, [t1, to, curve] = list[i + 1]!;
+    if (curve) return mixPose(list[i]![1], to, at(time, t0, t1, curve));
+    const h = t1 - t0, p = (time - t0) / h, q = 1 - p, a = keys[i]!, b = keys[i + 1]!, u = speed[i]!, v = speed[i + 1]!;
+    const m = (c: keyof FullPose) => a[c] * (1 + 2 * p) * q * q + b[c] * p * p * (3 - 2 * p) + h * (u[c] * p * q * q - v[c] * p * p * q);
+    return { x: m('x'), y: m('y'), z: m('z'), scale: Math.exp(m('scale')), rx: m('rx'), ry: m('ry'), rz: m('rz') };
   };
 }
 /** A slow continuous push (or turn) added to a pose, per second since `start`. The default is a 1.5 % push. */
@@ -69,6 +86,17 @@ export function aim(size: readonly [number, number], point: readonly [number, nu
   return pose;
 }
 
+/**
+ * A slab standing on a ring round a point, its top towards the middle and leaning away, like the petals of a flower seen
+ * from above. `angle` in degrees, 0 below the middle, 90 left of it; turn them all together and the ring spins. `gap` is the space on
+ * the frame between the middle and the slab's near edge: what the words inside need.
+ */
+export function petal(size: readonly [number, number], middle: readonly [number, number], angle: number, gap: number, p: { tilt?: number; scale?: number; z?: number } = {}): Pose {
+  const r = Math.PI / 180, a = angle * r, t = (p.tilt ?? 50) * r, u = [Math.cos(a), Math.sin(a), 0], v = [-Math.sin(a) * Math.cos(t), Math.cos(a) * Math.cos(t), -Math.sin(t)];
+  const n = [u[1]! * v[2]!, -u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+  return aim(size, [size[0] / 2, 0], [middle[0] - Math.sin(a) * gap, middle[1] + Math.cos(a) * gap], { z: p.z ?? 0, scale: p.scale ?? 1, rz: Math.atan2(u[1]!, v[1]!) / r, rx: Math.atan2(n[1]!, Math.hypot(u[1]!, v[1]!)) / r, ry: Math.atan2(-n[0]!, n[2]!) / r });
+}
+
 // ---------------------------------------------------------------- the slab pass (WebGL 2)
 
 const VS = `#version 300 es
@@ -84,7 +112,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vP; in float vZ; out vec4 o;
 uniform sampler2D uTex; uniform vec2 uHalf, uTexSize; uniform float uRadius, uBlur, uLensBlur, uFocus, uLens, uPx, uMaxBlur, uAlpha;
-uniform vec4 uRimA, uRimB, uShadow; uniform vec3 uShadowAt, uFog; uniform float uRimW, uGlow, uGlowAt, uSheen, uSheenAt, uFogBy, uBody;
+uniform vec4 uRimA, uRimB, uShadow; uniform vec3 uShadowAt, uFog; uniform float uRimW, uGlow, uGlowAt, uSheen, uSheenAt, uFogBy, uBody, uShadeBy; uniform vec4 uShade; uniform vec2 uShadeTo;
 float box(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
 void main() {
   vec2 dx = dFdx(vP), dy = dFdy(vP);
@@ -114,6 +142,8 @@ void main() {
     float s = dot(vP / uHalf, normalize(vec2(.8, -.6))) * .5 + .5;
     float band = exp(-pow((s - uSheenAt) / .22, 2.));
     c.rgb += uSheen * band * c.a;
+    float dim = smoothstep(uShade.w, 1., dot(vP / uHalf, uShadeTo) * .5 + .5) * uShadeBy;
+    c.rgb = mix(c.rgb, uShade.rgb * c.a, dim);
     float fog = clamp(uFogBy * depth / 1000., 0., 1.);
     c.rgb = mix(c.rgb, uFog * c.a, fog);
   }
@@ -152,6 +182,11 @@ export interface SlabOptions {
   sheen?: number; sheenAt?: number;
   /** Depth fades into this colour. */
   fog?: { color: string; by: number };
+  /**
+   * Light falling off across the surface: it darkens into the ground's colour towards `to` (degrees, 0 right, 90 down),
+   * starting `from` (0–1 of the way). A white window in a dark film needs it, or it looks pasted on. `by` .5–.9.
+   */
+  shade?: { color: string; by: number; to?: number; from?: number };
   alpha?: number;
   /** Texture pixels per slab pixel. Default: what the pose needs, from 1 to 3. */
   res?: number;
@@ -242,6 +277,8 @@ class SlabPass {
     f1('uRimW', rim?.width ?? 1.6); f1('uGlow', glow); f1('uGlowAt', (rim?.at ?? -90) * Math.PI / 180);
     const sc = rgb(sh?.color ?? '#000'); gl.uniform4f(this.loc('uShadow'), sc[0], sc[1], sc[2], sh ? sh.alpha ?? .4 : 0); gl.uniform3f(this.loc('uShadowAt'), 0, sh?.y ?? 50, blurBy);
     f1('uSheen', o.sheen ?? 0); f1('uSheenAt', o.sheenAt ?? .5); const fog = rgb(o.fog?.color ?? '#000'); gl.uniform3f(this.loc('uFog'), fog[0], fog[1], fog[2]); f1('uFogBy', o.fog?.by ?? 0);
+    const dim = rgb(o.shade?.color ?? '#000'), to = (o.shade?.to ?? 30) * Math.PI / 180, far = Math.abs(Math.cos(to)) + Math.abs(Math.sin(to));
+    gl.uniform4f(this.loc('uShade'), dim[0], dim[1], dim[2], o.shade?.from ?? .45); f2('uShadeTo', Math.cos(to) / far, Math.sin(to) / far); f1('uShadeBy', o.shade?.by ?? 0);
     f1('uBody', 1); f1('uAlpha', 1);
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -319,6 +356,48 @@ export function kinetic(t: Target2D, value: string, x: number, y: number, s: Tex
   return { width, scale };
 }
 
+export interface PhraseOptions {
+  /** When each word (or character) can be read: a time for each, or seconds between them. It starts to move a little before. Default 0.09. */
+  step?: number | readonly number[];
+  /** What arrives at once: ' ' words (the default) or '' characters. */
+  by?: '' | ' ';
+  duration?: number;
+  /** The hue the end of the line stands in. It stays there, so a finished line still has light in it. */
+  tail?: string;
+  /** How much of the line's end is in that light, in ems. Default 3. */
+  reach?: number;
+  /** A caret at the head of the line; for a line that is being written. */
+  caret?: string;
+  /** The head of the line never passes this x: a line wider than the frame runs past it, as if a camera followed. */
+  stop?: number;
+  /** Keep the head's light fading out, for a word that is still arriving: 0–1. Default 0. */
+  fade?: number;
+  alpha?: number; blur?: number;
+}
+/**
+ * One line said as it is read: each word comes in from the right, soft, and the line keeps itself centred while it
+ * grows, so it is always moving and always balanced. The end of the line stays in the film's hue. Returns the left edge,
+ * the width so far and `at(i)`, the x of character i, for an object that lives inside the line.
+ */
+export function phrase(t: Target2D, value: string, x: number, y: number, s: TextStyle, time: number, start: number, o: PhraseOptions = {}) {
+  const c = native(t), chars = [...value], duration = o.duration ?? .42, em = s.size, by = o.by ?? ' ';
+  const edge: number[] = [0]; let before = ''; for (const ch of chars) { before += ch; edge.push(measure(c, before, s)); }
+  let word = 0; const unit = chars.map((ch, i) => { if (by === '') return i; if (i && chars[i - 1] === ' ' && ch !== ' ') word++; return word; });
+  const go = (u: number) => typeof o.step === 'object' ? o.step[u] ?? Infinity : start + u * (o.step ?? .09);
+  const open = unit.map(u => at(time, go(u) - duration * .4, go(u) + duration * .6, arrive)), width = chars.reduce((w, _, i) => w + (edge[i + 1]! - edge[i]!) * open[i]!, 0);
+  const left = Math.min(s.align === 'left' ? x : s.align === 'right' ? x - edge[chars.length]! : x - width / 2, (o.stop ?? Infinity) - width), reach = (o.reach ?? 3) * em, spot = (i: number) => left + chars.slice(0, i).reduce((w, _, n) => w + (edge[n + 1]! - edge[n]!) * open[n]!, 0);
+  let cx = left;
+  chars.forEach((ch, i) => {
+    const k = open[i]!, w = edge[i + 1]! - edge[i]!; if (k > .004 && ch !== ' ') {
+      const tail = clamp(1 - (left + width - cx - w / 2) / reach), color = o.tail && typeof s.color === 'string' ? colorLerp(s.color, o.tail, tail) : s.color;
+      blurText(c, ch, cx + w - measure(c, ch, s) + (1 - k) * em * .55, y + em * .35, { ...s, align: 'left', color, alpha: (s.alpha ?? 1) * (o.alpha ?? 1) * clamp(k * 1.25) * (1 - (o.fade ?? 0) * tail) }, (1 - k) * em * .16 + (o.blur ?? 0));
+    }
+    cx += w * k;
+  });
+  if (o.caret) { c.save(); c.globalAlpha *= o.alpha ?? 1; c.fillStyle = o.caret; c.fillRect(left + width + em * .07, y - em * .46, Math.max(2, em * .03), em * .96); c.restore(); }
+  return { left, width, at: spot };
+}
+
 // ---------------------------------------------------------------- how one shot becomes the next
 
 /** A shot under a focus pull, a push or a fade: one transform, one blur, one alpha for everything in it. */
@@ -331,7 +410,7 @@ export function view(t: Target2D, name: string, v: View, draw: (c: Context2D) =>
 }
 /** Pass through: the old shot rushes past the eye while the new one comes up from behind it. `k` 0–1, linear. */
 export function through(k: number, at0: readonly [number, number] = [960, 540]): { out: View; in: View } {
-  const a = inCubic(clamp(k / .62)), b = ease.outCubic(clamp((k - .3) / .7));
+  const a = inCubic(clamp(k / .62)), b = arrive(clamp((k - .3) / .7));
   return { out: { scale: 1 + 2.4 * a, blur: 26 * a, alpha: 1 - clamp((a - .35) / .6), at: at0 }, in: { scale: .62 + .38 * b, blur: 18 * (1 - b), alpha: clamp(b * 1.4), at: at0 } };
 }
 /** Lift: what is behind the pressed thing falls out of focus and back while the thing itself comes forward. */
@@ -350,6 +429,26 @@ export function flood(t: Target2D, from: Box, k: number, fill: Paint | ((c: Cont
   if (rim && k < 1) { c.save(); if (o.even) c.globalAlpha *= clamp(k / .3); c.shadowColor = rim; c.shadowBlur = 90 * (c.canvas.width / frame[0]); c.fillStyle = rim; c.fill(p); c.restore(); }
   if (typeof fill === 'function') { c.clip(p); fill(c); } else { c.fillStyle = fill; c.fill(p); }
   c.restore();
+}
+
+/** A ring of light that opens from a point until the next ground fills the frame; `k` 0–1, linear. For a press that changes everything. */
+export function iris(t: Target2D, x: number, y: number, k: number, next: (c: Context2D) => void, o: { colors?: readonly [string, string]; frame?: readonly [number, number] } = {}) {
+  const c = native(t), [W, H] = o.frame ?? [1920, 1080], far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 260; if (k <= 0) return;
+  const r = far * ease.inOutCubic(clamp(k)), hole = new Path2D(); hole.arc(x, y, r, 0, Math.PI * 2);
+  c.save(); c.clip(hole); next(c); c.restore(); if (k >= 1) return;
+  const [a, b] = o.colors ?? ['#ffffff', '#ffffff'], g = c.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, a); g.addColorStop(1, b);
+  c.save(); c.strokeStyle = g;
+  for (const [by, w, al] of [[0, 14, 1], [-46, 60, .28], [-150, 170, .12]] as const) if (r + by > 2) { c.globalAlpha = al * clamp((1 - k) * 5); c.lineWidth = w * clamp(r / 300); c.beginPath(); c.arc(x, y, Math.max(1, r + by), 0, Math.PI * 2); c.stroke(); }
+  c.restore();
+}
+/** A picture drawn into the top of the frame as if by suction: its waist narrows, then the leading edge spreads as it passes. `box` is where it stands, `k` 0–1. */
+export function funnel(t: Target2D, box: Box, k: number, draw: (c: Context2D) => void, strips = 36) {
+  const c = native(t), [x, y, w, h] = box, e = clamp(k), mid = x + w / 2, map = (v: number) => y + h * v - (y + h * 1.25) * inCubic(clamp(e * 1.15 - .15 * v)), wide = (v: number) => 1 - .16 * Math.sin(Math.PI * v) * Math.sin(Math.PI * clamp(e * 1.7)) - .1 * v * e + 1.1 * inCubic(e) * (1 - v);
+  if (e <= 0) { draw(c); return; } if (e >= 1) return;
+  for (let i = 0; i < strips; i++) {
+    const a = i / strips, b = (i + 1) / strips, ya = map(a), yb = map(b), s = wide((a + b) / 2); if (yb < -4) continue;
+    c.save(); c.beginPath(); c.rect(mid - w, ya, w * 2, yb - ya + 1); c.clip(); c.translate(mid, ya); c.scale(s, (yb - ya) / (h / strips)); c.translate(-mid, -(y + h * a)); draw(c); c.restore();
+  }
 }
 
 // ---------------------------------------------------------------- light and the hand

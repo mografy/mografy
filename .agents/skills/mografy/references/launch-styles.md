@@ -16,7 +16,7 @@ Read after [launch-film.md](https://github.com/mografy/mografy/blob/main/.agents
 | Interface tilted | 35 % | 31 % | 33 % |
 | Only type on screen | 25 % | 25 % | 45 % |
 | Type on screen at once | 4 words (4–6 characters) | 5 words (6–8) | 1–4 words (2–6) |
-| Tempo | 118 BPM | 100 BPM | 115 BPM |
+| Tempo, if music is asked for | 118 BPM | 100 BPM | 115 BPM |
 | The end | 3.5–4 s | 3.5–4 s | 3–3.5 s |
 
 Choose by what the product can show, not by taste: photographs and things → Daylight; a screen full of real work → Glow; an invisible process → Midnight. Do not mix two. A second film for the same person takes another recipe, another hue and another ending.
@@ -28,7 +28,7 @@ Choose by what the product can show, not by taste: photographs and things → Da
 - **Ground** `#f6f9fc`, or any white with 2–4 % of the hue, from the first frame to the last. Two wide lights low in the hue, one opposite hue high, all wandering. It never goes dark.
 - **Edge and shadow**: a 2 px edge and a shadow in the hue (`alpha` .25), never grey. Screens are white; their content is dark ink.
 - **Type** 500 weight, 8–15 % of the height, enters in the hue's light and turns to ink. A line may stand on both sides of an object.
-- **Staging**: things stand **round** the words. Five or six cards on a ring, large and cropped at the bottom, small and soft at the top; a word changes and the ring turns one place. Screens tilt 15–20°.
+- **Staging**: things stand **round** the words. Four to six cards or phones on a ring (`petal`), large and cropped at the bottom, small and soft at the top; a word changes and the ring turns one place. Screens tilt 15–20°.
 - **Handoffs**: half of them keep the object and change what it is (a button becomes the ball that bounces out the last words); two turns, two swaps, no hard cut.
 - **Liquid progress**: a wide stream of the hue narrows into a bar, the camera draws back as the number climbs, the full bar rounds into a badge, and small paper pieces fly once.
 - **The moment**: one large photograph, full frame, the result over it at 30–40 % of the height.
@@ -38,7 +38,7 @@ Choose by what the product can show, not by taste: photographs and things → Da
 ## Glow
 
 - **Ground** plum, navy or green black (`#0d0712`), one big glow from the bottom edge (a wide dark one and a narrow bright one, both wandering); a warm white for the part where someone chooses; dark again when it is done. Each change opens out of something on screen (`flood`).
-- **Windows**: whole screens with 60–120 real words and numbers, tilted 13–21°, the light behind them from the hue at one corner to the second hue at the other (`rim.glow` 80–110). `lens` 44–52: what the sentence is about is sharp, the rest melts.
+- **Windows**: whole screens with 60–120 real words and numbers, tilted 13–29°, `shade` on the white ones, the light behind them from the hue at one corner to the second hue at the other (`rim.glow` 80–110). `lens` 44–52: what the sentence is about is sharp, the rest melts.
 - **One document travels**: a slip, an invoice or a ticket leaves the first screen, is read (corner brackets and one band of light, its fields fill in order), and what it says comes back on every later screen. Check that name, time and sum agree.
 - **Camera in and out** is a third of the handoffs: one button fills a third of the frame, then the camera draws back to the whole window; one row lifts out of the list and the camera runs along it to its button.
 - **Type** 8–20 % of the height, white, its later characters still in the hue. A name may have a capsule under it that grows with its line and becomes the next shot's button.

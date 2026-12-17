@@ -83,7 +83,7 @@ export const EXTRAS: Record<string, Extra> = {
     summary: 'Launch films: interface on tilted slabs with depth of field and light, settling type, handoffs, a pressing hand (WebGL 2, no library)',
     files: [['launch/launch.ts', 'scenes/launch.ts'], ['launch/launch-demo.ts', 'scenes/launch-demo.ts']],
     reference: 'launch-film.md',
-    next: "import { prepareLaunch, slab, poses, aim, drift, kinetic, flood, lift, through, light, hand } from './launch.js';",
+    next: "import { prepareLaunch, slab, poses, aim, drift, kinetic, phrase, flood, lift, through, light, hand } from './launch.js';",
   },
 };
 

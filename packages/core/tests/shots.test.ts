@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launchIssues, rhythmIssues, sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, storyIssues, validateSceneProject } from '../src/index.js';
+import { launchIssues, playbackIssues, rhythmIssues, sceneMetaSchema, shotIssues, shotLabelIssues, shotStops, storyIssues, validateSceneProject } from '../src/index.js';
 
 const project = { version: 1, name: 'Film', scene: 'scenes/main.ts' };
 const meta = { width: 1920, height: 1080, duration: 10, fps: 10, background: '#000000' };
@@ -83,6 +83,20 @@ test('a launch film is asked for short shots and different handoffs; other films
   assert.match(launchIssues(film([2, 2, 2], ['rise']))[0]!, /^no-handoff: S02 does not say/);
   const same = launchIssues(film([2, 2, 2, 2, 2, 2], Array(5).fill('lift')));
   assert.match(same[0]!, /^repeated-handoff: 'lift' 5 times/); assert.match(same[1]!, /^few-handoffs: one kind of handoff in 6 shots/);
+});
+test('a long launch film may use one handoff for a quarter of its shots', () => {
+  const film = (via: string[]) => ({ duration: via.length * 2 + 2, pace: 'launch' as const, shots: [...via, ''].map((v, i) => ({ end: (i + 1) * 2, title: `S${String(i + 1).padStart(2, '0')} X`, ...(v ? { via: v } : {}) })) });
+  const rest = ['rise', 'lift', 'flood', 'turn', 'tuck', 'close', 'push', 'rise', 'lift', 'flood', 'turn', 'tuck'];
+  assert.deepEqual(launchIssues(film([...rest, ...Array(4).fill('swap')])), []);
+  assert.match(launchIssues(film([...rest, ...Array(6).fill('swap')]))[0]!, /^repeated-handoff: 'swap' 6 times/);
+});
+test('only a launch film over 30 fps is told that browsers drop its frames', () => {
+  assert.match(playbackIssues({ pace: 'launch' }, { fps: 60 })[0]!, /^heavy-playback: render.fps is 60/);
+  assert.deepEqual([playbackIssues({ pace: 'launch' }, { fps: 30 }), playbackIssues({ pace: 'launch' }), playbackIssues({}, { fps: 60 })], [[], [], []]);
+});
+test('the moment of a launch film may be short, not shorter than the shots round it', () => {
+  const film = (moment: number) => { let end = 0; return { pace: 'launch' as const, shots: [2, 2, moment, 3].map((l, i) => ({ end: end += l, title: `S0${i + 1} X`, ...(i === 2 ? { job: 'moment' as const } : {}) })) }; };
+  assert.deepEqual(storyIssues(film(1.6)), []); assert.match(storyIssues(film(1))[0]!, /^moment-rushed: the moment \(S03\) lasts 1s/);
 });
 test('a launch film holds half a second, and its end card may outlast the moment', () => {
   const shots = [{ end: 2, title: 'S01 A', settle: 1.4 }, { end: 5, title: 'S02 B', job: 'moment' as const }, { end: 8.2, title: 'S03 C', job: 'end' as const }];

@@ -50,7 +50,7 @@ export function rhythmIssues(meta: Pick<SceneMeta, 'shots'>): string[] {
  * A launch film (meta.pace 'launch'), from three product films taken apart frame by frame: 15–24 shots in 33–48 s with a
  * median of 1.6–2 s, and at least four ways to go from one shot to the next.
  */
-const LAUNCH = { hold: .5, median: 2.6, twice: 2, kinds: 3, from: 6 } as const;
+const LAUNCH = { hold: .5, median: 2.6, twice: 2, share: .25, kinds: 3, from: 6, moment: .75 } as const;
 /** Warnings for a launch film: shots that are too long, and one handoff used over and over. Other films: none. */
 export function launchIssues(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration'>): string[] {
   const shots = meta.shots ?? [];
@@ -60,10 +60,16 @@ export function launchIssues(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration'
   const via = shots.slice(0, -1).map(shot => shot.via), kinds = new Map<string, number>();
   for (const v of via) if (v) kinds.set(v, (kinds.get(v) ?? 0) + 1);
   if (via.some(v => !v)) issues.push(`no-handoff: ${listed(via.flatMap((v, i) => v ? [] : [SHOT_ID.exec(shots[i]!.title ?? '')?.[0] ?? `Shot ${i + 1}`]))} ${via.filter(v => !v).length === 1 ? 'does' : 'do'} not say how the next shot comes out of it: set via in the beat table ('rise', 'lift', 'flood', 'through', 'turn', 'tuck', 'swap').`);
-  const many = [...kinds].filter(([, n]) => n > LAUNCH.twice);
-  if (many.length) issues.push(`repeated-handoff: ${many.map(([v, n]) => `'${v}' ${n} times`).join(', ')}. Use one kind at most twice, so each change is a small surprise.`);
+  const many = [...kinds].filter(([, n]) => n > Math.max(LAUNCH.twice, Math.ceil(via.length * LAUNCH.share)));
+  if (many.length) issues.push(`repeated-handoff: ${many.map(([v, n]) => `'${v}' ${n} times`).join(', ')}. No kind should be more than a quarter of the film, so each change is a small surprise.`);
   if (shots.length >= LAUNCH.from && kinds.size && kinds.size < LAUNCH.kinds) issues.push(`few-handoffs: ${kinds.size === 1 ? 'one kind' : `${kinds.size} kinds`} of handoff in ${shots.length} shots. Use three to five.`);
   return issues;
+}
+
+/** A launch film at more than 30 frames a second: browsers drop frames of a picture this busy, and the film looks choppy. */
+export function playbackIssues(meta: Pick<SceneMeta, 'pace'>, render?: { fps?: number | undefined }): string[] {
+  if (meta.pace !== 'launch' || (render?.fps ?? 30) <= 30) return [];
+  return [`heavy-playback: render.fps is ${render!.fps}. Browsers drop frames of a full-frame film this busy at ${render!.fps} fps, so it looks choppy however smooth the motion is. Export it at 30 with "samples": 16 and "shutter": 180 (the Skill's launch-film.md).`];
 }
 
 /** A shot is read once its last part is in: this long, and this much more for each item beyond three (story.md). */
@@ -85,9 +91,13 @@ export function storyIssues(meta: Pick<SceneMeta, 'shots' | 'pace'>): string[] {
     if (hold < need - 1e-6) issues.push(`short-hold: ${name(i)} is all in at ${round(shot.settle)}s and ${hold > 0 ? `moves on ${round(hold)}s later` : 'is already moving on'}; ${shot.items ? `${shot.items} item${shot.items === 1 ? '' : 's'} take` : 'it takes'} ${round(need)}s to read. Show less or make the shot longer (the Skill's story.md).`);
   });
   const moments = shots.flatMap((shot, i) => shot.job === 'moment' ? [i] : []);
-  if (moments.length) {
+  // The moment of a launch film is its strongest change, not its longest shot: it must only not be rushed.
+  if (moments.length && launch) {
+    const sorted = [...lengths].sort((a, b) => a - b), median = sorted[Math.floor((sorted.length - 1) / 2)]!, best = moments.reduce((a, b) => lengths[b]! > lengths[a]! ? b : a);
+    if (lengths[best]! < median * LAUNCH.moment - 1e-6) issues.push(`moment-rushed: the moment (${name(best)}) lasts ${round(lengths[best]!)}s, half of the shots ${round(median)}s or more. Give it at least as long as the shots round it (the Skill's launch-film.md).`);
+  } else if (moments.length) {
     // With a moment in each section, the longest of them is the film's.
-    const moment = moments.reduce((a, b) => lengths[b]! > lengths[a]! ? b : a), over = shots.flatMap((shot, i) => shot.job !== 'moment' && !(launch && i === shots.length - 1) && lengths[i]! >= lengths[moment]! - 1e-6 ? [i] : []);
+    const moment = moments.reduce((a, b) => lengths[b]! > lengths[a]! ? b : a), over = shots.flatMap((shot, i) => shot.job !== 'moment' && lengths[i]! >= lengths[moment]! - 1e-6 ? [i] : []);
     if (over.length) issues.push(`moment-not-longest: the moment (${name(moment)}, ${round(lengths[moment]!)}s) must be the longest shot, but ${listed(over.map(i => `${name(i)} lasts ${round(lengths[i]!)}s`))}. Shorten what is shown there (fewer words, fewer fields, a shorter sentence), never its hold, and never cut the moment (the Skill's story.md).`);
   }
   return issues;

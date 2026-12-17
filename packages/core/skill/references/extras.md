@@ -49,7 +49,7 @@ The import lines `add` prints:
 | `glass` | `import { prepareGlass, glass, pill, circle, rect, LOOKS } from './glass.js';` |
 | `walkthrough` | `import { createKit, camAt, withCamera, cursorAt, drawCursor } from './walkthrough.js';` |
 | `stage` | `import { play, wait, set, click, tap, type, focus, mark, withStage, createKit, look, pin } from './stage.js';` |
-| `launch` | `import { prepareLaunch, slab, poses, aim, drift, kinetic, flood, lift, through, light, hand } from './launch.js';` |
+| `launch` | `import { prepareLaunch, slab, poses, aim, drift, kinetic, phrase, flood, lift, through, light, hand } from './launch.js';` |
 
 ## Rules that come with them
 

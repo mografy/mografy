@@ -19,10 +19,13 @@ npx mografy@latest init
 - **產品發表片**：新的 `launch` extra（`npx mografy add launch`）。介面放在傾斜的立體面板上，有景深、對焦轉移和邊緣背光；文字放大模糊進場，之後持續緩慢收縮；九種換鏡頭的方式；一隻大的按壓手。Skill 的 `launch-film.md` 依此重寫，目標數字是逐格量產品影片得來的。
 - **發表片的三種風格**：Skill 新增 `launch-styles.md`，有 Daylight（明亮）、Glow（深色發光）、Midnight（近黑極簡）三份配方，用數字寫清楚底色、光、介面擺法、換鏡頭、文字、節奏和配樂速度，也寫了什麼時候適合、什麼時候會失敗。需要照片時可以用免費授權的真照片：先列清單讓你同意，再下載並附上來源。
 - **`meta.pace: 'launch'` 和 `via`**：發表片會檢查鏡頭太長（`slow-cutting`）、換鏡頭的方式（`no-handoff`、`repeated-handoff`、`few-handoffs`）和畫面不動的時間（`check --motion` 的 `dead-time`、`dead-stretch`）。
+- **發表片的更多動作**：`launch` extra 新增 `phrase`（每個字有自己的出現時間，也能帶游標打字）、`petal`（畫面圍著一句話排成一圈）、`iris` 和 `funnel`（兩種換鏡頭）、`arrive`（柔和到位）、`shade`（視窗往暗處漸暗）；`poses` 在關鍵點之間不再衝過頭。發表片輸出超過 30 fps（`heavy-playback`）或重點鏡頭太短（`moment-rushed`）時，`check` 會提醒。
+- **照著參考片學**：Skill 的 `launch-film.md` 說明怎麼逐鏡頭研究一支影片並排比較，同時不拿它的品牌、文案和畫面。
 - **配樂**：`beat`（很輕的低音脈動）和 `swell`（氣流和低音和弦，推進到重點）；風聲更柔。
 
 ### 變更
 
+- **發表片預設無聲、30 fps**：有人要求才加音樂；每格 16 次取樣、快門 180°。停留時動得更多，重點不必是最長的鏡頭，同一種換鏡頭方式最多可占全片四分之一。
 - **`check --motion` 會看停留和文字**：鏡頭過了 `settle` 還有東西在進場（`not-settled`）、停留時有東西在動（`hold-moves`）、有東西從靜止的文字上經過（`crosses-text`），都會指出來。
 - **字幕淡入淡出**（0.15 秒），不再突然出現；前後相連的兩句直接換。Skill 只在畫面上還沒有那句話時才要求加字幕。
 - **配樂預設不用鋼琴**：主奏改為慢弦樂，節奏預設 `flowing`；要鋼琴、撥弦或鈴聲時用 `lead` 指定。

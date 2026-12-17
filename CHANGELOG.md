@@ -19,10 +19,13 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **Launch films** — the `launch` extra (`npx mografy add launch`): interface on tilted slabs with depth of field, a focus pull and a light behind the edge; lines of type that arrive large and soft and keep settling; nine ways to go from one shot to the next; a large pressing hand. The Skill's `launch-film.md` is rewritten round it, with targets measured frame by frame on product films.
 - **Three looks for launch films** — the Skill's `launch-styles.md`: Daylight, Glow and Midnight, each with its ground, light, staging, handoffs, type, pace and tempo in numbers, when to use it and when it fails. Photographs may be real free-licence ones, listed for a yes and credited.
 - **`meta.pace: 'launch'` and `via`** — a launch film is checked for long shots (`slow-cutting`), handoffs (`no-handoff`, `repeated-handoff`, `few-handoffs`) and a picture that stands still (`dead-time`, `dead-stretch` in `check --motion`).
+- **More for launch films** — the `launch` extra gains `phrase` (words that arrive at their own times, or typed with a caret), `petal` (screens on a ring round a line), `iris` and `funnel` (two handoffs), `arrive` (a soft landing) and `shade` (a window that falls off into the dark); `poses` no longer overshoots between keys. `check` warns when a launch film exports above 30 fps (`heavy-playback`) or rushes its moment (`moment-rushed`).
+- **Working from a reference film** — the Skill's `launch-film.md` says how to study one shot by shot and compare side by side, without taking its brand, words or artwork.
 - **Music** — `beat` (a soft low heartbeat) and `swell` (air and a low chord drawn into a moment); whooshes are softer.
 
 ### Changed
 
+- **Launch films are silent and 30 fps by default** — music only when the person asks; 16 samples and a 180° shutter. Holds drift more, the moment need not be the longest shot, and one handoff may take up to a quarter of the film.
 - **`check --motion` looks at holds and words** — it names a shot whose parts still arrive after its `settle` (`not-settled`), something that moves while the shot is read (`hold-moves`), and something that runs over standing words (`crosses-text`).
 - **Subtitles fade in and out** over 0.15 s instead of popping; two that touch change at once. The Skill asks for a subtitle only where the words are not already on screen.
 - **Music without a piano by default** — the score generator's lead is slow strings and its default rhythm is `flowing`; `lead` asks for a piano, pluck or bell.
