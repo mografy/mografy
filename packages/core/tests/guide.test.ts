@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sharedSkillFiles, obsoleteStoryboardFiles } from '../src/guide.js';
 
-test('every shared Skill reference is reachable and its internal links resolve', () => {
+test('every shared Skill reference is reachable and its internal links resolve', async () => {
   const files = sharedSkillFiles().mografy;
   const base = 'https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/';
   const visited = new Set<string>();
@@ -18,6 +18,12 @@ test('every shared Skill reference is reachable and its internal links resolve',
       link.hash = '';
       link.search = '';
       const dependency = decodeURIComponent(link.href.slice(base.length));
+      if (/\.(jpe?g|png)$/i.test(dependency)) {
+        // Stills are copied beside the Markdown by sync-agent-docs, not bundled as text.
+        const { existsSync } = await import('node:fs');
+        assert.ok(existsSync(new URL(`../skill/${dependency}`, import.meta.url)), `${file} shows missing still ${dependency}`);
+        continue;
+      }
       assert.ok(dependency in files, `${file} links to missing generated file ${dependency}`);
       pending.push(dependency);
     }
