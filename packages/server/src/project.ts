@@ -11,6 +11,7 @@ import type { SharedBrowsers } from '@mografy/render';
 import type { Cell, SceneBuild } from '@mografy/render';
 import { atomicWrite, queueProjectWrite, readJson, saveAsset, saveClip, sha256, sourcePath } from './files.js';
 import { ProjectWatcher } from './project-watcher.js';
+import { BackgroundWork } from './background.js';
 import { ProjectFrames } from './project-frames.js';
 import { RenderJobs } from './render-jobs.js';
 import { ApiError, describe } from './errors.js';
@@ -23,6 +24,11 @@ export { ApiError } from './errors.js';
 const now = () => new Date().toISOString();
 /** What a passed trial render reports, saved in .mografy/verified.json. */
 type Verified = Awaited<ReturnType<SceneHost['inspect']>>;
+/**
+ * How long background Chromium work waits after a publish, in milliseconds. The player is setting the film up and may
+ * start playing it, so the trial waits longest; the thumbnail normally comes from the player before its turn.
+ */
+export const backgroundDelays = { trial: 15_000, thumbnail: 8_000 };
 
 export { queueProjectWrite };
 
@@ -46,6 +52,9 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
   private readonly watcher: ProjectWatcher;
   private readonly frames: ProjectFrames;
   private readonly jobs: RenderJobs;
+  private readonly background = new BackgroundWork(() => this.jobs.status?.state === 'running' || this.reviews.size > 0);
+  /** The version and manifest a thumbnail is missing for. */
+  private thumbMissing = '';
   url = '';
   /** Opened only as a placeholder before any project was chosen: the player shows the start screen. */
   welcome = false;
@@ -85,7 +94,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
     return structuredClone({
       sequence: this.sequence, url: this.url, projectDir: this.dir, revision: sha256(this.raw),
       project: this.project, scene: this.scene, error: this.error, issues: this.issues,
-      state: this.state, render: this.jobs.status, thumbnail: this.thumbnail, builtIn: isBuiltIn(this.dir), mcp: mcpTarget(this.dir), welcome: this.welcome,
+      state: this.state, render: this.jobs.status, thumbnail: this.thumbnail, thumbnailWanted: !!this.scene && this.thumbMissing === `${this.scene.version} ${sha256(this.raw)}`, builtIn: isBuiltIn(this.dir), mcp: mcpTarget(this.dir), welcome: this.welcome,
     });
   }
   private publish(reason: string, clientId?: string) {
@@ -151,21 +160,20 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
   }
 
   /**
-   * The trial render of a build opened unverified, a few seconds after the player has it (so the two do not compete
-   * for the machine). Passing saves the result for the next open; failing shows the error, as a blocking trial would.
+   * The trial render of a build opened unverified, well after the player has it and with no other background work
+   * beside it (so they do not compete for the machine). Passing saves the result for the next open; failing shows the error, as a blocking trial would.
    */
   private verifyLater(build: SceneBuild, project: SceneProject, key: string) {
-    const timer = setTimeout(() => {
+    this.background.schedule('trial', backgroundDelays.trial, async () => {
       if (this.closed || this.preparedKey !== key) return;
-      void this.host.inspect(build, project).then(
+      await this.host.inspect(build, project).then(
         loaded => this.run(() => atomicWrite(projectPaths(this.dir).verified, JSON.stringify({ key, meta: loaded.meta, params: loaded.params }) + '\n')),
         error => this.run(async () => {
           if (this.closed || this.preparedKey !== key) return;
           this.error = { message: describe(error), reason: 'startup', at: now() }; this.publish('error');
         }),
-      ).catch(() => {});
-    }, 4000);
-    timer.unref();
+      );
+    });
   }
 
   /** Keep the newest saved builds on disk, so a player still showing a recent version can reload it. */
@@ -377,8 +385,9 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
     const version = this.scene?.version, revision = sha256(this.raw);
     void this.thumbIsCurrent(version, revision).then(current => {
       if (this.closed || this.scene?.version !== version) return;
-      if (current) this.publish('thumbnail');
-      else this.frames.scheduleThumbnail(() => this.refreshThumbnail());
+      this.thumbMissing = current ? '' : `${version} ${revision}`;
+      if (!current) this.background.schedule('thumbnail', backgroundDelays.thumbnail, () => this.refreshThumbnail());
+      this.publish('thumbnail');
     });
   }
   /** The saved thumbnail was drawn from this version and manifest, so it need not be drawn again on open. */
@@ -393,22 +402,35 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
 
   /** Capture then queue the write; discard a capture superseded by a source/parameter update. */
   async refreshThumbnail(time?: number) {
-    this.frames.cancelThumbnail();
+    this.background.cancel('thumbnail');
     const { png, revision, version } = await this.frames.withPage(async (page, _project, scene) => {
       const revision = sha256(this.raw), version = scene.version;
       return { png: await page.thumb(Math.max(0, Math.min(time ?? scene.meta.duration * .45, scene.meta.duration)), 480), revision, version };
     });
-    const save = async () => {
-      if (this.scene?.version !== version || sha256(this.raw) !== revision) return;
-      await atomicWrite(projectPaths(this.dir).thumb, png);
-      await atomicWrite(projectPaths(this.dir).thumbInfo, JSON.stringify({ version, revision }) + '\n').catch(() => {});
-      this.thumbnail = sha256(png);
-      this.publish('thumbnail');
-      return this.thumbnail;
-    };
+    const save = () => this.writeThumbnail(png, version, revision);
     // A capture that finishes while the project closes (switching no longer waits for it) is still saved, so the next
     // open does not draw it again.
     return this.closed ? (this.saving = queueProjectWrite(this.dir, save)) : this.run(save);
+  }
+
+  private async writeThumbnail(png: Buffer, version: string, revision: string) {
+    if (this.scene?.version !== version || sha256(this.raw) !== revision) return;
+    await atomicWrite(projectPaths(this.dir).thumb, png);
+    await atomicWrite(projectPaths(this.dir).thumbInfo, JSON.stringify({ version, revision }) + '\n').catch(() => {});
+    this.thumbnail = sha256(png); this.thumbMissing = '';
+    this.publish('thumbnail');
+    return this.thumbnail;
+  }
+
+  /** A thumbnail the player drew of the version and manifest it shows, so headless Chromium need not set the film up again. */
+  saveThumbnail(png: Buffer, version: string, revision: string) {
+    if (!png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return Promise.reject(new ApiError(400, 'INVALID', 'The thumbnail must be a PNG'));
+    return this.run(async () => {
+      const thumbnail = await this.writeThumbnail(png, version, revision);
+      if (!thumbnail) throw new ApiError(409, 'STALE', 'The film changed since this thumbnail was drawn');
+      this.background.cancel('thumbnail');
+      return thumbnail;
+    });
   }
 
   startRender(input: ExportRequest | string = {}) { return this.jobs.start(input, this.current()); }
@@ -439,7 +461,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
     if (this.closed) return;
     this.closed = true;
     this.watcher.close();
-    this.frames.cancelThumbnail();
+    this.background.close();
     clearTimeout(this.stateTimer);
     await this.jobs.close();
     await Promise.allSettled([...this.reviews]);

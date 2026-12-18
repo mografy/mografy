@@ -50,6 +50,8 @@ export interface Snapshot {
   render: RenderStatus | null;
   /** Content hash of the latest thumbnail; changes after the image is actually saved. */
   thumbnail?: string | null;
+  /** No thumbnail of this version and manifest is saved yet: the player sends one (POST /thumb) when its film stands still. */
+  thumbnailWanted?: boolean;
   /** One of the bundled component projects, which cannot be presented. */
   builtIn?: boolean;
   /** Where an MCP client should run Mografy for this project (the player's MCP settings). */

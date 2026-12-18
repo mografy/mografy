@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Project } from '../src/project.js';
+import { backgroundDelays, Project } from '../src/project.js';
+
+// The trial follows the opening at once here, instead of well after the player is ready.
+backgroundDelays.trial = 1000;
 
 const source = `
 export const meta = { width: 64, height: 64, duration: 1, fps: 10, background: '#000000' };
@@ -169,4 +172,22 @@ test('a build that passed its background trial reopens from verified.json withou
   t.after(() => again.close());
   assert.equal(again.snapshot().error, null);
   assert.equal(again.snapshot().scene!.meta.duration, 1);
+});
+
+test('the player sends the thumbnail of the version it shows; a stale or broken one is refused', async t => {
+  const { dir, project } = await fixture(t);
+  const deadline = Date.now() + 10_000;
+  while (!project.snapshot().thumbnailWanted && Date.now() < deadline) await new Promise(r => setTimeout(r, 20));
+  const { scene, revision, thumbnailWanted } = project.snapshot(), version = scene!.version;
+  assert.equal(thumbnailWanted, true, 'nothing saved yet');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('picture')]);
+  await assert.rejects(project.saveThumbnail(Buffer.from('<svg/>'), version, revision), /must be a PNG/);
+  await assert.rejects(project.saveThumbnail(png, version, 'older'), (error: { status?: number }) => error.status === 409);
+  const thumbnail = await project.saveThumbnail(png, version, revision);
+  assert.deepEqual(await readFile(join(dir, '.mografy/thumb.png')), png);
+  assert.equal(project.snapshot().thumbnail, thumbnail); assert.equal(project.snapshot().thumbnailWanted, false);
+  // Another manifest needs another picture.
+  await project.patchProject({ seed: 3 });
+  while (!project.snapshot().thumbnailWanted && Date.now() < deadline) await new Promise(r => setTimeout(r, 20));
+  assert.equal(project.snapshot().thumbnailWanted, true);
 });

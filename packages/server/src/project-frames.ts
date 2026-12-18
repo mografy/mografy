@@ -6,11 +6,10 @@ import { ApiError } from './errors.js';
 
 interface FrameSource { project: SceneProject; scene: SceneInfo; build: SceneBuild }
 
-/** Owns serialized access to a cached Chromium page and thumbnail scheduling. */
+/** Owns serialized access to a cached Chromium page. */
 export class ProjectFrames {
   private queue: Promise<unknown> = Promise.resolve();
   private cached: { key: string; page: HostPage } | undefined;
-  private timer: ReturnType<typeof setTimeout> | undefined;
   private closed = false;
 
   constructor(private host: SceneHost, private current: () => FrameSource) {}
@@ -34,18 +33,8 @@ export class ProjectFrames {
     return next;
   }
 
-  scheduleThumbnail(capture: () => Promise<unknown>) {
-    this.cancelThumbnail();
-    if (this.closed) return;
-    this.timer = setTimeout(() => { void capture().catch(() => {}); }, 1500);   // after the player has loaded
-    this.timer.unref();
-  }
-
-  cancelThumbnail() { clearTimeout(this.timer); }
-
   async close() {
     this.closed = true;
-    this.cancelThumbnail();
     await this.queue;
     await this.cached?.page.close();
     this.cached = undefined;

@@ -39,6 +39,11 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
       const path = await project.saveAsset(name, await rawBody(request, 200 * 1024 * 1024)).catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
       return json(response, 200, { path });
     }
+    case 'POST /thumb': {
+      // The player's own picture of the film, 480 px wide, for the project list.
+      const png = await rawBody(request, 2 * 1024 * 1024);
+      return json(response, 200, { thumbnail: await project.saveThumbnail(png, url.searchParams.get('version') ?? '', url.searchParams.get('revision') ?? '') });
+    }
     case 'GET /videos': return json(response, 200, { videos: await listVideos(project.dir) });
     case 'GET /assets/list': return json(response, 200, { assets: await listAssets(project.dir) });
     case 'POST /parts': {

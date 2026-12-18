@@ -17,6 +17,9 @@ import { makeRecorder } from '@mografy/motion/convert/record.ts';
 import type { FilmCapture } from '@mografy/motion/convert/editable.ts';
 import type { FrameWaiter } from './host-server.js';
 
+/** How the trial (host-page) begins the error for a scene that draws one time two ways. */
+const TWO_PICTURES = 'renderFrame depends on earlier calls';
+
 export { projectFile } from './host-server.js';
 
 export interface LoadedScene { meta: SceneMeta; params: ParameterDefinitions; width: number; height: number }
@@ -33,6 +36,11 @@ export function canvasBacking(): CanvasBacking {
   if (value === 'gpu') return 'gpu';
   throw new Error(`MOGRAFY_CANVAS must be cpu or gpu, not ${process.env.MOGRAFY_CANVAS}`);
 }
+/**
+ * Where work that only checks or describes a scene runs: MOGRAFY_CANVAS when set, else the GPU where there is one.
+ * A 3D film's trial took 47 s of every core in SwiftShader on an M5.
+ */
+export const trialCanvas = (): CanvasBacking => process.env.MOGRAFY_CANVAS?.trim() ? canvasBacking() : gpuCanvasAvailable() ? 'gpu' : 'cpu';
 /**
  * Headless Chromium falls back to SwiftShader (software rendering) unless told which GPU backend to use: ANGLE on
  * Metal on macOS, ANGLE on Direct3D 11 on Windows. Only GPU pages get it: with a real GPU, pooled OffscreenCanvas
@@ -314,7 +322,7 @@ export class SceneHost {
    */
   async describe(build: SceneBuild, project: SceneProject): Promise<LoadedScene> {
     const sceneUrl = this.register(build);
-    const context = await this.context('cpu');
+    const context = await this.context(trialCanvas());
     const { page, errors } = await watchedPage(context);
     try {
       await this.ready(page);
@@ -328,12 +336,21 @@ export class SceneHost {
     } finally { await context.close().catch(() => {}); }
   }
 
-  /** Load in Chromium, validate exports and params, run setup and a trial render. */
-  inspect(build: SceneBuild, project: SceneProject) {
-    return this.withPage(build, project, { params: {} }, async page => {
+  /**
+   * Load in Chromium, validate exports and params, run setup and a trial render. On a GPU, freshly made buffers can
+   * draw a level off at first, so a trial that finds two different pictures there is decided by the CPU's, which is exact.
+   */
+  async inspect(build: SceneBuild, project: SceneProject) {
+    const run = (canvas: CanvasBacking) => this.withPage(build, project, { params: {}, canvas }, async page => {
       await this.trial(page, `Trial render did not finish within ${seconds(hostTimeouts.trial)}. renderFrame may contain a loop that never ends, or one frame is far too slow to preview.`);
       return page.scene;
     });
+    const canvas = trialCanvas();
+    try { return await run(canvas); }
+    catch (error) {
+      if (canvas !== 'gpu' || !(error as Error).message.includes(TWO_PICTURES)) throw error;
+      return run('cpu');
+    }
   }
 
   /** For packing a film as Mografy Motion layers: how each timeline layer lays over the ones below (see host-page layerCheck). */

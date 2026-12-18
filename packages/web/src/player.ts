@@ -212,6 +212,23 @@ export class ScenePlayer {
     void img.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out' }).finished.catch(() => {}).then(() => img.remove());
   }
 
+  /**
+   * The film at `share` of its length, `width` pixels wide, as the project list shows it: saved values and colours, no
+   * timeline video. Drawn and put back within one task, so the stage never shows it. Null while playing or trying things out.
+   */
+  async thumbnail(version: string, width = 480, share = .45): Promise<Blob | null> {
+    const { runtime, canvas, project, current } = this;
+    if (!runtime || !canvas || !project || this.playing || this.error || this.draftColors || current?.version !== version) return null;
+    const small = document.createElement('canvas');
+    small.width = width; small.height = Math.round(width * runtime.meta.height / runtime.meta.width);
+    const c = small.getContext('2d')!;
+    c.imageSmoothingQuality = 'high';
+    try { runtime.setVideo(undefined); runtime.render(runtime.meta.duration * share, project.params); c.drawImage(canvas, 0, 0, small.width, small.height); }
+    catch { return null; }
+    finally { this.draw(); }
+    return new Promise(done => small.toBlob(done, 'image/png'));
+  }
+
   /** The editor's subtitles and style, drawn in place of the build's own so an edit shows at once; undefined: the build's. */
   setCaptions(captions: CaptionOverride | undefined) {
     if (JSON.stringify(captions) === JSON.stringify(this.draftCaptions)) return;

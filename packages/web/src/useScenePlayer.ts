@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiPath } from './api.js';
+import { apiPath, projectHeaders } from './api.js';
 import type { RefObject } from 'react';
 import type { ParameterValues, Snapshot } from '@mografy/core';
 import { ScenePlayer } from './player.js';
@@ -45,6 +45,20 @@ export function useScenePlayer(stage: RefObject<HTMLDivElement | null>, snapshot
     }, error => { if (!cancelled) { player.hidePoster(); setError(error instanceof Error ? error.message : String(error)); } });
     return () => { cancelled = true; };
   }, [player, dir, version, spec]);
+  // Once the film stands still on screen, send the project list its picture; the server draws one itself when none comes.
+  const wanted = snapshot?.thumbnailWanted, revision = snapshot?.revision;
+  useEffect(() => {
+    if (!player || !wanted || !version || !revision || !dir) return;
+    let cancelled = false, timer: ReturnType<typeof setTimeout>;
+    const send = async () => {
+      const png = document.hidden ? null : await player.thumbnail(version);
+      if (cancelled) return;
+      if (!png) { timer = setTimeout(() => void send(), 1000); return; }
+      await fetch(apiPath(`thumb?version=${version}&revision=${revision}`), { method: 'POST', headers: { 'content-type': 'image/png', ...projectHeaders(dir) }, body: png }).catch(() => {});
+    };
+    timer = setTimeout(() => void send(), 800);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [player, wanted, version, revision, dir]);
   useEffect(() => { player?.setParams(values); }, [player, values]);
   useEffect(() => { if (seek) { player?.pause(); player?.seek(seek.t); } }, [player, seek]);
   return { player, error, message };
