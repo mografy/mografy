@@ -8,14 +8,14 @@ Read only the one or two you pick (and their stills):
 
 | Blueprint | Length · shots | Suits |
 | --- | --- | --- |
-| [tool-dense-47](blueprints/tool-dense-47.md) | 47 s · 24 | Software people work in all day; one thing followed through it, night and day |
-| [tool-carrier-36](blueprints/tool-carrier-36.md) | 37 s · 21 | A quick tool film; one travelling object carries question to answer |
-| [tool-long-67](blueprints/tool-long-67.md) | 66 s · 25 | Several features, one claim each; people in pictures at both ends |
-| [app-light-33](blueprints/app-light-33.md) | 33 s · 15 | A phone app in daylight; one thing from life put into it |
-| [app-phones-44](blueprints/app-phones-44.md) | 44 s · 17 | An app people set up their own way; many phones, light and dark in turn |
-| [statement-quick-41](blueprints/statement-quick-41.md) | 42 s · 24 | A service said in short words between pictures, dark |
-| [statement-long-56](blueprints/statement-long-56.md) | 56 s · 19 | A platform with many parts; problem first, a long run of cards, a still end |
-| [prompt-photo-34](blueprints/prompt-photo-34.md) | 33 s · 16 | One request typed, then the answers by kind; photographs a third of the film |
+| [tool-dense-47](blueprints/tool-dense-47/blueprint.md) | 47 s · 24 | Software people work in all day; one thing followed through it, night and day |
+| [tool-carrier-37](blueprints/tool-carrier-37/blueprint.md) | 37 s · 20 | A quick tool film; one travelling object carries question to answer |
+| [tool-long-67](blueprints/tool-long-67/blueprint.md) | 66 s · 25 | Several features, one claim each; people in pictures at both ends |
+| [app-light-33](blueprints/app-light-33/blueprint.md) | 33 s · 15 | A phone app in daylight; one thing from life put into it |
+| [app-phones-44](blueprints/app-phones-44/blueprint.md) | 44 s · 17 | An app people set up their own way; many phones, light and dark in turn |
+| [statement-quick-41](blueprints/statement-quick-41/blueprint.md) | 42 s · 24 | A service said in short words between pictures, dark |
+| [statement-long-56](blueprints/statement-long-56/blueprint.md) | 56 s · 19 | A platform with many parts; problem first, a long run of cards, a still end |
+| [prompt-photo-34](blueprints/prompt-photo-34/blueprint.md) | 33 s · 16 | One request typed, then the answers by kind; photographs a third of the film |
 
 A blueprint is study material, not a form. Its numbers say what worked; its reasons say why; where your product asks for something else, do that and say why in the record.
 
@@ -30,11 +30,11 @@ A blueprint is study material, not a form. Its numbers say what worked; its reas
 // scenes/content.ts: two blueprints mixed, the reasoning written once
 import { mixSheets, sheetTable } from '@mografy/runtime/launch';
 const SHEET = mixSheets('tidewell-mix', [
-  { from: 'app-light-33', section: 'opening' }, { from: 'tool-carrier-36', section: 'problem' },
+  { from: 'app-light-33', section: 'opening' }, { from: 'tool-carrier-37', section: 'problem' },
   { from: 'prompt-photo-34', section: 'reveal' }, { from: 'prompt-photo-34', section: 'demo' }, { from: 'app-light-33', section: 'ending' },
 ]);
 export const TABLE = sheetTable(SHEET, ['say', 'type', /* one a line */ 'end'], {
-  studied: ['app-light-33', 'tool-carrier-36', 'prompt-photo-34'],
+  studied: ['app-light-33', 'tool-carrier-37', 'prompt-photo-34'],
   sold: 'tide times you can trust for a morning swim', to: 'sea swimmers on the south coast', moment: 'the swim window lights up on the map',
   sections: [{ section: 'opening', from: 'app-light-33', why: 'a calm daylight wish suits a leisure app' }, /* … */],
 });

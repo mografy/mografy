@@ -51,11 +51,11 @@ test('a choice outside the suggestions needs its why; a join the pair does not a
 
 test('every sheet is runs of sections in the order of the arc, and sections from two blueprints make one checked sheet', () => {
   for (const s of sheets) { const r = sections(s); assert.ok(['opening', 'problem'].includes(r[0]!.section), s.name); assert.equal(r.at(-1)!.section, 'ending', s.name); assert.equal(r.reduce((a, x) => a + x.lines, 0), s.lines.length); }
-  const m = mixSheets('mix', [{ from: 'tool-carrier-36', section: 'opening' }, { from: 'tool-carrier-36', section: 'problem' }, { from: 'prompt-photo-34', section: 'reveal' }, { from: 'prompt-photo-34', section: 'demo' }, { from: 'app-light-33', section: 'ending' }]);
-  assert.equal(m.lines.at(-1)!.join, undefined); assert.ok(m.lines.some(l => l.from === 'tool-carrier-36') && m.lines.some(l => l.from === 'app-light-33'));
+  const m = mixSheets('mix', [{ from: 'tool-carrier-37', section: 'opening' }, { from: 'tool-carrier-37', section: 'problem' }, { from: 'prompt-photo-34', section: 'reveal' }, { from: 'prompt-photo-34', section: 'demo' }, { from: 'app-light-33', section: 'ending' }]);
+  assert.equal(m.lines.at(-1)!.join, undefined); assert.ok(m.lines.some(l => l.from === 'tool-carrier-37') && m.lines.some(l => l.from === 'app-light-33'));
   m.lines.forEach((l, i) => { const n = m.lines[i + 1]; if (n) assert.equal(l.ground !== n.ground, l.join === 'flip' || l.join === 'cut', `seam at ${i}`); });
   for (let i = 0; i < m.lines.length - 1; i++) assert.ok(fits(m, i).length, `mixed line ${i + 1} has a component`);
-  assert.throws(() => mixSheets('bad', [{ from: 'tool-carrier-36', section: 'demo' }, { from: 'tool-carrier-36', section: 'opening' }, { from: 'app-light-33', section: 'ending' }]), /comes after a later part of the arc/);
-  assert.throws(() => mixSheets('bad', [{ from: 'tool-carrier-36', section: 'opening' }, { from: 'app-light-33', section: 'ending' }]), /no reveal/);
+  assert.throws(() => mixSheets('bad', [{ from: 'tool-carrier-37', section: 'demo' }, { from: 'tool-carrier-37', section: 'opening' }, { from: 'app-light-33', section: 'ending' }]), /comes after a later part of the arc/);
+  assert.throws(() => mixSheets('bad', [{ from: 'tool-carrier-37', section: 'opening' }, { from: 'app-light-33', section: 'ending' }]), /no reveal/);
   assert.throws(() => sheetTable(m, m.lines.map(() => 'say'), { studied: [], sold: 'x', to: 'y', moment: 'z' }), /names no blueprint/);
 });
