@@ -1,57 +1,56 @@
-# Launch films from a rhythm sheet
+# Launch films from reference blueprints
 
-A launch film is **filled in, not designed**: you study a rhythm sheet (the measured pace of a good film, one line a shot), choose for each line the ready-made shot its suggestion names for your content, and write what is on the screens. The shots, joins, pointer and gates come with Mografy (`@mografy/runtime/launch`). Design a film of your own only when the person asks for one: then [launch-film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-film.md).
+A launch film, product ad or concept film (發表片、產品廣告、概念片、品牌形象片) of 30–70 s. Eight reference blueprints, each a good launch film measured shot by shot and rebuilt as our own: its rhythm in numbers, how our film does every shot and **why**, and stills of it. Study the one or two closest to the product, then make your own film with your own reasons. The craft that makes any shot reach the bar (the slab, depth, light, joins, type, the hand) is in [launch-film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-film.md); the look in [launch-styles.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-styles.md).
 
-## The sheets
+## The blueprints
 
-Read only the one or two you pick:
+Read only the one or two you pick (and their stills):
 
-| Sheet | Type | Length | Shots | Suits |
-| --- | --- | --- | --- | --- |
-| `tool-dense-47` | Tool | 47 s | 24 | Software people work in all day; one thing followed through it |
-| `tool-carrier-36` | Tool | 36 s | 21 | A quick tool film; one object travels from question to answer |
-| `tool-long-67` | Tool | 66 s | 25 | Several features, one claim each; footage at both ends |
-| `app-light-33` | App | 33 s | 15 | A phone app in daylight; one thing from life put into it |
-| `app-phones-44` | App | 44 s | 17 | An app people set up their own way; light and dark in turn |
-| `statement-quick-41` | Statement | 42 s | 24 | A service said in short words between pictures, dark |
-| `statement-long-56` | Statement | 56 s | 19 | A platform with many parts; problem first, a long run of cards |
-| `prompt-photo-34` | Prompt | 33 s | 16 | One request typed, then the answers by kind; photographs |
+| Blueprint | Length · shots | Suits |
+| --- | --- | --- |
+| [tool-dense-47](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/tool-dense-47/blueprint.md) | 47 s · 24 | Software people work in all day; one thing followed through it, night and day |
+| [tool-carrier-37](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/tool-carrier-37/blueprint.md) | 37 s · 20 | A quick tool film; one travelling object carries question to answer |
+| [tool-long-67](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/tool-long-67/blueprint.md) | 66 s · 25 | Several features, one claim each; people in pictures at both ends |
+| [app-light-33](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/app-light-33/blueprint.md) | 33 s · 15 | A phone app in daylight; one thing from life put into it |
+| [app-phones-44](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/app-phones-44/blueprint.md) | 44 s · 17 | An app people set up their own way; many phones, light and dark in turn |
+| [statement-quick-41](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/statement-quick-41/blueprint.md) | 42 s · 24 | A service said in short words between pictures, dark |
+| [statement-long-56](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/statement-long-56/blueprint.md) | 56 s · 19 | A platform with many parts; problem first, a long run of cards, a still end |
+| [prompt-photo-34](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/blueprints/prompt-photo-34/blueprint.md) | 33 s · 16 | One request typed, then the answers by kind; photographs a third of the film |
 
-Their lines: [Tool](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-sheets-tool.md), [App](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-sheets-app.md), [Statement](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-sheets-statement.md), [Prompt](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-sheets-prompt.md). A worked example, a sheet filled in: `npx mografy add projects/ blueprint-tool` (or `-app`, `-statement`); read only its `scenes/content.ts`.
+A blueprint is study material, not a form. Its numbers say what worked; its reasons say why; where your product asks for something else, do that and say why in the record.
 
 ## Make it
 
-1. Pick the type by the product, then one sheet by length and pace.
-2. One sentence to remember: the one case (person, thing, number) the film follows.
-3. Line by line, take the shot the suggestion names for what you have, and say why:
+1. **Reason first**, in four lines that go into the choice record: what the film sells, to whom, the moment (the one thing only this product does), and which blueprint(s) you studied and why.
+2. **Choose the sections.** Every film is runs of six sections: **opening**, **problem** (optional), **reveal**, **demo**, **moment** (demo and moment may alternate), **ending**. Each blueprint's rhythm table names the section of every shot. Keep one blueprint whole, or take sections from two or three, in the order of the arc: a quiet app opening before a dense tool demo, the photographs of a prompt film inside a statement. `mixSheets` checks the order, the reveal, the ending and the seams before anything is built, and says what is wrong once.
+3. **Choose each shot** from the ready-made shots the table suggests for that line, or draw it yourself (as the worked films do) where the line asks for something they do not have. A shot outside the suggestions takes a `why`.
+4. **Build, then `npx mografy check --motion`**; fix what it says; look at every cut and every press; export when asked. The export writes `<file>.choices.md` beside the video: the blueprints studied, the reasoning, the sections and every shot's choice.
 
 ```ts
-// scenes/content.ts
-import { SHEETS, sheetTable, windowScreen } from '@mografy/runtime/launch';
-import type { FilmContent } from '@mografy/runtime/launch';
-export const TABLE = sheetTable(SHEETS['prompt-photo-34'], ['say', 'say', 'name', { kind: 'backdrop', why: 'the street photo opens it' }, /* one a line */ 'end']);
-export const content: FilmContent<typeof TABLE> = { brand, look, pictures, shots: { S01: { line: 'Free Saturday' }, /* … */ S16: {} } };
+// scenes/content.ts: two blueprints mixed, the reasoning written once
+import { mixSheets, sheetTable } from '@mografy/runtime/launch';
+const SHEET = mixSheets('tidewell-mix', [
+  { from: 'app-light-33', section: 'opening' }, { from: 'tool-carrier-37', section: 'problem' },
+  { from: 'prompt-photo-34', section: 'reveal' }, { from: 'prompt-photo-34', section: 'demo' }, { from: 'app-light-33', section: 'ending' },
+]);
+export const TABLE = sheetTable(SHEET, ['say', 'type', /* one a line */ 'end'], {
+  studied: ['app-light-33', 'tool-carrier-37', 'prompt-photo-34'],
+  sold: 'tide times you can trust for a morning swim', to: 'sea swimmers on the south coast', moment: 'the swim window lights up on the map',
+  sections: [{ section: 'opening', from: 'app-light-33', why: 'a calm daylight wish suits a leisure app' }, /* … */],
+});
 // scenes/main.ts
-import { launchFilm } from '@mografy/runtime/launch';
-import { content, TABLE } from './content.js';
 export const { meta, params, setup, renderFrame } = launchFilm(TABLE, content);
 ```
 
-4. `npx mografy check --motion`; fix what fails; look across every cut and every press; export when asked.
-
-`sheetTable` refuses a shot the line does not list and a join no pairing test passed, and says what would do; it picks every handoff. Every export writes `<file>.choices.md` beside the video: each shot's options, the one chosen and why. "S07: detail instead" changes that one word. A line that says "Nothing keeps it as it is" changes its length or camera, or takes a photograph for footage: tell the person. A bad result from an allowed choice is fixed in the shot or the allowed list, never patched in the film. `check` warns when a film beside it took the same sheet and mostly the same shots.
-
-Sheets hold structure and numbers only: never a source film's name, words, frames, colours or ideas.
+A hand-made film (its own `beats([...])` and drawing, like the worked films) writes the same reasoning as `meta.reasoning` (`{ studied, sold, to, moment, sections }`), and its one long take, if any, as `long: true` on that beat (up to 7 s, and it keeps moving).
 
 ## Fill
 
 - **`content.ts`**: `brand` (name, address, `mark` or `logo`), `look`, `pictures`, one entry a shot. Screens: `windowScreen`, `phoneScreen`, `formScreen`, `paperScreen`, `noteScreen`, `photoScreen`, or `shotScreen(picture, size, spots)` for a real screenshot. Whole and dense: real names, numbers and dates.
 - **Words** within the limits below (`launchFilm` refuses longer). Read the lines alone: they tell the film. What the person gets; no "powerful", "seamless". Verbs on buttons.
-- **The moment** is the one thing only this product does.
 - **`look`**: `night` and `day` near black and near white with 2–4 % of the hue, `accent` the hue, `tint` its light, `warm` one second colour. Weight 600–700 for `head`.
-- **Real steps**: write them as a user would do them; each press causes the next screen. You name controls (`spot`, `tap`, `button`); the film moves the pointer. One screen object per screen: what happened stays. A number once in `state.fields`, then `{name}` in any text. The same person, date and sum in every shot; read all screens in a row for this.
+- **Real steps**: write them as a user would do them; each press causes the next screen. You name controls (`spot`, `tap`, `button`); the film moves the pointer. One screen object per screen: what happened stays. A number once in `state.fields`, then `{name}` in any text.
 - A held join: the same screen object in both shots. The same photograph is never in two neighbouring shots unless it is handed on.
-- Photographs: free licence, no identifiable people without the person's consent, credits in `assets/CREDITS.md`.
 
 ## Real screenshots
 
@@ -101,9 +100,6 @@ A real window is denser, darker and fuller of small controls than a drawn one. `
 
 **In 9:16** (decided, not built yet; launch films are 16:9 today): `aside` puts its line on top and the interface below it, scrolling; `backdrop` keeps its headline in the lower third and its pane above it; `frame` and `carousel` stack their line over the card.
 
-## Gates
+## What the checks do not see
 
-`npx mografy export` makes no file of a launch film that fails a gate; `check --motion` lists the same, each with its shot, value, limit and fix. Fix the film; never go round a gate. `--despite-gates` belongs to the person, only when they ask for the file as it is.
-
-The gates do not see everything: a line that runs out of the frame (Chinese and other full-width type is twice as wide as the limits assume: at most half the letters, and look), type that arrives over another line or over a moving thing, a headline whose letters are drawn one by one and blink, whether the words are good, whether a button does what it says, whether the steps are the real ones, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.
-
+`check --motion` and the export say each problem once, with where, measured against the limit and one fix; what a viewer sees as broken stops the export, pace and variety only advise. They do not see: a line that runs out of the frame (full-width type is twice as wide as the limits assume), type over another line or a moving thing, letters that blink as they are drawn, whether the words are good, whether a button does what it says, whether the steps are real, a solid but unrelated thing after another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.

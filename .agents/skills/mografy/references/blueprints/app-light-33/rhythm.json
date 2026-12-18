@@ -1,0 +1,22 @@
+{
+  "name": "app-light-33",
+  "type": "app",
+  "about": "bright and light: 15 shots, one thing from life put into the phone",
+  "lines": [
+    {"seconds": 1.1, "job": "hook", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 1, "job": "hook", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.4, "job": "hook", "ground": "day", "picture": "type", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.2, "job": "reveal", "ground": "day", "picture": "ui", "camera": "push", "join": "hold", "scale": "mid", "cursor": true},
+    {"seconds": 4.2, "job": "reveal", "ground": "day", "picture": "ui", "camera": "push", "join": "way", "scale": "mid", "cursor": true},
+    {"seconds": 3.1, "job": "moment", "ground": "day", "picture": "type", "camera": "push", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.5, "job": "pause", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.2, "job": "demo", "ground": "day", "picture": "ui", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.8, "job": "demo", "ground": "day", "picture": "ui", "camera": "track", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 0.6, "job": "demo", "ground": "day", "picture": "ui", "camera": "push", "join": "open", "scale": "mid", "cursor": true},
+    {"seconds": 2, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2, "job": "moment", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.4, "job": "end", "ground": "day", "picture": "ui", "camera": "push", "join": "flip", "scale": "mid", "cursor": true},
+    {"seconds": 4, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "join": "flip", "scale": "big", "cursor": false},
+    {"seconds": 4.6, "job": "end", "ground": "day", "picture": "type", "camera": "pull", "scale": "mid", "cursor": false}
+  ]
+}

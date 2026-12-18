@@ -1,0 +1,26 @@
+{
+  "name": "statement-long-56",
+  "type": "statement",
+  "about": "long: 19 shots, the ground flips often, a long run of cards, a still end",
+  "lines": [
+    {"seconds": 2.4, "job": "hook", "ground": "night", "picture": "type", "camera": "push", "join": "cut", "scale": "big", "cursor": false},
+    {"seconds": 1.2, "job": "hook", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 3.2, "job": "problem", "ground": "day", "picture": "mixed", "camera": "push", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 3.5, "job": "problem", "ground": "night", "picture": "type", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 4.5, "job": "problem", "ground": "night", "picture": "ui", "camera": "tilt", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 1.7, "job": "problem", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.8, "job": "reveal", "ground": "day", "picture": "type", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 3.6, "job": "reveal", "ground": "day", "picture": "mixed", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.8, "job": "reveal", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 2.2, "job": "demo", "ground": "day", "picture": "ui", "camera": "pull", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 1.5, "job": "demo", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 6.9, "job": "moment", "ground": "night", "picture": "ui", "camera": "track", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 2, "job": "moment", "ground": "day", "picture": "type", "camera": "push", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.2, "job": "demo", "ground": "day", "picture": "ui", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 5.3, "job": "demo", "ground": "day", "picture": "ui", "camera": "tilt", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 1.8, "job": "moment", "ground": "night", "picture": "type", "camera": "drift", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 2.4, "job": "demo", "ground": "day", "picture": "mixed", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.2, "job": "end", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 5.4, "job": "end", "ground": "day", "picture": "type", "camera": "pull", "scale": "mid", "cursor": false}
+  ]
+}
