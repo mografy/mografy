@@ -101,8 +101,13 @@ export interface RuntimeOptions {
 
 const EFFECT_PROPS = new Set(['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']);
 /** Every px length in a CSS filter (blur, drop-shadow offsets/radius) is a device length. */
-export const scaleFilter = (value: string, factor: number) =>
-  value === 'none' ? value : value.replace(/(-?\d*\.?\d+(?:e[-+]?\d+)?)px/gi, (_, n: string) => `${Number(n) * factor}px`);
+export function scaleFilter(value: string, factor: number) {
+  if (value === 'none') return value;
+  if (value !== lastFilter.value || factor !== lastFilter.factor) lastFilter = { value, factor, scaled: value.replace(/(-?\d*\.?\d+(?:e[-+]?\d+)?)px/gi, (_, n: string) => `${Number(n) * factor}px`) };
+  return lastFilter.scaled;
+}
+/** Films set the same filter many times in a row: the last answer is kept. */
+let lastFilter = { value: '', factor: 0, scaled: '' };
 
 function checkAssetPath(path: string) {
   if (!path || path.startsWith('/') || path.split('/').includes('..') || path.includes(':') || path.includes('\\')) throw new Error(`Asset must be project-relative: ${path}`);
