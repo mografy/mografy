@@ -130,3 +130,8 @@ test('shot markers move meta.shots only; shy ids and shot ends survive cleanEdit
   for (const t of [0, .2, 1, 2.9]) assert.deepEqual(shy.look('a', t), plain.look('a', t));
   assert.deepEqual(shy.layers, plain.layers);
 });
+
+test('the shot sequence keeps what the export gates read: type size and the long take', () => {
+  const seq = shotSequence([{ end: 2, title: 'S01', type: 72 }, { end: 8.5, title: 'S02', long: true }, { end: 11, title: 'S03' }], 11)!;
+  assert.equal(seq.shots[0]!.type, 72); assert.equal(seq.shots[1]!.long, true); assert.equal(seq.shots[2]!.long, undefined);
+});
