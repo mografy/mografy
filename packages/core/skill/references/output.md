@@ -2,7 +2,7 @@
 
 Read this when the brief names an aspect ratio, a social platform, a portrait (9:16) video, or an export size or format.
 
-A launch film (`meta.pace: 'launch'`) is checked before its export and no file is made while a gate fails: [launch-blueprints.md](launch-blueprints.md#gates).
+A launch film (`meta.pace: 'launch'`) is checked before its export and no file is made while a gate fails: [launch-blueprints.md](launch-blueprints.md#what-the-checks-do-not-see).
 
 ## Landscape and portrait compositions
 

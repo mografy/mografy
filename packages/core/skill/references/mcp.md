@@ -23,4 +23,4 @@ Every tool takes `project`: an absolute folder, or a folder name from `list_proj
 - Change scenes with `write_source` even when you also have file access, when you want the change checked before it lands. Send each file whole.
 - After every `write_source`, run `check` and fix its warnings; before delivery run `check` with `motion: true` and `review`, and look at every sheet it returns.
 - Never send `scenes/timeline.json` through `write_source`: it holds the user's edits (see [layers.md](layers.md)); change it only with `timeline_edit`. `mografy.json` is settings, not source.
-- `export` blocks until the file is written and reports progress; cancelling the call cancels the export. A launch film that fails a gate is not exported ([launch-blueprints.md](launch-blueprints.md#gates)): fix what it names.
+- `export` blocks until the file is written and reports progress; cancelling the call cancels the export. A launch film that fails a gate is not exported ([launch-blueprints.md](launch-blueprints.md#what-the-checks-do-not-see)): fix what it names.

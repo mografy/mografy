@@ -8,6 +8,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { existsSync } from 'node:fs';
 import { sharedSkillFiles } from '@mografy/core';
+import { GITHUB_RAW } from './github.js';
 import { atomicWrite, installation, queueProjectWrite, WORKSPACE_FILE } from '@mografy/server';
 import { VERSION } from './commands/help.js';
 import { extrasList } from './extras.js';
@@ -50,8 +51,10 @@ export function writeProjectSkill(dir: string) {
   return queueProjectWrite(dir, async () => {
     for (const host of ['.agents', '.claude']) {
       for (const [file, contents] of Object.entries(sharedSkillFiles().mografy as Record<string, string>)) {
-        const path = join(dir, host, 'skills', 'mografy', file);
-        if (await readFile(path, 'utf8').catch(() => undefined) !== contents) await atomicWrite(path, contents);
+        const path = join(dir, host, 'skills', 'mografy', file), stills = /^references\/blueprints\/[^/]+\/blueprint\.md$/.test(file);
+        // A blueprint's stills are not in the package: its links go to the same files on GitHub.
+        const text = stills ? contents.replaceAll('](captures/', `](${GITHUB_RAW}.agents/skills/mografy/${file.replace(/blueprint\.md$/, '')}captures/`) : contents;
+        if (await readFile(path, 'utf8').catch(() => undefined) !== text) await atomicWrite(path, text);
       }
     }
   });

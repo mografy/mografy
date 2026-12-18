@@ -1,0 +1,31 @@
+{
+  "name": "tool-dense-47",
+  "type": "tool",
+  "about": "dense and quick: 24 shots, half night, one object followed through the product",
+  "lines": [
+    {"seconds": 1.1, "job": "hook", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 3.4, "job": "problem", "ground": "night", "picture": "mixed", "camera": "push", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 0.9, "job": "reveal", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.4, "job": "reveal", "ground": "night", "picture": "type", "camera": "pull", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 1.9, "job": "demo", "ground": "night", "picture": "type", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.2, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "hold", "scale": "mid", "cursor": true},
+    {"seconds": 1.8, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "open", "scale": "mid", "cursor": true},
+    {"seconds": 1.5, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "way", "scale": "mid", "cursor": true},
+    {"seconds": 2.5, "job": "moment", "ground": "night", "picture": "ui", "camera": "tilt", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.9, "job": "moment", "ground": "night", "picture": "ui", "camera": "tilt", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.4, "job": "pause", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.1, "job": "demo", "ground": "night", "picture": "ui", "camera": "tilt", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.2, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "flip", "scale": "mid", "cursor": true},
+    {"seconds": 3.7, "job": "moment", "ground": "day", "picture": "type", "camera": "push", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 1.5, "job": "demo", "ground": "day", "picture": "ui", "camera": "tilt", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.5, "job": "demo", "ground": "day", "picture": "ui", "camera": "push", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 3.4, "job": "demo", "ground": "night", "picture": "ui", "camera": "tilt", "join": "open", "scale": "mid", "cursor": true},
+    {"seconds": 1.7, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "way", "scale": "mid", "cursor": true},
+    {"seconds": 2, "job": "demo", "ground": "night", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1, "job": "moment", "ground": "night", "picture": "type", "camera": "push", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.9, "job": "moment", "ground": "night", "picture": "type", "camera": "drift", "join": "flip", "scale": "mid", "cursor": false},
+    {"seconds": 2.1, "job": "end", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.7, "job": "end", "ground": "day", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 3.4, "job": "end", "ground": "day", "picture": "type", "camera": "pull", "scale": "mid", "cursor": false}
+  ]
+}

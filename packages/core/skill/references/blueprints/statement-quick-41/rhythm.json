@@ -1,0 +1,31 @@
+{
+  "name": "statement-quick-41",
+  "type": "statement",
+  "about": "dark and quick: 24 shots, short words between pictures",
+  "lines": [
+    {"seconds": 1.9, "job": "hook", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 1.2, "job": "hook", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 0.9, "job": "problem", "ground": "night", "picture": "ui", "camera": "push", "join": "way", "scale": "mid", "cursor": true},
+    {"seconds": 1.6, "job": "problem", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.4, "job": "problem", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 3.1, "job": "problem", "ground": "night", "picture": "ui", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.1, "job": "reveal", "ground": "night", "picture": "type", "camera": "push", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.6, "job": "reveal", "ground": "night", "picture": "type", "camera": "pull", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 3.3, "job": "demo", "ground": "night", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.2, "job": "demo", "ground": "night", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.4, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "way", "scale": "mid", "cursor": true},
+    {"seconds": 1.5, "job": "demo", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.2, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.8, "job": "demo", "ground": "night", "picture": "ui", "camera": "track", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.2, "job": "demo", "ground": "night", "picture": "ui", "camera": "tilt", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.2, "job": "pause", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.3, "job": "moment", "ground": "night", "picture": "type", "camera": "push", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.8, "job": "moment", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 0.9, "job": "problem", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.2, "job": "pause", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 0.9, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.6, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.4, "job": "end", "ground": "night", "picture": "ui", "camera": "push", "join": "way", "scale": "mid", "cursor": true},
+    {"seconds": 3.1, "job": "end", "ground": "night", "picture": "type", "camera": "pull", "scale": "mid", "cursor": false}
+  ]
+}

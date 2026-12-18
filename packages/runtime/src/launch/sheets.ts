@@ -2,6 +2,7 @@
 // component draws a line: each line lists the ones that fit it (picture, camera, length, pointer), and the film's own
 // content decides which one it is. The joins between the chosen components are the ones the pairing tests passed.
 import { allowed, GROUND_CHANGES, SHOTS } from './shots.js';
+import { RHYTHMS } from './rhythms.js';
 import type { Blueprint, Job, Row, ShotKind, Tone, Via } from './shots.js';
 
 /** What the shot shows: only words, the interface, a photograph, moving footage, or words and pictures together. */
@@ -194,58 +195,7 @@ export function mixSheets(name: string, parts: readonly MixPart[]): Sheet {
 
 // ---------------------------------------------------------------- the sheets
 // Written from frame-by-frame measurements of films people pointed to. Only structure and numbers are kept: no names,
-// wording, frames, colours or ideas of the films they came from.
-
-const G: Record<string, Tone> = { d: 'day', n: 'night' };
-/** `seconds job ground picture camera join scale cursor`, as in `2.2 demo n ui tilt way mid +`. The last line has no join. */
-const sheet = (name: string, type: SheetType, about: string, rows: readonly string[]): Sheet => ({ name, type, about, lines: rows.map((r, i) => {
-  const [s, job, g, picture, camera, join, scale, cursor] = r.split(' ') as [string, Job, string, Picture, Camera, string, Scale, string];
-  return { seconds: Number(s), job, ground: G[g]!, picture, camera, ...(i < rows.length - 1 ? { join: join as Join } : {}), scale, cursor: cursor === '+' };
-}) });
-
-export const SHEETS = {
-  'tool-dense-47': sheet('tool-dense-47', 'tool', 'dense and quick: 24 shots, half night, one object followed through the product', [
-    '1.1 hook n type drift way big -', '3.4 problem n mixed push way mid -', '0.9 reveal n type drift way mid -', '2.4 reveal n type pull way big -', '1.9 demo n type track way mid -',
-    '1.2 demo n ui push hold mid +', '1.8 demo n ui push open mid +', '1.5 demo n ui push way mid +', '2.5 moment n ui tilt way mid -', '2.9 moment n ui tilt way mid -',
-    '1.4 pause n type drift way mid -', '1.1 demo n ui tilt hold mid -', '1.2 demo n ui push flip mid +', '3.7 moment d type push way big -', '1.5 demo d ui tilt way mid -',
-    '1.5 demo d ui push flip mid -', '3.4 demo n ui tilt open mid +', '1.7 demo n ui push way mid +', '2.0 demo n ui drift way mid -', '1.0 moment n type push way mid -',
-    '1.9 moment n type drift flip mid -', '2.1 end d type drift way mid -', '1.7 end d type drift way mid -', '3.4 end d type pull - mid -']),
-  'app-light-33': sheet('app-light-33', 'app', 'bright and light: 15 shots, one thing from life put into the phone', [
-    '1.1 hook d type drift way big -', '1.0 hook d type drift way mid -', '2.4 hook d type track way mid -', '1.2 reveal d ui push hold mid +', '4.2 reveal d ui push way mid +',
-    '3.1 moment d type push way mid -', '1.5 pause d type drift way mid -', '1.2 demo d ui track way mid -', '1.8 demo d ui track hold mid -', '0.6 demo d ui push open mid +',
-    '2.0 demo d ui drift way mid -', '2.0 moment d ui drift way mid -', '2.4 end d ui push flip mid +', '4.0 end n type drift flip big -', '4.6 end d type pull - mid -']),
-  'statement-quick-41': sheet('statement-quick-41', 'statement', 'dark and quick: 24 shots, short words between pictures', [
-    '1.9 hook n type drift way big -', '1.2 hook n type drift way mid -', '0.9 problem n ui push way mid +', '1.6 problem n type drift way mid -', '1.4 problem n type drift way mid -',
-    '3.1 problem n ui track way mid -', '1.1 reveal n type push way mid -', '1.6 reveal n type pull way big -', '3.3 demo n ui drift way mid -', '2.2 demo n ui drift way mid -',
-    '1.4 demo n ui push way mid +', '1.5 demo n type drift way mid -', '1.2 demo n ui push way mid -', '1.8 demo n ui track way mid -', '2.2 demo n ui tilt way mid -',
-    '1.2 pause n type drift way mid -', '1.3 moment n type push way mid -', '1.8 moment n type drift way mid -', '0.9 problem n type drift way mid -', '2.2 pause n type drift way mid -',
-    '0.9 end n type drift way mid -', '1.6 end n type drift way mid -', '2.4 end n ui push way mid +', '3.1 end n type pull - mid -']),
-  'prompt-photo-34': sheet('prompt-photo-34', 'prompt', 'one request, then answers by category; photographs a third of the film', [
-    '1.0 hook d type drift way big -', '1.6 hook d type drift way mid -', '1.7 reveal d type pull way big -', '2.4 reveal d type drift way mid -', '2.3 demo d photo push hold mid -',
-    '2.8 demo d ui push hold mid +', '2.0 demo d ui push flip mid +', '1.7 pause n type drift flip mid -', '1.5 demo d mixed push way mid -', '2.7 demo d photo track hold mid -',
-    '1.3 moment d photo pull way mid -', '2.3 pause d type drift way mid -', '2.0 demo d photo push way mid -', '1.8 demo d photo drift way mid -', '2.0 pause d type drift way mid -',
-    '4.2 end d type pull - mid -']),
-  'tool-carrier-36': sheet('tool-carrier-36', 'tool', 'fast, one travelling object; light problem, dark product', [
-    '1.7 hook d type drift way big -', '2.5 problem d mixed push way mid -', '1.5 problem d type push way big -', '1.3 problem d type drift way mid -', '1.3 problem d type drift flip mid -',
-    '1.1 demo n ui tilt hold mid -', '1.0 demo n ui push way mid -', '1.1 demo n type track way mid -', '1.0 demo n ui tilt way mid +', '1.4 moment n type track way mid -',
-    '1.3 moment n type drift way mid -', '1.3 moment n type drift way mid -', '1.5 moment n type push way big -', '0.9 demo n ui tilt hold mid -', '1.9 demo n ui tilt way mid +',
-    '2.4 demo n ui tilt way mid +', '1.9 moment n type push way mid -', '0.9 demo n ui tilt hold mid -', '3.4 demo n ui tilt way mid +', '4.6 moment n type drift flip big -',
-    '1.9 end d type pull - mid -']),
-  'app-phones-44': sheet('app-phones-44', 'app', 'always drifting: 17 shots, many phones, a fingertip, light and dark in turn', [
-    '4.5 problem d mixed track way mid -', '2.3 reveal d type drift way big -', '2.7 reveal d mixed drift flip mid -', '2.1 demo n ui track way mid -', '2.4 demo n ui track flip mid -',
-    '2.2 demo d ui drift way mid +', '2.3 demo d ui drift flip mid +', '2.5 demo n ui tilt hold mid -', '2.6 demo n ui push flip mid +', '2.5 moment d mixed drift way mid -',
-    '1.5 moment d ui push way mid -', '2.2 demo d ui track way mid -', '1.9 demo d ui drift way mid +', '2.1 pause d type drift way mid -', '3.4 demo d mixed drift way mid -',
-    '2.4 end d ui push way mid +', '3.9 end d type pull - mid -']),
-  'statement-long-56': sheet('statement-long-56', 'statement', 'long: 19 shots, the ground flips often, a long run of cards, a still end', [
-    '2.4 hook n type push cut big -', '1.2 hook d type drift way mid -', '3.2 problem d mixed push flip mid -', '3.5 problem n type track way mid -', '4.5 problem n ui tilt flip mid -',
-    '1.7 problem d ui drift way mid -', '1.8 moment d type track way mid -', '3.6 moment d mixed drift way mid -', '1.8 reveal d type drift way big -', '2.2 demo d ui pull flip mid -',
-    '1.5 pause n type drift way mid -', '6.9 demo n ui track flip mid -', '2.0 moment d type push way mid -', '2.2 demo d ui track way mid -', '5.3 demo d ui tilt flip mid -',
-    '1.8 moment n type drift flip mid -', '2.4 demo d mixed drift way mid -', '2.2 pause d type drift way mid -', '5.4 end d type pull - mid -']),
-  'tool-long-67': sheet('tool-long-67', 'tool', 'long: 25 shots, footage in three of them, one claim per feature', [
-    '2.0 hook d footage pull hold mid -', '2.7 problem d mixed track flip mid -', '1.8 problem n mixed push way mid -', '2.0 problem n type drift way big -', '1.8 reveal n type pull flip big -',
-    '3.0 reveal d mixed drift way mid -', '2.8 demo d ui push way mid +', '2.3 demo d ui tilt flip mid -', '3.2 demo n ui push way mid +', '3.4 moment n type push way mid -',
-    '2.7 demo n ui drift way mid -', '3.4 demo n ui tilt way mid -', '2.4 demo n ui push way mid -', '1.6 problem n footage drift way mid -', '1.6 reveal n type drift flip mid -',
-    '7.8 demo d ui tilt way mid +', '1.4 moment d type drift way mid -', '1.4 moment d type drift way mid -', '1.8 moment d footage drift way mid -', '2.0 moment d type track way mid -',
-    '4.2 demo d ui tilt way mid -', '1.8 reveal d type pull way big -', '3.6 end d mixed drift way mid -', '2.4 end d ui push way mid +', '3.0 end d type pull - mid -']),
-} as const satisfies Record<string, Sheet>;
+// wording, frames, colours or ideas of the films they came from. The one source is each blueprint's rhythm.json in the
+// Skill (packages/core/skill/references/blueprints/<name>/); scripts/sync-launch.mjs writes rhythms.ts from them.
+export const SHEETS = RHYTHMS;
 export type SheetName = keyof typeof SHEETS;

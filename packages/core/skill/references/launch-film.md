@@ -1,12 +1,12 @@
 # Launch films: a product told in 30–60 seconds
 
-For a launch film, product ad or concept film (發表片、產品廣告、概念片、品牌形象片). Read with [taste.md](taste.md) and [story.md](story.md); the interface itself is redrawn as in [product-walkthrough.md](product-walkthrough.md). Each rule says why; apply the reason to cases it does not name.
+The craft behind every launch film: what makes a shot reach the bar, whether it is a ready-made shot or drawn by hand. Start from a blueprint ([launch-blueprints.md](launch-blueprints.md)): its rhythm, its worked film and its reasons; come here for how to draw what it asks. Each rule says why; apply the reason to cases it does not name.
 
-**Start from a blueprint** ([launch-blueprints.md](launch-blueprints.md)): rhythm sheets to study and fill in, with twenty-five ready-made shots that keep these rules by themselves. This file is the reasons behind them, and what you need when the person asks for a design of their own.
+For a launch film these replace the general rules of [taste.md](taste.md) 3 (2.5–4 s a shot), 11 and 12 (40 % empty, no texture), 13 (nothing drifts), 20 (a still camera) and [story.md](story.md)'s one-second settle; everything else there still holds.
 
 ## 1. Brief
 
-Before any board, write in `storyboards/storyboard.md`:
+Before any board, decide:
 
 - **Audience**: who watches, and where (a phone feed, a landing page, a stage).
 - **One message**: the sentence a viewer repeats after watching ("type one sentence, get an invoice").
@@ -15,33 +15,11 @@ Before any board, write in `storyboards/storyboard.md`:
 - Product, length (30 s usual, 15 s for one thing shown once, 60 s at most), aspect, copy language. **No music or sound unless the person asks**: the film must work silent; say in one line that it can be added.
 - **The look**: one of the three recipes in [launch-styles.md](launch-styles.md) (Daylight, Glow, Midnight), chosen by what the product can show.
 
-The person often gives one line. Do not send it back: choose the audience, the message and the moment yourself, write them down as your choice, and show them with the board. Ask only for what you cannot know or invent: real screenshots, a logo, a real price or date.
+The person often gives one line. Do not send it back: choose the audience, the message and the moment yourself and write them as the film's reasoning ([launch-blueprints.md](launch-blueprints.md#make-it)), which the choice record keeps. Ask only for what you cannot know or invent: real screenshots, a logo, a real price or date.
 
-## 2. What the good ones do, in numbers
+## 2. The interface in space: the `launch` extra
 
-Shots every 2 s or so, the picture never still for long, four or more kinds of handoff, an interface tilted in space a third of the time, the product on screen by 5 s, 1–6 words at a time, a line or window at rest still moving 3–5 % a second, moves fastest a third of the way in, an end card of 3–4.5 s made from something already on screen. `meta.pace: 'launch'` and its gates measure most of this.
-
-So for this kind of film these rules replace the general ones: [taste.md](taste.md) 3 (2.5–4 s a shot), 11 and 12 (40 % empty, no texture), 13 (nothing drifts), 20 (a still camera) and [story.md](story.md)'s one-second settle. Everything else there still holds. A how-to, a walkthrough or an explainer keeps the general rules.
-
-## 3. The shot table
-
-One row per shot: 12–16 for 30 s, most of them 1–2.5 s, the end 3–4 s. The moment need not be the longest here; it is the strongest change of light or scale, and no shorter than the shots round it.
-
-| Shot | Time (s) | Job | See | Done | Via | Camera | Words |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| S02 | 2.0–4.5 | problem | "Every place is full" | 4.2 s: the wall is dark but one, 滿位 readable on four cards | lift | a wall of 20 cards, tilted 50°, sinking | — |
-
-- **Job**, **See**, **Done** as in [story.md](story.md); leave `settle` out of a shot whose only text is a short line.
-- **Via**: how the next shot comes out of this one (§5). It goes into the beat as `via`; no kind more than a quarter of the film, four kinds or more.
-- Write the hand-off chain on one line. It carries the **story object**: one thing that changes size and role (a lit window: in a wall → the ground → a pin on the map → the photograph → the view → the mark).
-- Alternate: a short line alone, then interface, then a short line. Never the same two in a row three times.
-- Change the ground two to four times (night → day → night), each time because something on screen opened into it.
-
-An order that works for 30 s: question (2 s) → the trouble, crowded, in perspective (2.5 s) → a short line over it, out of focus (1.2 s) → **the turn**: the ground changes, 3–5 words (1.5 s) → the whole product rises (2 s) → close on the one action (2.5 s) → the press (1 s) → what it understood, as parts in space (2 s) → it works, seen from above (2.2 s) → the one result (1.8 s) → it is yours (1.8 s) → **the moment**, full frame (2–3 s) → what it means for people (1.7 s) → two or three words (1.2 s) → the name (3.2 s).
-
-## 4. The interface in space: the `launch` extra
-
-`@mografy/runtime/launch` holds the renderer (WebGL 2, no library) with the ready-made shots and blueprints ([launch-blueprints.md](launch-blueprints.md)). For a design of your own, import `prepareLaunch`, `slab`, `poses` and the rest from it as below. Make it once in setup: `ctx.assets.launch = prepareLaunch(ctx)`.
+`@mografy/runtime/launch` holds the renderer (WebGL 2, no library) with the ready-made shots. To draw a shot yourself, import `prepareLaunch`, `slab`, `poses` and the rest from it as below. Make it once in setup: `ctx.assets.launch = prepareLaunch(ctx)`.
 
 - **Draw the screen flat and whole**, at the size you would design it (1760 × 1080 for a desktop window, 760 × 1000 for a card): side bar, search, chips, nine cards with pictures, a map, names, numbers, badges. Density is what makes it believable; nobody reads all of it. Nothing is a grey bar.
 - **`slab(ctx, launch, { size, pose, … }, draw)`** puts that drawing in perspective. `pose` is `{ x, y, z, scale, rx, ry, rz }`: 15–25° with `ry` for a window, `rx` 40–60° for a wall, a map or a plan seen from above, 8–12° for a card beside a line of type.
@@ -54,9 +32,9 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 - **Close means close**: crop in until the typed line is 5–6 % of the frame's height. Use `aim(size, point, to, pose)` to put a point of the screen where you want it.
 - **`render`**: `"canvas": "gpu", "fps": 30, "samples": 16, "shutter": 180, "includeAudio": false`. At 60 fps a browser drops frames of a film this busy, and it looks choppy however smooth the motion is. Fewer samples show copies; a wider shutter smears what should be read.
 - Give a slab whose drawing does not change a `key`, so its texture is kept. Paint pictures once into an `OffscreenCanvas` per size.
-- Pictures you do not have: draw a small scene in the film's palette (a dish from above, a window at dusk) with gradients, highlights and blur, not a grey box or an emoji. That is the last resort where a photograph belongs (people, food, rooms, places): a drawn one always looks like an illustration. Use the person's own, or propose real free-licence photographs (Unsplash, Pexels): list what each is for with its link at Confirm ①, and after their yes download them, scale to the size shown, compress to 500 KB or less, and write photographer and link in `assets/CREDITS.md`.
+- Pictures you do not have: a real photograph where one belongs (people, food, rooms, places), as [launch-blueprints.md](launch-blueprints.md) says under Photographs; a drawn one always looks like an illustration. Otherwise draw a small scene in the film's palette with gradients, highlights and blur, never a grey box or an emoji.
 
-## 5. From one shot to the next
+## 3. From one shot to the next
 
 **The film reads as one movement.** Nothing pops, vanishes, starts again from rest or turns back for no reason, and no two unrelated pictures follow each other. Smooth frames are not enough: a line that fades out softly, an empty ground, then a window that fades in softly has no jump in it, and it is what people call choppy.
 
@@ -68,8 +46,6 @@ An order that works for 30 s: question (2 s) → the trouble, crowded, in perspe
 4. **One strip**: with nothing in common, both shots ride one camera move, `const p = pan(t, cut, [0, -1080])`: the old one drawn at `p.out`, the new one at `p.in`, both whole, fastest on the cut.
 
 So: no fade between shots (a fade is for light and for small things beside the carrier), entrances from off the frame or out of the carrier, speed above zero through the cut, the direction of the last cut kept unless something turns it, and 6–12 frames in which both are seen. The same holds inside a shot: a second line pushes the first, and what is put down is the thing that is there afterwards.
-
-`npx mografy check --motion` warns `not-joined` for cuts with an empty frame, a newcomer nothing leads to, a flash or a turn back. It misses a solid thing that is simply unrelated, so still look at sixteen frames across every cut.
 
 The ready-made shots have their own nine (`slide`, `rise`, `sink`, `stay`, `lift`, `zoom`, `flood`, `iris`, `fold`), drawn for you. In a design of your own:
 
@@ -92,7 +68,7 @@ The ready-made shots have their own nine (`slide`, `rise`, `sink`, `stay`, `lift
 
 Each overlaps its neighbour by 0.2–0.4 s: the next is already arriving as the last one leaves.
 
-## 6. Type, hand and pace
+## 4. Type, hand and pace
 
 - **`kinetic(ctx, line, x, y, style, time, start, options)`**: the line starts 1.3–1.5× too big, its characters arrive soft and faint from left to right in the accent's light, then it settles fast and keeps shrinking (`settle` .03). One short line at a time, 130–270 px, always alone or over something out of focus. `out` and `leave` ('up', 'blur', 'through', 'shrink') take it away. Only text typed into a real field is typed.
 - **`phrase(ctx, line, x, y, style, time, start, { step, tail, reach })`** when the words have their own times: `step: [5.7, 5.9, 6.5]` is when each can be **read** (it starts a little earlier). The line opens from its middle as words come; `tail` is the hue its newest letters still carry, and goes to the style's colour before the line leaves. `by: ''` with `caret` types it, unevenly. A line wider than the frame: the camera follows its writing edge.
@@ -101,7 +77,7 @@ Each overlaps its neighbour by 0.2–0.4 s: the next is already arriving as the 
 - The moment: full frame or one word alone, the largest type after the name, the most light; with a score, its only low hit. Give it a place, not a tick: the evening behind the window, the packed hall, the finished page.
 - Only when music was asked for: put the shot ends on the beat grid (`meta.tempo`), a soft air sound on each big handoff and one low `impact` on the moment ([music.md](music.md)).
 
-## 7. Concept films: invent the brand
+## 5. Concept films: invent the brand
 
 When there is no real product, or the person asks for a concept (虛構、概念、全新品牌):
 
@@ -111,18 +87,10 @@ When there is no real product, or the person asks for a concept (虛構、概念
 4. One brand hue plus neutrals, a new hue and trade for every film; invent every person, number and ID and keep them consistent; a placeholder domain marked as such.
 5. Call it a concept film. Never present it as client work, never imitate a real brand.
 
-## 8. Retiming a whole film
-
-- To hit a length, cut content first (fewer items, a shorter line), then a shot; then take time from holds that are above their minimum ([story.md](story.md)), never from actions.
-- To make the whole film faster or slower, play motion and holds at different rates (motion ×1.1, holds ×1.5 is a typical "calmer" setting), and move 10–15 % at a time; people feel 20 % as a different film.
-- Speed up one part only on a cut.
-- With music, the score's tempo is part of the pace: anchor the bar grid on the film's biggest moment and pick the tempo so the other key moments land on downbeats (`tempoGrid`, [scene-authoring.md](scene-authoring.md#tempo-and-music)).
-
-## 9. Mistakes people noticed, and the rule
+## 6. Mistakes people noticed, and the rule
 
 | Seen | Rule |
 | --- | --- |
-| "Playback is not smooth" | 30 fps (§4); then look for steps of a frame in the motion |
 | Every word a little late | Time a word by when it can be read, not by when it starts |
 | The last line still there under the next | Both on one strip (`pan`), so they never share a place |
 | A white flash when a window opens | Let light reach it from the pressed part outwards, 0.5 s |
@@ -140,7 +108,7 @@ When there is no real product, or the person asks for a concept (虛構、概念
 | "Too colourful, not premium" | One accent, one second hue for the light behind |
 | Sharp, sparkly sounds | Sustained music, soft air and low hits, nothing bright |
 
-## 10. When the person brings a reference film
+## 7. When the person brings a reference film
 
 Asked for "this good" or "like this one", do not work from a memory of it. This is what closes the distance:
 
@@ -150,13 +118,3 @@ Asked for "this good" or "like this one", do not work from a memory of it. This 
 4. Compare motion too: the change between frames inside each shot. Where theirs never rests and yours does, add drift.
 
 When the person only wants that quality and not that structure, do the same on three or four shots, then make the film its own.
-
-## 11. Before delivery
-
-- [ ] Every row's `Done` ticked on its key pose (S03 ✓, S05 ✗ fixed …), and the table goes to the person with the preview.
-- [ ] Sixteen frames across every handoff looked at, its carrier named: no empty frame, no double, no hole, nothing cut by the edge by accident.
-- [ ] `mografy check` and `mografy check --motion` clean: no `slow-cutting`, `repeated-handoff`, `no-handoff`, `not-joined`, `dead-time` or `dead-stretch`. Export makes no file while a gate fails ([launch-blueprints.md](launch-blueprints.md#gates)).
-- [ ] Muted, the first 10 s say what the product does in one sentence, and the moment is unmistakable.
-- [ ] Every word is spelled right at full size, every name, date and number agrees from shot to shot, and nothing overlaps.
-- [ ] One logo, at the end.
-- [ ] The film's numbers stand beside its recipe's ([launch-styles.md](launch-styles.md)), and where it differs you can say why.

@@ -29,6 +29,16 @@ for (const [name, files] of Object.entries(sharedSkillFiles())) {
   console.log(`Generated ${skill}`);
 }
 
+// What the Markdown bundle cannot carry: each blueprint's rhythm.json and the stills of its worked film, copied as they are.
+const blueprints = join(root, 'packages', 'core', 'skill', 'references', 'blueprints'), into = join(root, '.agents', 'skills', 'mografy', 'references', 'blueprints');
+await queueProjectWrite(join(root, '.agents', 'skills', 'mografy'), async () => {
+  for (const entry of await readdir(blueprints, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || entry.name.endsWith('.md')) continue;
+    const from = join(entry.parentPath, entry.name), to = join(into, relative(blueprints, from)), bytes = await readFile(from);
+    if (!bytes.equals(await readFile(to).catch(() => Buffer.alloc(0)))) await atomicWrite(to, bytes);
+  }
+});
+
 // The Codex-only supplement became the shared references/motion-design.md; remove only the unedited generated copy.
 const retired = join(root, '.agents', 'skills', 'mografy', 'references', 'codex-motion-design.md');
 const retiredContents = await readFile(retired).catch(() => undefined);
