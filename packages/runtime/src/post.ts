@@ -34,6 +34,20 @@ export class FrameAccumulator {
     }
     this.count++;
   }
+  /**
+   * Samples already summed on the graphics card (the exporter's GpuMixer): RGBA rows of the low bytes of 16-bit
+   * numbers, then as many rows of their high bytes. The numbers are sums of sRGB bytes, or the linear mean in 65535ths.
+   */
+  addMixed(data: ArrayBuffer, count: number) {
+    const sum = this.sum, half = this.width * this.height * 4, n = new Uint8Array(data), unit = this.space === 'linear' ? 65535 / count : 255;
+    if (n.length !== half * 2) throw new Error('Mixed sample size mismatch');
+    for (let p = 0, s = 0; p < half; p += 4, s += 3) {
+      sum[s] = sum[s]! + (n[p]! | n[half + p]! << 8) / unit;
+      sum[s + 1] = sum[s + 1]! + (n[p + 1]! | n[half + p + 1]! << 8) / unit;
+      sum[s + 2] = sum[s + 2]! + (n[p + 2]! | n[half + p + 2]! << 8) / unit;
+    }
+    this.count += count;
+  }
   /** Scratch image reused by finishFrame, so a long export does not allocate a full float frame per frame. */
   image?: Float32Array;
   /** Glow scratch buffers, reused by finishFrame. */
@@ -169,6 +183,8 @@ export interface SampleRun { data: Uint8ClampedArray; repeat: number }
  * box, so it keeps every sample.
  */
 export const ADAPTIVE_EXTENT = 0.004;
+/** ADAPTIVE_EXTENT in pixels for a frame of this size. */
+export const adaptiveLimit = (width: number, height: number) => Math.max(2, Math.round(Math.min(width, height) * ADAPTIVE_EXTENT));
 /** Bounding box [x, y, w, h] of the pixels whose RGB differs between two RGBA frames; w = 0 when none do. */
 export function changedBox(a: Uint8ClampedArray, b: Uint8ClampedArray, width: number): [number, number, number, number] {
   const x = new Uint32Array(a.buffer, a.byteOffset, a.length >> 2), y = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2), height = x.length / width;
@@ -197,7 +213,7 @@ export function frameSamples(times: readonly number[], read: (t: number) => Uint
   const first = read(times[0]!), last = read(times.at(-1)!);
   const [, , w, h] = changedBox(first, last, width);
   if (w === 0) return [{ data: first, repeat: times.length }];
-  const limit = Math.max(2, Math.round(Math.min(width, first.length / 4 / width) * ADAPTIVE_EXTENT));
+  const limit = adaptiveLimit(width, first.length / 4 / width);
   if (adaptive && w <= limit && h <= limit) return [{ data: first, repeat: 1 }, { data: last, repeat: 1 }];
   return [{ data: first, repeat: 1 }, ...times.slice(1, -1).map(t => ({ data: read(t), repeat: 1 })), { data: last, repeat: 1 }];
 }

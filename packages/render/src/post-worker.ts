@@ -5,6 +5,7 @@ import type { MixingSpace, PostSettings } from '@mografy/runtime';
 
 export type PostMessage =
   | { type: 'add'; width: number; height: number; space: MixingSpace; data: ArrayBuffer; repeat?: number }
+  | { type: 'mixed'; width: number; height: number; space: MixingSpace; data: ArrayBuffer; count: number }
   | { type: 'finish'; settings: PostSettings };
 
 let acc: FrameAccumulator | undefined;
@@ -15,10 +16,11 @@ const scope = self as unknown as { onmessage: ((event: MessageEvent<PostMessage>
 const text = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 scope.onmessage = ({ data: message }) => {
-  if (message.type === 'add') {
+  if (message.type !== 'finish') {
     try {
       const { width, height, space } = message;
       if (!acc || acc.width !== width || acc.height !== height || acc.space !== space) acc = new FrameAccumulator(width, height, space);
+      if (message.type === 'mixed') { acc.addMixed(message.data, message.count); return; }
       const sample = new Uint8Array(message.data);
       for (let r = 0; r < (message.repeat ?? 1); r++) acc.add(sample);
     } catch (error) { failure ??= text(error); }

@@ -1,10 +1,11 @@
 // Runs inside headless Chromium. Loads one compiled scene build and serves frames to Node.
 // Frame bytes go back by POST to the host server, never through JSON or PNG.
 import { outputFrameCount } from '@mografy/core/browser';
-import { changedBox, createSceneRuntime, frameSamples, outputSampleTimes, renderOutputFrame } from '@mografy/runtime';
+import { adaptiveLimit, changedBox, createSceneRuntime, frameSamples, outputSampleTimes, renderOutputFrame } from '@mografy/runtime';
 import type { SceneModule, SceneRuntime, OutputSettings, TrackVideo } from '@mografy/runtime';
 import type { BeatGrid, ExportSize, FrameCost, FrameTrace, ParameterValues, SceneProject, SeenThing, StillText, TrackLayout } from '@mografy/core';
 import { watchSeen } from './seen.js';
+import { GpuMixer, GpuMixError } from './gpu-mix.js';
 
 export interface LoadSpec {
   sceneUrl: string; assetBase: string; seed: number; renderScale: number;
@@ -98,12 +99,15 @@ function outputPixels(k: number, settings: OutputSettings) {
  * Export path for output frames. The main thread only draws samples and reads them back; each frame's
  * buffers move (no copy) to one of two workers that mix and finish it. While a worker finishes frame k,
  * the main thread already draws frame k+1, so mixing, glow and grain no longer add to the frame time.
- * Same FrameAccumulator and finishFrame as renderOutputFrame, so the bytes are identical.
+ * Same FrameAccumulator and finishFrame as renderOutputFrame, so on a CPU canvas the bytes are identical. On a GPU
+ * canvas the samples are summed on the graphics card (GpuMixer) and read back once a frame instead of once a sample.
  */
 class OutputPipeline {
   private workers = [0, 1].map(() => new Worker('/post-worker.js', { type: 'module' }));
   private replies = this.workers.map(() => [] as { resolve(data: ArrayBuffer): void; reject(error: Error): void }[]);
   private pending = new Map<string, Promise<ArrayBuffer>>();
+  /** Null once it proved unavailable here. */
+  private mixer: GpuMixer | null | undefined;
   constructor() {
     this.workers.forEach((worker, i) => {
       const fail = (error: Error) => { for (const reply of this.replies[i]!.splice(0)) reply.reject(error); };
@@ -122,12 +126,41 @@ class OutputPipeline {
     const { width, height } = canvas, space = settings.mixing;
     const done = new Promise<ArrayBuffer>((resolve, reject) => this.replies[i]!.push({ resolve, reject }));
     runtime.setVideo(videoFrames.get(k));
+    const finish = () => worker.postMessage({ type: 'finish', settings: { glow: settings.glow, grain: settings.grain, seed: spec.seed, frame: k, dither: settings.dither } });
+    const mixed = spec.canvas === 'gpu' && GpuMixer.fits(settings.samples) ? this.mixed(k, settings) : undefined;
+    if (mixed) {
+      worker.postMessage({ type: 'mixed', width, height, space, ...mixed }, [mixed.data]);
+      finish();
+      return done;
+    }
     const read = (t: number) => { runtime.render(Math.min(t, runtime.meta.duration)); return ctx.getImageData(0, 0, width, height).data; };
     for (const { data, repeat } of frameSamples(outputSampleTimes(k, settings), read, width, settings.adaptiveSamples)) {
       worker.postMessage({ type: 'add', width, height, space, data: data.buffer, repeat }, [data.buffer]);
     }
-    worker.postMessage({ type: 'finish', settings: { glow: settings.glow, grain: settings.grain, seed: spec.seed, frame: k, dither: settings.dither } });
+    finish();
     return done;
+  }
+  /** Frame k's samples summed on the graphics card; undefined where that is not to be had (or stopped working), so the frame is drawn the other way. */
+  private mixed(k: number, settings: OutputSettings) {
+    const { runtime, canvas } = need(), { width, height } = canvas;
+    if (this.mixer === null) return undefined;
+    try {
+      const mixer = this.mixer ??= GpuMixer.create(width, height) ?? null;
+      if (!mixer) return undefined;
+      const times = outputSampleTimes(k, settings), end = times.length - 1;
+      const take = (i: number) => { runtime.render(Math.min(times[i]!, runtime.meta.duration)); mixer.take(i, canvas); };
+      // The same decisions as frameSamples: a still frame is one picture, an adaptive one its first and last.
+      take(0); take(end);
+      const [w, h] = mixer.changed(0, end), limit = adaptiveLimit(width, height);
+      if (!w) return mixer.mix([0], settings.mixing);
+      if (settings.adaptiveSamples && w <= limit && h <= limit) return mixer.mix([0, end], settings.mixing);
+      for (let i = 1; i < end; i++) take(i);
+      return mixer.mix(times.map((_, i) => i), settings.mixing);
+    } catch (error) {
+      if (!(error instanceof GpuMixError)) throw error;
+      this.mixer?.dispose(); this.mixer = null;
+      return undefined;
+    }
   }
   /** Frame k's finished RGBA. With `next`, also draws frame `next` before waiting, so its mixing overlaps. */
   async frame(k: number, settings: OutputSettings, next?: number) {
@@ -142,7 +175,7 @@ class OutputPipeline {
     }
     return job;
   }
-  dispose() { for (const worker of this.workers) worker.terminate(); this.pending.clear(); }
+  dispose() { for (const worker of this.workers) worker.terminate(); this.pending.clear(); this.mixer?.dispose(); }
 }
 
 const host = {

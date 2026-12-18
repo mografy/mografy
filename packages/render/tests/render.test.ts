@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { crossings, holdMotion, normalizeTimeline, smoothness, validateSceneProject } from '@mografy/core';
-import { buildScene, missingExtraHint, SceneHost, hostTimeouts, renderVideo, renderReview, ffmpegOutput, ffmpegPath, runFfmpeg, trackFramesAt } from '../src/index.js';
+import { buildScene, gpuCanvasAvailable, missingExtraHint, SceneHost, hostTimeouts, renderVideo, renderReview, ffmpegOutput, ffmpegPath, runFfmpeg, trackFramesAt } from '../src/index.js';
 import { videoRect } from '@mografy/core';
 
 const template = resolve(fileURLToPath(import.meta.url), '../../../server/template');
@@ -219,6 +219,32 @@ test('host: pipelined export frames match the single-frame output path byte for 
       }
     }
   } finally { await page.close(); }
+});
+
+test('host: on a GPU canvas, samples mixed on the graphics card match mixing them in memory within one level', { skip: !gpuCanvasAvailable() && 'no GPU canvas here' }, async () => {
+  const p = await project();
+  // A fast wide move, a small slow one (adaptive), and a picture that stands still from 2 s.
+  const source = `export const meta = { width: 640, height: 360, duration: 3, fps: 30, background: '#204060' }; export const params = {}; export function setup() {}
+export function renderFrame(ctx, t) { const c = ctx.canvas, u = Math.min(t, 2); const g = c.createLinearGradient(0, 0, 640, 0); g.addColorStop(0, '#ff8030'); g.addColorStop(1, '#102080');
+  c.fillStyle = g; c.fillRect(0, 0, 640, 300); if (t < 1) { c.fillStyle = '#e8f0ff'; c.fillRect(u * 600, 40, 90, 120); } c.fillStyle = '#ffffff'; c.beginPath(); c.arc(300 + u * 4, 200, 1, 0, 7); c.fill(); }`;
+  const build = await buildScene(dir, p, { 'scenes/main.ts': source });
+  const base = { ...p.render, glow: 0, grain: 0, dither: false, adaptiveSamples: false, samples: 4, mixing: 'srgb' as const };
+  for (const settings of [base, { ...base, samples: 16, adaptiveSamples: true }, { ...base, mixing: 'linear' as const, samples: 3 }, { ...base, samples: 7, glow: .2, grain: .02, dither: true }]) {
+    const page = await host.open(build, p, { renderScale: 1, canvas: 'gpu' });
+    try {
+      await page.warm();
+      const frames = [5, 20, 45, 80], mixed: Buffer[] = [];
+      for (const k of frames) mixed.push(Buffer.from(await page.output(k, settings)));
+      for (const [i, k] of frames.entries()) {
+        const png = join(dir, `.mixed-${k}.png`);
+        await writeFile(png, await page.png({ kind: 'output', k, label: '' }, settings));
+        const reference = await ffmpegOutput(['-v', 'error', '-i', png, '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
+        await rm(png);
+        let worst = 0; for (let at = 0; at < reference.length; at++) worst = Math.max(worst, Math.abs(reference[at]! - mixed[i]![at]!));
+        assert.equal(reference.length, mixed[i]!.length); assert.ok(worst <= 1, `frame ${k}, ${settings.mixing} × ${settings.samples}: off by ${worst}`);
+      }
+    } finally { await page.close(); }
+  }
 });
 
 test('thumbnail capture matches downsized raw artwork and remains stable after random seeks', async () => {

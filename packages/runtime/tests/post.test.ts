@@ -99,3 +99,19 @@ test('dither breaks 8-bit steps in a soft gradient, deterministically, without s
   assert.equal(levels(plain).size, 1, 'undithered: one flat level');
   assert.deepEqual([...levels(dithered)].sort(), [100, 101], 'dithered: the two neighbouring levels mix');
 });
+
+test('samples summed elsewhere (low bytes, then high bytes) finish as the same samples added one by one', () => {
+  const w = 16, h = 4, levels = [3, 250, 128, 77, 255];
+  for (const space of ['srgb', 'linear'] as const) {
+    const each = new FrameAccumulator(w, h, space), mixed = new FrameAccumulator(w, h, space);
+    for (const v of levels) each.add(solid(w, h, v));
+    const linear = (v: number) => { const p = v / 255; return p <= .04045 ? p / 12.92 : ((p + .055) / 1.055) ** 2.4; };
+    const sum = space === 'srgb' ? levels.reduce((a, b) => a + b, 0) : Math.round(levels.reduce((a, v) => a + linear(v), 0) / levels.length * 65535);
+    const data = new Uint8Array(w * h * 8);
+    data.fill(sum & 255, 0, w * h * 4); data.fill(sum >> 8, w * h * 4);
+    mixed.addMixed(data.buffer, levels.length);
+    assert.equal(mixed.count, each.count);
+    assert.deepEqual(finishFrame(mixed, none), finishFrame(each, none), space);
+  }
+  assert.throws(() => new FrameAccumulator(w, h).addMixed(new ArrayBuffer(8), 4), /size mismatch/);
+});
