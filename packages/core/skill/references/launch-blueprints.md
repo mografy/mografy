@@ -29,16 +29,17 @@ A blueprint is study material, not a form. Its numbers say what worked; its reas
 ```ts
 // scenes/content.ts: two blueprints mixed, the reasoning written once
 import { mixSheets, sheetTable } from '@mografy/runtime/launch';
-const SHEET = mixSheets('tidewell-mix', [
+const SHEET = mixSheets('ovenrow-mix', [
   { from: 'app-light-33', section: 'opening' }, { from: 'tool-carrier-37', section: 'problem' },
   { from: 'prompt-photo-34', section: 'reveal' }, { from: 'prompt-photo-34', section: 'demo' }, { from: 'app-light-33', section: 'ending' },
+  // Without `run` a part takes every run of that section; `run: 1` takes only the second (counted from 0, in the rhythm table's order).
 ]);
 export const TABLE = sheetTable(SHEET, ['say', 'type', /* one a line */ 'end'], {
   studied: ['app-light-33', 'tool-carrier-37', 'prompt-photo-34'],
-  sold: 'tide times you can trust for a morning swim', to: 'sea swimmers on the south coast', moment: 'the swim window lights up on the map',
+  sold: 'every order of three bakeries on one list by five', to: 'owners of small bakeries', moment: 'the morning list prints itself',
   sections: [{ section: 'opening', from: 'app-light-33', why: 'a calm daylight wish suits a leisure app' }, /* … */],
 });
-// scenes/main.ts
+// scenes/main.ts: one line; the film lives in content.ts
 export const { meta, params, setup, renderFrame } = launchFilm(TABLE, content);
 ```
 
