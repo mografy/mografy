@@ -12,7 +12,7 @@ const work = win32.join('C:\\Users\\Ann O\'Neil', 'My Films', '.mografy', 'tmp',
 const pathFree = (args: string[]) => args.filter(a => /[\\/]|^[A-Za-z]:|C:/.test(a));
 
 test('MP4 plans: H.265 10-bit and H.264 stream; two-pass uses a master with relative log names', async () => {
-  const h265 = await planCodec('mp4', render, 'darwin');
+  const h265 = await planCodec('mp4', { ...render, encoding: 'crf' }, 'darwin');
   assert.equal(h265.encoder, 'libx265'); assert.equal(h265.mode, 'stream');
   const args = h265.video();
   assert.ok(args.includes('main10') && args.join(' ').includes('format=yuv420p10le') && args.includes('hvc1'));
@@ -49,7 +49,24 @@ test('hardware: each platform tries its encoders and falls back to software with
   if (process.platform === 'darwin') {
     const vt = await planCodec('mp4', { ...render, encoding: 'hardware' }, 'darwin');
     assert.ok(['hevc_videotoolbox', 'libx265'].includes(vt.encoder), vt.encoder);
+    const auto = await planCodec('mp4', render, 'darwin');
+    assert.equal(auto.encoder, vt.encoder, 'the default on a Mac'); assert.equal(auto.note, undefined);
+    const quality = (args: string[]) => args[args.indexOf('-q:v') + 1];
+    if (vt.encoder === 'hevc_videotoolbox') {
+      assert.equal(quality(auto.video()), '65');
+      assert.equal(quality((await planCodec('mp4', { ...render, crf: 8 }, 'darwin')).video()), '80', 'a finer CRF keeps its detail');
+    }
   }
+});
+
+test('auto is constant quality in software off the Mac, for H.264 and for WebM', async () => {
+  for (const platform of ['win32', 'linux'] as const) {
+    const plan = await planCodec('mp4', render, platform);
+    assert.equal(plan.encoder, 'libx265'); assert.equal(plan.note, undefined);
+    assert.ok(plan.video().includes('medium') && plan.video().includes('18'), 'the project\'s own preset and CRF');
+  }
+  assert.equal((await planCodec('mp4', { ...render, codec: 'h264' }, 'darwin')).encoder, 'libx264');
+  assert.deepEqual((await planCodec('webm', render, 'darwin')).video(), (await planCodec('webm', { ...render, encoding: 'crf' }, 'darwin')).video());
 });
 
 test('MOV is ProRes 422 HQ with PCM audio; WebM is VP9 and treats hardware as constant quality', async () => {

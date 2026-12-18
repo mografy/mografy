@@ -23,7 +23,7 @@ const FORMATS = [
 ] as const;
 const formatTitle = { mp4: 'MP4', webm: 'WebM', mov: 'MOV', lottie: 'Lottie', svga: 'SVGA', mografy: 'Mografy Motion' };
 /** MP4 encoder presets; what each is for is in the dictionary. */
-const MP4_PRESETS = ['share', 'high', 'fast'] as const;
+const MP4_PRESETS = ['auto', 'share', 'high', 'fast'] as const;
 const choiceOptions = (values: readonly number[], suffix = '') => values.map(v => ({ value: String(v), label: `${v}${suffix}` }));
 
 export function ExportSettings({ snapshot, draft, busy, error, gates, clearError, onAnyway, onSubmit, onClose }: {
@@ -34,6 +34,7 @@ export function ExportSettings({ snapshot, draft, busy, error, gates, clearError
   const presetsText = MP4_PRESETS.map(value => ({ value, label: t.xsPresets[value]![0], note: t.xsPresets[value]![1] }));
   const meta = snapshot.scene!.meta, project = snapshot.project!;
   const { format, settings, size } = draft, { width, height } = size;
+  const automatic = format === 'mp4' && mp4Preset(settings) === 'auto';
   const raster = !isVideoFormat(format), differentRatio = width * meta.height !== height * meta.width;
   const frames = outputFrameCount(meta.duration, settings.fps);
   const presets = isVideoFormat(format) && height > width ? MP4_PORTRAIT_SIZES : EXPORT_SIZES[format];
@@ -89,7 +90,7 @@ export function ExportSettings({ snapshot, draft, busy, error, gates, clearError
             const preset = mp4Preset(settings), current = presetsText.find(p => p.value === preset);
             return <>
               <div className="export-field"><span>{t.xsEncoder}</span><Choice label={t.xsEncoder} value={preset ?? 'custom'} options={[...presetsText, ...(preset ? [] : [{ value: 'custom', label: settings.encoding === 'two-pass' ? t.xsTwoPass(settings.codec === 'h264' ? 'H.264' : 'H.265') : t.custom }])]}
-                onChange={v => { if (v !== 'custom') { draft.setPreset(v as 'share' | 'high' | 'fast'); clearError(); } }} /></div>
+                onChange={v => { if (v === 'auto') patch({ codec: 'h265', encoding: 'auto' }); else if (v !== 'custom') { draft.setPreset(v as 'share' | 'high' | 'fast'); clearError(); } }} /></div>
               <p className="export-note">{current?.note ?? t.xsBitrateNote}</p>
             </>;
           })() : null}
@@ -108,11 +109,11 @@ export function ExportSettings({ snapshot, draft, busy, error, gates, clearError
               <label className="export-audio"><span>{t.xsDither}</span><input type="checkbox" checked={settings.dither} onChange={e => patch({ dither: e.currentTarget.checked })} /></label>
             </> : null}
             {!raster ? <>
-              {format !== 'mov' ? <div className="export-field"><span>{t.xpEncoding}</span><Choice label={t.xpEncoding} value={settings.encoding} options={[{ value: 'crf', label: t.xsCrfMode }, { value: 'two-pass', label: t.xsBitrateMode }, ...(format === 'mp4' ? [{ value: 'hardware', label: t.xsHardwareMode }] : [])]} onChange={v => patch({ encoding: v as RenderSettings['encoding'] })} /></div> : null}
+              {format !== 'mov' ? <div className="export-field"><span>{t.xpEncoding}</span><Choice label={t.xpEncoding} value={settings.encoding} options={[...(format === 'mp4' ? [{ value: 'auto', label: t.auto }] : []), { value: 'crf', label: t.xsCrfMode }, { value: 'two-pass', label: t.xsBitrateMode }, ...(format === 'mp4' ? [{ value: 'hardware', label: t.xsHardwareMode }] : [])]} onChange={v => patch({ encoding: v as RenderSettings['encoding'] })} /></div> : null}
               {format === 'mp4' && settings.encoding === 'hardware' ? <label className="export-slider"><span>{t.xsHwQuality} <output>{settings.hardwareQuality}</output></span><input style={{ '--fill': `${settings.hardwareQuality}%` } as CSSProperties} aria-label={t.xsHwQuality} type="range" min={1} max={100} step={1} value={settings.hardwareQuality} onChange={e => patch({ hardwareQuality: e.currentTarget.valueAsNumber })} /><small>{t.xsHwHelp}</small></label> : null}
-              {format === 'mov' || settings.encoding === 'hardware' ? null : settings.encoding === 'two-pass' ? <div className="export-field"><label htmlFor="output-bitrate">{t.xpBitrate}</label><input id="output-bitrate" type="text" required pattern="[0-9]+(\.[0-9]+)?[kM]" value={settings.bitrate} onChange={e => patch({ bitrate: e.currentTarget.value })} title={t.xsBitrateHint} /></div>
+              {format === 'mov' || settings.encoding === 'hardware' || automatic ? null : settings.encoding === 'two-pass' ? <div className="export-field"><label htmlFor="output-bitrate">{t.xpBitrate}</label><input id="output-bitrate" type="text" required pattern="[0-9]+(\.[0-9]+)?[kM]" value={settings.bitrate} onChange={e => patch({ bitrate: e.currentTarget.value })} title={t.xsBitrateHint} /></div>
                 : <label className="export-slider"><span>CRF <output>{settings.crf}</output></span><input style={{ '--fill': `${settings.crf / 51 * 100}%` } as CSSProperties} aria-label="CRF" type="range" min={0} max={51} step={1} value={settings.crf} onChange={e => patch({ crf: e.currentTarget.valueAsNumber })} /><small>{format === 'mp4' && settings.codec === 'h265' ? t.xsCrfH265 : t.xsCrf}</small></label>}
-              {format === 'mov' || settings.encoding === 'hardware' ? null : <div className="export-field"><span>{t.xpSpeed}</span><Choice label={t.xpSpeed} value={settings.preset} options={['ultrafast', 'veryfast', 'fast', 'medium', 'slow'].map(v => ({ value: v, label: t.xsSpeeds[v]! }))} onChange={v => patch({ preset: v as RenderSettings['preset'] })} /></div>}
+              {format === 'mov' || settings.encoding === 'hardware' || automatic ? null : <div className="export-field"><span>{t.xpSpeed}</span><Choice label={t.xpSpeed} value={settings.preset} options={['ultrafast', 'veryfast', 'fast', 'medium', 'slow'].map(v => ({ value: v, label: t.xsSpeeds[v]! }))} onChange={v => patch({ preset: v as RenderSettings['preset'] })} /></div>}
               <label className="export-audio"><span>{t.xsIncludeAudio}</span><input type="checkbox" checked={!!project.audio && settings.includeAudio} disabled={!project.audio} onChange={e => patch({ includeAudio: e.currentTarget.checked })} /></label>
               {!project.audio ? <p className="hint">{t.xsNoAudio}</p> : null}
             </> : null}

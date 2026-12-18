@@ -167,8 +167,8 @@ npx mografy export --all                                  # every project, one a
 | Preset | Output | Use it for |
 | --- | --- | --- |
 | `share` | MP4, H.264 8-bit | Any browser, Windows PCs, chat apps and social uploads |
-| `high` (default) | MP4, H.265 10-bit | The smallest file at the same quality: Apple devices, Chrome, Edge |
-| `fast` | MP4, hardware H.265 10-bit | Quick exports with VideoToolbox, NVENC, Quick Sync or AMF |
+| `high` | MP4, H.265 10-bit in software (the default on Windows and Linux) | The smallest file at the same quality: Apple devices, Chrome, Edge |
+| `fast` | MP4, hardware H.265 10-bit (the default on a Mac) | Quick exports with VideoToolbox, NVENC, Quick Sync or AMF |
 | `master` | MOV, ProRes 422 HQ | Editing in Final Cut, Premiere or DaVinci Resolve |
 
 Mografy also exports WebM, Lottie and SVGA. It exports up to 60 fps for video, with motion blur, glow and grain, at 720p or 1080p in landscape or portrait. Files are written to the project's `renders/` folder. [Exports](docs/exports.md) covers codecs, quality settings, output sizes, fit and compression.

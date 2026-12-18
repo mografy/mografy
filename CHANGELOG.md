@@ -17,7 +17,8 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 ### Changed
 
 - **Exports draw on the graphics card by default on macOS and Windows** — `render.canvas` is now `auto`: the GPU there, the CPU on Linux. A 30-second film with default settings went from 265 s to about 61 s on an M5. Edges can differ slightly from the CPU's; a project that says `"canvas": "cpu"` keeps it. Lottie, SVGA, review sheets, stills and thumbnails follow the same setting.
-- **Motion samples are mixed on the graphics card** when the film is drawn there: one picture is read back per frame instead of one per sample. Exports use about a third less CPU, and at 16 samples take about 9 % less time; at 4 samples the time is about the same. Pixels differ by at most one level of 256.
+- **On a Mac, MP4s use its own H.265 encoder by default** — `render.encoding` is now `auto`: VideoToolbox for H.265 on macOS, software everywhere else and for H.264. It looks like software CRF 14 (VMAF 97.6 and 97.9 against 97.6 and 98.2 on two films) and encodes several times faster. Files are larger than the old default's (CRF 18), about 1.5 to 2.5 times, at a higher quality. A project that says `"encoding": "crf"` keeps the software encoder; the Export dialog has both under Encoder.
+- **Eight or more motion samples are mixed on the graphics card** when the film is drawn there: one picture is read back per frame instead of one per sample. A 16-sample export takes about 10 % less time. Pixels differ by at most one level of 256.
 - **Opening a film no longer keeps the computer busy** — the check after opening runs on the graphics card on macOS and Windows, once the player has been open for 15 seconds, and never beside other background work or an export; the project list's picture comes from the player itself. For a large 3D film the work after opening went from 73 s of every core to about 2 s.
 
 ### Security

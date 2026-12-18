@@ -50,11 +50,12 @@ export const renderSettingsSchema = z.strictObject({
    */
   codec: z.enum(['h265', 'h264']).default('h265'),
   /**
+   * `auto`: the Mac's own encoder for H.265 (several times faster, the same look at `hardwareQuality` 65), else `crf`.
    * `crf`: software constant quality, encoded while frames are captured. `two-pass`: software target bitrate from a
    * lossless master (slower; for a fixed file size). `hardware`: the GPU's encoder (VideoToolbox, NVENC, Quick Sync,
    * AMF or VA-API), falling back to software constant quality where none works.
    */
-  encoding: z.enum(['crf', 'two-pass', 'hardware']).default('crf'),
+  encoding: z.enum(['auto', 'crf', 'two-pass', 'hardware']).default('auto'),
   preset: z.enum(['ultrafast', 'veryfast', 'fast', 'medium', 'slow']).default('medium'),
   crf: z.number().int().min(0).max(51).default(18),
   /** Hardware encoder quality, 1–100: higher keeps more detail in a larger file. 65 looks like libx265 CRF 14. */

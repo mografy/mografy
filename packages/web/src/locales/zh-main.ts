@@ -44,6 +44,7 @@ export const zh = {
   xgName: { 'cursor-small': '點擊時游標太小', 'low-contrast': '照片上的字看不清楚', 'heavy': '太重，播放會掉格', 'jump': '畫面跳動', 'hard-start': '動作起得太急', 'hard-stop': '動作停得太急', 'skipped-frame': '動作中間掉格', 'blink': '東西消失又出現', 'cursor-jumps': '滑鼠瞬間移動', 'cursor-appears': '滑鼠憑空出現或消失', 'cursor-size': '滑鼠忽大忽小', 'two-cursors': '同時有兩個滑鼠', 'cursor-misses': '滑鼠沒有按到東西', 'cursor-rushed': '滑鼠還沒停好就按', 'no-cause': '還沒按就有結果', 'cursor-covers': '滑鼠擋住標題', 'not-joined': '兩個鏡頭沒有接上', 'shot-too-long': '鏡頭太長', 'slow-cutting': '換鏡頭太慢', 'still-too-long': '靜止太久', 'repeated-handoff': '同一種轉場用太多次', 'type-too-small': '字太小', 'moment-too-short': '重點鏡頭太短' } as Record<string, string>,
   xfVideo: '影片', xfVp9: 'VP9 影片', xfProres: 'ProRes 母帶', xfWeb: '網頁動畫', xfApp: 'App 動畫', xfOutput: '輸出格式',
   xsPresets: {
+    auto: ['自動 · H.265', 'H.265：在 Mac 用內建的硬體編碼器，快好幾倍、畫質相同；在 Windows 與 Linux 等同高畫質。'],
     share: ['分享 · H.264', '到處都能播：所有瀏覽器、Windows 電腦、通訊軟體和社群上傳。8-bit，相同畫質下檔案約為 H.265 的兩倍。'],
     high: ['高畫質 · H.265 10-bit', '相同畫質檔案約小一半，10-bit 漸層。可在 QuickTime、Safari、有硬體解碼的 Chrome 和 Edge、手機與社群上傳使用；Firefox 或舊電腦請選「分享」。'],
     fast: ['快速高畫質 · 硬體', '由顯示卡編碼 H.265 10-bit（Mac 用 VideoToolbox；Windows 用 NVIDIA、Intel 或 AMD），邊繪製邊編碼。快好幾倍，邊緣可能略有差異。沒有可用的硬體編碼器時會改用軟體。'],

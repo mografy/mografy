@@ -228,8 +228,8 @@ test('host: on a GPU canvas, samples mixed on the graphics card match mixing the
 export function renderFrame(ctx, t) { const c = ctx.canvas, u = Math.min(t, 2); const g = c.createLinearGradient(0, 0, 640, 0); g.addColorStop(0, '#ff8030'); g.addColorStop(1, '#102080');
   c.fillStyle = g; c.fillRect(0, 0, 640, 300); if (t < 1) { c.fillStyle = '#e8f0ff'; c.fillRect(u * 600, 40, 90, 120); } c.fillStyle = '#ffffff'; c.beginPath(); c.arc(300 + u * 4, 200, 1, 0, 7); c.fill(); }`;
   const build = await buildScene(dir, p, { 'scenes/main.ts': source });
-  const base = { ...p.render, glow: 0, grain: 0, dither: false, adaptiveSamples: false, samples: 4, mixing: 'srgb' as const };
-  for (const settings of [base, { ...base, samples: 16, adaptiveSamples: true }, { ...base, mixing: 'linear' as const, samples: 3 }, { ...base, samples: 7, glow: .2, grain: .02, dither: true }]) {
+  const base = { ...p.render, glow: 0, grain: 0, dither: false, adaptiveSamples: false, samples: 8, mixing: 'srgb' as const };
+  for (const settings of [base, { ...base, samples: 16, adaptiveSamples: true }, { ...base, mixing: 'linear' as const, samples: 9 }, { ...base, samples: 13, glow: .2, grain: .02, dither: true }]) {
     const page = await host.open(build, p, { renderScale: 1, canvas: 'gpu' });
     try {
       await page.warm();
@@ -437,7 +437,7 @@ test('video codecs: tagged H.265 10-bit, H.264, two-pass, hardware and ProRes; s
   const build = await buildScene(dir, p), frames = 80, size = 480 * 270;
   const decode = (file: string) => ffmpegOutput(['-i', file, '-f', 'rawvideo', '-pix_fmt', 'gray', 'pipe:1']);
   const cases = [
-    { name: 'h265', format: 'mp4', render: {}, encoder: /^libx265$/, video: /hevc \(Main 10\) \(hvc1.*yuv420p10le\(tv, bt709/ },
+    { name: 'h265', format: 'mp4', render: { encoding: 'crf' }, encoder: /^libx265$/, video: /hevc \(Main 10\) \(hvc1.*yuv420p10le\(tv, bt709/ },
     { name: 'h264', format: 'mp4', render: { codec: 'h264' }, encoder: /^libx264$/, video: /h264 \(High\) \(avc1.*yuv420p\(tv, bt709/ },
     { name: 'two-pass', format: 'mp4', render: { encoding: 'two-pass', bitrate: '2M' }, encoder: /^libx265$/, video: /hevc \(Main 10\) \(hvc1/ },
     { name: 'hardware', format: 'mp4', render: { encoding: 'hardware', canvas: 'gpu' }, encoder: /videotoolbox|nvenc|qsv|amf|vaapi|libx265/, video: /hevc \(Main 10\) \(hvc1.*bt709/ },

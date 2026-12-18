@@ -89,7 +89,12 @@ test('export dialog: four usable formats, keyboard choices, advanced controls an
         await page.screenshot({ path: join(webmQa, 'settings-mobile.png') });
         await page.setViewportSize({ width: 1280, height: 800 });
       }
-      assert.equal(await encoding.innerText(), 'Constant quality · one-pass', 'constant quality is the default');
+      if (format === 'MP4') {
+        assert.equal(await encoding.innerText(), 'Auto', 'the encoder fits the computer by default');
+        assert.equal(await modal.getByRole('slider', { name: 'CRF', exact: true }).count(), 0);
+        await encoding.click(); await encoding.press('Home'); await encoding.press('ArrowDown'); await encoding.press('Enter');
+      }
+      assert.equal(await encoding.innerText(), 'Constant quality · one-pass');
       await modal.getByRole('slider',{name:'CRF'}).fill('20');
     } else {
       assert.equal(await encoding.count(),0);
@@ -266,8 +271,8 @@ test('export dialog continues through progress, background work, cancellation, f
   // Share (H.264) so the finished file plays in this test browser whatever its HEVC support; choosing the encoder keeps the Quality preset
   const encoder = modal.getByRole('combobox',{name:'Encoder',exact:true}), qualityChoice = modal.getByRole('combobox',{name:'Quality',exact:true});
   const presetBefore = await qualityChoice.innerText();
-  assert.equal(await encoder.innerText(), 'High quality · H.265 10-bit', 'H.265 10-bit is the MP4 default');
-  await encoder.click(); await encoder.press('Home'); await encoder.press('Enter');
+  assert.equal(await encoder.innerText(), 'Auto · H.265', 'H.265 is the MP4 default');
+  await encoder.click(); await encoder.press('Home'); await encoder.press('ArrowDown'); await encoder.press('Enter');
   assert.equal(await encoder.innerText(), 'Share · H.264');
   assert.equal(await qualityChoice.innerText(), presetBefore);
   const quality = modal.getByRole('combobox',{name:'Quality',exact:true});

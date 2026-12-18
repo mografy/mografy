@@ -154,6 +154,7 @@ async function requireEncoder(name: string) {
  *   the platform's hardware encoder (VideoToolbox, NVENC, Quick Sync, AMF, VA-API), streamed. Without a working
  *   hardware encoder, `hardware` falls back to software constant quality at the fast preset; without libx265, H.265
  *   falls back to libx264. Each fallback is reported in `note`.
+ * - `auto` is the hardware encoder for H.265 on a Mac and constant quality everywhere else.
  * - MOV: ProRes 422 HQ (10-bit), VideoToolbox when available, else prores_ks; always streamed.
  * - WebM: VP9 (`hardware` means constant quality).
  */
@@ -175,6 +176,13 @@ export async function planCodec(format: VideoFormat, settings: RenderSettings, p
     };
   }
   let note: string | undefined;
+  const auto = settings.encoding === 'auto';
+  if (auto) {
+    // Only VideoToolbox was measured against libx265. A project that asks for a finer CRF than 14 keeps that detail.
+    settings = platform === 'darwin' && settings.codec === 'h265'
+      ? { ...settings, encoding: 'hardware', hardwareQuality: Math.max(settings.hardwareQuality, Math.round(100 - settings.crf / 0.4)) }
+      : { ...settings, encoding: 'crf' };
+  }
   if (settings.encoding === 'hardware') {
     for (const encoder of hardwareEncoders(platform, settings.codec)) {
       const filter = `format=${encoder.pixelFormat}${encoder.upload ? `,${encoder.upload}` : ''}`;
@@ -188,8 +196,8 @@ export async function planCodec(format: VideoFormat, settings: RenderSettings, p
         audio: AAC,
       };
     }
-    note = 'No hardware encoder works on this machine; encoded in software at the fast preset.';
-    settings = { ...settings, encoding: 'crf', preset: 'fast' };
+    if (!auto) note = 'No hardware encoder works on this machine; encoded in software at the fast preset.';
+    settings = { ...settings, encoding: 'crf', ...(auto ? {} : { preset: 'fast' as const }) };
   }
   if (settings.codec === 'h265' && !await encoderWorks(['-c:v', 'libx265', '-x265-params', 'log-level=error'])) {
     note = 'This FFmpeg has no libx265; encoded H.264 instead.';

@@ -167,8 +167,8 @@ npx mografy export --all                                  # 全部專案依序�
 | 預設 | 輸出 | 適合 |
 | --- | --- | --- |
 | `share` | MP4，H.264 8-bit | 任何瀏覽器、Windows 電腦、通訊軟體和社群上傳 |
-| `high`（預設） | MP4，H.265 10-bit | 畫質相同但檔案最小，適合 Apple 裝置、Chrome、Edge |
-| `fast` | MP4，硬體 H.265 10-bit | 用 VideoToolbox、NVENC、Quick Sync 或 AMF 快速匯出 |
+| `high` | MP4，軟體編碼 H.265 10-bit（Windows 與 Linux 的預設） | 畫質相同但檔案最小，適合 Apple 裝置、Chrome、Edge |
+| `fast` | MP4，硬體 H.265 10-bit（Mac 的預設） | 用 VideoToolbox、NVENC、Quick Sync 或 AMF 快速匯出 |
 | `master` | MOV，ProRes 422 HQ | 在 Final Cut、Premiere 或 DaVinci Resolve 剪輯 |
 
 Mografy 也能匯出 WebM、Lottie 和 SVGA。影片最高 60 fps，支援動態模糊、光暈和顆粒，可以選 720p 或 1080p，橫式或直式都可以。檔案會寫到專案的 `renders/` 資料夾。編碼器、畫質設定、輸出尺寸、Fit 和壓縮的細節，請看[匯出說明](docs/exports.md)（英文）。
@@ -209,7 +209,7 @@ my-film/
   renders/            匯出檔和審閱圖
 ```
 
-**只開啟你信任的專案。** 場景會在編輯器頁面裡執行，權限跟編輯器一樣，所以開啟別人的專案就像執行別人的腳本。編輯器只聽 `127.0.0.1`，也會拒絕來自其他網站的請求。
+**只開啟你信任的專案。** 場景會在編輯器頁面裡執行，權限跟編輯器一樣，所以開啟別人的專案就像執行別人的腳本。編輯器只聽 `127.0.0.1`，也會拒絕來自其他網站的請求。場景不能透過編輯器的 API 改檔案，也不能把請求送到其他網站，但這不是完整的沙箱。
 
 ## 版本
 

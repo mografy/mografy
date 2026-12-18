@@ -19,7 +19,7 @@ export function hevcQuality(settings: Pick<RenderSettings, 'crf' | 'bitrate'>) {
 /** WebM uses quality-based VP9 by default rather than inheriting the MP4 bitrate target. */
 export const WEBM_DEFAULTS = { encoding: 'crf', crf: 32, preset: 'medium' } as const;
 /**
- * Export presets. `share`: H.264 8-bit, plays everywhere. `high`: H.265 10-bit software encode (the MP4 default).
+ * Export presets. `share`: H.264 8-bit, plays everywhere. `high`: H.265 10-bit software encode.
  * `fast`: the hardware H.265 encoder streamed during capture, GPU-drawn frames. `master`: ProRes 422 HQ in a MOV.
  */
 export const EXPORT_PRESETS = {
@@ -30,7 +30,8 @@ export const EXPORT_PRESETS = {
 } as const satisfies Record<string, { format: 'mp4' | 'mov'; render: Partial<RenderSettings> }>;
 export type ExportPreset = keyof typeof EXPORT_PRESETS;
 /** The MP4 preset these settings match, if any. */
-export function mp4Preset(settings: Pick<RenderSettings, 'codec' | 'encoding'>): Exclude<ExportPreset, 'master'> | undefined {
+export function mp4Preset(settings: Pick<RenderSettings, 'codec' | 'encoding'>): Exclude<ExportPreset, 'master'> | 'auto' | undefined {
+  if (settings.encoding === 'auto') return settings.codec === 'h264' ? 'share' : 'auto';
   if (settings.encoding === 'hardware') return settings.codec === 'h265' ? 'fast' : undefined;
   if (settings.encoding !== 'crf') return undefined;
   return settings.codec === 'h264' ? 'share' : 'high';

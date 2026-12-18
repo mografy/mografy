@@ -12,6 +12,20 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
+## Unreleased
+
+### 變更
+
+- **macOS 與 Windows 匯出預設用顯示卡繪製**：`render.canvas` 現在是 `auto`，這兩個系統用 GPU，Linux 用 CPU。在 M5 上，一支 30 秒、用預設設定的影片從 265 秒降到約 61 秒。邊緣可能和 CPU 畫的略有不同；寫了 `"canvas": "cpu"` 的專案維持 CPU。Lottie、SVGA、審片圖、靜態圖和縮圖用同一個設定。
+- **Mac 的 MP4 預設用內建的 H.265 編碼器**：`render.encoding` 現在是 `auto`，macOS 的 H.265 用 VideoToolbox，其他系統和 H.264 仍用軟體。看起來和軟體 CRF 14 一樣（兩支片的 VMAF 是 97.6 與 97.9，軟體是 97.6 與 98.2），編碼快好幾倍。檔案比原本預設（CRF 18）大約 1.5 到 2.5 倍，畫質也更高。寫了 `"encoding": "crf"` 的專案維持軟體編碼；匯出視窗的「編碼器」可以選兩者。
+- **每幀 8 個以上的動態取樣改在顯示卡上混合**：用 GPU 繪製時，每幀只讀回一張圖，不再每個取樣讀一次。16 取樣的匯出約快 10%，像素最多差 256 階中的 1 階。
+- **開啟影片後不再讓電腦忙個不停**：開啟後的檢查在 macOS 與 Windows 改用顯示卡，等播放器開了 15 秒才跑，也不會和匯出或其他背景工作同時進行；專案列表的縮圖由播放器自己產生。一支大型 3D 影片開啟後的工作，從所有核心忙 73 秒降到約 2 秒。
+
+### 安全性
+
+- **影片不能再透過編輯器改你的專案**：每個更改都需要一把金鑰，只有播放器自己的頁面和你電腦上的指令拿得到；頁面也只能連回編輯器，所以場景不能把你的檔案送到別的網站。播放時才從網路載入東西的場景，要先把它放進 `assets/`。播放器和 `mografy` 指令（或 MCP 伺服器）必須是同一版，更新後兩者都要重新啟動。影片仍在編輯器頁面裡執行，所以只開啟你信任的專案。
+- 更新 vite 8.3.8、ws 8.23.3、zod 4.6.7。
+
 ## Mografy Triangulum v0.1.7 — 2026-12-18
 
 ### 新增

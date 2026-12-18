@@ -66,7 +66,7 @@ test('output samples are centered, non-overlapping and segments align to frames'
 });
 test('manifest render defaults are explicit', () => {
  const r = validateSceneProject({ version: 1, name: 'a', scene: 's.ts' }).render;
- assert.deepEqual(r, { scale: 1, workers: 'auto', fps: 30, samples: 4, mixing: 'srgb', shutter: 360, sampleWindow: 'after', adaptiveSamples: false, canvas: 'auto', dither: false, bitrate: '12M', glow: .12, grain: .008, codec: 'h265', encoding: 'crf', preset: 'medium', crf: 18, hardwareQuality: 65, includeAudio: true });
+ assert.deepEqual(r, { scale: 1, workers: 'auto', fps: 30, samples: 4, mixing: 'srgb', shutter: 360, sampleWindow: 'after', adaptiveSamples: false, canvas: 'auto', dither: false, bitrate: '12M', glow: .12, grain: .008, codec: 'h265', encoding: 'auto', preset: 'medium', crf: 18, hardwareQuality: 65, includeAudio: true });
  assert.throws(() => validateSceneProject({ version: 1, name: 'a', scene: 's.ts', review: { transitions: [{ start: 2, end: 1 }] } }));
 });
 
@@ -144,6 +144,7 @@ test('export presets map to settings, and auto workers follow the CPU count and 
  }
  assert.equal(EXPORT_PRESETS.master.format, 'mov');
  assert.equal(mp4Preset({ ...base, encoding: 'two-pass' }), undefined);
+ assert.equal(mp4Preset(base), 'auto'); assert.equal(mp4Preset({ ...base, codec: 'h264' }), 'share');
  assert.equal(exportWorkers({ workers: 'auto', canvas: 'cpu' }, 10), 5);
  assert.equal(exportWorkers({ workers: 'auto', canvas: 'cpu' }, 32), 6);
  assert.equal(exportWorkers({ workers: 'auto', canvas: 'cpu' }, 1), 1);
