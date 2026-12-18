@@ -25,7 +25,7 @@
     "@mografy/core": "workspace:*",
     "@mografy/render": "workspace:*",
     "@mografy/web": "workspace:*",
-    "ws": "8.22.0"
+    "ws": "8.23.3"
   },
   "devDependencies": {
     "@types/node": "26.6.5",
