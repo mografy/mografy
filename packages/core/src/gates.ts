@@ -11,11 +11,11 @@ import { DEAD_TIME, type MotionEventKind, type Smoothness } from './smoothness.j
 
 /**
  * fps and mbits: above these a browser drops frames of a full-frame film. shot and end: the longest shot, and the longest
- * last one. median: half of the shots are shorter. still and run: share of the film and the longest stretch with nothing
+ * last one; long: the one long take a film may mark. median: half of the shots are shorter. still and run: share of the film and the longest stretch with nothing
  * moving. twice and share: one handoff may be used this often, or for this share of the cuts. type: the smallest line of
  * type, in pixels of a frame 1080 high. moment: the shot that matters most, in seconds and against the median shot.
  */
-export const GATES = { fps: 30, mbits: 30, shot: 5, end: 6, median: 2.6, still: DEAD_TIME.share, run: DEAD_TIME.run, twice: 2, share: .25, type: 60, moment: 1.8, momentShare: .75 } as const;
+export const GATES = { fps: 30, mbits: 30, shot: 5, end: 6, median: 2.6, still: DEAD_TIME.share, run: DEAD_TIME.run, twice: 2, share: .25, long: 7, type: 60, moment: 1.8, momentShare: .75 } as const;
 
 export type GateName = PointerFault | 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'blink' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'low-contrast' | 'moment-too-short' | 'blueprint-changed';
 export interface GateFailure { gate: GateName; /** Seconds into the film. */ time?: number; /** S01, S02, … */ shot?: string; value: string; limit: string; fix: string }
@@ -63,7 +63,9 @@ export function launchGates(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration' 
   for (const p of motion.pointer ?? []) out.push({ gate: p.fault, time: p.time, ...at(p.time), value: p.value, limit: POINTER_LIMIT[p.fault], fix: POINTER_FIX[p.fault] });
   for (const c of motion.contrast ?? []) out.push({ gate: 'low-contrast', time: c.time, ...at(c.time), value: `"${c.text}" at ${c.ratio.toFixed(1)}:1 over its photograph`, limit: `${CONTRAST.least}:1`, fix: CONTRAST_FIX });
   for (const j of motion.joins ?? []) for (const f of j.faults) out.push({ gate: 'not-joined', time: j.at, shot: `${name(j.shot)}→${name(j.shot + 1)}`, value: JOIN[f].value(j), limit: JOIN[f].limit, fix: 'one thing must carry the cut: both shots on one strip, a thing that opens or is lifted into the next shot, or the same screen that stays' });
-  lengths.forEach((n, i) => { const most = i === last ? GATES.end : GATES.shot; if (n > most + 1e-6) out.push({ gate: 'shot-too-long', time: secs(starts[i]!), shot: name(i), value: `${secs(n)} s`, limit: `${most} s`, fix: 'cut it in two, or show less in it' }); });
+  // One long take per film may run to GATES.long; the still-too-long runs below still hold inside it, so it has to keep moving.
+  const longTake = shots.findIndex((s, i) => s.long && i !== last);
+  lengths.forEach((n, i) => { const most = i === last ? GATES.end : i === longTake ? GATES.long : GATES.shot; if (n > most + 1e-6) out.push({ gate: 'shot-too-long', time: secs(starts[i]!), shot: name(i), value: `${secs(n)} s`, limit: `${most} s`, fix: i === longTake ? 'even a long take ends by 7 s: cut it in two' : 'cut it in two, show less in it, or mark it `long: true` (one long take per film, up to 7 s, that keeps moving)' }); });
   const sorted = [...lengths].sort((a, b) => a - b), median = sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
   if (shots.length > 1 && median > GATES.median + 1e-6) out.push({ gate: 'slow-cutting', value: `half of the shots last ${secs(median)} s or more`, limit: `${GATES.median} s`, fix: `show something new about every 2 s: ${Math.round(meta.duration / 2.3)} shots or so in ${secs(meta.duration)} s` });
   const dead = motion.dead;

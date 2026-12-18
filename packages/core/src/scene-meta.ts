@@ -24,6 +24,8 @@ const shotSchema = z.strictObject({
   via: z.string().trim().min(1).max(24).optional(),
   /** The size of its smallest line of type (not the interface's), in pixels of the frame. A launch film cannot be exported under the minimum. */
   type: z.number().finite().positive().optional(),
+  /** A long take: in a launch film one shot may run up to 7 s, provided its picture keeps moving the whole time. */
+  long: z.boolean().optional(),
 });
 export const shotsSchema = z.array(shotSchema).min(1).max(200).refine(shots => shots.every((shot, i) => i === 0 || shot.end > shots[i - 1]!.end), 'Shot ends must be in increasing time order');
 /** The scene's musical grid. Build timing constants from it with tempoGrid() from @mografy/runtime. */

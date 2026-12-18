@@ -365,10 +365,12 @@ export interface BeatInput {
   items?: number;
   /** How this shot becomes the next one, in a word ('rise', 'lift', 'flood', 'through', 'turn', 'tuck', 'swap', 'cut'); `mografy check` counts the kinds of a launch film. */
   via?: string;
+  /** A long take: in a launch film one shot may run up to 7 s if its picture keeps moving (the export gates). */
+  long?: boolean;
 }
 export type ShotJob = 'hook' | 'problem' | 'pause' | 'reveal' | 'demo' | 'moment' | 'end';
 /** What a shot says about its story, only when it is given. */
-type ShotStory = Pick<BeatInput, 'job' | 'settle' | 'items' | 'via'>;
+type ShotStory = Pick<BeatInput, 'job' | 'settle' | 'items' | 'via' | 'long'>;
 export interface Beat extends ShotStory { index: number; title: string; start: number; end: number; stop: number; handoff: number; note: string }
 export interface Beats {
   list: readonly Beat[];
@@ -384,7 +386,7 @@ export interface Beats {
   /** A shot by title. */
   get(title: string): Beat;
 }
-const story = (b: ShotStory): ShotStory => ({ ...(b.job ? { job: b.job } : {}), ...(b.settle !== undefined ? { settle: b.settle } : {}), ...(b.items !== undefined ? { items: b.items } : {}), ...(b.via ? { via: b.via } : {}) });
+const story = (b: ShotStory): ShotStory => ({ ...(b.job ? { job: b.job } : {}), ...(b.settle !== undefined ? { settle: b.settle } : {}), ...(b.items !== undefined ? { items: b.items } : {}), ...(b.via ? { via: b.via } : {}), ...(b.long ? { long: true } : {}) });
 /**
  * One table for the film's timing. Write the shots once here and derive `meta.shots`, review times and handoff
  * windows from it, so a retimed shot moves everything with it.
