@@ -1,8 +1,8 @@
 // `mografy check`: compile and trial-render, through the running player when there is one.
-import { realpath } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { frameCostReport, gateLines, launchGates, launchIssues, playbackIssues, readApiResponse, rhythmIssues, sendApi, shotIssues, shotLabelIssues, smoothnessReport, storyIssues, tempoIssues } from '@mografy/core';
-import type { FrameCost, SceneInfo, Smoothness, Snapshot } from '@mografy/core';
+import type { FrameCost, SceneInfo, SceneMeta, Smoothness, Snapshot } from '@mografy/core';
 import { Project, findServer } from '@mografy/server';
 import { displayPath, requireProject } from '../paths.js';
 import { exists } from '../util.js';
@@ -13,10 +13,11 @@ export async function checkProject(dir: string, motion = false) {
   // Every film keeps its design decisions in style.md, so later sessions keep its look (the Skill writes it).
   const component = dir.split(sep).includes('.components');
   const hasStyle = component || await exists(join(dir, 'style.md'));
+  let seen: SceneMeta | undefined;
   const passed = (snapshot: Snapshot & { cost?: FrameCost | undefined }) => {
     if (!snapshot.scene || snapshot.error) throw new Error(snapshot.error?.message ?? 'The scene did not publish.');
     console.log(`✓ Compiled and trial-rendered in Chromium\n  ${snapshot.scene.meta.width}×${snapshot.scene.meta.height}, ${snapshot.scene.meta.duration}s, version ${snapshot.scene.version}`);
-    const { meta } = snapshot.scene;
+    const { meta } = snapshot.scene; seen = meta;
     if (meta.shots) {
       const issues = shotIssues(meta);
       if (issues.length) throw new Error(issues.join('\n'));
@@ -47,7 +48,7 @@ export async function checkProject(dir: string, motion = false) {
     if (response.status !== 409) {
       const now = await readApiResponse<Snapshot>(response); passed(now);
       if (motion) printMotion(now.scene!, now.project?.render.fps, await readApiResponse<Smoothness>(await sendApi(running.url, 'check/motion', 'POST', undefined, identity)));
-      return;
+      await alike(dir, seen); return;
     }
   }
   const project = await Project.open(dir);
@@ -56,6 +57,21 @@ export async function checkProject(dir: string, motion = false) {
     passed({ ...project.snapshot(), cost: await project.measure().catch(() => undefined) });
     if (motion) printMotion(project.snapshot().scene!, project.snapshot().project?.render.fps, await project.motion());
   } finally { await project.close(); }
+  await alike(dir, seen);
+}
+
+/** Another film beside this one, from the same sheet, with most of the same components in the same places: say so (a warning, never a stop). */
+async function alike(dir: string, meta: SceneMeta | undefined) {
+  if (!meta?.choices?.length || !meta.blueprint) return;
+  const mine = meta.choices.map(c => c.chose), parent = resolve(dir, '..'), self = resolve(dir);
+  for (const name of await readdir(parent).catch(() => [] as string[])) {
+    const other = join(parent, name); if (other === self) continue;
+    for (const file of (await readdir(join(other, 'renders')).catch(() => [] as string[])).filter(f => f.endsWith('.choices.md'))) {
+      const text = await readFile(join(other, 'renders', file), 'utf8').catch(() => ''); if (!text.startsWith(`# Choices: ${meta.blueprint},`)) continue;
+      const theirs = text.split('\n').filter(l => /^\| S\d+ \|/.test(l)).map(l => l.split('|')[3]!.trim()), same = mine.filter((k, i) => theirs[i] === k).length;
+      if (same / mine.length > .6) { console.log(`! Like ${name}: ${same} of ${mine.length} shots of ${meta.blueprint} chose the same component. Where a line allows it, choose another, so the two films do not look alike.`); return; }
+    }
+  }
 }
 
 function printMotion({ meta }: SceneInfo, fps: number | undefined, result: Smoothness) {

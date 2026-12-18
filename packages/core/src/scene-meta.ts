@@ -149,6 +149,8 @@ export const sceneMetaSchema = z.strictObject({
   pace: z.enum(['launch']).optional(),
   /** The launch blueprint the film is made from: its shots, seconds and handoffs are then checked against that table before an export. */
   blueprint: z.string().trim().min(1).max(40).optional(),
+  /** A film made from a rhythm sheet: for each shot the components its line allowed, the one chosen and why. Every export writes it beside the file. */
+  choices: z.array(z.strictObject({ shot: z.string().min(1).max(8), options: z.array(z.string().min(1).max(24)).max(30), chose: z.string().min(1).max(24), why: z.string().max(200).optional() })).max(200).optional(),
   /** The film is a loop: its last frame equals its first. `mografy check --motion` then also checks the seam. */
   loop: z.boolean().optional(),
   /** Editable layers from `timeline(...)` in @mografy/runtime; the editor's timeline shows and edits them. */

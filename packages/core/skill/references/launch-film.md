@@ -2,7 +2,7 @@
 
 For a launch film, product ad or concept film (發表片、產品廣告、概念片、品牌形象片). Read with [taste.md](taste.md) and [story.md](story.md); the interface itself is redrawn as in [product-walkthrough.md](product-walkthrough.md). Each rule says why; apply the reason to cases it does not name.
 
-**Start from a blueprint** ([launch-blueprints.md](launch-blueprints.md)): three finished shot tables to fill in, with twenty-three ready-made shots that keep these rules by themselves. This file is the reasons behind them, and what you need when the person asks for a design of their own.
+**Start from a blueprint** ([launch-blueprints.md](launch-blueprints.md)): rhythm sheets to study and fill in, with twenty-five ready-made shots that keep these rules by themselves. This file is the reasons behind them, and what you need when the person asks for a design of their own.
 
 ## 1. Brief
 
@@ -19,24 +19,7 @@ The person often gives one line. Do not send it back: choose the audience, the m
 
 ## 2. What the good ones do, in numbers
 
-Three product films that people call excellent, taken apart frame by frame, against a film made of held cards. These are the targets of `meta.pace: 'launch'`, and `npx mografy check` measures the ones in bold.
-
-| | Launch films | Held cards |
-| --- | --- | --- |
-| **Shots** | 15 in 33 s, 24 in 41–48 s: something new about every 2 s | 7 in 30 s |
-| **The picture stands still** | 6–17 % of the time, 2 s at most before the end card | 77 % |
-| **Ways from one shot to the next** | four or more families; hard cuts 0–2 | one |
-| Interface tilted in space | a third of the film | never |
-| Depth of field | on almost every interface shot | none |
-| Interface | a whole, full, believable screen, then close on one part | three rows on a card |
-| Product on screen by | 5 s (a pure question film 11 s) | 7.5 s |
-| Words on screen | 1–6 at a time | a sentence |
-| Opening line | 15–20 % of the frame's height; later lines 6–12 % | 15 % |
-| A line at rest | goes on shrinking, 3–9 % a second | frozen |
-| A window at rest | still pushes, turns or sinks: 3–5 % and 3–6° a second | frozen |
-| A move | fastest about a third of the way in, then a long soft landing (`arrive`) | starts at full speed |
-| Cursor | a small arrow at the interface's own size (3 % of the frame high when the interface fills it), larger only on a push-in; a hand over a control; a fingertip dot on a phone | a large hand, or a cursor too small to see where it clicks |
-| End card | 3–4.5 s, its mark made from something already on screen | a logo fades in |
+Shots every 2 s or so, the picture never still for long, four or more kinds of handoff, an interface tilted in space a third of the time, the product on screen by 5 s, 1–6 words at a time, a line or window at rest still moving 3–5 % a second, moves fastest a third of the way in, an end card of 3–4.5 s made from something already on screen. `meta.pace: 'launch'` and its gates measure most of this.
 
 So for this kind of film these rules replace the general ones: [taste.md](taste.md) 3 (2.5–4 s a shot), 11 and 12 (40 % empty, no texture), 13 (nothing drifts), 20 (a still camera) and [story.md](story.md)'s one-second settle. Everything else there still holds. A how-to, a walkthrough or an explainer keeps the general rules.
 
@@ -139,28 +122,19 @@ When there is no real product, or the person asks for a concept (虛構、概念
 
 | Seen | Rule |
 | --- | --- |
-| "It just sits there" | Nothing stands still for 1.5 s: drift, settle, light; three times more of it than feels needed on a still |
 | "Playback is not smooth" | 30 fps (§4); then look for steps of a frame in the motion |
 | Every word a little late | Time a word by when it can be read, not by when it starts |
 | The last line still there under the next | Both on one strip (`pan`), so they never share a place |
-| "The animation is not continuous" | An old thing fades out, a new one fades in: give the cut a carrier (§5) |
 | A white flash when a window opens | Let light reach it from the pressed part outwards, 0.5 s |
 | Something flies through the middle to its new place | Order the pieces by angle or place before they move |
 | "Too empty" | A whole screen first, with pictures, names and numbers; then close on one part |
 | "Too fast" | Fewer words and fewer things per shot; then lengthen the two or three shots that carry the message |
 | "Some screens are small" | Every slab fills or leaves the frame; what is read is 5 % of the height or more |
 | A word over busy interface | Focus pull first (`blur` 14–16, half as bright), then the line |
-| Two buttons for a moment, a hole where a card was | One owner per object at a time: hand it over on the frame, and look at the frames round it |
-| The same handoff all the way | No `via` over a quarter of the film |
 | A glow with a visible edge, bands in the dark | `light()` (it fades smoothly) and a little grain |
 | Yellow or grey edges on a light ground | The rim takes the accent, the shadow the accent's dark shade |
-| "It stutters" (卡卡的) | One track per object, fades end at exactly 0 (`mografy check --motion`) |
-| A fade that jumps on its first frame | `at(t, a, b)` alone is `ease.outCubic`: a third of it is over after one frame. Fades, colours and leaves take `ease.inOutSine`; only arrivals take `arrive` |
-| What leaves with `inCubic` is cut off at the end | A third of it is still there one frame before the last: `alpha: (1 - k) ** 2` beside the move's own `k` |
 | Letters tremble while a line slowly shrinks | Canvas type sits on whole pixels. `kinetic` and `phrase` draw it steady; other type that moves slowly goes through `steady(ctx, name, bounds, draw)` |
 | Combs of copies on a window that rushes past | More than about 60 units a frame: give the move more time, pull the camera back while it travels, or add `swift(way, t, size)` to the slab's `blur` |
-| A colour or gradient that changes in one frame | `lerp` every value that differs across the change, the ground's light included; `t < 12.6 ? a : b` on anything visible is a jump |
-| An empty frame in the middle of a camera move | Pull back until the next thing enters before the last one has left |
 | A see-through shape shows its own seams | Fade a thing made of several shapes as one, with `layer` |
 | Logo at the start and in the middle | One logo, at the end, made from the story object |
 | "Too colourful, not premium" | One accent, one second hue for the light behind |

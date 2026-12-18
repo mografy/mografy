@@ -1,53 +1,57 @@
-# Launch films from a blueprint
+# Launch films from a rhythm sheet
 
-A launch film is **filled in, not designed**: three tables of shots whose length, order, camera, light, type and handoffs are set, and twenty-three ready-made shots that draw them. You choose the table and write what is on the screens. Design a film of your own only when the person asks for one. Why each rule is there: [launch-film.md](launch-film.md).
+A launch film is **filled in, not designed**: you study a rhythm sheet (the measured pace of a good film, one line a shot), choose for each line the ready-made shot its suggestion names for your content, and write what is on the screens. The shots, joins, pointer and gates come with Mografy (`@mografy/runtime/launch`). Design a film of your own only when the person asks for one: then [launch-film.md](launch-film.md).
 
-```sh
-npx mografy add projects/ blueprint-tool    # or blueprint-app, blueprint-statement: a whole film to refill
-```
+## The sheets
 
-The shots, joins and blueprints come with Mografy: a film imports them from `@mografy/runtime/launch` and has only `scenes/content.ts` and a one-line `scenes/main.ts`:
+Read only the one or two you pick:
+
+| Sheet | Type | Length | Shots | Suits |
+| --- | --- | --- | --- | --- |
+| `tool-dense-47` | Tool | 47 s | 24 | Software people work in all day; one thing followed through it |
+| `tool-carrier-36` | Tool | 36 s | 21 | A quick tool film; one object travels from question to answer |
+| `tool-long-67` | Tool | 66 s | 25 | Several features, one claim each; footage at both ends |
+| `app-light-33` | App | 33 s | 15 | A phone app in daylight; one thing from life put into it |
+| `app-phones-44` | App | 44 s | 17 | An app people set up their own way; light and dark in turn |
+| `statement-quick-41` | Statement | 42 s | 24 | A service said in short words between pictures, dark |
+| `statement-long-56` | Statement | 56 s | 19 | A platform with many parts; problem first, a long run of cards |
+| `prompt-photo-34` | Prompt | 33 s | 16 | One request typed, then the answers by kind; photographs |
+
+Their lines: [Tool](launch-sheets-tool.md), [App](launch-sheets-app.md), [Statement](launch-sheets-statement.md), [Prompt](launch-sheets-prompt.md). A worked example, a sheet filled in: `npx mografy add projects/ blueprint-tool` (or `-app`, `-statement`); read only its `scenes/content.ts`.
+
+## Make it
+
+1. Pick the type by the product, then one sheet by length and pace.
+2. One sentence to remember: the one case (person, thing, number) the film follows.
+3. Line by line, take the shot the suggestion names for what you have, and say why:
 
 ```ts
-import { launchFilm, TOOL } from '@mografy/runtime/launch';
-import { content } from './content.js';
-export const { meta, params, setup, renderFrame } = launchFilm(TOOL, content);
+// scenes/content.ts
+import { SHEETS, sheetTable, windowScreen } from '@mografy/runtime/launch';
+import type { FilmContent } from '@mografy/runtime/launch';
+export const TABLE = sheetTable(SHEETS['prompt-photo-34'], ['say', 'say', 'name', { kind: 'backdrop', why: 'the street photo opens it' }, /* one a line */ 'end']);
+export const content: FilmContent<typeof TABLE> = { brand, look, pictures, shots: { S01: { line: 'Free Saturday' }, /* … */ S16: {} } };
+// scenes/main.ts
+import { launchFilm } from '@mografy/runtime/launch';
+import { content, TABLE } from './content.js';
+export const { meta, params, setup, renderFrame } = launchFilm(TABLE, content);
 ```
 
-Mografy's updates and checks reach them there. `npx mografy add launch <project>` copies them into the project only to change a shot by hand: the copy is then the project's own, and neither updates nor the guarantee of the ready-made shots reach it. Say so to the person before copying.
+4. `npx mografy check --motion`; fix what fails; look across every cut and every press; export when asked.
 
-## Choose by what the product can show
+`sheetTable` refuses a shot the line does not list and a join no pairing test passed, and says what would do; it picks every handoff. Every export writes `<file>.choices.md` beside the video: each shot's options, the one chosen and why. "S07: detail instead" changes that one word. A line that says "Nothing keeps it as it is" changes its length or camera, or takes a photograph for footage: tell the person. A bad result from an allowed choice is fixed in the shot or the allowed list, never patched in the film. `check` warns when a film beside it took the same sheet and mostly the same shots.
 
-| | `TOOL` (44.9 s, 18 shots) | `APP` (31 s, 13 shots) | `STATEMENT` (34.2 s, 15 shots) |
-| --- | --- | --- | --- |
-| For | Software people work in all day | Something carried in a pocket | A service, an idea, anything without a pretty screen |
-| You need | One whole window, one document, one form, all about the same case | Three phone screens, four small cards; two or three photographs help | One window, four short quotes, one number that is true |
-| Ground | Night and day in turn | Day, one evening shot | Night, one morning |
-| Follows | One thing (a request, a bill, a ticket) from its arrival to done | A wish, and the one thing that answers it | A claim, the trouble with it, a promise |
-
-Two fit? Take the one whose screens you can fill with true content. A second film for the same person takes another one, another hue and other words.
+Sheets hold structure and numbers only: never a source film's name, words, frames, colours or ideas.
 
 ## Fill
 
-1. **One case.** Name the person, the thing and the number the film follows, before any line. Every screen shows that same case; the same name, date and sum come back in every shot.
-2. **`scenes/content.ts`**: `brand` (name, address, `mark` or `logo`), `look` (colours and type, below), `pictures`, and one entry a shot. Screens are `windowScreen`, `phoneScreen`, `formScreen`, `paperScreen`, `noteScreen` from `@mografy/runtime/launch`, or `shotScreen(picture, size, spots)` for a real screenshot. A screen is whole and dense: real names, numbers and dates, no "Lorem", no grey bars.
-3. **Words.** A line has at most the words and letters in the table, so it is large enough; `launchFilm` refuses a longer one and says which. Read the lines one after another without the pictures: they must tell the film. Say what the person gets, never "powerful", "seamless", "next-level". Verbs on buttons ("Ask Petra"), not "Submit".
-4. **The moment** (its `job` is `moment`) is the one thing only this product does. If that shot could stand in another product's film, choose another case.
-5. **`look`**: `night` and `day` are near black and near white with 2–4 % of the hue, `accent` the hue, `tint` its light, `warm` one second colour for the edge of things. Not indigo unless it is the brand's. Fonts stand in `mografy.json`; weight 600–700 for `head`.
-6. `stay` and `lift` go on with the **same screen object** in both shots; both shots name it.
-7. Check, look at every cut, then export when asked (the gates are below).
-
-## The pointer, and what it causes
-
-A viewer knows how a computer works. One thing that happens by itself and the film is not believed.
-
-- **You name controls; you never place a pointer.** `press` (`spot`), `drop` (`spot`, `lights`), `detail` (`tap` or `spot`), `choose` (`spots`, `button`), `tilt` (`tap`) and `cta` say what is used. The film moves one pointer over everything: in from outside the frame, a third of a second at rest on the control, the press, then the change, then on or out. A small arrow, as large as it would be on the interface (3 % of the frame high when the interface fills the frame), which grows only when the camera pushes in; it turns into a hand as it comes over what can be pressed; on a phone a fingertip dot that is put down on the control, presses with a ripple and is lifted (it never travels in from the edge). A large button of its own (`cta`) counts as a close shot of a real one, so the pointer is as much larger. There is no setting for its size or shape. Where a press would be too small to see (a wide or tilted shot), push in first or make the press a close shot (`press`, `detail`).
-- **Write the real steps first**, as someone using the product would do them, then fill the table with them. Each press must cause the next screen: a button that says Export opens the export dialog, not a list. No screen that does? Another control, or another case.
-- **What happened stays.** The film keeps the state of each screen object: a row that was ticked is ticked in every later shot, and the row in `lights` is not in the list until the drop brings it. So use one object for one screen; do not draw a "before" and "after" by hand.
-- **A number is written once.** `state: { fields: { usual: 80, more: 40, order: 120 }, totals: { order: ['usual', 'more'] }, then: { S14: { clashes: 0 } } }`, and `{order}` in any text. A total that does not add up, an unknown field, or the same person's same value read two ways stops the film, with the shot.
-- **Names, dates, people**: whoever is Agnes in one shot is Agnes in all; who lent what to whom holds; a date fits the weekday; who is signed in (`user`) is the same. Read all screens one after the other for this: no check does.
-- `areas` of a `shotScreen` are spots nobody presses: where something is dropped, lines that are read.
-- The person on screen does what that person would: the customer posts, the mender ticks off.
+- **`content.ts`**: `brand` (name, address, `mark` or `logo`), `look`, `pictures`, one entry a shot. Screens: `windowScreen`, `phoneScreen`, `formScreen`, `paperScreen`, `noteScreen`, `photoScreen`, or `shotScreen(picture, size, spots)` for a real screenshot. Whole and dense: real names, numbers and dates.
+- **Words** within the limits below (`launchFilm` refuses longer). Read the lines alone: they tell the film. What the person gets; no "powerful", "seamless". Verbs on buttons.
+- **The moment** is the one thing only this product does.
+- **`look`**: `night` and `day` near black and near white with 2–4 % of the hue, `accent` the hue, `tint` its light, `warm` one second colour. Weight 600–700 for `head`.
+- **Real steps**: write them as a user would do them; each press causes the next screen. You name controls (`spot`, `tap`, `button`); the film moves the pointer. One screen object per screen: what happened stays. A number once in `state.fields`, then `{name}` in any text. The same person, date and sum in every shot; read all screens in a row for this.
+- A held join: the same screen object in both shots. The same photograph is never in two neighbouring shots unless it is handed on.
+- Photographs: free licence, no identifiable people without the person's consent, credits in `assets/CREDITS.md`.
 
 ## Real screenshots
 
@@ -61,76 +65,7 @@ A real window is denser, darker and fuller of small controls than a drawn one. `
 - **The order follows the product**: the screen `S05` presses must be the one `S06` drops into, and the one `S09` shows must hold the button of `S10`. Find those two screens first.
 - A dark interface is recognised and less shaded at night. Show no customer's work, private link or account.
 
-## What you may not change
-
-The table: order, kinds, seconds, `via`, tone. They are what makes the film read as one movement, and `meta.blueprint` holds the film to them at export. Import them from `@mografy/runtime/launch` and copy nothing: what a film needs goes into `content.ts`. Do not add a fade, a title card, music, or a shot "because there is more to say": leave the weakest point out.
-
-When the person asks for another order or their own idea, write a table of your own: `launchFilm(myTable, content, { free: true })`. The shots, limits and handoffs still hold; every other gate too.
-
-## The three tables
-
-### TOOL
-
-| Shot | Seconds | What it shows | Kind | Fill | Words | Becomes the next by |
-| --- | --- | --- | --- | --- | --- | --- |
-| S01 | 1.4 | the job, in two or three words, filling the frame | `say` | `line` | ≤ 5 | `rise` |
-| S02 | 3 | what that job is like today: the line in the middle of everything that wants attention | `swarm` | `line`, `bits` (4–8 screens or notes) | ≤ 5 | `sink` |
-| S03 | 2.2 | the product by name, and what it does in a few words | `name` | `tagline` | ≤ 5 | `slide` |
-| S04 | 2 | the first thing you do, as an instruction too long for the frame | `run` | `line` | ≤ 8 | `rise` |
-| S05 | 1.9 | the one button that starts it, pressed | `press` | `screen`, `spot` | — | `stay` |
-| S06 | 3 | the thing itself dropped into the window, which takes it | `drop` | `screen`, `spot`, `item`, `line`, `lights`? | ≤ 5 | `zoom` |
-| S07 | 4.2 | the product reads it, line by line | `read` | `screen` (a paper), `line` [left, right], `spots` | ≤ 3 each half | `rise` |
-| S08 | 1.4 | how fast that was | `say` | `line` | ≤ 5 | `sink` |
-| S09 | 2.6 | the whole product with the result in it | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `stay` |
-| S10 | 1.8 | the button that opens it; the press turns night into day | `press` | `screen`, `spot` | — | `iris` |
-| S11 | 2.2 | the one thing left for a person to do | `type` | `line` | ≤ 8 | `rise` |
-| S12 | 2.4 | the list by day, one row about to be picked | `tilt` | `screen`, `line`?, `focus`?, `tap`? | ≤ 5 | `lift` |
-| S13 | 2.2 | that row, large; pressed, it opens the next screen | `detail` | `screen`, `spot`, `line` | ≤ 5 | `flood` |
-| S14 | 3.6 | two choices and the button | `choose` | `screen` (a form), `spots` [2], `button` | — | `zoom` |
-| S15 | 3.2 | the people or steps that agree, one after the other | `stack` | `rows` (3–4 × [name, role]), `done`, `line` | ≤ 4 | `zoom` |
-| S16 | 2.4 | it is done | `done` | `line` | ≤ 5 | `fold` |
-| S17 | 1.8 | what your day is like now | `say` | `line` | ≤ 5 | `slide` |
-| S18 | 3.6 | the mark, the name, the address | `end` | `line`? | ≤ 6 | — |
-
-### APP
-
-| Shot | Seconds | What it shows | Kind | Fill | Words | Becomes the next by |
-| --- | --- | --- | --- | --- | --- | --- |
-| S01 | 1.3 | a wish, in two or three words | `say` | `line` | ≤ 5 | `rise` |
-| S02 | 2 | the rest of the wish, typed | `type` | `line` | ≤ 8 | `slide` |
-| S03 | 2.8 | one thing from life put into the phone | `drop` | `screen`, `spot`, `item`, `line`, `lights`? | ≤ 5 | `zoom` |
-| S04 | 3.4 | the three things it does with it, as three phones | `phones` | `screens` [3], `line` | ≤ 5 | `sink` |
-| S05 | 2.4 | what that adds up to, as one number | `count` | `from`, `to`, `before`?, `after`?, `line` | ≤ 5 | `rise` |
-| S06 | 2 | it is yours | `done` | `line` | ≤ 5 | `zoom` |
-| S07 | 2.4 | the screen you come back to, and a line about it | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `lift` |
-| S08 | 2.2 | one thing on it, large, switched on | `detail` | `screen`, `spot`, `line` | ≤ 5 | `slide` |
-| S09 | 2.8 | four people, places or versions of it | `fan` | `cards` [4], `line` | ≤ 5 | `rise` |
-| S10 | 1.9 | the button that shares or starts it; the press brings the evening | `press` | `screen`, `spot` | — | `iris` |
-| S11 | 2 | why it matters at the end of the day | `say` | `line` | ≤ 5 | `slide` |
-| S12 | 2.2 | what to do next, as one button that opens into daylight | `cta` | `line` | ≤ 4 | `flood` |
-| S13 | 3.6 | the mark, the name, the address | `end` | `line`? | ≤ 6 | — |
-
-### STATEMENT
-
-| Shot | Seconds | What it shows | Kind | Fill | Words | Becomes the next by |
-| --- | --- | --- | --- | --- | --- | --- |
-| S01 | 1.5 | the question or the claim, two or three words | `say` | `line` | ≤ 5 | `slide` |
-| S02 | 2.2 | what it is about, typed | `type` | `line` | ≤ 8 | `rise` |
-| S03 | 3.2 | how much of it there is already, as a floor of screens, and the trouble with that | `wall` | `screens` (4–8), `line` | ≤ 5 | `sink` |
-| S04 | 1.3 | the trouble in a word or two | `say` | `line` | ≤ 5 | `slide` |
-| S05 | 2.2 | what people really want, as a long line | `run` | `line` | ≤ 8 | `rise` |
-| S06 | 2.3 | the name, and what it does | `name` | `tagline` | ≤ 5 | `sink` |
-| S07 | 2.6 | what you give it or get from it | `tilt` | `screen`, `line`?, `focus`? | ≤ 5 | `lift` |
-| S08 | 2.2 | the part that makes the difference | `detail` | `screen`, `spot`, `line` | ≤ 5 | `zoom` |
-| S09 | 2.2 | the promise as a number | `count` | `from`, `to`, `before`?, `after`?, `line` | ≤ 5 | `sink` |
-| S10 | 3 | what four people said | `fan` | `cards` [4], `line` | ≤ 5 | `slide` |
-| S11 | 2.2 | what changes for you | `type` | `line` | ≤ 8 | `rise` |
-| S12 | 1.9 | the one thing to press; the press brings daylight | `press` | `screen`, `spot` | — | `iris` |
-| S13 | 1.6 | one or two words: how it feels | `say` | `line` | ≤ 5 | `fold` |
-| S14 | 2.2 | what to do next, as one lit button | `cta` | `line` | ≤ 4 | `zoom` |
-| S15 | 3.6 | the mark, the name, the address | `end` | `line`? | ≤ 6 | — |
-
-## The twenty-three shots
+## The twenty-five shots
 
 | Kind | What it does | Length | Fill | Its line, at most |
 | --- | --- | --- | --- | --- |
@@ -156,6 +91,8 @@ When the person asks for another order or their own idea, write a table of your 
 | `backdrop` | A photograph fills the frame and keeps pushing in; a headline stands bottom left over a shade the shot sets for it, a pane of the interface (`glass`) beside it. | 2–4.5 s | `screen` (a `photoScreen`), `line`, `glass`? | 6 words, 34 letters |
 | `carousel` | Cards slide by, soft while fast, and slow until the one at `keep` stands in the middle, larger: it is handed on. | 2.4–4 s | `cards` [3–7], `keep`, `line`? | 5 words, 28 letters |
 | `aside` | Two or three rows of a line on the left; the interface scrolls by on the right. | 2.4–4.2 s | `line`, `screen` (taller than the part shown) | 8 words, 42 letters |
+| `ask` | A request typed into one large field; the pointer sends it. | 2.4–4.2 s | `prompt` (at most 64 letters), `line`? | 5 words, 30 letters |
+| `sort` | Answers arrive one after another and settle under two or three labels. | 2.6–4.2 s | `groups` ([label, cards][]), `line`? | 5 words, 30 letters |
 | `end` | The last card: a ring of light closes into the mark, the name is written beside it, the address under both. | 2.8–4.6 s | `line`? | 6 words, 34 letters |
 
 `say` takes `big: true` in the table for an opening word that fills the frame. `?` is optional.
@@ -164,45 +101,9 @@ When the person asks for another order or their own idea, write a table of your 
 
 **In 9:16** (decided, not built yet; launch films are 16:9 today): `aside` puts its line on top and the interface below it, scrolling; `backdrop` keeps its headline in the lower third and its pane above it; `frame` and `carousel` stack their line over the card.
 
-## The ten ways from one to the next
-
-| `via` | What carries the cut | When |
-| --- | --- | --- |
-| `slide`, `rise`, `sink` | Both shots on one strip; the camera goes right, down or up it | Nothing in common. Not out of `press`; only `rise` into it |
-| `stay` | The same screen; the camera moves on | Same screen, into `press`, `drop`, `choose`, `frame` or `backdrop` |
-| `lift` | The part stays and comes forward, the rest falls away | `tilt` or `drop` into `detail`, same screen |
-| `zoom` | The thing handed on opens, the next shot is inside | Out of a control, a row, a ring, a number |
-| `flood`, `iris` | The other ground opens out of the thing handed on, or out of the press | Night to day or back |
-| `fold` | The whole frame becomes a card and goes up; the next follows it | Night to day or back, with nothing to open |
-| `cut` | A straight cut: the ground flips, the line stays at its place and size and the next line takes it | Night to day or back, from `say` or `type` into `say`; the two lines are set at one size. The gate fails any straight cut where the ground does not flip or the line moves |
-
-`allowed(a, b, groundChanges, sameScreen)` (from `@mografy/runtime/launch`) lists what may stand between two kinds, best first. No way more than a quarter of the cuts.
-
 ## Gates
 
-`npx mografy export` makes **no file** of a launch film that fails one of these, and says when, in which shot, how much, the limit and the fix. `npx mografy check --motion` lists the same without exporting. The editor's Export button and its batch export check the same; there only the person can press "Export it as it is".
-
-| Gate | Limit |
-| --- | --- |
-| `heavy` | 30 frames a second; 30 Mbit a second on average |
-| `jump` | No frame changes over 4× the frames round it |
-| `hard-start`, `hard-stop` | The first or last frame of a move at most 60 % of its fastest |
-| `skipped-frame` | No frame inside a move under 40 % of its neighbours |
-| `blink` | No word or picture that stands there may go and come back within 10 frames |
-| `cursor-jumps`, `cursor-appears`, `cursor-size`, `two-cursors` | 240 px a frame; in and out only past the edge, never faded; its size changes 12 % a frame at most, only with the camera; one at a time |
-| `cursor-small` | Where it presses: an arrow 26 px high, a fingertip 40 px. Push in before the press instead of drawing it larger |
-| `cursor-misses`, `cursor-rushed`, `no-cause` | It presses a control (6 px beside it at most), stands on it 3 frames first, and nothing changes before its press |
-| `cursor-covers` | Over a line of type for 8 frames at most |
-| `not-joined` | No cut with an empty frame, a newcomer nothing leads to, a flash, or a turn back; a straight cut (`cut`) only with the ground flipping and the line held (24 px, 5 % of its size) |
-| `shot-too-long` | 5 s; the last shot 6 s |
-| `slow-cutting` | Half of the shots under 2.6 s |
-| `still-too-long` | Nothing moves for at most 30 % of the film and 1.5 s at a time |
-| `repeated-handoff` | One `via` for a quarter of the cuts at most |
-| `type-too-small` | 60 px in a frame 1080 high (the interface is not counted) |
-| `low-contrast` | 4.5 : 1 between a line over a photograph and the lightest (or darkest) tenth under its glyphs, on every frame |
-| `moment-too-short` | 1.8 s, and three quarters of the median shot |
-| `blueprint-changed` | The table is the blueprint's |
-
-**Fix the film; never go round a gate.** `--despite-gates` exports anyway. It belongs to the person: use it only when they ask for the file as it is after you have told them what fails, never on your own, and never raise a limit or rename `meta.pace` to get past one.
+`npx mografy export` makes no file of a launch film that fails a gate; `check --motion` lists the same, each with its shot, value, limit and fix. Fix the film; never go round a gate. `--despite-gates` belongs to the person, only when they ask for the file as it is.
 
 The gates do not see everything: a line that runs out of the frame (Chinese and other full-width type is twice as wide as the limits assume: at most half the letters, and look), type that arrives over another line or over a moving thing, a headline whose letters are drawn one by one and blink, whether the words are good, whether a button does what it says, whether the steps are the real ones, whether a solid but unrelated thing follows another, whether the interface is believable. So look at sixteen frames across every cut and at every shot at a third of its size before you say it is finished.
+

@@ -145,7 +145,7 @@ const layersMeta = object<LayersMeta>({
 });
 const sceneMeta = object<SceneMeta>({
   width: dimension, height: dimension, duration: number({ gt: 0, max: 3600 }), fps: number({ int: true, min: 1, max: 240 }), background: color,
-  shots: opt(shots), tempo: opt(tempo), pace: opt(oneOf(['launch'] as const)), blueprint: opt(string({ trim: true, min: 1, max: 40 })), loop: opt(boolean), layers: opt(layersMeta),
+  shots: opt(shots), tempo: opt(tempo), pace: opt(oneOf(['launch'] as const)), blueprint: opt(string({ trim: true, min: 1, max: 40 })), choices: opt(array(object({ shot: string({ min: 1, max: 8 }), options: array(string({ min: 1, max: 24 }), { max: 30 }), chose: string({ min: 1, max: 24 }), why: opt(string({ max: 200 })) }), { max: 200 })), loop: opt(boolean), layers: opt(layersMeta),
 });
 const name = string({ min: 1 });
 const PARAMETERS: Record<ParameterDefinition['type'], Check<ParameterDefinition>> = {

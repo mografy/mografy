@@ -12,7 +12,7 @@
     "mografy": "./packages/cli/bin/mografy.js"
   },
   "scripts": {
-    "build": "pnpm --filter \"./packages/**\" -r --workspace-concurrency=1 build && pnpm sync:launch && pnpm sync:skills",
+    "build": "pnpm --filter \"./packages/**\" -r --workspace-concurrency=1 build && pnpm sync:launch && pnpm --filter @mografy/core build && pnpm sync:skills",
     "typecheck": "pnpm --filter \"./packages/**\" -r typecheck",
     "sync:skills": "node scripts/ensure-built.mjs && node --import tsx scripts/sync-agent-docs.ts",
     "pack:cli": "node apps/cli/pack.mjs",

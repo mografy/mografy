@@ -3,7 +3,7 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { createReadStream } from 'node:fs';
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { GATES, exportRequestSchema, isPackFormat, isVideoFormat, WEBM_DEFAULTS, outputFrameCount, validateExportFrameRate, validateSceneProject } from '@mografy/core';
+import { GATES, choiceRecord, exportRequestSchema, isPackFormat, isVideoFormat, WEBM_DEFAULTS, outputFrameCount, validateExportFrameRate, validateSceneProject } from '@mografy/core';
 import type { ExportRequest, RenderStatus, SceneInfo, SceneProject } from '@mografy/core';
 import { editablePack, layerCheckTimes, packFilm, renderAnimation, renderVideo, slug, validateAnimationSize } from '@mografy/render';
 import type { SceneBuild, SceneHost } from '@mografy/render';
@@ -84,6 +84,8 @@ export class RenderJobs {
         if (controller.signal.aborted) throw new Error('Render cancelled');
         await this.write(file, result.data, controller.signal);
       }
+      // A film made from a rhythm sheet: what each shot allowed, what was chosen and why, beside the file.
+      const record = choiceRecord(scene.meta); if (record && !controller.signal.aborted) await this.write(file.replace(/(\.lottie)?\.[^.\\/]+$/, '') + '.choices.md', Buffer.from(record), controller.signal);
     })().then(() => { Object.assign(status, { state: 'done', stage: 'done', finishedAt: now() }); })
       .catch(error => { Object.assign(status, controller.signal.aborted
         ? { state: 'cancelled', stage: 'done', cancelling: false, finishedAt: now() }

@@ -58,7 +58,7 @@ export type ShotKind = keyof Slots;
 export type Job = 'hook' | 'problem' | 'pause' | 'reveal' | 'demo' | 'moment' | 'end';
 /** One row of a blueprint. `via` is how it becomes the next; the last row has none. */
 export interface Row { id: string; kind: ShotKind; seconds: number; job: Job; tone: Tone; via?: Via; see: string; big?: true }
-export interface Blueprint { name: string; shots: readonly Row[] }
+export interface Blueprint { name: string; shots: readonly Row[]; /** Made from a rhythm sheet: what each line allowed, what was chosen and why. */ choices?: readonly { shot: string; options: readonly string[]; chose: string; why?: string }[] }
 /** One slot per shot, of the type its component takes. */
 export type Content<B extends Blueprint> = { [R in B['shots'][number] as R['id']]: Slots[R['kind']] };
 export interface Brand { name: string; /** A web address or handle for the last card. */ url: string; /** Draws the mark round (0, 0), `s` high. Or `logo`, a picture in `pictures`. Default: a tile with the first letter. */ mark?: (c: Context2D, s: number, look: Look, tone: Tone) => void; logo?: string }
@@ -366,7 +366,7 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
     return { draw(s) { if (grow) s.slab(grow, growWay, {}, { name: 'grow', lens: 20 }); s.slab(screen, way, {}, { lens: 18, rim: { color: '#000000', glow: 0, width: 0, alpha: 0 } }); bits.forEach((b, i) => { const w = bitWay(i), a = .3 + i * .2; if (s.u > a - .02) s.slab(b, w, {}, { name: `bit${i}`, lens: 0, alpha: at(s.u, a - .02, a + .14) }); }); if (line) s.flat('line', c => s.line(c, line, 960, 132, size, .2, { step: .08 }), breathe(s.u, .025, 1.03)); },
       hands(u) { const q = project(way(u), screen.size, [screen.size[0] / 2, screen.size[1] / 2]); return { box: [q.x - W * q.scale / S / 2, q.y - H * q.scale / S / 2, W * q.scale / S, H * q.scale / S, 34], part: { screen, spot: whole(screen), way, lens: 18 } }; } };
   } },
-  backdrop: { seconds: [2, 4.5], reach: () => [1150, 1150, 660, 660], words: 6, letters: 34, glow: .3, gives: 'part', takes: 'stay', not: ['zoom'], lines: s => [s.line], size: s => fit(s.line, 132, s.glass ? 1000 : 1500), make(slot, o) {
+  backdrop: { seconds: [2, 4.5], reach: () => [1300, 1300, 820, 820], words: 6, letters: 34, glow: .3, gives: 'part', takes: 'stay', not: ['zoom'], lines: s => [s.line], size: s => fit(s.line, 132, s.glass ? 1000 : 1500), make(slot, o) {
     const { screen, glass } = slot, [W, H] = screen.size, S0 = Math.max(2040 / W, 1150 / H), since = o.since ?? o.zero, size = SHOTS.backdrop.size(slot, false), x = 150, y = 820;
     // The push goes on at one speed for as long as the photograph is in the film, through every shot that hands it on.
     const own = (u: number): Pose => ({ x: 960, y: 540, scale: S0 * (1 + .016 * (o.zero + u - since)) }), way = stays(o, screen, own);
@@ -459,12 +459,18 @@ export function allowed(a: ShotKind, b: ShotKind, change = false, same = true): 
 /** The spot that is the whole of a screen: `all` on a photograph, else its first one. */
 const whole = (s: Screen) => s.spots.all ? 'all' : Object.keys(s.spots)[0] ?? 'all';
 const shownBy = (slot: unknown): Screen | undefined => { const v = slot as { screen?: Screen; cards?: readonly Screen[]; keep?: number; groups?: readonly (readonly [string, readonly Screen[]])[] } | undefined; return v?.screen ?? (v?.cards ? v.cards[clamp(Math.round(v.keep ?? 0), 0, v.cards.length - 1)] : v?.groups?.[0]?.[1][0]); };
+/** The photographs a slot shows, by name. */
+const photos = (slot: unknown): string[] => { const v = slot as { screen?: Screen; cards?: readonly Screen[]; grow?: Screen; groups?: readonly (readonly [string, readonly Screen[]])[] } | undefined; return [v?.screen, v?.grow, ...(v?.cards ?? []), ...(v?.groups ?? []).flatMap(g => g[1])].flatMap(x => x?.picture && x.spots.all ? [x.picture] : []); };
+/** The screen and the control a slot presses at its end. */
+const pressed = (slot: unknown): readonly [Screen, string] | undefined => { const v = slot as { screen?: Screen; spot?: string; button?: string; tap?: string; spots?: unknown; item?: unknown } | undefined; if (!v?.screen || v.item) return undefined; const c = v.button ?? v.tap ?? (v.spots ? undefined : v.spot); return c ? [v.screen, c] : undefined; };
 /** What is wrong with a table and its content, in words someone can act on. */
 export function problems(b: Blueprint, content: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = []; b.shots.forEach((r, i) => {
     const k = SHOTS[r.kind] as Kind<ShotKind>, slot = content[r.id] as Slots[ShotKind] | undefined, next = b.shots[i + 1];
     if (r.seconds < k.seconds[0] - 1e-6 || r.seconds > k.seconds[1] + 1e-6) out.push(`${r.id} ${r.kind}: ${r.seconds} s, it takes ${k.seconds[0]}–${k.seconds[1]} s.`);
     if (next) { const x = shownBy(content[r.id]), can = allowed(r.kind, next.kind, r.tone !== next.tone, !!x && x === shownBy(content[next.id])); if (!r.via || !can.includes(r.via)) out.push(`${r.id} ${r.kind}: cannot become ${next.kind} by '${r.via ?? ''}'. Use ${can.join(', ')}${r.via === 'stay' || r.via === 'lift' ? '; or show the same screen in both' : ''}.`); }
+    if (next && r.via !== 'stay' && r.via !== 'lift') { const both = photos(slot).filter(n => photos(content[next.id]).includes(n)); if (both.length) out.push(`${r.id} ${r.kind} → ${next.id} ${next.kind}: the photograph ${both.join(', ')} is in both, and by '${r.via ?? ''}' it would go and come back. Hand it on by stay, or show another one in ${next.id}.`); }
+    { const was = i ? pressed(content[b.shots[i - 1]!.id]) : undefined, now = pressed(slot); if (was && now && was[0] === now[0] && was[1] === now[1]) out.push(`${r.id} ${r.kind}: presses '${now[1]}' again, which ${b.shots[i - 1]!.id} has just pressed. Press what comes next, or show what the press did.`); }
     if (!slot) { out.push(`${r.id} ${r.kind}: its content is missing. It shows: ${r.see}.`); return; }
     for (const line of k.lines(slot)) { const w = words(line), n = [...line].length; if (w > k.words || n > k.letters) out.push(`${r.id} ${r.kind}: "${line}" is ${w} words and ${n} letters; at most ${k.words} words and ${k.letters} letters.`); }
   });
@@ -537,7 +543,7 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
   rows.forEach((r, i) => { const into = rows[i - 1]?.via, before = made[i - 1], p = into === 'lift' || into === 'stay' ? before?.m.hands?.(before.s.d).part : undefined, lead = into ? LEAD[into] : 0; const scr = (content[r.id] as { screen?: Screen }).screen, since = into === 'stay' && scr && scr === (content[rows[i - 1]!.id] as { screen?: Screen }).screen ? made[i - 1]!.s.since ?? made[i - 1]!.s.zero : undefined; const s: Setup = { d: r.seconds + lead, zero: starts[i]! - lead, ...(shared[i] !== undefined ? { cut: shared[i] } : {}), ...(since !== undefined ? { since } : {}), look, brand, tone: r.tone, into, out: i < rows.length - 1 ? r.via : undefined, big: !!r.big, world: (screen, u) => world(screen, starts[i]! - lead + u), fields: u => fieldsAt(starts[i]! - lead + u), pointer: u => { const v = pointer(starts[i]! - lead + u); return v?.shot === i ? v : undefined; }, ...(p && before ? { from: { ...p, way: (u: number) => p.way(u + before.s.d) } } : {}) }; made.push({ s, m: (SHOTS[r.kind] as Kind<ShotKind>).make(content[r.id]!, s) }); });
   const reach = rows.map((r): Reach => (SHOTS[r.kind] as Kind<ShotKind>).reach(content[r.id]!, { big: !!r.big, brand })), strips = rows.map((r, i) => i < rows.length - 1 ? strip(r.via!, (SHOTS[r.kind] as Kind<ShotKind>).leaves?.(content[r.id]!) ?? reach[i]!, reach[i + 1]!) : [0, 0] as const), zero = starts.map((v, i) => v - (rows[i - 1]?.via ? LEAD[rows[i - 1]!.via!] : 0));
   const table = beats(rows.map((r, i) => ({ title: `${r.id} ${r.kind}`, end: ends[i]!, job: r.job, handoff: .3, note: r.see, ...(i < rows.length - 1 && r.via ? { via: r.via } : {}) })));
-  const meta = { width: FRAME[0], height: FRAME[1], duration: table.duration, fps: 30, background: rows[0]!.tone === 'night' ? look.night : look.day, pace: 'launch' as const, ...(o.free ? {} : { blueprint: b.name }),
+  const meta = { width: FRAME[0], height: FRAME[1], duration: table.duration, fps: 30, background: rows[0]!.tone === 'night' ? look.night : look.day, pace: 'launch' as const, ...(o.free ? {} : { blueprint: b.name }), ...(b.choices ? { choices: b.choices.map(c => ({ ...c, options: [...c.options] })) } : {}),
     shots: table.shots.map((s, i) => { const k = SHOTS[rows[i]!.kind] as Kind<ShotKind>, slot = content[rows[i]!.id]!; return k.lines(slot).length ? { ...s, type: made[i]!.s.cut ?? k.size(slot, !!rows[i]!.big) } : s; }) };
   const level = (t: number) => { let v = SHOTS[rows[0]!.kind].glow; rows.forEach((r, i) => { if (i) v = lerp(v, SHOTS[r.kind].glow, at(t, starts[i]! - .4, starts[i]! + .5)); }); return v; };
   const boxOf = (i: number, t: number) => made[i]!.m.hands!(t - zero[i]!).box;

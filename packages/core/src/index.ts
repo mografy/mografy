@@ -29,3 +29,4 @@ export { CONTRAST, CONTRAST_FIX, contrastProblems, contrastWarnings } from './co
 export type { ContrastProblem } from './contrast.js';
 export { POINTER, POINTER_FIX, POINTER_LIMIT, pointerProblems, pointerWarnings, within } from './pointer.js';
 export type { FrameTrace, PointerFault, PointerProblem, TracedLine, TracedPointer, TracedSpot } from './pointer.js';
+export { choiceRecord } from './choices.js';
