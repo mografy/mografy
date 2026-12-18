@@ -40,11 +40,11 @@ export const RHYTHMS = {
   ] },
   "prompt-photo-34": { name: "prompt-photo-34", type: "prompt", about: "one request, then answers by category; photographs a third of the film", lines: [
     {"seconds":1,"job":"hook","ground":"day","picture":"type","camera":"drift","join":"way","scale":"big","cursor":false},
-    {"seconds":1.6,"job":"hook","ground":"day","picture":"type","camera":"drift","join":"way","scale":"mid","cursor":false},
+    {"seconds":1.6,"job":"problem","ground":"day","picture":"type","camera":"drift","join":"way","scale":"mid","cursor":false},
     {"seconds":1.7,"job":"reveal","ground":"day","picture":"type","camera":"pull","join":"way","scale":"big","cursor":false},
     {"seconds":2.4,"job":"reveal","ground":"day","picture":"type","camera":"drift","join":"way","scale":"mid","cursor":false},
     {"seconds":2.3,"job":"demo","ground":"day","picture":"photo","camera":"push","join":"hold","scale":"mid","cursor":false},
-    {"seconds":2.8,"job":"demo","ground":"day","picture":"ui","camera":"push","join":"hold","scale":"mid","cursor":true},
+    {"seconds":2.8,"job":"moment","ground":"day","picture":"ui","camera":"push","join":"hold","scale":"mid","cursor":true},
     {"seconds":2,"job":"demo","ground":"day","picture":"ui","camera":"push","join":"flip","scale":"mid","cursor":true},
     {"seconds":1.7,"job":"pause","ground":"night","picture":"type","camera":"drift","join":"flip","scale":"mid","cursor":false},
     {"seconds":1.5,"job":"demo","ground":"day","picture":"mixed","camera":"push","join":"way","scale":"mid","cursor":false},
