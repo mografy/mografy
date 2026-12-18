@@ -16,6 +16,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ### Added
 
+- **Launch shots come with Mografy** — the blueprints, the ready-made shots, their joins and the pointer are now part of the npm package: a film imports them from `@mografy/runtime/launch` (the render guard allows this one entry), so a blueprint film is only `scenes/content.ts` and a one-line `scenes/main.ts`, and updates reach it. Films that never import it do not carry its WebGL code. What changes for you: nothing to copy; `npx mografy add launch` now only copies the shots out to change them by hand, and says that such a copy is the project's own, outside updates and the shots' checks. Films made with copied kit files keep working as they are.
 - **Launch films** — the `launch` extra (`npx mografy add launch`): interface on tilted slabs with depth of field, a focus pull and a light behind the edge; lines of type that arrive large and soft and keep settling; nine ways to go from one shot to the next; a large pressing hand. The Skill's `launch-film.md` is rewritten round it, with targets measured frame by frame on product films.
 - **Three looks for launch films** — the Skill's `launch-styles.md`: Daylight, Glow and Midnight, each with its ground, light, staging, handoffs, type, pace and tempo in numbers, when to use it and when it fails. Photographs may be real free-licence ones, listed for a yes and credited.
 - **`meta.pace: 'launch'` and `via`** — a launch film is checked for long shots (`slow-cutting`), handoffs (`no-handoff`, `repeated-handoff`, `few-handoffs`) and a picture that stands still (`dead-time`, `dead-stretch` in `check --motion`).
@@ -41,6 +42,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ### Fixed
 
+- **Launch films could not be checked or exported with a desktop Chrome** — the trial render compared the very first frame, whose gradients a GPU canvas draws one level off, and refused the film as "depends on earlier calls". An npm install uses the desktop Chrome, so every blueprint film failed there; the trial now draws one frame before it compares.
 - **`job`, `settle`, `items` and `handoff` reach the checks** — a film without its own layers lost them, so `short-hold` and `moment-not-longest` never ran on it.
 
 ## Mografy Triangulum v0.1.6 — 2026-12-06

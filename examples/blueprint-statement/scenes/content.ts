@@ -1,7 +1,6 @@
 // Everything that is about this product. An invented one: a team that answers a shop's customers at night.
-import { noteScreen, windowScreen } from './screens.js';
-import type { FilmContent } from './shots.js';
-import type { STATEMENT } from './blueprints.js';
+import { noteScreen, windowScreen } from '@mografy/runtime/launch';
+import type { FilmContent, STATEMENT } from '@mografy/runtime/launch';
 
 const people = ['Ivo Brandt', 'Nadia Roos', 'Theo Lam', 'Carla Mendes', 'Owen Pryce', 'Suki Arai', 'Ben Adler'];
 const inbox = (title: string, words: readonly string[], open = 1) => windowScreen({ app: 'Nightdesk', nav: ['Tonight', 'Inbox', 'Orders', 'Answers', 'Handover'], open, title, sub: 'While you slept', button: 'Read handover', columns: ['Customer', 'Asked', 'At', 'State'], rows: words.map((w, i) => [people[i % 7]!, w, `0${1 + i % 5}:${12 + i * 6}`, i % 3 ? 'Answered' : 'Waiting'] as const), stats: [['Letters', '214', ''], ['Answered', '211', '+9'], ['For you', '3', '']], after: 'Answered' });

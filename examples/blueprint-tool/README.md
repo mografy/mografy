@@ -9,6 +9,6 @@ npx mografy add projects/ blueprint-tool   # a copy to refill with your own prod
 ```
 
 - `scenes/content.ts` is the whole film: brand, colours, screens and lines. It is the only file to change.
-- `scenes/blueprints.ts` (the shot tables), `shots.ts`, `screens.ts` and `launch.ts` are copies of `extras/launch/`.
+- `scenes/main.ts` is one line: the blueprint and the shots come from Mografy (`@mografy/runtime/launch`), so its updates and checks reach this film.
 - How to choose, fill and what may not change: the Skill's `launch-blueprints.md`.
 - All names, people and figures are invented. The font is bundled in `assets/` with its SIL Open Font License.

@@ -1,7 +1,6 @@
 // Everything that is about this product. An invented one: staff rotas for a chain of cafés.
-import { formScreen, noteScreen, paperScreen, windowScreen } from './screens.js';
-import type { FilmContent } from './shots.js';
-import type { TOOL } from './blueprints.js';
+import { formScreen, noteScreen, paperScreen, windowScreen } from '@mografy/runtime/launch';
+import type { FilmContent, TOOL } from '@mografy/runtime/launch';
 
 const rows = [
   ['Mira Castell', 'Harbour Street · Barista', 'Mon 06:30', 'Open'], ['Joel Abara', 'Harbour Street · Kitchen', 'Mon 07:00', 'Set'], ['Petra Lind', 'Old Mill · Barista', 'Mon 07:30', 'Set'], ['Sam Okoro', 'Old Mill · Floor', 'Mon 09:00', 'Set'],

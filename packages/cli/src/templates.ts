@@ -134,7 +134,7 @@ export async function writeEditorConfig(workspaceRoot: string, dir: string) {
     '//': "Editor support only. Mografy's build resolves @mografy/runtime itself.",
     compilerOptions: {
       target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, skipLibCheck: true,
-      lib: ['ES2023', 'DOM', 'DOM.Iterable'], types: [], paths: { '@mografy/runtime': [types] },
+      lib: ['ES2023', 'DOM', 'DOM.Iterable'], types: [], paths: { '@mografy/runtime': [types], '@mografy/runtime/launch': [types.replace(/index\.d\.ts$/, 'launch/index.d.ts')] },
     },
     include: ['scenes/**/*.ts'],
   };

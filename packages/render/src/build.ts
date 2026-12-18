@@ -53,7 +53,9 @@ const motionDir = dirname(dirname(motionEntry));
 const isMotion = (file: string) => !relative(motionDir, file).startsWith('..') && !isAbsolute(relative(motionDir, file));
 /** The helper entry imports its siblings (math, motion, layers); they are Mografy's code, not the project's. */
 const runtimeDir = dirname(runtimeHelpers);
-const isRuntime = (file: string) => dirname(file) === runtimeDir;
+/** Launch films' shots and blueprints: the one other entry of the runtime a scene may import. */
+const launchEntry = fileURLToPath(import.meta.resolve('@mografy/runtime/launch'));
+const isRuntime = (file: string) => dirname(file) === runtimeDir || dirname(file) === dirname(launchEntry);
 const SOURCE = /\.[cm]?[jt]sx?$/;
 /** The timeline editor's file; with `shots` in it, the scene is retimed without changing its code. */
 export const TIMELINE_FILE = 'scenes/timeline.json';
@@ -148,6 +150,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
         if (args.path === '@mografy/motion/scene') return { path: motionEntry };
         if (args.importer && isMotion(args.importer) && args.path.startsWith('.')) return undefined;
         if (args.path === '@mografy/runtime' || args.path === '@mografy/runtime/math') return { path: runtimeHelpers };
+        if (args.path === '@mografy/runtime/launch') return { path: launchEntry };
         if (args.path === '@mografy/core/timeline' && isRuntime(args.importer)) return { path: coreTimeline };
         if (args.path.startsWith('.') || isAbsolute(args.path)) {
           if (args.namespace !== 'mografy-entry' && isRuntime(args.importer)) return undefined;
@@ -159,7 +162,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
           if (!inside(file)) return { errors: [{ text: `Scenes can only import modules inside the project folder: ${args.path}` }] };
           return overrideFiles.has(file) ? { path: file } : undefined;
         }
-        return { errors: [{ text: `Scenes can only import project files and @mografy/runtime: ${args.path}` }] };
+        return { errors: [{ text: `Scenes can only import project files, @mografy/runtime and @mografy/runtime/launch: ${args.path}` }] };
       });
       b.onLoad({ filter: SOURCE }, async args => {
         if (isRuntime(args.path) || isMotion(args.path) || args.path === coreTimeline) return undefined;

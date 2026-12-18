@@ -28,6 +28,9 @@ test('build: imports limited to the project and @mografy/runtime', async () => {
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import fs from 'node:fs'; export const meta = fs;" }), /can only import/);
   // The runtime reads the timeline schema from @mografy/core/timeline; a scene itself still cannot import core.
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import { normalizeTimeline } from '@mografy/core/timeline'; export const meta = normalizeTimeline;" }), /can only import/);
+  // The launch shots are the one other entry a scene may import, and only it: not a file of the runtime beside it.
+  assert.ok((await buildScene(dir, p, { 'scenes/main.ts': "import { launchFilm } from '@mografy/runtime/launch'; export const meta = launchFilm;" })).sources.includes('scenes/main.ts'));
+  await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import { post } from '@mografy/runtime/post'; export const meta = post;" }), /can only import/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': "import x from '../../secret.ts'; export const meta = x;" }), /inside the project folder/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': 'export function renderFrame() { return Math.random(); }' }), /scenes\/main.ts:1 Math.random/);
   await assert.rejects(buildScene(dir, p, { 'scenes/main.ts': 'export const = ;' }), /did not compile[\s\S]*main.ts:1/);

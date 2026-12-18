@@ -9,6 +9,8 @@ export interface Extra {
    * scenes/ beside it but nothing imports it, so it costs the film nothing until a scene uses it.
    */
   files: [string, string][];
+  /** Said after copying: what owning the copy means. */
+  owned?: string;
   /** Registered under `fonts` in mografy.json when missing. */
   fonts?: ExtraFont[];
   reference: string;
@@ -80,10 +82,11 @@ export const EXTRAS: Record<string, Extra> = {
     next: "import { play, wait, set, click, tap, type, focus, mark, withStage, createKit, look, pin } from './stage.js';",
   },
   launch: {
-    summary: 'Launch films: three blueprints to fill in, nineteen ready-made shots, interface on tilted slabs with depth of field and light (WebGL 2, no library)',
+    summary: 'A copy of the launch shots to change by hand (films use @mografy/runtime/launch without it)',
     files: [['launch/launch.ts', 'scenes/launch.ts'], ['launch/screens.ts', 'scenes/screens.ts'], ['launch/shots.ts', 'scenes/shots.ts'], ['launch/blueprints.ts', 'scenes/blueprints.ts'], ['launch/launch-demo.ts', 'scenes/launch-demo.ts']],
+    owned: "These files are now this project's own: point the film's imports at './shots.js', './blueprints.js' and './screens.js' to use them. Mografy's updates and its checks of the ready-made shots no longer reach a copy.",
     reference: 'launch-film.md',
-    next: "import { launchFilm } from './shots.js'; import { TOOL, APP, STATEMENT } from './blueprints.js'; import { windowScreen, phoneScreen } from './screens.js';",
+    next: "Most films need no copy: import { launchFilm, TOOL, windowScreen } from '@mografy/runtime/launch';",
   },
 };
 

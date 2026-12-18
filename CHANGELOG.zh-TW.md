@@ -16,6 +16,7 @@ npx mografy@latest init
 
 ### 新增
 
+- **發表片的鏡頭內建在 Mografy 裡**：藍圖、現成鏡頭、鏡頭之間的銜接和游標，現在都在 npm 套件裡。影片從 `@mografy/runtime/launch` 匯入（輸出時的檢查只放行這一個入口），所以一支藍圖片只有 `scenes/content.ts` 和一行的 `scenes/main.ts`，Mografy 更新時它也跟著更新。沒有匯入它的影片不會多帶它的 WebGL 程式。對你的改變：不用再複製任何檔案；`npx mografy add launch` 現在只用來把鏡頭複製出來手改，複製時會說明這份是專案自己的，之後的更新和現成鏡頭的檢查都不再涵蓋它。用舊方式複製過檔案的影片照常能用。
 - **產品發表片**：新的 `launch` extra（`npx mografy add launch`）。介面放在傾斜的立體面板上，有景深、對焦轉移和邊緣背光；文字放大模糊進場，之後持續緩慢收縮；九種換鏡頭的方式；一隻大的按壓手。Skill 的 `launch-film.md` 依此重寫，目標數字是逐格量產品影片得來的。
 - **發表片的三種風格**：Skill 新增 `launch-styles.md`，有 Daylight（明亮）、Glow（深色發光）、Midnight（近黑極簡）三份配方，用數字寫清楚底色、光、介面擺法、換鏡頭、文字、節奏和配樂速度，也寫了什麼時候適合、什麼時候會失敗。需要照片時可以用免費授權的真照片：先列清單讓你同意，再下載並附上來源。
 - **`meta.pace: 'launch'` 和 `via`**：發表片會檢查鏡頭太長（`slow-cutting`）、換鏡頭的方式（`no-handoff`、`repeated-handoff`、`few-handoffs`）和畫面不動的時間（`check --motion` 的 `dead-time`、`dead-stretch`）。
@@ -40,6 +41,7 @@ npx mografy@latest init
 
 ### 修正
 
+- **用電腦上的 Chrome 時，發表片無法檢查也無法輸出**：試算圖時拿第一張畫面來比，而 GPU 畫布畫第一張漸層會差一階亮度，於是誤判成「畫面依賴前一次呼叫」而拒絕。npm 安裝用的就是電腦上的 Chrome，所以每支藍圖片在那裡都過不了；現在會先畫一張再比較。
 - **`job`、`settle`、`items`、`handoff` 會傳到檢查**：沒有自訂圖層的影片以前會丟掉這些欄位，所以 `short-hold` 和 `moment-not-longest` 從來沒有檢查到它們。
 
 ## Mografy Triangulum v0.1.6 — 2026-12-06

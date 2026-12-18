@@ -1,7 +1,6 @@
 // Everything that is about this product. An invented one: an app that keeps house plants alive.
-import { noteScreen, phoneScreen } from './screens.js';
-import type { FilmContent } from './shots.js';
-import type { APP } from './blueprints.js';
+import { noteScreen, phoneScreen } from '@mografy/runtime/launch';
+import type { FilmContent, APP } from '@mografy/runtime/launch';
 
 const leaf = noteScreen({ name: 'Monstera', role: 'By the window', picture: 'monstera', lines: ['Yellow at the edges'] });
 const home = phoneScreen({ title: 'Good morning', sub: 'Two plants are thirsty', picture: 'shelf', rows: [['Monstera', 'A cup of water', 'Now'], ['Fig', 'Half a cup', 'Now'], ['Fern', 'Happy', 'Fri'], ['Aloe', 'Leave it be', '12 d']], button: 'Add a plant' });

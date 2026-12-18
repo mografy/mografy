@@ -9,7 +9,7 @@
     "skipLibCheck": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [],
-    "paths": { "@mografy/runtime": ["../../packages/runtime/dist/index.d.ts"] }
+    "paths": { "@mografy/runtime": ["../../packages/runtime/dist/index.d.ts"], "@mografy/runtime/launch": ["../../packages/runtime/dist/launch/index.d.ts"] }
   },
   "include": ["scenes/**/*.ts"]
 }

@@ -4,8 +4,8 @@
 //
 // Everything is a pure function of its arguments. The slab pass keeps GPU textures between frames only for parts with a
 // `key`, whose pixels do not depend on time, so frames may be drawn in any order.
-import { at, blurLayer, blurText, clamp, colorLerp, deviceTransform, ease, filmFrame, layer, lerp, measure, outputScale, roundRect, steady } from '@mografy/runtime';
-import type { Context2D, Curve, FrameContext, Paint, SetupContext, TextStyle } from '@mografy/runtime';
+import { at, blurLayer, blurText, clamp, colorLerp, deviceTransform, ease, filmFrame, layer, lerp, measure, outputScale, roundRect, steady } from '../scene.js';
+import type { Context2D, Curve, FrameContext, Paint, SetupContext, TextStyle } from '../index.js';
 
 type Target2D = FrameContext | Context2D;
 const native = (t: Target2D) => ('withCanvas' in t ? t.canvas : t) as Context2D;

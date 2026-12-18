@@ -1,8 +1,8 @@
 // Shots for launch films: ready-made ones whose camera, light, type and pace are set. A film is a table of them plus its
 // content. A shot never moves itself out of the way: how one becomes the next belongs to `launchFilm`, which moves both
 // along one path at one speed, so any two that may stand side by side join without a step.
-import { at as tween, beats, clamp, colorLerp, ease, layer, lerp, measure, roundRect, springs, steady, text } from '@mografy/runtime';
-import type { Context2D, Curve, FrameContext, SetupContext, TextStyle } from '@mografy/runtime';
+import { at as tween, beats, clamp, colorLerp, ease, layer, lerp, measure, roundRect, springs, steady, text } from '../scene.js';
+import type { Context2D, Curve, FrameContext, SetupContext, TextStyle } from '../index.js';
 import { aim, arrive, flood, hand, inCubic, iris, light, mixPose, part, phrase, poses, prepareLaunch, project, slab, swift, trace, view } from './launch.js';
 import type { Box, Launch, PhraseOptions, Pose, SlabOptions } from './launch.js';
 import { keep, pictures, setFields, told } from './screens.js';

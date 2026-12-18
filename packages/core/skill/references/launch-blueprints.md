@@ -4,8 +4,17 @@ A launch film is **filled in, not designed**: three tables of shots whose length
 
 ```sh
 npx mografy add projects/ blueprint-tool    # or blueprint-app, blueprint-statement: a whole film to refill
-npx mografy add launch <project>            # or only the kit, into a project you have
 ```
+
+The shots, joins and blueprints come with Mografy: a film imports them from `@mografy/runtime/launch` and has only `scenes/content.ts` and a one-line `scenes/main.ts`:
+
+```ts
+import { launchFilm, TOOL } from '@mografy/runtime/launch';
+import { content } from './content.js';
+export const { meta, params, setup, renderFrame } = launchFilm(TOOL, content);
+```
+
+Mografy's updates and checks reach them there. `npx mografy add launch <project>` copies them into the project only to change a shot by hand: the copy is then the project's own, and neither updates nor the guarantee of the ready-made shots reach it. Say so to the person before copying.
 
 ## Choose by what the product can show
 
@@ -21,7 +30,7 @@ Two fit? Take the one whose screens you can fill with true content. A second fil
 ## Fill
 
 1. **One case.** Name the person, the thing and the number the film follows, before any line. Every screen shows that same case; the same name, date and sum come back in every shot.
-2. **`scenes/content.ts`**: `brand` (name, address, `mark` or `logo`), `look` (colours and type, below), `pictures`, and one entry a shot. Screens are `windowScreen`, `phoneScreen`, `formScreen`, `paperScreen`, `noteScreen` from `screens.ts`, or `shotScreen(picture, size, spots)` for a real screenshot. A screen is whole and dense: real names, numbers and dates, no "Lorem", no grey bars.
+2. **`scenes/content.ts`**: `brand` (name, address, `mark` or `logo`), `look` (colours and type, below), `pictures`, and one entry a shot. Screens are `windowScreen`, `phoneScreen`, `formScreen`, `paperScreen`, `noteScreen` from `@mografy/runtime/launch`, or `shotScreen(picture, size, spots)` for a real screenshot. A screen is whole and dense: real names, numbers and dates, no "Lorem", no grey bars.
 3. **Words.** A line has at most the words and letters in the table, so it is large enough; `launchFilm` refuses a longer one and says which. Read the lines one after another without the pictures: they must tell the film. Say what the person gets, never "powerful", "seamless", "next-level". Verbs on buttons ("Ask Petra"), not "Submit".
 4. **The moment** (its `job` is `moment`) is the one thing only this product does. If that shot could stand in another product's film, choose another case.
 5. **`look`**: `night` and `day` are near black and near white with 2–4 % of the hue, `accent` the hue, `tint` its light, `warm` one second colour for the edge of things. Not indigo unless it is the brand's. Fonts stand in `mografy.json`; weight 600–700 for `head`.
@@ -54,7 +63,7 @@ A real window is denser, darker and fuller of small controls than a drawn one. `
 
 ## What you may not change
 
-The table: order, kinds, seconds, `via`, tone. They are what makes the film read as one movement, and `meta.blueprint` holds the film to them at export. Leave `launch.ts`, `shots.ts` and `blueprints.ts` as they are: what a film needs goes into `content.ts`. Do not add a fade, a title card, music, or a shot "because there is more to say": leave the weakest point out.
+The table: order, kinds, seconds, `via`, tone. They are what makes the film read as one movement, and `meta.blueprint` holds the film to them at export. Import them from `@mografy/runtime/launch` and copy nothing: what a film needs goes into `content.ts`. Do not add a fade, a title card, music, or a shot "because there is more to say": leave the weakest point out.
 
 When the person asks for another order or their own idea, write a table of your own: `launchFilm(myTable, content, { free: true })`. The shots, limits and handoffs still hold; every other gate too.
 
@@ -158,7 +167,7 @@ When the person asks for another order or their own idea, write a table of your 
 | `flood`, `iris` | The other ground opens out of the thing handed on, or out of the press | Night to day or back |
 | `fold` | The whole frame becomes a card and goes up; the next follows it | Night to day or back, with nothing to open |
 
-`allowed(a, b, groundChanges, sameScreen)` in `shots.ts` lists what may stand between two kinds, best first. No way more than a quarter of the cuts.
+`allowed(a, b, groundChanges, sameScreen)` (from `@mografy/runtime/launch`) lists what may stand between two kinds, best first. No way more than a quarter of the cuts.
 
 ## Gates
 

@@ -71,5 +71,6 @@ export function printAdd(name: string, dir: string, result: AddResult, workspace
   for (const file of result.unchanged) console.log(`  = ${file} (already up to date)`);
   for (const file of result.kept) console.log(`  ! ${file} differs from the extra and was kept. Use --force to replace it.`);
   if (result.fonts.length) console.log(`  + fonts in mografy.json: ${result.fonts.join(', ')}`);
+  if (extra.owned && result.written.length) console.log(`\n${extra.owned}`);
   console.log(`\nNext: ${extra.next}\n${guideLine(extra.reference, [dir, workspaceRoot])}`);
 }

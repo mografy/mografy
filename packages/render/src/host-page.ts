@@ -164,9 +164,13 @@ const host = {
     });
     return { meta: runtime.meta, params: runtime.definitions, width: canvas.width, height: canvas.height };
   },
-  /** Trial render: start, middle, end, then the middle again to catch state carried between calls. */
+  /**
+   * Trial render: start, middle, end, then the middle again to catch state carried between calls. The end is drawn once
+   * before anything is compared: a GPU canvas in a desktop Chrome draws its very first gradients a level off (launch films).
+   */
   async trial() {
     const { runtime } = need(), d = runtime.meta.duration;
+    rawPixels(d);
     const first = await digest(rawPixels(d / 2).data);
     rawPixels(0); rawPixels(d); rawPixels(d * 0.25);
     const again = await digest(rawPixels(d / 2).data);

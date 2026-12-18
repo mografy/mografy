@@ -48,3 +48,8 @@ test('the guide line after add points at the Skill, or says how to install it', 
     assert.match(guideLine('cjk-typography.md', [project, ws], home), /^Guide: .*\.agents\/skills\/mografy\/references\/cjk-typography\.md$/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('the launch extra is the same code as @mografy/runtime/launch (pnpm sync:launch)', async () => {
+  const { execFileSync } = await import('node:child_process');
+  assert.doesNotThrow(() => execFileSync(process.execPath, [join(workspace, 'scripts/sync-launch.mjs'), '--check'], { stdio: 'pipe' }), 'extras/launch is stale: run pnpm sync:launch');
+});

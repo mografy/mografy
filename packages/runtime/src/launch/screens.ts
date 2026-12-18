@@ -1,7 +1,7 @@
 // Screens for launch films, drawn from data: a window with a table, a form, a document, a phone, a note, or your own
 // screenshot. A screen is a size, a drawing and named spots (a button, a row) that a shot can aim at, press or lift out.
-import { clamp, colorLerp, roundRect, text } from '@mografy/runtime';
-import type { Context2D, Paint } from '@mografy/runtime';
+import { clamp, colorLerp, roundRect, text } from '../scene.js';
+import type { Context2D, Paint } from '../index.js';
 
 export type Rect = readonly [x: number, y: number, width: number, height: number];
 /** The film's colours and faces. Night and day are the two grounds; paper is what windows are made of. */

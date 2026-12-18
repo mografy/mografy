@@ -77,6 +77,10 @@ try {
   wsRun('http://127.0.0.1:9/', 'add', 'stage-phone', 'projects/');
   statSync(join(ws, 'projects', 'stage-phone', 'assets', 'Inter-Regular.otf'));
   statSync(join(ws, 'projects', 'hook-impact', 'mografy.json'));
+  // A blueprint film is content.ts and one line: the shots come from the installed package (@mografy/runtime/launch).
+  wsRun('http://127.0.0.1:9/', 'add', 'blueprint-app', 'projects/');
+  if (existsSync(join(ws, 'projects', 'blueprint-app', 'scenes', 'shots.ts'))) throw new Error('blueprint-app copied the launch shots');
+  console.log(wsRun('http://127.0.0.1:9/', 'check', 'projects/blueprint-app').trim().split('\n')[0]);
   // Extras ship in the package: they install offline, each with its demo.
   const added = wsRun('http://127.0.0.1:9/', 'add', 'cinema', 'cjk', 'projects/hook-impact');
   if (!added.includes('+ scenes/cinema-demo.ts') || !added.includes('Guide: ')) throw new Error(`add cinema: no demo or guide line:\n${added}`);
