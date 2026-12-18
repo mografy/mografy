@@ -17,13 +17,11 @@ export async function createPlayerDevServer(httpServer) {
     .replace(/\s*<link rel="stylesheet" href="\.\/app\.css" \/>/, '')
     .replace('src="./app.js"', 'src="/src/main.tsx"');
   return {
-    /** Answer a player request; false when Vite has nothing at that path. */
-    async handle(request, response) {
+    /** Answer a player request; false when Vite has nothing at that path. `sendPage` sends the page with the Server's headers. */
+    async handle(request, response, sendPage) {
       const path = new URL(request.url ?? '/', 'http://localhost').pathname;
       if (!path.startsWith('/@') && !/\.\w+$/.test(path)) {
-        const html = await vite.transformIndexHtml(path, template);
-        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
-        response.end(request.method === 'HEAD' ? undefined : html);
+        sendPage(await vite.transformIndexHtml(path, template));
         return true;
       }
       return new Promise((done, fail) => vite.middlewares(request, response, error => error ? fail(error) : done(false)));

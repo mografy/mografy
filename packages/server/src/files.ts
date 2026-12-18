@@ -6,12 +6,12 @@ import { PROJECT_STATE_DIR, retryWhileLocked } from '@mografy/render/fs-util';
 export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 
 /** Write through a temp file + rename so readers never see a half-written file. */
-export async function atomicWrite(path: string, data: string | Buffer | AsyncIterable<Uint8Array>) {
+export async function atomicWrite(path: string, data: string | Buffer | AsyncIterable<Uint8Array>, fixedMode?: number) {
   try { if ((await lstat(path)).isSymbolicLink()) throw new Error(`Refusing to write through a symlink: ${path}`); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   await mkdir(dirname(path), { recursive: true });
   const temp = join(dirname(path), `.tmp-${randomUUID()}`);
-  const mode = await stat(path).then(s => s.mode & 0o777).catch(() => 0o644);
+  const mode = fixedMode ?? await stat(path).then(s => s.mode & 0o777).catch(() => 0o644);
   const file = await open(temp, 'wx', mode);
   try {
     if (typeof data === 'string' || Buffer.isBuffer(data)) await file.writeFile(data);

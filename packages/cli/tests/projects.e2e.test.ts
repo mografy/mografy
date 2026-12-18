@@ -117,7 +117,7 @@ test('music: add a track in the Audio panel, hear it in sync, seek with Range re
   await page.waitForFunction(() => document.querySelector('button.sound')?.classList.contains('on') || document.querySelector('button.sound')?.classList.contains('locked'), null, { timeout: 10_000 });
   const range = await fetch(new URL('/__mografy/files/assets/beat.mp3', server.url), { headers: { range: 'bytes=0-99' } });
   assert.equal(range.status, 206); assert.equal((await range.arrayBuffer()).byteLength, 100);
-  const bad = await fetch(new URL('/__mografy/assets?name=notes.txt', server.url), { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: 'x' });
+  const bad = await fetch(new URL('/__mografy/assets?name=notes.txt', server.url), { method: 'POST', headers: { 'x-mografy-key': server.key, 'content-type': 'application/octet-stream' }, body: 'x' });
   assert.equal(bad.status, 400);
   assert.ok(await page.getByRole('slider', { name: 'Volume', exact: true }).isVisible());
   assert.equal(await page.getByLabel('BPM', { exact: true }).isVisible(), false);

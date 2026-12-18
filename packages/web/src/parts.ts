@@ -1,6 +1,6 @@
 // Built-in components (元件) placed on the film from the left rail: the server copies the component's module into
 // scenes/parts/, then the timeline file gets a part, drawn as one ordinary layer that moves and trims like any other. See PART_DIR in @mografy/core and the scene wrapper in render.
-import { apiPath, projectHeaders, readApiResponse } from './api.js';
+import { callApi } from './api.js';
 import { clean } from './timeline-edit.js';
 import { runOps } from './timeline-ops.js';
 import type { TimelineState } from './timeline-edit.js';
@@ -26,7 +26,7 @@ export function withPart(s: TimelineState, component: string, name: string, at: 
 
 /** Copy the component into the project, then place it on the timeline. */
 export async function placeComponent(editor: TimelineEditor, projectDir: string | undefined, component: string, name: string, at: number, duration: number) {
-  await readApiResponse(await fetch(apiPath('parts'), { method: 'POST', headers: { 'content-type': 'application/json', ...projectHeaders(projectDir) }, body: JSON.stringify({ component }) }));
+  await callApi('parts', 'POST', { component }, projectDir);
   let placed = '';
   editor.commit(s => { const r = withPart(s, component, name, at, duration); placed = r.id; return r.state; });
   return placed;

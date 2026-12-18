@@ -5,6 +5,7 @@ import { request as httpRequest, createServer } from 'node:http';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sendApi } from '@mografy/core';
 import { startServer } from '../src/http.js';
 import type { RunningServer } from '../src/http.js';
 import { createProject } from '../src/project-scaffold.js';
@@ -31,7 +32,7 @@ async function fixture(t: TestContext) {
 }
 
 test('HTTP rejects malformed request shapes consistently without changing the project', async t => {
-  const { dir, url } = await fixture(t);
+  const { dir, url, server } = await fixture(t);
   const before = await readFile(join(dir, 'mografy.json'), 'utf8');
   const invalid: [string, string, unknown, number?][] = [
     ['project', 'PATCH', { patch: [] }], ['project', 'PATCH', { patch: { unexpected: true } }, 422],
@@ -42,7 +43,7 @@ test('HTTP rejects malformed request shapes consistently without changing the pr
     ['projects/new', 'POST', { name: '   ' }],
   ];
   for (const [path, method, body, expected = 400] of invalid) {
-    const response = await fetch(new URL(`/__mografy/${path}`, url), { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await fetch(new URL(`/__mografy/${path}`, url), { method, headers: { 'x-mografy-key': server.key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     assert.equal(response.status, expected, path);
     const result = await response.json() as { error: { code: string; message: string } };
     assert.equal(result.error.code, expected === 422 ? 'VALIDATION' : 'INVALID');
@@ -52,10 +53,10 @@ test('HTTP rejects malformed request shapes consistently without changing the pr
 });
 
 test('HTTP concurrent uploads allocate distinct paths within the Project queue', async t => {
-  const { dir, url } = await fixture(t);
+  const { dir, url, server } = await fixture(t);
   const contents = ['first', 'second', 'first'];
   const paths = await Promise.all(contents.map(async body => {
-    const response = await fetch(new URL('/__mografy/assets?name=same.png', url), { method: 'POST', body });
+    const response = await fetch(new URL('/__mografy/assets?name=same.png', url), { method: 'POST', headers: { 'x-mografy-key': server.key }, body });
     assert.equal(response.status, 200);
     return (await response.json() as { path: string }).path;
   }));
@@ -70,13 +71,13 @@ test('scoped requests reject a stale project while legacy requests remain compat
   await server.switchProject(next);
   const before = await readFile(join(next, 'mografy.json'), 'utf8');
   const response = await fetch(new URL('/__mografy/project', url), {
-    method: 'PATCH', headers: { 'content-type': 'application/json', 'x-mografy-project': encodeURIComponent(dir) },
+    method: 'PATCH', headers: { 'x-mografy-key': server.key, 'content-type': 'application/json', 'x-mografy-project': encodeURIComponent(dir) },
     body: JSON.stringify({ patch: { name: 'Stale edit' } }),
   });
   assert.equal(response.status, 409);
   assert.equal((await response.json() as { error: { code: string } }).error.code, 'PROJECT_CHANGED');
   assert.equal(await readFile(join(next, 'mografy.json'), 'utf8'), before);
-  const compatible = await fetch(new URL('/__mografy/project', url), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ patch: { name: 'Current edit' } }) });
+  const compatible = await fetch(new URL('/__mografy/project', url), { method: 'PATCH', headers: { 'x-mografy-key': server.key, 'content-type': 'application/json' }, body: JSON.stringify({ patch: { name: 'Current edit' } }) });
   assert.equal(compatible.status, 200);
 });
 
@@ -88,7 +89,7 @@ test('a request awaiting its body cannot write into a project opened later', asy
   const continued = new Promise<void>(resolve => { receivedContinue = resolve; });
   const finished = new Promise<number | undefined>((resolve, reject) => {
     request = httpRequest(new URL('/__mografy/project', url), {
-      method: 'PATCH', headers: { expect: '100-continue', 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
+      method: 'PATCH', headers: { 'x-mografy-key': server.key, expect: '100-continue', 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
     }, response => { response.resume(); response.once('end', () => resolve(response.statusCode)); });
     request.once('continue', receivedContinue); request.once('error', reject); request.flushHeaders();
   });
@@ -132,7 +133,7 @@ test('batch export queue exports projects in turn, keeps going past a failure an
   await mkdir(join(broken, 'scenes'), { recursive: true });
   await writeFile(join(broken, 'scenes/main.ts'), 'export const meta = {};');
   await writeFile(join(broken, 'mografy.json'), JSON.stringify({ version: 1, name: 'Broken', scene: 'scenes/main.ts' }));
-  const post = (path: string, payload: unknown) => fetch(new URL(`/__mografy/${path}`, url), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+  const post = (path: string, payload: unknown) => fetch(new URL(`/__mografy/${path}`, url), { method: 'POST', headers: { 'x-mografy-key': server.key, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   const added = await post('queue', { dirs: [dir, broken, next], request: { format: 'svga' } });
   assert.equal(added.status, 200);
   assert.equal((await added.json() as { added: unknown[] }).added.length, 3);
@@ -164,4 +165,31 @@ test('batch export sizes each film by its own shape and keeps frame rates the fo
   const svga = jobRequest({ format: 'svga' }, { width: 1080, height: 1920 }, { fps: 24 } as Parameters<typeof jobRequest>[2]);
   assert.equal(svga.render?.fps, 20);
   assert.deepEqual(svga.size, { width: 375, height: 750, fit: 'contain' });
+});
+
+test('changes need the key, and only a window opening the page receives it', async t => {
+  const { dir, url, server } = await fixture(t);
+  const before = await readFile(join(dir, 'mografy.json'), 'utf8');
+  const writes: [string, string][] = [['PATCH', 'project'], ['POST', 'source'], ['PUT', 'timeline'], ['PUT', 'style'], ['POST', 'render'], ['POST', 'queue'], ['POST', 'projects/open'], ['POST', 'assets?name=a.png'], ['POST', 'shutdown'], ['DELETE', 'project']];
+  for (const key of [undefined, 'wrong', '0'.repeat(server.key.length)]) for (const [method, path] of writes) {
+    const response = await fetch(new URL(`/__mografy/${path}`, url), { method, headers: { 'content-type': 'application/json', ...(key ? { 'x-mografy-key': key } : {}) }, body: '{}' });
+    assert.equal(response.status, 403, `${method} ${path}`);
+    assert.equal((await response.json() as { error: { code: string } }).error.code, 'KEY');
+  }
+  assert.equal(await readFile(join(dir, 'mografy.json'), 'utf8'), before);
+  // Node's fetch cannot set the browser's own headers, so the page is asked for with http.request.
+  const page = (purpose: string) => new Promise<{ headers: Record<string, unknown>; text: string }>((resolve, reject) => {
+    httpRequest(url, { headers: { 'sec-fetch-dest': purpose } }, response => {
+      let text = ''; response.on('data', c => { text += c; }); response.on('end', () => resolve({ headers: response.headers, text }));
+    }).on('error', reject).end();
+  });
+  const opened = await page('document');
+  assert.ok(opened.text.includes(server.key));
+  for (const purpose of ['empty', 'iframe', 'script']) assert.ok(!(await page(purpose)).text.includes(server.key), purpose);
+  assert.equal(opened.headers['cache-control'], 'no-store');
+  assert.match(String(opened.headers['content-security-policy']), /connect-src 'self' ws:/);
+  for (const path of ['health', 'snapshot', 'projects']) assert.ok(!(await (await fetch(new URL(`/__mografy/${path}`, url))).text()).includes(server.key), path);
+  assert.equal((await fetch(new URL('/__mografy/files/.mografy/server.json', url))).status, 404);
+  assert.equal((await findServer(dir))?.key, server.key, 'commands on this computer read it from the record file');
+  assert.equal((await sendApi(url, 'project', 'PATCH', { patch: { name: 'From a command' } })).status, 200);
 });

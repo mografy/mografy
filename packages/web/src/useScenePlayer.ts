@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiPath, projectHeaders } from './api.js';
+import { apiPath, uploadApi } from './api.js';
 import type { RefObject } from 'react';
 import type { ParameterValues, Snapshot } from '@mografy/core';
 import { ScenePlayer } from './player.js';
@@ -54,7 +54,7 @@ export function useScenePlayer(stage: RefObject<HTMLDivElement | null>, snapshot
       const png = document.hidden ? null : await player.thumbnail(version);
       if (cancelled) return;
       if (!png) { timer = setTimeout(() => void send(), 1000); return; }
-      await fetch(apiPath(`thumb?version=${version}&revision=${revision}`), { method: 'POST', headers: { 'content-type': 'image/png', ...projectHeaders(dir) }, body: png }).catch(() => {});
+      await uploadApi(`thumb?version=${version}&revision=${revision}`, png, 'image/png', dir).catch(() => {});
     };
     timer = setTimeout(() => void send(), 800);
     return () => { cancelled = true; clearTimeout(timer); };

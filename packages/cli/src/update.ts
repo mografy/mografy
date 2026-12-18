@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { open, readFile, realpath, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { apiPath } from '@mografy/core';
+import { apiPath, keyHeaders } from '@mografy/core';
 import { alive, findActive } from '@mografy/server';
 import type { ActiveServer } from '@mografy/server';
 
@@ -54,7 +54,7 @@ async function pauseActivePlayer(log: (message: string) => void): Promise<Player
       if (!announced) { log('Waiting for the current export to finish…'); announced = true; }
       await delay(1000); continue;
     }
-    const response = await fetch(new URL(apiPath('shutdown?onlyIfIdle=1'), active.url), { method: 'POST', signal: AbortSignal.timeout(3000) });
+    const response = await fetch(new URL(apiPath('shutdown?onlyIfIdle=1'), active.url), { method: 'POST', headers: keyHeaders(active.url), signal: AbortSignal.timeout(3000) });
     if (response.status === 409) { await delay(1000); continue; }
     if (!response.ok) throw new Error(`Could not stop the player: HTTP ${response.status}`);
     for (let attempt = 0; attempt < 100; attempt++) {

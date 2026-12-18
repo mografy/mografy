@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Snapshot } from '@mografy/core';
 import type { Session } from './session.js';
-import { projectHeaders, readApiResponse } from './api.js';
+import { uploadApi } from './api.js';
 import { useDebounced } from './useDebounced.js';
 import { Section } from './InspectorSection.js';
 import { useT } from './i18n.js';
@@ -39,8 +39,7 @@ export function AudioPanel({ snapshot, session, sound }: { snapshot: Snapshot; s
   const upload = async (file: File) => {
     setBusy(true); setMessage('');
     try {
-      const response = await fetch(`/__mografy/assets?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...projectHeaders(snapshot.projectDir) }, body: file });
-      const data = await readApiResponse<{ path: string }>(response);
+      const data = await uploadApi<{ path: string }>(`assets?name=${encodeURIComponent(file.name)}`, file, undefined, snapshot.projectDir);
       await session.patchProject({ audio: { path: data.path, bpm: audio?.bpm ?? 120, offset: audio?.offset ?? 0, beatsPerBar: audio?.beatsPerBar ?? 4, gain: audio?.gain ?? 1 } });
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); if (input.current) input.current.value = ''; }

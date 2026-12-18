@@ -109,6 +109,13 @@ Asset fingerprints reuse each file's SHA-256 while its size, mtime, ctime and in
 
 Core exports request schemas for project patches, source updates, playhead/seek, review sheets, project creation/opening, export, and cancellation. HTTP parsing validates runtime shapes instead of casting JSON to TypeScript interfaces. Malformed envelopes return 400; invalid project settings retain the existing 422 response. Player requests share one JSON/error client.
 
+**What a film can reach.** A scene runs in an iframe of the player's own origin, because the player draws its canvas, reads its module and adds its fonts directly on every frame; a sandboxed or cross-origin frame would need all of that to go through messages. So the Server does not trust the origin alone (`packages/server/src/page.ts`):
+
+- Every request other than GET and HEAD carries the Server's key (`x-mografy-key`, made at start), or gets 403 `KEY`. The page receives it in a `<meta>` only when a window opens it (`Sec-Fetch-Dest: document`, which no script can set; never stored in the HTTP cache), and takes it out before any scene loads (`takePageKey`). Requests use the `fetch` kept at import, so a scene that replaces `window.fetch` sees nothing. Commands and the MCP server read the key from `.mografy/server.json` or the state folder's `active.json` (mode 600; `findServer`, `findActive`).
+- The page's Content-Security-Policy allows connections, media, fonts and frames from this Server only (plus `data:` and `blob:`), so a scene cannot send project files elsewhere with a request or load code from elsewhere.
+
+This stops a film that calls the API; it is not a sandbox. Code in the same origin can still press the player's buttons, read the project through GET, or navigate the page away. Open only projects you trust.
+
 | Method and path | Purpose |
 | --- | --- |
 | `GET /__mografy/snapshot` | Current state |

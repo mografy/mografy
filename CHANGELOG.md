@@ -22,6 +22,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ### Security
 
+- **A film can no longer change your projects through the editor** — every change now needs a key that only the player's own page and the commands on your computer have, and the page may only connect to the editor itself, so a scene cannot send your files to another site. Scenes that load something from the web while playing must bring it into `assets/`. The player and the `mografy` command (or MCP server) must be the same version: restart both after updating. A film still runs inside the editor page, so open only projects you trust.
 - vite 8.3.8, ws 8.23.3 and zod 4.6.7.
 
 ## Mografy Triangulum v0.1.7 — 2026-12-18

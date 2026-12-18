@@ -1,5 +1,5 @@
 import { access, mkdir, unlink } from 'node:fs/promises';
-import { apiPath } from '@mografy/core';
+import { apiPath, rememberServerKey } from '@mografy/core';
 import { join } from 'node:path';
 import { atomicWrite, readJson } from './files.js';
 import { stateDir } from './installation.js';
@@ -27,12 +27,14 @@ export async function lastProject() {
   return undefined;
 }
 
-export interface ActiveServer { pid: number; url: string; token: string; project: string }
+export interface ActiveServer { pid: number; url: string; token: string; project: string;
+  /** See ServerRecord.key. */
+  key?: string }
 const activePath = () => join(stateDir(), 'active.json');
 export async function writeActive(record: ActiveServer) {
   const root = stateDir();
   await mkdir(root, { recursive: true });
-  return queueProjectWrite(root, () => atomicWrite(join(root, 'active.json'), JSON.stringify(record, null, 2) + '\n'));
+  return queueProjectWrite(root, () => atomicWrite(join(root, 'active.json'), JSON.stringify(record, null, 2) + '\n', 0o600));
 }
 export async function clearActive(token: string) {
   const root = stateDir();
@@ -48,6 +50,8 @@ export async function findActive(): Promise<ActiveServer | undefined> {
   if (!record?.url) return undefined;
   try {
     const health = await (await fetch(new URL(apiPath('health'), record.url), { signal: AbortSignal.timeout(1500) })).json() as { token?: string };
-    return health.token === record.token ? record : undefined;
+    if (health.token !== record.token) return undefined;
+    rememberServerKey(record.url, record.key);
+    return record;
   } catch { return undefined; }
 }

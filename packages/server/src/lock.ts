@@ -1,12 +1,14 @@
 // One writer per project: .mografy/server.json records who is serving it.
 import { projectPaths } from '@mografy/render/fs-util';
-import { apiPath } from '@mografy/core';
+import { apiPath, rememberServerKey } from '@mografy/core';
 import { randomUUID } from 'node:crypto';
 import { readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atomicWrite, readJson } from './files.js';
 
-export interface ServerRecord { pid: number; url: string; token: string; startedAt: string }
+export interface ServerRecord { pid: number; url: string; token: string; startedAt: string;
+  /** What the Server's writes ask for (KEY_HEADER); only in this file, readable by its owner. */
+  key?: string }
 export class AlreadyRunning extends Error {
   constructor(readonly url: string) { super(`Mografy is already running for this project: ${url}`); this.name = 'AlreadyRunning'; }
 }
@@ -22,23 +24,25 @@ export async function findServer(projectDir: string): Promise<ServerRecord | und
   try {
     const response = await fetch(new URL(apiPath('health'), record.url), { signal: AbortSignal.timeout(1500) });
     const health = await response.json() as { token?: string };
-    return health.token === record.token ? record : undefined;
+    if (health.token !== record.token) return undefined;
+    rememberServerKey(record.url, record.key);
+    return record;
   } catch { return undefined; }
 }
 
 export class ServerLock {
-  private constructor(private path: string, readonly token: string) {}
+  private constructor(private path: string, readonly token: string, private key: string | undefined) {}
   /** `token` identifies the server process; /__mografy/health answers with it. */
-  static async acquire(projectDir: string, token: string = randomUUID()) {
+  static async acquire(projectDir: string, token: string = randomUUID(), key?: string) {
     const existing = await findServer(projectDir);
     if (existing) throw new AlreadyRunning(existing.url);
-    const lock = new ServerLock(lockPath(projectDir), token);
+    const lock = new ServerLock(lockPath(projectDir), token, key);
     await lock.write('');
     return lock;
   }
   write(url: string) {
-    const record: ServerRecord = { pid: process.pid, url, token: this.token, startedAt: new Date().toISOString() };
-    return atomicWrite(this.path, JSON.stringify(record, null, 2) + '\n');
+    const record: ServerRecord = { pid: process.pid, url, token: this.token, startedAt: new Date().toISOString(), ...(this.key ? { key: this.key } : {}) };
+    return atomicWrite(this.path, JSON.stringify(record, null, 2) + '\n', 0o600);
   }
   async release() {
     const record = await readFile(this.path, 'utf8').then(t => JSON.parse(t) as ServerRecord).catch(() => undefined);

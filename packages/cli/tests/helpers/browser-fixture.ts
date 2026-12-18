@@ -32,9 +32,9 @@ export async function browserFixture() {
     page.on('pageerror', error => console.error('pageerror', error.message));
     await page.goto(server.url);
     await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-testid=stage]')?.dataset.version, null, { timeout: 20_000 });
-    const url = server.url;
+    const { url, key } = server;
     const api = async (path: string, method = 'GET', body?: unknown) => {
-      const response = await fetch(new URL(`/__mografy/${path}`, url), { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+      const response = await fetch(new URL(`/__mografy/${path}`, url), { method, headers: { 'x-mografy-key': key, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, data: await response.json() as any };
     };
     const stage = () => page.evaluate(() => {

@@ -15,7 +15,8 @@ import { handleWorkspaceRequest } from './workspace-routes.js';
 import { ensureComponentProjects } from './components.js';
 import { ExportQueue } from './export-queue.js';
 import { body } from './http-io.js';
-import { API_PREFIX, apiPath, queueCancelSchema, queueRequestSchema } from '@mografy/core';
+import { requireKey, sendPage } from './page.js';
+import { API_PREFIX, apiPath, queueCancelSchema, queueRequestSchema, rememberServerKey } from '@mografy/core';
 
 const webDist = () => join(dirname(fileURLToPath(import.meta.resolve('@mografy/web/package.json'))), 'dist');
 
@@ -26,7 +27,7 @@ export interface StartOptions {
   /** No project was chosen: show the start screen until one is opened (`projectDir` is only a placeholder). */
   welcome?: boolean;
 }
-interface PlayerDevServer { handle(request: IncomingMessage, response: ServerResponse): Promise<boolean>; ownsUpgrade(request: IncomingMessage): boolean; close(): Promise<void> }
+interface PlayerDevServer { handle(request: IncomingMessage, response: ServerResponse, sendPage: (html: string) => void): Promise<boolean>; ownsUpgrade(request: IncomingMessage): boolean; close(): Promise<void> }
 /** Vite is a development dependency of the player: present in a checkout after pnpm install, absent otherwise. */
 async function playerDevServer(server: Server): Promise<PlayerDevServer | null> {
   try {
@@ -36,6 +37,8 @@ async function playerDevServer(server: Server): Promise<PlayerDevServer | null> 
 }
 export interface RunningServer {
   url: string;
+  /** What requests that change something must carry (KEY_HEADER). */
+  readonly key: string;
   /** The player is served from source with Vite hot reload. */
   hmr: boolean;
   /** The project currently shown (changes when the player switches projects). */
@@ -69,15 +72,17 @@ export async function startServer(projectDir: string, options: StartOptions = {}
     if (stopping) throw new ApiError(503, 'CLOSED', 'Server is closing');
     if (!path.startsWith(`${API_PREFIX}/`)) {
       if (method !== 'GET' && method !== 'HEAD') throw new ApiError(405, 'METHOD', 'Method not allowed');
-      if (player && await player.handle(request, response)) return;
+      if (player && await player.handle(request, response, html => sendPage(request, response, html, session.key))) return;
       const root = webDist(), file = normalize(join(root, path === '/' ? 'index.html' : decodeURIComponent(path)));
       if (!file.startsWith(root + sep)) throw new ApiError(404, 'NOT_FOUND', 'Not found');
       // Page routes without an extension get the player; a missing file is a 404, never HTML labelled as its type.
       const page = !extname(file) || file === join(root, 'index.html');
       const data = await readFile(page ? join(root, 'index.html') : file).catch(() => { throw new ApiError(404, 'NOT_FOUND', 'Not found'); });
-      response.writeHead(200, { 'content-type': page ? MIME['.html']! : MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+      if (page) return sendPage(request, response, data.toString('utf8'), session.key);
+      response.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
       response.end(method === 'HEAD' ? undefined : data); return;
     }
+    requireKey(request, session.key);
     const route = `${method} ${path.slice(API_PREFIX.length)}`;
     if (route === 'POST /shutdown') {
       if (url.searchParams.get('onlyIfIdle') === '1' && (session.project.snapshot().render?.state === 'running' || queue.busy)) throw new ApiError(409, 'EXPORT_RUNNING', 'Wait for the export to finish before updating.');
@@ -133,7 +138,8 @@ export async function startServer(projectDir: string, options: StartOptions = {}
     const address = server.address();
     const url = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : port}/`;
     await session.activate(url);
+    rememberServerKey(url, session.key);
     heartbeat = setInterval(() => { for (const socket of sockets.clients) socket.ping(); }, 20000); heartbeat.unref();
-    return { url, hmr: player !== null, get project() { return session.project; }, switchProject: dir => session.switchProject(dir), close };
+    return { url, key: session.key, hmr: player !== null, get project() { return session.project; }, switchProject: dir => session.switchProject(dir), close };
   } catch (error) { await close(); throw error; }
 }

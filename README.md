@@ -209,7 +209,7 @@ my-film/
   renders/            exports and review images
 ```
 
-**Only open projects you trust.** A scene runs in the editor page with the editor's access, so opening someone else's project is like running their script. The editor only listens on `127.0.0.1` and refuses requests from other sites.
+**Only open projects you trust.** A scene runs in the editor page with the editor's access, so opening someone else's project is like running their script. The editor only listens on `127.0.0.1` and refuses requests from other sites. A scene cannot change files through the editor's API or send requests to other sites, but this is not a full sandbox.
 
 ## Versions
 

@@ -20,14 +20,14 @@ export class ProjectSession extends EventEmitter<{ event: [ServerEvent] }> {
   private catalog: { expires: number; data: Promise<ProjectList> } | undefined;
   private unsubscribe: () => void;
 
-  private constructor(readonly token: string, private current: Project, private lock: ServerLock) {
+  private constructor(readonly token: string, readonly key: string, private current: Project, private lock: ServerLock) {
     super();
     this.unsubscribe = this.listen(current);
   }
 
   static async open(dir: string) {
-    const token = randomUUID(), lock = await ServerLock.acquire(dir, token);
-    try { return new ProjectSession(token, await Project.open(dir), lock); }
+    const token = randomUUID(), key = randomUUID(), lock = await ServerLock.acquire(dir, token, key);
+    try { return new ProjectSession(token, key, await Project.open(dir), lock); }
     catch (error) { await lock.release(); throw error; }
   }
 
@@ -53,7 +53,7 @@ export class ProjectSession extends EventEmitter<{ event: [ServerEvent] }> {
 
   private async remember() {
     await rememberProject(this.current.dir);
-    await writeActive({ pid: process.pid, url: this.url, token: this.token, project: this.current.dir }).catch(() => {});
+    await writeActive({ pid: process.pid, url: this.url, token: this.token, key: this.key, project: this.current.dir }).catch(() => {});
   }
 
   getProjects() {
@@ -78,7 +78,7 @@ export class ProjectSession extends EventEmitter<{ event: [ServerEvent] }> {
       if (!await isProject(target)) throw new ApiError(404, 'NOT_A_PROJECT', `${target} has no mografy.json`);
       await this.leaving.get(target);
       let nextLock: ServerLock;
-      try { nextLock = await ServerLock.acquire(target, this.token); }
+      try { nextLock = await ServerLock.acquire(target, this.token, this.key); }
       catch (error) {
         if (error instanceof AlreadyRunning) throw new ApiError(409, 'ALREADY_OPEN', `That project is already open in another player: ${error.url}`, { url: error.url });
         throw error;
