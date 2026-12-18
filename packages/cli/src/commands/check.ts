@@ -8,6 +8,7 @@ import { displayPath, requireProject } from '../paths.js';
 import { exists } from '../util.js';
 
 export async function checkProject(dir: string, motion = false) {
+  const scan = motion;
   await requireProject(dir);
   console.log(`Checking ${displayPath(dir)}`);
   // Every film keeps its design decisions in style.md, so later sessions keep its look (the Skill writes it).
@@ -26,7 +27,9 @@ export async function checkProject(dir: string, motion = false) {
     // Built-in components are single loops with no storyboard; every film carries its S01… shots and tagged layers.
     // A Mografy Motion animation is one piece made in Motion: no storyboard shots or style.md to ask for.
     const motion = !!snapshot.project?.motion;
-    const labels = component || motion ? [] : [...shotLabelIssues(meta), ...rhythmIssues(meta), ...storyIssues(meta), ...launchIssues(meta), ...playbackIssues(meta, snapshot.project?.render)];
+    // With --motion a launch film's gates say pace, handoffs, the moment and playback once, with their limits: not here too.
+    const gated = scan && meta.pace === 'launch', said = /^(slow-cutting|repeated-handoff|heavy-playback|moment-rushed):/;
+    const labels = component || motion ? [] : [...shotLabelIssues(meta), ...rhythmIssues(meta), ...storyIssues(meta), ...launchIssues(meta), ...playbackIssues(meta, snapshot.project?.render)].filter(l => !gated || !said.test(l));
     if (labels.length) console.log(labels.map(issue => `! ${issue}`).join('\n'));
     if (meta.tempo) {
       const issues = tempoIssues(meta, snapshot.project?.audio);
@@ -76,7 +79,7 @@ async function alike(dir: string, meta: SceneMeta | undefined) {
 }
 
 function printMotion({ meta }: SceneInfo, fps: number | undefined, result: Smoothness) {
-  const { summary, warnings } = smoothnessReport(result);
+  const { summary, warnings } = smoothnessReport(result, { gated: meta.pace === 'launch' });
   console.log(`${warnings.length ? '!' : '✓'} ${summary}${warnings.map(w => `\n! ${w}`).join('')}`);
   const gates = launchGates(meta, result, { fps });
   if (gates.applies) console.log(gates.failures.length ? `✗ Cannot be exported yet: ${gates.failures.length} check${gates.failures.length === 1 ? '' : 's'} of a launch film failed\n${gateLines(gates.failures).map(l => `  ✗ ${l}`).join('\n')}` : '✓ Passes every check of a launch film: it can be exported');

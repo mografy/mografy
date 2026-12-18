@@ -216,12 +216,13 @@ const WHAT: Record<MotionEventKind, string> = {
 };
 
 /** One summary line and the warnings for `mografy check --motion`. */
-export function smoothnessReport(s: Smoothness): { summary: string; warnings: string[] } {
+/** `gated`: a launch film, whose export gates say jumps, still time, joins, blinks, the pointer and contrast once with their limits; these are then left out here. */
+export function smoothnessReport(s: Smoothness, o: { gated?: boolean } = {}): { summary: string; warnings: string[] } {
   const at = (t: number) => `${t.toFixed(2)}s`;
   const summary = `Motion at ${Math.round(1 / s.step)} fps (${s.frames} frames): largest frame change ${s.max.diff} at ${at(s.max.time)}, `
     + (s.events.length ? `${s.events.length} choppy moment${s.events.length === 1 ? '' : 's'}` : 'no jumps, hard starts or hard stops')
     + (s.seam !== undefined && !s.events.some(e => e.kind === 'seam') ? ', loop seam clean' : '');
-  const warnings = (['jump', 'start', 'stop', 'hitch', 'seam'] as const).flatMap(kind => {
+  const warnings = ((o.gated ? ['seam'] : ['jump', 'start', 'stop', 'hitch', 'seam']) as readonly ('jump' | 'start' | 'stop' | 'hitch' | 'seam')[]).flatMap(kind => {
     const list = s.events.filter(e => e.kind === kind);
     if (!list.length) return [];
     const shown = list.slice(0, 8).map(e => at(e.time)).join(', ') + (list.length > 8 ? ` and ${list.length - 8} more` : '');
@@ -231,12 +232,12 @@ export function smoothnessReport(s: Smoothness): { summary: string; warnings: st
   for (const h of (s.holds ?? []).slice(0, 8)) warnings.push(h.from <= h.settle + .15
     ? `not-settled: ${h.title ?? `Shot ${h.shot + 1}`} says it has settled at ${at(h.settle)}, but something still moves until ${at(h.to)} (${where(h)}), which leaves ${at(Math.max(0, h.until - h.to))} to read it. Set settle to ${at(h.to)}, or let it arrive sooner.`
     : `hold-moves: in the hold of ${h.title ?? `Shot ${h.shot + 1}`} (${at(h.settle)}–${at(h.until)}) something moves from ${at(h.from)} to ${at(h.to)} (${where(h)}). Nothing moves while a shot is read: start it after the hold, or take it out.`);
-  if (s.dead) {
+  if (s.dead && !o.gated) {
     const { share, runs } = s.dead;
     if (share > DEAD_TIME.share) warnings.push(`dead-time: the picture stands still ${Math.round(share * 100)} % of the time; good launch films 6–17 %. Keep a slow push on every slab, let held lines go on settling and let the light wander (the Skill's launch-film.md).`);
     if (runs.length) warnings.push(`dead-stretch: nothing moves at ${runs.slice(0, 8).map(r => `${at(r.from)}–${at(r.to)}`).join(', ')}${runs.length > 8 ? ` and ${runs.length - 8} more` : ''}.`);
   }
-  warnings.push(...joinWarnings(s.joins ?? []), ...blinkWarnings(s.blinks ?? []), ...pointerWarnings(s.pointer ?? []), ...contrastWarnings(s.contrast ?? []));
+  if (!o.gated) warnings.push(...joinWarnings(s.joins ?? []), ...blinkWarnings(s.blinks ?? []), ...pointerWarnings(s.pointer ?? []), ...contrastWarnings(s.contrast ?? []));
   if ((s.holds?.length ?? 0) > 8) warnings.push(`${s.holds!.length - 8} more holds move.`);
   const over = s.crossings ?? [];
   if (over.length) warnings.push(`crosses-text: something moves over words that stand still: ${over.slice(0, 8).map(c => `"${c.text.length > 24 ? `${c.text.slice(0, 23)}…` : c.text}" at ${at(c.from)}–${at(c.to)}`).join(', ')}${over.length > 8 ? ` and ${over.length - 8} more` : ''}. Look at those frames: lead it round the words (a pointer clicks beside the label), or let them leave first.`);
