@@ -12,6 +12,12 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Unreleased
+
+### Changed
+
+- **Exports draw on the graphics card by default on macOS and Windows** — `render.canvas` is now `auto`: the GPU there, the CPU on Linux. A 30-second film with default settings went from 265 s to about 61 s on an M5. Edges can differ slightly from the CPU's; a project that says `"canvas": "cpu"` keeps it. Lottie, SVGA, review sheets, stills and thumbnails follow the same setting.
+
 ## Mografy Triangulum v0.1.7 — 2026-12-18
 
 ### Added

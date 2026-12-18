@@ -83,7 +83,7 @@ Video export settings live under `render` in `mografy.json`; the Export dialog a
 | `encoding` | `crf` | `crf` constant quality, `two-pass` target `bitrate`, or `hardware` (GPU encoder, software fallback) |
 | `crf`, `preset`, `bitrate` | `18`, `medium`, `12M` | Software encoder quality and speed; MP4 values are on the H.264 scale for both codecs |
 | `hardwareQuality` | `65` | Hardware encoder quality, 1–100 |
-| `canvas` | `cpu` | Where export frames are drawn: `cpu` or `gpu` (macOS and Windows) |
+| `canvas` | `auto` | Where export and review frames are drawn. `auto`: the graphics card on macOS and Windows, else the CPU. `cpu` is identical on every machine but several times slower; `gpu` edges may differ slightly |
 | `workers` | `auto` | Parallel capture segments, or 1–8. `auto`: one per two CPU cores (at most 6), within 40 % of memory (0.9 GB shared plus about 1.3 GB per segment at 1080p). `--workers 1` uses the least memory for one export |
 | `samples`, `mixing` | `4`, `srgb` | Motion samples per frame and the space they mix in |
 | `shutter` | `360` | Shutter angle in degrees; `180` gives shorter, film-like motion blur |

@@ -42,14 +42,14 @@ export const EXPORT_BASE_MEMORY = 0.9 * 2 ** 30;
 /** Share of the computer's memory an `auto` export may plan for, leaving the rest to the system, the player and other apps. */
 export const EXPORT_MEMORY_SHARE = 0.4;
 /**
- * Capture segments for an export: the explicit count, or for `auto` one per two cores (CPU canvas, at most 6) or 3
- * (GPU: the graphics card is shared), and never more than 40% of the computer's memory holds. Each extra segment costs
+ * Capture segments for an export: the explicit count, or for `auto` one per two cores (at most 6 on a CPU canvas;
+ * at most 3 on a GPU one, which pages share: 3, 4 and 5 took the same time on a 10-core M5), and never more than 40% of the computer's memory holds. Each extra segment costs
  * about 1.3 GB at 1080p; past one per two cores it adds memory without adding speed (the CPU is already full).
  * `auto` budgets 40% of memory: the shared Chromium and Node (0.9 GB) plus 1.3 GB per 1080p segment.
  */
-export function exportWorkers(settings: Pick<RenderSettings, 'workers' | 'canvas'>, cores: number, memory?: { total: number; pixels: number }) {
+export function exportWorkers(settings: Pick<RenderSettings, 'workers'> & { canvas: 'cpu' | 'gpu' }, cores: number, memory?: { total: number; pixels: number }) {
   if (settings.workers !== 'auto') return settings.workers;
-  const byCores = settings.canvas === 'gpu' ? 3 : Math.max(1, Math.min(6, Math.floor(cores / 2)));
+  const byCores = Math.max(1, Math.min(settings.canvas === 'gpu' ? 3 : 6, Math.floor(cores / 2)));
   if (!memory) return byCores;
   const perSegment = SEGMENT_MEMORY_1080P * Math.max(0.25, memory.pixels / (1920 * 1080));
   return Math.max(1, Math.min(byCores, Math.floor((memory.total * EXPORT_MEMORY_SHARE - EXPORT_BASE_MEMORY) / perSegment)));

@@ -45,6 +45,9 @@ export function gpuArgs(gpu: boolean, platform: NodeJS.Platform = process.platfo
 }
 /** Whether a GPU canvas reaches a real GPU here; elsewhere 'gpu' would still be SwiftShader, so exports use 'cpu'. */
 export const gpuCanvasAvailable = (platform: NodeJS.Platform = process.platform) => platform === 'darwin' || platform === 'win32';
+/** Where an export (and the review of one) draws: `render.canvas`, with `auto` and an unavailable GPU decided for this machine. */
+export const exportCanvas = (setting: RenderSettings['canvas'], platform: NodeJS.Platform = process.platform): CanvasBacking =>
+  setting !== 'cpu' && gpuCanvasAvailable(platform) ? 'gpu' : 'cpu';
 type OutputSettings = Pick<RenderSettings, 'fps' | 'samples' | 'mixing' | 'glow' | 'grain'> & Partial<Pick<RenderSettings, 'adaptiveSamples' | 'shutter' | 'sampleWindow' | 'dither'>>;
 
 /**
@@ -89,6 +92,8 @@ export class HostPage {
   /** Raw RGBA of the scene at time t (device pixels). */
   raw(t: number) { return this.receive(token => this.page.evaluate(([t, token]) => window.mografyHost.raw(t, token), [t, token] as const)); }
   rawHash(t: number) { return this.bounded(this.page.evaluate(t => window.mografyHost.rawHash(t), t)).catch(e => { throw cleanError(e); }); }
+  /** A GPU page's first draw after load can differ from later ones (shader and buffer warm-up): draw once, unused. */
+  async warm(t = 0) { await this.rawHash(Math.min(t, this.scene.meta.duration)); }
   /**
    * Post-processed RGBA of output frame k. Pass `next` (the frame you will ask for after this one) to let
    * the page draw it while frame k is still being mixed; the next call then only waits for its finish.

@@ -12,7 +12,7 @@ import type { SceneBuild } from './build.js';
 import { LOSSLESS, concatList, planCodec, segmentArgs } from './codecs.js';
 import type { CodecPlan } from './codecs.js';
 import { ensureFfmpeg, runFfmpeg, startFfmpeg } from './ffmpeg.js';
-import { SceneHost, gpuCanvasAvailable } from './host.js';
+import { SceneHost, exportCanvas } from './host.js';
 import { decodeFrames, musicMuted, soundingAudio, timelineSound, timelineVideoTracks } from './timeline-video.js';
 import type { CanvasBacking } from './host.js';
 
@@ -64,8 +64,7 @@ async function captureSegment(host: SceneHost, job: VideoJob, plan: CodecPlan, c
   };
   try {
     await send(start);
-    // A GPU page's first draw after load can differ from later ones (shader and buffer warm-up): draw once, unused.
-    if (canvas === 'gpu') await page.rawHash(sampleTimes(start, settings.fps, 1)[0]!);
+    if (canvas === 'gpu') await page.warm(sampleTimes(start, settings.fps, 1)[0]!);
     for (let k = start; k < end; k++) {
       if (job.signal?.aborted) throw new Error('Render cancelled');
       if (k + 1 < end) await send(k + 1);
@@ -112,7 +111,7 @@ export async function renderVideo(job: VideoJob): Promise<VideoResult> {
   const plan = await planCodec(format, settings);
   let audioPath = project.audio && settings.includeAudio ? resolve(job.projectDir, project.audio.path) : undefined;
   if (audioPath && !await exists(audioPath)) throw new Error(`Audio not found: ${project.audio!.path}`);
-  const canvas: CanvasBacking = settings.canvas === 'gpu' && gpuCanvasAvailable() ? 'gpu' : 'cpu';
+  const canvas = exportCanvas(settings.canvas);
   const ownHost = !job.host, host = job.host ?? await SceneHost.start(job.projectDir);
   // Work beside the project, on the same volume as renders/: the result moves into place without a copy.
   const temp = projectPaths(resolve(job.projectDir)).tmp;

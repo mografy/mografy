@@ -6,7 +6,7 @@ import type { SceneProject } from '@mografy/core';
 import type { SceneBuild } from './build.js';
 import { ensureFfmpeg, ffmpegOutput } from './ffmpeg.js';
 import { trackFramesAt } from './timeline-video.js';
-import { SceneHost } from './host.js';
+import { SceneHost, exportCanvas } from './host.js';
 import type { Cell } from './host-page.js';
 
 export interface ReviewJob {
@@ -34,8 +34,10 @@ export async function renderReview(job: ReviewJob): Promise<ReviewResult> {
   const ownHost = !job.host, host = job.host ?? await SceneHost.start(job.projectDir);
   const outDir = resolve(job.outputDir ?? join(job.projectDir, 'renders'));
   await mkdir(outDir, { recursive: true });
-  const page = await host.open(build, project, { renderScale: settings.scale });
+  // Drawn where the export draws, so the sheets show the exported edges and the PSNR compares like with like.
+  const canvas = exportCanvas(settings.canvas), page = await host.open(build, project, { renderScale: settings.scale, canvas });
   try {
+    if (canvas === 'gpu') await page.warm();
     const { meta, params: definitions } = page.scene;
     const values = resolveParams(definitions, project.params);
     const frames = outputFrameCount(meta.duration, settings.fps);

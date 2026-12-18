@@ -33,10 +33,11 @@ export const renderSettingsSchema = z.strictObject({
    */
   adaptiveSamples: z.boolean().default(false),
   /**
-   * Where export frames are drawn. 'cpu' is identical on every machine. 'gpu' rasterizes on the graphics card
-   * (Metal on macOS, Direct3D 11 on Windows), with antialiased edges a little different; elsewhere it falls back to 'cpu'.
+   * Where export frames are drawn. 'gpu' rasterizes on the graphics card (Metal on macOS, Direct3D 11 on Windows),
+   * about ten times faster, with antialiased edges a little different; elsewhere it falls back to 'cpu'. 'cpu' is
+   * identical on every machine. 'auto' is the GPU where there is one (see exportCanvas in @mografy/render).
    */
-  canvas: z.enum(['cpu', 'gpu']).default('cpu'),
+  canvas: z.enum(['auto', 'cpu', 'gpu']).default('auto'),
   /** Ordered dither before the final 8-bit rounding: hides banding in soft gradients. Off by default (exact old output). */
   dither: z.boolean().default(false),
   bitrate: z.string().regex(/^\d+(\.\d+)?[kM]$/).default('12M'),

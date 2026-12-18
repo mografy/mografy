@@ -2,13 +2,13 @@
 // Canvas scenes cannot be losslessly inferred as editable vector animation.
 import { createHash } from 'node:crypto';
 import { deflate } from 'node:zlib';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, totalmem } from 'node:os';
 import { promisify } from 'node:util';
 import protobuf from 'protobufjs/minimal.js';
 import { exportWorkers, outputFrameCount, segmentFrames, validateExportFrameRate } from '@mografy/core';
 import type { ExportFormat, ExportSize, SceneProject } from '@mografy/core';
 import type { SceneBuild } from './build.js';
-import { SceneHost } from './host.js';
+import { SceneHost, exportCanvas } from './host.js';
 
 const compress = promisify(deflate);
 export const MAX_ANIMATION_FRAMES = 1200;
@@ -76,18 +76,19 @@ export async function encodeSvga(movie: RasterFrames): Promise<Buffer> {
 }
 
 export async function renderAnimation(job: AnimationJob): Promise<AnimationResult> {
-  const project = structuredClone(job.project), settings = project.render;
+  const project = structuredClone(job.project), settings = project.render, canvas = exportCanvas(settings.canvas);
   validateExportFrameRate(job.format, settings.fps);
-  const probe = await job.host.open(job.build, project, { renderScale: settings.scale, outputSize: job.size });
+  const probe = await job.host.open(job.build, project, { renderScale: settings.scale, outputSize: job.size, canvas });
   const { width, height, meta } = probe.scene;
   await probe.close();
   const frames = outputFrameCount(meta.duration, settings.fps);
   validateAnimationSize(width, height, frames);
   const captured = new Array<Buffer>(frames);
   let bytes = 0, done = 0, failure: unknown;
-  await Promise.allSettled(segmentFrames(frames, exportWorkers({ ...settings, canvas: 'cpu' }, availableParallelism())).map(async segment => {
-    const page = await job.host.open(job.build, project, { renderScale: settings.scale, outputSize: job.size });
+  await Promise.allSettled(segmentFrames(frames, exportWorkers({ ...settings, canvas }, availableParallelism(), { total: totalmem(), pixels: width * height })).map(async segment => {
+    const page = await job.host.open(job.build, project, { renderScale: settings.scale, outputSize: job.size, canvas });
     try {
+      if (canvas === 'gpu') await page.warm(segment.start / settings.fps);
       for (let k = segment.start; k < segment.end; k++) {
         if (failure) break;
         if (job.signal?.aborted) throw new Error('Render cancelled');

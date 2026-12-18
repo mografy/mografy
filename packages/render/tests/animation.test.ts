@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MP4_PORTRAIT_SIZES, EXPORT_SIZES, validateSceneProject } from '@mografy/core';
 import type { ExportFormat, SceneProject } from '@mografy/core';
-import { buildScene, SceneHost, renderAnimation, renderVideo, ffmpegOutput, ffmpegPath } from '../src/index.js';
+import { buildScene, exportCanvas, SceneHost, renderAnimation, renderVideo, ffmpegOutput, ffmpegPath } from '../src/index.js';
 
 let dir: string, host: SceneHost, project: SceneProject;
 const template = resolve(fileURLToPath(import.meta.url), '../../../server/template');
@@ -29,7 +29,9 @@ for (const format of ['lottie', 'svga'] as const satisfies Exclude<ExportFormat,
     const result = await renderAnimation({ project, build, host, format, size });
     assert.equal(result.frames, 8); assert.ok(result.assets > 1 && result.assets <= result.frames);
     assert.equal(result.width, width); assert.equal(result.height, height);
-    const page = await host.open(build, project, { outputSize: size });
+    // The reference is drawn where the export was (the GPU on macOS and Windows, after the same unused first draw).
+    const canvas = exportCanvas(project.render.canvas), page = await host.open(build, project, { outputSize: size, canvas });
+    if (canvas === 'gpu') await page.warm();
     const errors: string[] = [];
     page.page.on('pageerror', e => errors.push(e.message));
     try {

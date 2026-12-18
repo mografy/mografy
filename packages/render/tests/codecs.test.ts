@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { win32 } from 'node:path';
 import { validateSceneProject } from '@mografy/core';
 import { LOSSLESS, concatList, hardwareEncoders, hardwareQp, planCodec, segmentArgs } from '../src/codecs.js';
-import { gpuArgs, gpuCanvasAvailable } from '../src/host.js';
+import { gpuArgs, exportCanvas, gpuCanvasAvailable } from '../src/host.js';
 
 const render = validateSceneProject({ version: 1, name: 'codecs', scene: 'scenes/main.ts' }).render;
 /** A Windows work folder with a drive letter, spaces and a quote: none of it may reach an FFmpeg argument. */
@@ -75,4 +75,7 @@ test('GPU canvas: Metal on macOS, Direct3D 11 on Windows, none elsewhere', () =>
   assert.deepEqual(gpuArgs(true, 'win32'), ['--use-angle=d3d11']);
   assert.deepEqual(gpuArgs(true, 'linux'), []); assert.deepEqual(gpuArgs(false, 'win32'), []);
   assert.equal(gpuCanvasAvailable('win32'), true); assert.equal(gpuCanvasAvailable('linux'), false);
+  // `auto`, the default, is the GPU where there is one; 'cpu' written in a project is always kept.
+  assert.deepEqual((['auto', 'gpu', 'cpu'] as const).map(c => [exportCanvas(c, 'darwin'), exportCanvas(c, 'win32'), exportCanvas(c, 'linux')]),
+    [['gpu', 'gpu', 'cpu'], ['gpu', 'gpu', 'cpu'], ['cpu', 'cpu', 'cpu']]);
 });
