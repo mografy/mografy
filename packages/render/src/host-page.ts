@@ -100,7 +100,7 @@ function outputPixels(k: number, settings: OutputSettings) {
  * buffers move (no copy) to one of two workers that mix and finish it. While a worker finishes frame k,
  * the main thread already draws frame k+1, so mixing, glow and grain no longer add to the frame time.
  * Same FrameAccumulator and finishFrame as renderOutputFrame, so on a CPU canvas the bytes are identical. On a GPU
- * canvas the samples are summed on the graphics card (GpuMixer) and read back once a frame instead of once a sample.
+ * canvas, many samples are summed on the graphics card (GpuMixer) and read back once a frame instead of once a sample.
  */
 class OutputPipeline {
   private workers = [0, 1].map(() => new Worker('/post-worker.js', { type: 'module' }));

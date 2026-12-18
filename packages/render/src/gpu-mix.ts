@@ -6,6 +6,11 @@ import type { MixingSpace } from '@mografy/runtime';
 
 /** Texture units every WebGL 2 fragment shader has: also the most samples a frame may have. */
 const MOST = 16;
+/**
+ * Below this the copies and passes cost a busy graphics card more than the readbacks they save: whole exports of a
+ * 1080p film took 7 % longer at 4 samples, 3 % less at 8 and 10 % less at 16 (M5, 3 segments).
+ */
+const LEAST = 8;
 const TILE = 16;
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }`;
@@ -58,7 +63,7 @@ export class GpuMixer {
     if (!gl || Math.max(width, height * 2) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return undefined;
     return new GpuMixer(gl, width, height);
   }
-  static fits(samples: number) { return samples > 1 && samples <= MOST; }
+  static fits(samples: number) { return samples >= LEAST && samples <= MOST; }
 
   private texture(width: number, height: number) {
     const { gl } = this, texture = gl.createTexture();
