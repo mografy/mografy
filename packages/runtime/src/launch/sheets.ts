@@ -11,8 +11,8 @@ export type Camera = 'drift' | 'push' | 'pull' | 'tilt' | 'track';
 /** What carries the join: the camera going on (`way`), the same thing kept (`hold`), the thing opening (`open`), the ground turning over out of it (`flip`) or a straight cut on a flip (`cut`). */
 export type Join = 'way' | 'hold' | 'open' | 'flip' | 'cut';
 export type Scale = 'big' | 'mid' | 'small';
-export interface Line { seconds: number; job: Job; ground: Tone; picture: Picture; camera: Camera; join?: Join; scale: Scale; cursor: boolean }
-export type SheetType = 'tool' | 'app' | 'statement' | 'prompt';
+export interface Line { seconds: number; job: Job; ground: Tone; picture: Picture; camera: Camera; join?: Join; scale: Scale; cursor: boolean; /** In a mixed sheet: the blueprint the line was taken from. */ from?: string }
+export type SheetType = 'tool' | 'app' | 'statement' | 'prompt' | 'mixed';
 export interface Sheet { name: string; type: SheetType; /** In a few words: pace and character, never a source. */ about: string; lines: readonly Line[] }
 
 export const JOINS: Readonly<Record<Join, readonly Via[]>> = { way: ['slide', 'rise', 'sink'], hold: ['stay', 'lift'], open: ['zoom'], flip: ['flood', 'iris', 'fold'], cut: ['cut'] };
@@ -102,20 +102,36 @@ export function study(sheet: Sheet): string {
 export type Pick = ShotKind | readonly [ShotKind, Via] | { kind: ShotKind; via?: Via; why?: string };
 const kindOf = (p: Pick | undefined) => p === undefined ? undefined : typeof p === 'string' ? p : 'kind' in p ? p.kind : p[0];
 const viaOf = (p: Pick | undefined) => p === undefined || typeof p === 'string' ? undefined : 'kind' in p ? p.via : p[1];
+const whyOf = (p: Pick | undefined) => p && typeof p === 'object' && 'kind' in p ? p.why : undefined;
+
 /**
- * The table of a film made from a sheet: one component chosen for each line from its `fits`, joined the way the sheet says
- * by a handoff the pairing tests passed. A choice outside the fits, or a join no handoff of the sheet's kind allows, is
- * refused with what would do.
+ * Why the film is what it is, in the agent's own words: written once, kept in the choice record beside every export.
+ * `studied`: the blueprints read; `sold`: what the film sells, `to` whom; `moment`: the one thing only this product does;
+ * `sections`: for a mixed film, which section came from which blueprint and why.
  */
-export function sheetTable(sheet: Sheet, picks: readonly Pick[]): Blueprint & { choices: { shot: string; options: string[]; chose: string; why?: string }[] } {
+export interface Reasoning { studied: readonly string[]; sold: string; to: string; moment: string; sections?: readonly { section: Section; from: string; why: string }[] }
+export interface Choice { shot: string; options: string[]; chose: string; why?: string; from?: string }
+
+/**
+ * The table of a film made from a sheet: one component for each line, joined by a handoff the pairing tests passed. The
+ * line's `fits` are suggestions, not a fence: another component is taken when its `why` says what the content needs that
+ * the suggestions do not give, and the record shows it as a departure. A join no pairing test passed is refused with what
+ * would do.
+ */
+export function sheetTable(sheet: Sheet, picks: readonly Pick[], reasoning?: Reasoning): Blueprint & { choices: Choice[]; reasoning?: Reasoning } {
   const wrong: string[] = []; if (picks.length !== sheet.lines.length) wrong.push(`${sheet.name} has ${sheet.lines.length} lines; ${picks.length} choices were given.`);
   const kinds = picks.map(kindOf), used: Partial<Record<Via, number>> = {};
   /** Of the handoffs that would do, the one used least so far: no kind of change may be more than a quarter of the film. */
   const most = Math.ceil((sheet.lines.length - 1) / 4), least = (vs: readonly Via[]) => { const v = [...vs].sort((x, y) => (used[x] ?? 0) - (used[y] ?? 0))[0]; if (v) used[v] = (used[v] ?? 0) + 1; return v; };
   /** The sheet's own kind of join while it has room under the limit, else any other join on the same ground the pair allows. */
   const under = (vs: readonly Via[]) => vs.filter(v => (used[v] ?? 0) < most);
+  const last = sheet.lines.length - 1;
   const shots = sheet.lines.map((l, i): Row => {
-    const kind = kinds[i] ?? 'say', f = fits(sheet, i); if (kinds[i] && !f.some(x => x.kind === kind)) wrong.push(`${id(i)}: ${kind} does not fit this line (${l.seconds} s, ${l.picture}, ${l.camera}${l.cursor ? ', the pointer acts' : ''}). Choose ${f.map(x => x.kind).join(', ') || 'nothing fits: say so'}.`);
+    const kind = kinds[i] ?? 'say', f = fits(sheet, i);
+    if (kinds[i] && !f.some(x => x.kind === kind)) {
+      if ((kind === 'end') !== (i === last)) wrong.push(`${id(i)}: ${kind === 'end' ? 'end is the last shot only' : 'the last shot is end'}.`);
+      else if (!whyOf(picks[i])) wrong.push(`${id(i)}: ${kind} is not among this line's suggestions (${f.map(x => x.kind).join(', ') || 'none'}). Take one of them, or keep ${kind} and say in its \`why\` what your content needs that they do not give.`);
+    }
     const [a, b] = SHOTS[kind].seconds, seconds = Math.round(Math.min(Math.max(l.seconds, a), b) * 100) / 100, next = sheet.lines[i + 1], nextKind = kinds[i + 1];
     let via: Via | undefined; if (next && nextKind) {
       const change = l.ground !== next.ground, family = JOINS[l.join ?? (change ? 'flip' : 'way')], can = allowed(kind, nextKind, change, true), chosen = viaOf(picks[i]);
@@ -124,9 +140,56 @@ export function sheetTable(sheet: Sheet, picks: readonly Pick[]): Blueprint & { 
     }
     return { id: id(i), kind, seconds, job: l.job, tone: l.ground, ...(via ? { via } : {}), see: `${l.job}: ${l.picture}, camera ${l.camera}`, ...(l.scale === 'big' && (kind === 'say') ? { big: true as const } : {}) };
   });
+  if (reasoning) for (const k of ['sold', 'to', 'moment'] as const) if (!reasoning[k].trim()) wrong.push(`The reasoning says nothing of \`${k}\`: one plain sentence.`);
+  if (reasoning && !reasoning.studied.length) wrong.push('The reasoning names no blueprint studied.');
   if (wrong.length) throw new Error(`This sheet's choices cannot make a film yet:\n${wrong.join('\n')}`);
-  const choices = shots.map((r, i) => { const p = picks[i], why = p && typeof p === 'object' && 'kind' in p ? p.why : undefined; return { shot: r.id, options: fits(sheet, i).map(f => f.kind), chose: r.kind, ...(why ? { why } : {}) }; });
-  return { name: sheet.name, shots, choices };
+  const choices = shots.map((r, i): Choice => { const why = whyOf(picks[i]), from = sheet.lines[i]!.from; return { shot: r.id, options: fits(sheet, i).map(f => f.kind), chose: r.kind, ...(why ? { why } : {}), ...(from ? { from } : {}) }; });
+  return { name: sheet.name, shots, choices, ...(reasoning ? { reasoning } : {}) };
+}
+
+// ---------------------------------------------------------------- sections and mixing
+
+/** The six parts of a launch film. A pause belongs to the section before it. */
+export type Section = 'opening' | 'problem' | 'reveal' | 'demo' | 'moment' | 'ending';
+export const SECTIONS: readonly Section[] = ['opening', 'problem', 'reveal', 'demo', 'moment', 'ending'];
+const SECTION_OF: Readonly<Record<Exclude<Job, 'pause'>, Section>> = { hook: 'opening', problem: 'problem', reveal: 'reveal', demo: 'demo', moment: 'moment', end: 'ending' };
+/** Each line's section. A demo and its moments that follow one another are one stretch: `sections` gives them in order. */
+export function sectionOf(sheet: Sheet, i: number): Section {
+  for (let k = i; k >= 0; k--) { const j = sheet.lines[k]!.job; if (j !== 'pause') return SECTION_OF[j]; }
+  return 'opening';
+}
+/** The sheet as runs of one section, in order: where each starts, how many lines, how long. A section may come back (demo, moment, demo). */
+export function sections(sheet: Sheet): { section: Section; from: number; lines: number; seconds: number }[] {
+  const out: { section: Section; from: number; lines: number; seconds: number }[] = [];
+  sheet.lines.forEach((l, i) => { const s = sectionOf(sheet, i), r = out.at(-1); if (r && r.section === s) { r.lines++; r.seconds = Math.round((r.seconds + l.seconds) * 100) / 100; } else out.push({ section: s, from: i, lines: 1, seconds: l.seconds }); });
+  return out;
+}
+/** One part of a mixed film: a section of a blueprint, all its runs (`run` picks one of them when it comes back). */
+export interface MixPart { from: SheetName | Sheet; section: Section; run?: number }
+/**
+ * A sheet made of sections from different blueprints, checked before anything is built. The order is the arc (opening,
+ * problem, reveal, demo, moment, ending; demo and moment may alternate; problem is optional); an ending is last; the seam
+ * between two blueprints turns the ground over when the grounds differ, and the line before it keeps its own join otherwise.
+ */
+export function mixSheets(name: string, parts: readonly MixPart[]): Sheet {
+  const wrong: string[] = [], lines: Line[] = [], rank = (s: Section) => s === 'moment' ? SECTIONS.indexOf('demo') : SECTIONS.indexOf(s);
+  let at = -1;
+  parts.forEach((p, n) => {
+    const sheet = typeof p.from === 'string' ? SHEETS[p.from] : p.from; if (!sheet) { wrong.push(`${String(p.from)}: no such blueprint.`); return; }
+    const runs = sections(sheet).filter(r => r.section === p.section), chosen = p.run === undefined ? runs : runs[p.run] ? [runs[p.run]!] : [];
+    if (!chosen.length) { wrong.push(`${sheet.name} has no ${p.section}${p.run !== undefined ? ` run ${p.run}` : ''}: it has ${[...new Set(sections(sheet).map(r => r.section))].join(', ')}.`); return; }
+    if (rank(p.section) < at) wrong.push(`${p.section} from ${sheet.name} comes after a later part of the arc: keep the order ${SECTIONS.join(', ')}.`);
+    at = Math.max(at, rank(p.section));
+    if (p.section === 'ending' && n !== parts.length - 1) wrong.push('the ending is the last part.');
+    for (const r of chosen) for (let i = r.from; i < r.from + r.lines; i++) lines.push({ ...sheet.lines[i]!, from: sheet.name });
+  });
+  if (!parts.some(p => p.section === 'reveal')) wrong.push('no reveal: the product is never named. Take a reveal from any blueprint.');
+  if (parts.at(-1)?.section !== 'ending') wrong.push('the film does not end: the last part is an ending.');
+  if (wrong.length) throw new Error(`These sections cannot make one film:\n${wrong.join('\n')}`);
+  // Seams: where the source changes, the join follows the grounds; the last line has none.
+  const out = lines.map((l, i) => { const next = lines[i + 1]; if (!next) { const { join: _, ...rest } = l; return rest; } if (next.from !== l.from) return { ...l, join: (next.ground !== l.ground ? 'flip' : l.join === 'cut' || l.join === 'flip' ? 'way' : l.join) as Join }; return l; });
+  const total = out.reduce((a, l) => a + l.seconds, 0), from = [...new Set(out.map(l => l.from))];
+  return { name, type: 'mixed', about: `${out.length} shots, ${total.toFixed(1)} s, sections from ${from.join(', ')}`, lines: out };
 }
 
 // ---------------------------------------------------------------- the sheets

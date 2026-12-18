@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLUEPRINTS, EXTRAS, blinks, blinkNames, contrastProblems, joins, pointerProblems, smoothness, straightCuts, validateSceneProject } from '@mografy/core';
+import { fileURLToPath } from 'node:url';
+import { EXTRAS, blinks, blinkNames, contrastProblems, joins, pointerProblems, smoothness, straightCuts, validateSceneProject } from '@mografy/core';
 import type { PointerFault } from '@mografy/core';
 import { buildScene, SceneHost } from '../src/index.js';
 
@@ -39,12 +39,6 @@ test('every pair of ready-made launch shots joins as one movement', { timeout: 7
     for (const e of smoothness(frames).events) { const i = shots.findIndex(s => e.time < s.end + .6); if (i < 0 || shots[i]!.title!.endsWith(' end') && Math.abs(e.time - shots[i]!.end) < .6 || shots.some(s => s.via === 'cut' && Math.abs(e.time - s.end) < .06)) continue; wrong.push(`${name(i)}: ${e.kind} at ${e.time} s of film ${part} (${e.diff}), ${(e.time - shots[i]!.end).toFixed(2)} s from the cut`); }
   }
   t.diagnostic(`${cuts} cuts`); assert.deepEqual(wrong, []);
-});
-
-test('the gates hold a film to the same tables as the extra', async () => {
-  const tables = await import(pathToFileURL(join(root, 'extras/launch/blueprints.ts')).href) as Record<string, { name: string; shots: readonly { kind: string; seconds: number; via?: string }[] }>;
-  const now = Object.fromEntries(Object.values(tables).map(b => [b.name, b.shots.map(s => `${s.kind} ${s.seconds}${s.via ? ` ${s.via}` : ''}`).join(' | ')]));
-  assert.deepEqual(now, BLUEPRINTS);
 });
 
 // The fault that got past every check in a finished film: a row leaves its screen a few frames before the one lifted out of it is there.
@@ -81,7 +75,7 @@ const note: Screen = { size: [560, 300], spots: {}, draw(c) { c.fillStyle = '#ff
 const row = (id: string, kind: string, seconds: number, tone: string, via?: string) => ({ id, kind, seconds, tone, via, job: 'demo', see: kind });
 const table = { name: 'corners', shots: [row('S01', 'run', 2, 'night', 'rise'), row('S02', 'press', 1.9, 'night', 'stay'), row('S03', 'drop', 3, 'night', 'zoom'), row('S04', 'say', 1.4, 'night', 'sink'), row('S05', 'tilt', 2.6, 'night', 'stay'), row('S06', 'press', 1.8, 'night', 'iris'), row('S07', 'type', 2.2, 'day', 'rise'), row('S08', 'tilt', 2.4, 'day', 'lift'), row('S09', 'detail', 2.2, 'day', 'flood'), row('S10', 'choose', 3.6, 'night', 'zoom'), row('S11', 'done', 2.4, 'night')] };
 const content = { brand: { name: 'Corner', url: 'corner.example' }, look, shots: { S01: { line: 'Tell it what you have in mind' }, S02: { screen, spot: 'first' }, S03: { screen, spot: 'canvas', item: note, line: 'One sentence is enough' }, S04: { line: 'Nothing is locked' }, S05: { screen, focus: 'last' }, S06: { screen, spot: 'last' }, S07: { line: 'It moves. You tune it.' }, S08: { screen, focus: 'panel' }, S09: { screen, spot: 'panel', tap: 'tap', line: 'Give it a spring' }, S10: { screen, spots: ['a', 'b'], button: 'last' }, S11: { line: 'Ready' } } };
-export const { meta, params, setup, renderFrame } = launchFilm(table as never, content as never, { free: true });
+export const { meta, params, setup, renderFrame } = launchFilm(table as never, content as never);
 `;
   const file = join(base, 'mografy.json'), json = JSON.parse(await readFile(file, 'utf8')); json.scene = 'scenes/corners.ts'; await writeFile(join(base, json.scene), scene);
   const project = validateSceneProject(json), build = await buildScene(base, project), { meta } = await host.inspect(build, project), frames = await host.motionFrames(build, project, { seen: true }), shots = meta.shots!, end = shots.at(-1)!.end;
@@ -115,7 +109,7 @@ test('one pointer moves, rests, presses a control, and only then something chang
 const look = { night: '#05070f', day: '#f6f9f7', snow: '#f4f7ff', ink: '#10131c', accent: '#2f6bff', tint: '#b8cbff', warm: '#ff9a6b', paper: '#ffffff', text: '#141824', soft: '#6d7486', line: '#e6e9f1', fill: '#f2f4f9', head: 'sans-serif', body: 'sans-serif', weight: 650, radius: 26 };
 const win = windowScreen({ app: 'Rotamo', nav: ['Today', 'Rota', 'People'], open: 1, title: 'Week 24', button: 'New week', columns: ['Person', 'Place', 'Starts', 'State'], rows: [['Mira Castell', 'Harbour Street', '10 June', 'Open'], ['Joel Abara', 'Old Mill', '3 June', 'Set'], ['Petra Lind', 'Station', '3 June', 'Set']] });
 const form = formScreen({ title: 'Cover for Mira', a: ['Who takes it?', ['Petra Lind', 'Joel Abara']], b: ['Tell them', ['Right now', 'Tonight']], button: 'Ask Petra' });
-export const { meta, params, setup, renderFrame } = launchFilm(${JSON.stringify(table)} as never, { brand: { name: 'Rotamo', url: 'rotamo.example' }, look, shots: { S01: { screen: win, spot: 'button' }, S02: { screen: win, spot: 'drop', item: noteScreen({ name: 'Mira', lines: ['Three days off'] }), line: 'A note will do', lights: 'row0' }, S03: { screen: form, spots: ['a0', 'b0'], button: 'button' }, S04: { line: 'Covered' }, S05: { screen: win, focus: 'row1' }, S06: { screen: win, spot: 'row1', line: 'Joel has the morning shift' }, S07: {} } } as never, { free: true });
+export const { meta, params, setup, renderFrame } = launchFilm(${JSON.stringify(table)} as never, { brand: { name: 'Rotamo', url: 'rotamo.example' }, look, shots: { S01: { screen: win, spot: 'button' }, S02: { screen: win, spot: 'drop', item: noteScreen({ name: 'Mira', lines: ['Three days off'] }), line: 'A note will do', lights: 'row0' }, S03: { screen: form, spots: ['a0', 'b0'], button: 'button' }, S04: { line: 'Covered' }, S05: { screen: win, focus: 'row1' }, S06: { screen: win, spot: 'row1', line: 'Joel has the morning shift' }, S07: {} } } as never);
 `);
     const project = validateSceneProject(json), build = await buildScene(base, project), frames = await host.motionFrames(build, project, { seen: true }), found = pointerProblems(frames.traces!, frames.step);
     assert.ok(frames.traces!.some(f => f.pointers.length) && frames.traces!.some(f => f.spots.length), 'the kit tells what it draws');
@@ -128,7 +122,7 @@ test('numbers that do not add up, and one thing said two ways, stop a film befor
 const look = { night: '#05070f', day: '#f6f9f7', snow: '#f4f7ff', ink: '#10131c', accent: '#2f6bff', tint: '#b8cbff', warm: '#ff9a6b', paper: '#ffffff', text: '#141824', soft: '#6d7486', line: '#e6e9f1', fill: '#f2f4f9', head: 'sans-serif', body: 'sans-serif', weight: 650, radius: 26 };
 const win = (v: string) => windowScreen({ app: 'A', nav: ['One'], title: 'T', button: 'Go', columns: ['Café', 'Bake', 'At', 'State'], rows: [['Linden', v, 'Six', 'New']] });
 const r = (id: string, kind: string, via?: string) => ({ id, kind, seconds: kind === 'end' ? 3.6 : 2.4, tone: 'night', via, job: 'demo', see: kind });
-export const { meta, params, setup, renderFrame } = launchFilm({ name: 'x', shots: [r('S01', 'tilt', 'rise'), r('S02', 'tilt', 'slide'), r('S03', 'end')] } as never, { brand: { name: 'A', url: 'a.example' }, look, state: ${state}, shots: { S01: { screen: win('{sum} loaves') }, S02: { screen: win('${second}') }, S03: {} } } as never, { free: true });`;
+export const { meta, params, setup, renderFrame } = launchFilm({ name: 'x', shots: [r('S01', 'tilt', 'rise'), r('S02', 'tilt', 'slide'), r('S03', 'end')] } as never, { brand: { name: 'A', url: 'a.example' }, look, state: ${state}, shots: { S01: { screen: win('{sum} loaves') }, S02: { screen: win('${second}') }, S03: {} } } as never);`;
   const run = async (n: number, state: string, second = '{sum} loaves') => { const file = join(base, 'mografy.json'), json = JSON.parse(await readFile(file, 'utf8')); json.scene = `scenes/sum${n}.ts`; await writeFile(join(base, json.scene), scene(state, second)); const project = validateSceneProject(json), build = await buildScene(base, project); await host.inspect(build, project); await host.motionFrames(build, project, { step: .5 }); };
   const totals = "totals: { sum: ['a', 'b'] }";
   await run(1, `{ fields: { a: 80, b: 40, sum: 120 }, ${totals} }`);
@@ -153,7 +147,7 @@ test('a straight cut passes with the line held, and fails when the line moves or
     await writeFile(join(base, json.scene), `import { launchFilm } from './shots.js';
 const look = { night: '#05070f', day: '#f6f9f7', snow: '#f4f7ff', ink: '#10131c', accent: '#2f6bff', tint: '#b8cbff', warm: '#ff9a6b', paper: '#ffffff', text: '#141824', soft: '#6d7486', line: '#e6e9f1', fill: '#f2f4f9', head: 'sans-serif', body: 'sans-serif', weight: 650, radius: 26 };
 const row = (id: string, kind: string, seconds: number, tone: string, via?: string) => ({ id, kind, seconds, tone, via, job: 'demo', see: kind });
-export const { meta, params, setup, renderFrame } = launchFilm({ name: 'cut', shots: [row('S01', 'say', 1.8, 'night', 'cut'), row('S02', 'say', 1.8, '${tone}', 'slide'), row('S03', 'end', 3.6, '${tone}')] } as never, { brand: { name: 'Cut', url: 'cut.example' }, look, shots: { S01: { line: 'Fast' }, S02: { line: 'Faster' }, S03: {} } } as never, { free: true });
+export const { meta, params, setup, renderFrame } = launchFilm({ name: 'cut', shots: [row('S01', 'say', 1.8, 'night', 'cut'), row('S02', 'say', 1.8, '${tone}', 'slide'), row('S03', 'end', 3.6, '${tone}')] } as never, { brand: { name: 'Cut', url: 'cut.example' }, look, shots: { S01: { line: 'Fast' }, S02: { line: 'Faster' }, S03: {} } } as never);
 `);
     const project = validateSceneProject(json), build = await buildScene(base, project), { meta } = await host.inspect(build, project), frames = await host.motionFrames(build, project, { seen: true }), j = straightCuts(joins(frames, meta.shots!), frames, meta.shots!)[0]!;
     assert.equal(j.faults.length === 0, ok, `${name}: ${j.faults.join(', ') || 'passed'}`);

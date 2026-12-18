@@ -149,10 +149,12 @@ export const sceneMetaSchema = z.strictObject({
   tempo: tempoSchema.optional(),
   /** 'launch': a product launch film. `mografy check` then wants many short shots, varied handoffs and a picture that never stands still (the Skill's launch-film.md). */
   pace: z.enum(['launch']).optional(),
-  /** The launch blueprint the film is made from: its shots, seconds and handoffs are then checked against that table before an export. */
+  /** The launch blueprint (or mixed sheet) the film was made from: a label for the choice record and the look-alike warning of `check`. */
   blueprint: z.string().trim().min(1).max(40).optional(),
   /** A film made from a rhythm sheet: for each shot the components its line allowed, the one chosen and why. Every export writes it beside the file. */
-  choices: z.array(z.strictObject({ shot: z.string().min(1).max(8), options: z.array(z.string().min(1).max(24)).max(30), chose: z.string().min(1).max(24), why: z.string().max(200).optional() })).max(200).optional(),
+  choices: z.array(z.strictObject({ shot: z.string().min(1).max(8), options: z.array(z.string().min(1).max(24)).max(30), chose: z.string().min(1).max(24), why: z.string().max(200).optional(), from: z.string().min(1).max(40).optional() })).max(200).optional(),
+  /** Why a launch film is what it is, in the agent's words: the blueprints studied, what is sold to whom, the moment, which section came from where. Written into the choice record beside every export. */
+  reasoning: z.strictObject({ studied: z.array(z.string().min(1).max(40)).min(1).max(12), sold: z.string().min(1).max(240), to: z.string().min(1).max(240), moment: z.string().min(1).max(240), sections: z.array(z.strictObject({ section: z.string().min(1).max(16), from: z.string().min(1).max(40), why: z.string().min(1).max(240) })).max(30).optional() }).optional(),
   /** The film is a loop: its last frame equals its first. `mografy check --motion` then also checks the seam. */
   loop: z.boolean().optional(),
   /** Editable layers from `timeline(...)` in @mografy/runtime; the editor's timeline shows and edits them. */

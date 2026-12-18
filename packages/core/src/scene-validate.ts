@@ -83,7 +83,7 @@ const SHOT_JOBS = ['hook', 'problem', 'pause', 'reveal', 'demo', 'moment', 'end'
 const dimension = number({ int: true, min: 2, max: 7680 });
 const shots = refine(array(object<NonNullable<SceneMeta['shots']>[number]>({
   end: number({ gt: 0 }), stop: opt(number({ min: 0 })), title: opt(string({ max: 120 })),
-  handoff: opt(number({ min: 0 })), job: opt(oneOf(SHOT_JOBS)), settle: opt(number({ min: 0 })), items: opt(number({ int: true, gt: 0, max: 200 })), via: opt(string({ trim: true, min: 1, max: 24 })), type: opt(number({ gt: 0 })),
+  handoff: opt(number({ min: 0 })), job: opt(oneOf(SHOT_JOBS)), settle: opt(number({ min: 0 })), items: opt(number({ int: true, gt: 0, max: 200 })), via: opt(string({ trim: true, min: 1, max: 24 })), type: opt(number({ gt: 0 })), long: opt(boolean),
 }), { min: 1, max: 200 }), s => increasing(s.map(shot => shot.end)), 'shot ends must be in increasing time order');
 const tempo = object({ bpm: number({ gt: 0, max: 1000 }), beatsPerBar: withDefault(number({ int: true, min: 1, max: 32 }), 4), offset: withDefault(number(), 0) });
 const MOTIONS = ['none', 'fade', 'fade-up', 'pop', 'blur-in', 'wipe'] as const;
@@ -145,7 +145,7 @@ const layersMeta = object<LayersMeta>({
 });
 const sceneMeta = object<SceneMeta>({
   width: dimension, height: dimension, duration: number({ gt: 0, max: 3600 }), fps: number({ int: true, min: 1, max: 240 }), background: color,
-  shots: opt(shots), tempo: opt(tempo), pace: opt(oneOf(['launch'] as const)), blueprint: opt(string({ trim: true, min: 1, max: 40 })), choices: opt(array(object({ shot: string({ min: 1, max: 8 }), options: array(string({ min: 1, max: 24 }), { max: 30 }), chose: string({ min: 1, max: 24 }), why: opt(string({ max: 200 })) }), { max: 200 })), loop: opt(boolean), layers: opt(layersMeta),
+  shots: opt(shots), tempo: opt(tempo), pace: opt(oneOf(['launch'] as const)), blueprint: opt(string({ trim: true, min: 1, max: 40 })), choices: opt(array(object({ shot: string({ min: 1, max: 8 }), options: array(string({ min: 1, max: 24 }), { max: 30 }), chose: string({ min: 1, max: 24 }), why: opt(string({ max: 200 })), from: opt(string({ min: 1, max: 40 })) }), { max: 200 })), reasoning: opt(object({ studied: array(string({ min: 1, max: 40 }), { min: 1, max: 12 }), sold: string({ min: 1, max: 240 }), to: string({ min: 1, max: 240 }), moment: string({ min: 1, max: 240 }), sections: opt(array(object({ section: string({ min: 1, max: 16 }), from: string({ min: 1, max: 40 }), why: string({ min: 1, max: 240 }) }), { max: 30 })) })), loop: opt(boolean), layers: opt(layersMeta),
 });
 const name = string({ min: 1 });
 const PARAMETERS: Record<ParameterDefinition['type'], Check<ParameterDefinition>> = {

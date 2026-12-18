@@ -1,6 +1,6 @@
 // What a launch film (meta.pace 'launch') must pass before `mografy export` writes a file. The same findings are warnings
 // of `mografy check`; here each has a limit, and over it there is no file. Set on the films the Skill's launch-film.md was
-// measured on and on the three blueprints, which all pass.
+// measured on and on the blueprints' films, which all pass.
 import { BLINK, blinkNames } from './blinks.js';
 import { CONTINUITY, type Join, type JoinFault } from './continuity.js';
 import { SHOT_ID } from './scene-checks.js';
@@ -17,19 +17,10 @@ import { DEAD_TIME, type MotionEventKind, type Smoothness } from './smoothness.j
  */
 export const GATES = { fps: 30, mbits: 30, shot: 5, end: 6, median: 2.6, still: DEAD_TIME.share, run: DEAD_TIME.run, twice: 2, share: .25, long: 7, type: 60, moment: 1.8, momentShare: .75 } as const;
 
-export type GateName = PointerFault | 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'blink' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'low-contrast' | 'moment-too-short' | 'blueprint-changed';
+export type GateName = PointerFault | 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'blink' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'low-contrast' | 'moment-too-short';
 export interface GateFailure { gate: GateName; /** Seconds into the film. */ time?: number; /** S01, S02, … */ shot?: string; value: string; limit: string; fix: string }
 export interface GateReport { /** False for a film of another pace: nothing is asked of it. */ applies: boolean; failures: GateFailure[]; /** Seconds of film. */ duration?: number }
 
-/**
- * The tables of the blueprints in the `launch` extra (blueprints.ts): shot kind, seconds, handoff. A film that says it is made
- * from one is held to it. launch-shots.test.ts compares them with the extra.
- */
-export const BLUEPRINTS: Readonly<Record<string, string>> = {
-  tool: 'say 1.4 rise | swarm 3 sink | name 2.2 slide | run 2 rise | press 1.9 stay | drop 3 zoom | read 4.2 rise | say 1.4 sink | tilt 2.6 stay | press 1.8 iris | type 2.2 rise | tilt 2.4 lift | detail 2.2 flood | choose 3.6 zoom | stack 3.2 zoom | done 2.4 fold | say 1.8 slide | end 3.6',
-  app: 'say 1.3 rise | type 2 slide | drop 2.8 zoom | phones 3.4 sink | count 2.4 rise | done 2 zoom | tilt 2.4 lift | detail 2.2 slide | fan 2.8 rise | press 1.9 iris | say 2 slide | cta 2.2 flood | end 3.6',
-  statement: 'say 1.5 slide | type 2.2 rise | wall 3.2 sink | say 1.3 slide | run 2.2 rise | name 2.3 sink | tilt 2.6 lift | detail 2.2 zoom | count 2.2 sink | fan 3 slide | type 2.2 rise | press 1.9 iris | say 1.6 fold | cta 2.2 zoom | end 3.6',
-};
 const secs = (n: number) => Number(n.toFixed(2));
 /** A film's table in the same form. */
 export const tableOf = (shots: NonNullable<SceneMeta['shots']>) => shots.map((s, i) => `${(s.title ?? '').split(' ')[1] ?? ''} ${secs(s.end - (shots[i - 1]?.end ?? 0))}${i < shots.length - 1 && s.via ? ` ${s.via}` : ''}`).join(' | ');
@@ -49,13 +40,11 @@ const JOIN: Record<JoinFault, { value: (j: Join) => string; limit: string }> = {
 };
 
 /** Everything that keeps a launch film from being exported. `fps`: the frame rate it is exported at. */
-export function launchGates(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration' | 'height' | 'blueprint'>, motion: Smoothness, o: { fps?: number | undefined } = {}): GateReport {
+export function launchGates(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration' | 'height'>, motion: Smoothness, o: { fps?: number | undefined } = {}): GateReport {
   if (meta.pace !== 'launch') return { applies: false, failures: [] };
   const out: GateFailure[] = [], shots = meta.shots ?? [], starts = shots.map((_, i) => shots[i - 1]?.end ?? 0), lengths = shots.map((s, i) => s.end - starts[i]!), last = shots.length - 1;
   const name = (i: number) => SHOT_ID.exec(shots[i]?.title ?? '')?.[0] ?? `S${String(i + 1).padStart(2, '0')}`, at = (t: number) => { const i = shots.findIndex(s => t < s.end - 1e-6); return shots.length ? { shot: name(i < 0 ? last : i) } : {}; };
   if ((o.fps ?? 30) > GATES.fps) out.push({ gate: 'heavy', value: `${o.fps} frames a second`, limit: `${GATES.fps}`, fix: 'set "fps": 30 with "samples": 16 and "shutter": 180 under "render" in mografy.json: browsers drop frames of a film this busy at more' });
-  const table = meta.blueprint === undefined ? undefined : BLUEPRINTS[meta.blueprint];
-  if (table && table !== tableOf(shots)) { const a = table.split(' | '), b = tableOf(shots).split(' | '), i = a.findIndex((r, n) => r !== b[n]); out.push({ gate: 'blueprint-changed', ...(i >= 0 ? { shot: name(Math.min(i, last)) } : {}), value: b[i] ?? `${b.length} shots`, limit: i >= 0 ? a[i]! : `${a.length} shots`, fix: `the '${meta.blueprint}' blueprint is what makes the film work: put its table back and change the content only. When the person asked for a design of their own, build it with launchFilm(table, content, { free: true })` }); }
   // A straight cut changes the whole picture on purpose: `unheld` judges it, not the jump of its one frame.
   const cuts = shots.flatMap(s => s.via === 'cut' ? [s.end] : []), atCut = (t: number) => cuts.some(c => Math.abs(t - c) <= 1.5 / (o.fps ?? 30));
   for (const e of motion.events) { const g = EVENT[e.kind]; if (g && !(e.kind === 'jump' && atCut(e.time))) out.push({ gate: g.gate, time: e.time, ...at(e.time), value: g.value(e.diff), limit: g.limit, fix: g.fix }); }

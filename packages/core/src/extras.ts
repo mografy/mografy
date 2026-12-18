@@ -83,10 +83,10 @@ export const EXTRAS: Record<string, Extra> = {
   },
   launch: {
     summary: 'A copy of the launch shots to change by hand (films use @mografy/runtime/launch without it)',
-    files: [['launch/launch.ts', 'scenes/launch.ts'], ['launch/screens.ts', 'scenes/screens.ts'], ['launch/shots.ts', 'scenes/shots.ts'], ['launch/blueprints.ts', 'scenes/blueprints.ts'], ['launch/launch-demo.ts', 'scenes/launch-demo.ts']],
-    owned: "These files are now this project's own: point the film's imports at './shots.js', './blueprints.js' and './screens.js' to use them. Mografy's updates and its checks of the ready-made shots no longer reach a copy.",
+    files: [['launch/launch.ts', 'scenes/launch.ts'], ['launch/screens.ts', 'scenes/screens.ts'], ['launch/shots.ts', 'scenes/shots.ts'], ['launch/sheets.ts', 'scenes/sheets.ts'], ['launch/launch-demo.ts', 'scenes/launch-demo.ts']],
+    owned: "These files are now this project's own: point the film's imports at './shots.js', './sheets.js' and './screens.js' to use them. Mografy's updates and its checks of the ready-made shots no longer reach a copy.",
     reference: 'launch-film.md',
-    next: "Most films need no copy: import { launchFilm, TOOL, windowScreen } from '@mografy/runtime/launch';",
+    next: "Most films need no copy: import { launchFilm, sheetTable, SHEETS, windowScreen } from '@mografy/runtime/launch';",
   },
 };
 

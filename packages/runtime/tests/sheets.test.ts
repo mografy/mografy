@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { allowed, fits, gaps, GROUND_CHANGES, SHEETS, sheetTable, SHOTS } from '../src/launch/index.js';
+import { allowed, fits, gaps, GROUND_CHANGES, mixSheets, sections, SHEETS, sheetTable, SHOTS } from '../src/launch/index.js';
 import type { Sheet } from '../src/launch/index.js';
 
 const sheets = Object.values(SHEETS) as Sheet[];
@@ -39,8 +39,23 @@ test('a table from a sheet keeps its lengths in range and every join allowed', (
   for (const v of new Set(vias)) assert.ok(vias.filter(x => x === v).length <= most, `${v} more than a quarter`);
 });
 
-test('a choice the line does not allow, or a join the pair does not allow, is refused with what would do', () => {
-  assert.throws(() => sheetTable(SHEETS['prompt-photo-34'], ['press', 'say', 'name', 'type', 'backdrop', 'ask', 'press', 'say', 'backdrop', 'carousel', 'frame', 'say', 'backdrop', 'sort', 'say', 'end']), /S01: press does not fit this line .* Choose say/);
+test('a choice outside the suggestions needs its why; a join the pair does not allow is refused with what would do', () => {
+  const picks = ['press', 'say', 'name', 'type', 'backdrop', 'ask', 'press', 'say', 'backdrop', 'carousel', 'frame', 'say', 'backdrop', 'sort', 'say', 'end'] as const;
+  assert.throws(() => sheetTable(SHEETS['prompt-photo-34'], picks), /S01: press is not among this line's suggestions \(say, type\)/);
+  const t = sheetTable(SHEETS['prompt-photo-34'], [{ kind: 'count', why: 'the opening is a number people know' }, ...picks.slice(1)]);
+  assert.equal(t.choices[0]!.chose, 'count'); assert.ok(!t.choices[0]!.options.includes('count'));
+  assert.throws(() => sheetTable(SHEETS['prompt-photo-34'], [...picks.slice(0, 15), { kind: 'say', why: 'x' }].map((p, i) => i ? p : 'say')), /the last shot is end/);
   assert.throws(() => sheetTable(SHEETS['prompt-photo-34'], ['say']), /has 16 lines; 1 choices/);
   assert.throws(() => sheetTable(SHEETS['tool-long-67'], ['frame', 'aside', 'swarm', 'say', 'name', 'fan', ['press', 'slide'], 'tilt', 'drop', 'count', 'stack', 'read', 'detail', 'frame', 'say', 'choose', 'say', 'say', 'frame', 'run', 'wall', 'name', 'aside', 'cta', 'end']), /S07: press does not fit|S07 press → tilt/);
+});
+
+test('every sheet is runs of sections in the order of the arc, and sections from two blueprints make one checked sheet', () => {
+  for (const s of sheets) { const r = sections(s); assert.ok(['opening', 'problem'].includes(r[0]!.section), s.name); assert.equal(r.at(-1)!.section, 'ending', s.name); assert.equal(r.reduce((a, x) => a + x.lines, 0), s.lines.length); }
+  const m = mixSheets('mix', [{ from: 'tool-carrier-36', section: 'opening' }, { from: 'tool-carrier-36', section: 'problem' }, { from: 'prompt-photo-34', section: 'reveal' }, { from: 'prompt-photo-34', section: 'demo' }, { from: 'app-light-33', section: 'ending' }]);
+  assert.equal(m.lines.at(-1)!.join, undefined); assert.ok(m.lines.some(l => l.from === 'tool-carrier-36') && m.lines.some(l => l.from === 'app-light-33'));
+  m.lines.forEach((l, i) => { const n = m.lines[i + 1]; if (n) assert.equal(l.ground !== n.ground, l.join === 'flip' || l.join === 'cut', `seam at ${i}`); });
+  for (let i = 0; i < m.lines.length - 1; i++) assert.ok(fits(m, i).length, `mixed line ${i + 1} has a component`);
+  assert.throws(() => mixSheets('bad', [{ from: 'tool-carrier-36', section: 'demo' }, { from: 'tool-carrier-36', section: 'opening' }, { from: 'app-light-33', section: 'ending' }]), /comes after a later part of the arc/);
+  assert.throws(() => mixSheets('bad', [{ from: 'tool-carrier-36', section: 'opening' }, { from: 'app-light-33', section: 'ending' }]), /no reveal/);
+  assert.throws(() => sheetTable(m, m.lines.map(() => 'say'), { studied: [], sold: 'x', to: 'y', moment: 'z' }), /names no blueprint/);
 });

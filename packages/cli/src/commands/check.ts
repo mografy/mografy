@@ -58,6 +58,7 @@ export async function checkProject(dir: string, motion = false) {
     if (motion) printMotion(project.snapshot().scene!, project.snapshot().project?.render.fps, await project.motion());
   } finally { await project.close(); }
   await alike(dir, seen);
+  if (seen?.pace === 'launch' && !seen.reasoning) console.log('! No choice record: give the film its reasoning (blueprints studied, what it sells, to whom, the moment; for a mixed film which section came from where): `meta.reasoning`, or the third argument of sheetTable. The export writes it beside the file.');
 }
 
 /** Another film beside this one, from the same sheet, with most of the same components in the same places: say so (a warning, never a stop). */
@@ -68,7 +69,7 @@ async function alike(dir: string, meta: SceneMeta | undefined) {
     const other = join(parent, name); if (other === self) continue;
     for (const file of (await readdir(join(other, 'renders')).catch(() => [] as string[])).filter(f => f.endsWith('.choices.md'))) {
       const text = await readFile(join(other, 'renders', file), 'utf8').catch(() => ''); if (!text.startsWith(`# Choices: ${meta.blueprint},`)) continue;
-      const theirs = text.split('\n').filter(l => /^\| S\d+ \|/.test(l)).map(l => l.split('|')[3]!.trim()), same = mine.filter((k, i) => theirs[i] === k).length;
+      const theirs = text.split('\n').filter(l => /^\| S\d+ \|/.test(l)).map(l => { const c = l.split('|'); return c[c.length - 3]!.replace('(departs)', '').trim(); }), same = mine.filter((k, i) => theirs[i] === k).length;
       if (same / mine.length > .6) { console.log(`! Like ${name}: ${same} of ${mine.length} shots of ${meta.blueprint} chose the same component. Where a line allows it, choose another, so the two films do not look alike.`); return; }
     }
   }

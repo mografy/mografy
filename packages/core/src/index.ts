@@ -20,7 +20,7 @@ export type { Crossing, HoldMotion, MotionFrames, StillText } from './smoothness
 export { crossings, deadTime, DEAD_TIME, frameDiffs, holdMotion, smoothness, smoothnessReport, MOTION_LIMITS } from './smoothness.js';
 export type { Smoothness, SmoothnessOptions, MotionEvent, MotionEventKind } from './smoothness.js';
 export type { GateFailure, GateName, GateReport } from './gates.js';
-export { BLUEPRINTS, GATES, gateLines, gateRefusal, launchGates, tableOf, weightGate } from './gates.js';
+export { GATES, gateLines, gateRefusal, launchGates, tableOf, weightGate } from './gates.js';
 export type { Join, JoinFault } from './continuity.js';
 export { CONTINUITY, STRAIGHT_CUT, joins, joinWarnings, straightCuts } from './continuity.js';
 export { BLINK, blinks, blinkNames, blinkWarnings } from './blinks.js';
