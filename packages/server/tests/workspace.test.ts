@@ -159,7 +159,8 @@ test('projects point to the shared outer skill folder, migrate generated files, 
       const skillDir = join(sandbox, host, 'skills/mografy');
       await mkdir(join(skillDir, 'references'), { recursive: true });
       await writeFile(join(skillDir, 'SKILL.md'), legacySkill);
-      for (const [name, contents] of Object.entries(SKILL_REFERENCES)) {
+      // Legacy installs held only flat references; the blueprint folders are newer.
+      for (const [name, contents] of Object.entries(SKILL_REFERENCES)) if (!name.includes('/')) {
         await writeFile(join(skillDir, 'references', name), contents);
       }
     }

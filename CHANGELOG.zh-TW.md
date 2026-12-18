@@ -12,11 +12,13 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
-## 未發布
+## Mografy Triangulum v0.1.7 — 2026-12-18
 
 ### 新增
 
-- **節奏表。** 發表片可以照八部片量出來的節奏做，一行一個鏡頭（`@mografy/runtime/launch` 的 `SHEETS`、`fits`、`gaps`、`sheetTable`）：每一行列出合適的元件，由片子的內容來選；接法只用配對測試通過的，同一種接法不超過四分之一。節奏表只有結構和數字。三張固定藍圖照舊保留。
+- **發表片的八份參考藍圖**：Skill 的 `references/blueprints/` 每份藍圖一個資料夾（`tool-dense-47`、`tool-carrier-37`、`tool-long-67`、`app-light-33`、`app-phones-44`、`statement-quick-41`、`statement-long-56`、`prompt-photo-34`）。`rhythm.json` 是量出來的節奏，只有數字，一行一個鏡頭（秒數、段落、底色、畫面、運鏡、接法、字級、游標）；`blueprint.md` 說明示範片每一鏡怎麼做、為什麼、還能怎麼改；另有示範片的截圖。`rhythm.json` 是唯一來源，`@mografy/runtime/launch` 的 `SHEETS` 和每份藍圖的節奏表都由它產生。藍圖是拿來研究的，不是表單：`sheetTable` 為每一行建議合適的現成鏡頭，想用別的就寫一句 `why`。
+- **跨藍圖混搭段落，以及選擇紀錄**：每支片都由開場、問題、揭示、示範、高潮、結尾組成。`mixSheets(name, [{ from, section, run? }])` 從兩三份藍圖取段落，檢查順序、揭示、結尾和接縫，有問題只說一次。每次匯出都在影片旁寫一份 `<檔名>.choices.md`：研究了哪些藍圖、賣什麼、賣給誰、高潮在哪、每段從哪來和為什麼、每一鏡的建議和選擇。手作片把同樣的推理寫在 `meta.reasoning`。
+- **一個長鏡頭**：在一個鏡頭上寫 `long: true`，只要畫面一直在動，它最長可以到 7 秒。
 - **`ask` 和 `sort`**：在一個大輸入框打一句話送出；答案依兩三個類別排好。
 - **發表片可以用照片**：四個現成鏡頭。`frame` 是圓角卡片裝照片，邊上最多四個介面小件，一個可以從後面長出來；`backdrop` 是滿版照片，在每個接手的鏡頭裡持續推近，標題下有專為它算好的暗部，旁邊一片玻璃介面；`carousel` 是卡片滑過、留下一張放大給下一個鏡頭；`aside` 是左邊一句話、右邊介面捲動。`photoScreen(name)` 把照片變成畫面。新關卡 `low-contrast` 逐格量標題下的照片，低於 4.5:1 就不能輸出。
 - **直接切**：`via: 'cut'`，唯一能一次換掉整個畫面的接法。只有底色在深淺之間翻轉、而且那句字停在同一位置同一大小時才允許（連續幾個直接切的字都保持同一大小），不符合就被關卡擋下（`unheld`）。
@@ -30,14 +32,16 @@ npx mografy@latest init
 - **配樂**：`beat`（很輕的低音脈動）和 `swell`（氣流和低音和弦，推進到重點）；風聲更柔。
 - **發表片的連續性** — `launch` extra 新增 `pan`（兩個鏡頭在同一條帶子上）和 `pushed`（被下一個東西的邊推走）；Skill 的 `launch-film.md` 要求每個接點都有一樣東西帶過去；`check --motion` 會在接點經過空畫面、出現沒有來由的東西、閃光或半路折返時警告 `not-joined`。
 - **`steady`**：慢慢移動或縮放的文字不再一格一格抖動；`kinetic` 和 `phrase` 已經使用。`swift` 讓移動太快的面板柔一點，不出現一排排殘影。
-- **用藍圖做發表片** — `launch` extra 新增 19 個現成鏡頭（`shots.ts`）、可填內容的畫面（`screens.ts`）和三份完整的鏡頭表（`blueprints.ts`：Tool 45 秒、App 31 秒、Statement 34 秒）。只要寫一個 `content.ts`；長度、順序、鏡頭、文字和每個鏡頭怎麼變成下一個都定好了，太長的句子會被退回。三支可以重填的範例：`npx mografy add projects/ blueprint-tool`、`blueprint-app`、`blueprint-statement`。Skill 的 `launch-blueprints.md` 說明選哪份、填什麼、什麼不能改。
-- **關卡** — 發表片有跳動、硬起硬停、漏一格、接點沒有東西帶過去、鏡頭過長、靜止太久、同一種接法太多次、字小於 60 px、關鍵鏡頭太短、藍圖被改過，或檔案重到播不順時，`mografy export`（和 MCP 的 `export`）不會產生檔案，並列出時間、鏡頭、數值、上限和修法。使用者要求時可用 `--despite-gates` 照樣輸出。播放器的匯出按鈕也用同一組檢查，列出沒過的項目，「照現在這樣匯出」只留給使用者按；批次匯出則不產生檔案並說明原因。
+- **用現成鏡頭做發表片** — `launch` extra 新增 25 個現成鏡頭（`shots.ts`）和可填內容的畫面（`screens.ts`）。只要寫一個 `content.ts`，太長的句子會被退回。三支可以重填的示範片：`npx mografy add projects/ blueprint-tool`、`blueprint-app`、`blueprint-statement`（它們的鏡頭表就是前三份藍圖）。Skill 的 `launch-blueprints.md` 是做法：先想清楚、選段落、選鏡頭、建構、檢查。
+- **關卡** — 發表片有跳動、硬起硬停、漏一格、接點沒有東西帶過去、鏡頭過長、靜止太久、字小於 60 px，或檔案重到播不順時，`mografy export`（和 MCP 的 `export`）不會產生檔案；每個問題只說一次：在哪裡、量到多少對上限多少、一個修法。節奏和變化（`slow-cutting`、`repeated-handoff`、`moment-too-short`、全片靜止比例）只提建議。使用者要求時可用 `--despite-gates` 照樣輸出。播放器的匯出按鈕也用同一組檢查，列出沒過的項目，「照現在這樣匯出」只留給使用者按；批次匯出則不產生檔案並說明原因。
 - **`blink`** — 給小東西的檢查和關卡：原本在畫面上的字或圖片，消失不超過十格又回來。它跟著圖層、快取畫布和 WebGL 貼圖去看每樣東西，所以看得到整張畫面檢查會漏掉的那一列小字。
 - **發表片可以用真的介面截圖**：`shotScreen` 新增 `after`（動作之後的那張截圖，會從指定位置展開）和 `sharp`（圖片最多放大多少）；深色介面會自動辨認，在夜景裡不再被壓暗；`detail` 可以放大直式面板，並用 `tap` 指定按哪個控制項。按角落的按鈕時視窗不再甩出畫面、大視窗不會提早露出邊緣、深色視窗改成往下離開而不是淡成灰色、`flood` 從窄面板展開時不再跳一下。
 - **一個滑鼠，每件事都有原因**：發表片只要寫出用了哪個控制項，整支片會用同一個滑鼠依序走過去：從畫面外進來、停好、按下，按了才有變化。平常是箭頭，移到能按的地方變成手，在手機上是手指。打開過、放進去過的東西，後面的鏡頭會一直保持。內容裡的 `state` 讓數字只寫一次，並檢查加總。新關卡：`cursor-jumps`、`cursor-appears`、`cursor-size`、`two-cursors`、`cursor-misses`、`cursor-rushed`、`no-cause`、`cursor-covers`。`tilt` 新增 `tap`；視窗只有填了 `user` 才顯示登入的人。
 
 ### 變更
 
+- **精簡發表片的 Skill**：四份 `launch-sheets-*.md` 刪除（表格改成藍圖），`launch-film.md` 從 19 KB 縮到 14 KB（只講手藝，數字放在關卡和藍圖），`launch-blueprints.md` 是做法。每條規則只放一個地方。
+- **檢查每個問題只說一次**：一致性錯誤按細節合併，每格耗時合成一行，發表片的一般警告不再重複關卡已經說過的事。
 - **`check --motion` 找得更多**：背景燈光一直在動時，也找得出突然開始和突然停止；新增 `hitch`，指出移動中途幾乎沒動的一格。
 - **發表片預設無聲、30 fps**：有人要求才加音樂；每格 16 次取樣、快門 180°。停留時動得更多，重點不必是最長的鏡頭，同一種換鏡頭方式最多可占全片四分之一。
 - **`check --motion` 會看停留和文字**：鏡頭過了 `settle` 還有東西在進場（`not-settled`）、停留時有東西在動（`hold-moves`）、有東西從靜止的文字上經過（`crosses-text`），都會指出來。
@@ -47,6 +51,7 @@ npx mografy@latest init
 ### 修正
 
 - **用電腦上的 Chrome 時，發表片無法檢查也無法輸出**：試算圖時拿第一張畫面來比，而 GPU 畫布畫第一張漸層會差一階亮度，於是誤判成「畫面依賴前一次呼叫」而拒絕。npm 安裝用的就是電腦上的 Chrome，所以每支藍圖片在那裡都過不了；現在會先畫一張再比較。
+- **字級和長鏡頭關卡以前從沒生效**：關卡讀的鏡頭序列會丟掉 `type` 和 `long`，現在會保留。
 - **`job`、`settle`、`items`、`handoff` 會傳到檢查**：沒有自訂圖層的影片以前會丟掉這些欄位，所以 `short-hold` 和 `moment-not-longest` 從來沒有檢查到它們。
 
 ## Mografy Triangulum v0.1.6 — 2026-12-06
