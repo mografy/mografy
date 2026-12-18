@@ -123,7 +123,7 @@ export function frameCostReport(cost: import('./protocol.js').FrameCost): { summ
     + (worst ? `, slowest ${worst.ms} ms at ${at(worst.time)}` : '');
   const warnings: string[] = [];
   if (worst && worst.ms > FRAME_BUDGET.slowMs)
-    warnings.push(`Frames take up to ${worst.ms} ms (${cost.slowest.map(s => at(s.time)).join(', ')}), so the player will stutter. Blur layers instead of setting ctx.filter, reuse buffers, and cache paths and text layout (performance reference).`);
+    warnings.push(`The player will stutter at ${cost.slowest.map(s => at(s.time)).join(', ')}: limit ${FRAME_BUDGET.slowMs} ms a frame. Fix: blur layers instead of setting ctx.filter, reuse buffers, cache paths and text layout (performance reference).`);
   if (cost.maxFilters.count > FRAME_BUDGET.filters)
     warnings.push(`${cost.maxFilters.count} filters were set on the frame context in one frame (${at(cost.maxFilters.time)}). Each blurs every later draw separately: use blurLayer for groups and blurText for type.`);
   if (cost.canvasesPerFrame > 0)

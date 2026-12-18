@@ -19,7 +19,9 @@ export const GATES = { fps: 30, mbits: 30, shot: 5, end: 6, median: 2.6, still: 
 
 export type GateName = PointerFault | 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'blink' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'low-contrast' | 'moment-too-short';
 export interface GateFailure { gate: GateName; /** Seconds into the film. */ time?: number; /** S01, S02, … */ shot?: string; value: string; limit: string; fix: string }
-export interface GateReport { /** False for a film of another pace: nothing is asked of it. */ applies: boolean; failures: GateFailure[]; /** Seconds of film. */ duration?: number }
+export interface GateReport { /** False for a film of another pace: nothing is asked of it. */ applies: boolean; /** What stops the export. */ failures: GateFailure[]; /** Suggestions: measured like the gates, said once by `check`, never a stop. */ advice?: GateFailure[]; /** Seconds of film. */ duration?: number }
+/** Few hard gates: what a viewer sees as broken. Pace and variety are the film's own business, so these only advise. */
+export const ADVICE: ReadonlySet<GateName> = new Set(['slow-cutting', 'repeated-handoff', 'moment-too-short']);
 
 const secs = (n: number) => Number(n.toFixed(2));
 /** A film's table in the same form. */
@@ -66,7 +68,9 @@ export function launchGates(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration' 
   shots.forEach((s, i) => { if (s.type !== undefined && s.type < least - 1e-6) out.push({ gate: 'type-too-small', time: secs(starts[i]!), shot: name(i), value: `${Math.round(s.type)} px`, limit: `${Math.round(least)} px`, fix: 'use fewer words, so the line can be larger' }); });
   const moments = shots.flatMap((s, i) => s.job === 'moment' ? [i] : []);
   if (moments.length) { const i = moments.reduce((a, b) => lengths[b]! > lengths[a]! ? b : a), need = Math.max(GATES.moment, median * GATES.momentShare); if (lengths[i]! < need - 1e-6) out.push({ gate: 'moment-too-short', time: secs(starts[i]!), shot: name(i), value: `${secs(lengths[i]!)} s`, limit: `${secs(need)} s at least`, fix: 'this is the shot the film is for: give it more time, or less to read' }); }
-  return { applies: true, failures: out, duration: meta.duration };
+  // The film-wide share of still frames is pace (advice); a single still run is something a viewer sees (a gate).
+  const soft = (f: GateFailure) => ADVICE.has(f.gate) || (f.gate === 'still-too-long' && f.time === undefined);
+  return { applies: true, failures: out.filter(f => !soft(f)), advice: out.filter(soft), duration: meta.duration };
 }
 
 /** The file itself: too many bits a second for a browser to play every frame. ProRes is a master, not for playing. */

@@ -80,4 +80,5 @@ function printMotion({ meta }: SceneInfo, fps: number | undefined, result: Smoot
   console.log(`${warnings.length ? '!' : '✓'} ${summary}${warnings.map(w => `\n! ${w}`).join('')}`);
   const gates = launchGates(meta, result, { fps });
   if (gates.applies) console.log(gates.failures.length ? `✗ Cannot be exported yet: ${gates.failures.length} check${gates.failures.length === 1 ? '' : 's'} of a launch film failed\n${gateLines(gates.failures).map(l => `  ✗ ${l}`).join('\n')}` : '✓ Passes every check of a launch film: it can be exported');
+  if (gates.advice?.length) console.log(`! Suggestions (not a stop):\n${gateLines(gates.advice).map(l => `  · ${l}`).join('\n')}`);
 }

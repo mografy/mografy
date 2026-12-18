@@ -129,7 +129,7 @@ export const { meta, params, setup, renderFrame } = launchFilm({ name: 'x', shot
   await assert.rejects(run(2, `{ fields: { a: 80, b: 40, sum: 130 }, ${totals} }`), /sum is 130, but a \+ b is 80 \+ 40 = 120/);
   await assert.rejects(run(3, `{ fields: { a: 80, b: 40, sum: 120 }, ${totals}, then: { S02: { a: 90 } } }`), /After S02: sum is 120/);
   await assert.rejects(run(4, `{ fields: { sum: 120 } }`, '{some} loaves'), /\{some\}/);
-  await assert.rejects(run(5, `{ fields: { sum: 120 } }`, '80 loaves'), /S02: "Linden", Bake reads "80 loaves"/);
+  await assert.rejects(run(5, `{ fields: { sum: 120 } }`, '80 loaves'), /"Linden", Bake reads "120 loaves" in S01 but "80 loaves" in S02/);
 });
 
 // A straight cut is allowed only where the line carries it: the ground flips and the line stays at its place and size.

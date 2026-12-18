@@ -492,9 +492,13 @@ export function contradictions(rows: readonly Row[], content: Readonly<Record<st
   const out: string[] = [], after = stages(rows, state), said = new Map<string, { id: string; value: string; raw: string }>();
   for (const id of Object.keys(state?.then ?? {})) { if (!rows.some(r => r.id === id)) out.push(`state.then names ${id}, which is not a shot of this film.`); for (const k of Object.keys(state!.then![id]!)) if (!(k in state!.fields)) out.push(`state.then.${id} changes "${k}", which state.fields does not have.`); }
   [state?.fields ?? {}, ...after].forEach((f, i) => { for (const [sum, parts] of Object.entries(state?.totals ?? {})) { const add = parts.reduce((n, k) => n + Number(f[k]), 0); if (!(Math.abs(add - Number(f[sum])) < 1e-6)) { const m = `${i ? `After ${rows[i - 1]!.id}` : 'From the start'}: ${sum} is ${f[sum]}, but ${parts.join(' + ')} is ${parts.map(k => f[k]).join(' + ')} = ${add}. Correct the fields.`; if (!out.some(o => o.endsWith(m.slice(m.indexOf(':'))))) out.push(m); } } });
-  rows.forEach((r, i) => { const f = i ? after[i - 1]! : state?.fields ?? {}; for (const s of new Set(screensOf(content[r.id]))) {
-    const keys = (s.cells ?? []).map(([who, what]) => `${who}|${what}`.toLowerCase()); (s.cells ?? []).forEach(([who, what, value], n) => { if (keys.indexOf(keys[n]!) !== keys.lastIndexOf(keys[n]!)) return; const v = told(value, i ? after[i - 1]! : state?.fields ?? {}), was = said.get(keys[n]!); if (!was) said.set(keys[n]!, { id: r.id, value: v, raw: value }); else if (was.raw !== value && !says(was.value, v) && !says(v, was.value)) out.push(`${r.id}: "${who}", ${what || 'detail'} reads "${v}", but "${was.value}" in ${was.id}. Make them the same, or write one field in both.`); });
+  // One message per detail that disagrees, naming every shot of each reading, not one per screen that shows it.
+  const differ = new Map<string, { who: string; what: string; readings: { value: string; ids: string[] }[] }>();
+  rows.forEach((r, i) => { for (const s of new Set(screensOf(content[r.id]))) {
+    const keys = (s.cells ?? []).map(([who, what]) => `${who}|${what}`.toLowerCase()); (s.cells ?? []).forEach(([who, what, value], n) => { if (keys.indexOf(keys[n]!) !== keys.lastIndexOf(keys[n]!)) return; const v = told(value, i ? after[i - 1]! : state?.fields ?? {}), was = said.get(keys[n]!); if (!was) { said.set(keys[n]!, { id: r.id, value: v, raw: value }); return; } if (was.raw === value || says(was.value, v) || says(v, was.value)) return;
+      const d = differ.get(keys[n]!) ?? { who, what, readings: [{ value: was.value, ids: [was.id] }] }; differ.set(keys[n]!, d); const same = d.readings.find(x => x.value === v); if (same) { if (!same.ids.includes(r.id)) same.ids.push(r.id); } else d.readings.push({ value: v, ids: [r.id] }); });
   } });
+  for (const d of differ.values()) out.push(`"${d.who}", ${d.what || 'detail'} reads ${d.readings.map(x => `"${x.value}" in ${x.ids.join(', ')}`).join(' but ')}. Make them the same, or write one field in all of them.`);
   return out;
 }
 /** The pointer's times, in seconds: the way in, the rest before the press, the rest after it, the way out. */

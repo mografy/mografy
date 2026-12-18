@@ -18,7 +18,8 @@ function film(name: string): { meta: SceneMeta; shots: Shots } {
   return { shots, meta: { width: 1920, height: 1080, duration: t, fps: 30, background: '#000', pace: 'launch', blueprint: name, shots } as unknown as SceneMeta };
 }
 const clean: Smoothness = { step: 1 / 30, frames: 1000, max: { time: 1, diff: 9 }, events: [], joins: [{ shot: 0, time: 1.4, at: 1.4, left: .9, solid: 1, carried: .5, light: 2, faults: [] }], dead: { share: .1, runs: [] } };
-const gates = (meta: SceneMeta, motion = clean, fps = 30) => launchGates(meta, motion, { fps }).failures;
+const gates = (meta: SceneMeta, motion = clean, fps = 30) => { const r = launchGates(meta, motion, { fps }); return [...r.failures, ...(r.advice ?? [])]; };
+const stops = (meta: SceneMeta, motion = clean) => launchGates(meta, motion, { fps: 30 }).failures;
 
 for (const name of Object.keys(TABLES)) test(`a clean '${name}' film passes every gate`, () => assert.deepEqual(gates(film(name).meta), []));
 
@@ -46,6 +47,12 @@ const BROKEN: [GateName, string, () => ReturnType<typeof gates>][] = [
   ['shot-too-long', 'a second long take of 6 s', () => gates(free(s => { s[1]!.long = true; s[3]!.long = true; later(s, 3, 4); }))],
 ];
 test('one long take of 6.5 s that keeps moving passes', () => assert.deepEqual(gates(free(s => { s[3]!.long = true; later(s, 3, 4.5); })), []));
+
+test('pace and variety only advise: a slow, repetitive film with a short moment can still be exported', () => {
+  const { meta, shots } = film('tool'); let t = 0; shots.forEach(x => { x.end = t += 2.8; x.via = 'rise'; }); meta.duration = t;
+  assert.deepEqual(stops(meta, { ...clean, dead: { share: .34, runs: [] } }), []);
+  assert.deepEqual(stops(film('tool').meta, { ...clean, dead: { share: .1, runs: [{ from: 8, to: 10 }] } }).map(f => f.gate), ['still-too-long']);
+});
 
 for (const [gate, what, run] of BROKEN) test(`${what} is refused: ${gate}`, () => {
   const found = run(); assert.deepEqual([...new Set(found.map(f => f.gate))], [gate]); for (const f of found) assert.ok(f.value && f.limit && f.fix.length > 20);
