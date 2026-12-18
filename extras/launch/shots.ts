@@ -8,7 +8,7 @@ import { at as tween, beats, clamp, colorLerp, ease, layer, lerp, measure, round
 import type { Context2D, Curve, FrameContext, SetupContext, TextStyle } from '@mografy/runtime';
 import { aim, arrive, flood, hand, inCubic, iris, light, mixPose, part, phrase, poses, prepareLaunch, project, slab, swift, trace, view } from './launch.js';
 import type { Box, Launch, PhraseOptions, Pose, SlabOptions } from './launch.js';
-import { keep, pictures, setFields, told } from './screens.js';
+import { contrast, grey, keep, lightness, pictures, setFields, told } from './screens.js';
 import type { Look, Rect, Screen, State } from './screens.js';
 
 // ---------------------------------------------------------------- what a film is made of
@@ -19,10 +19,11 @@ export type Tone = 'night' | 'day';
  * `rise` and `sink` (both shots on one strip, which the camera follows right, down or up), `stay` (the same screen, the
  * camera moves on), `lift` (the part stays, the rest falls away), `zoom` (the thing handed on opens, the next is inside).
  * To the other ground: `flood` and `iris` (it opens out of the thing handed on), `fold` (the frame becomes a card, and the
- * next follows it up).
+ * next follows it up), `cut` (a straight cut: only between two lines alone, the second at the same place and size as the first,
+ * so the line is what carries it while the ground flips).
  */
-export type Via = 'slide' | 'rise' | 'sink' | 'stay' | 'lift' | 'zoom' | 'flood' | 'iris' | 'fold';
-export const GROUND_CHANGES: readonly Via[] = ['flood', 'iris', 'fold'];
+export type Via = 'slide' | 'rise' | 'sink' | 'stay' | 'lift' | 'zoom' | 'flood' | 'iris' | 'fold' | 'cut';
+export const GROUND_CHANGES: readonly Via[] = ['flood', 'iris', 'fold', 'cut'];
 export interface Slots {
   say: { line: string };
   type: { line: string };
@@ -42,6 +43,18 @@ export interface Slots {
   done: { line: string };
   wall: { screens: readonly Screen[]; line: string };
   cta: { line: string };
+  /** A photograph in a rounded card, which carries the shot: up to four small parts of the interface land on its edge, one can grow out from behind it. */
+  frame: { screen: Screen; bits?: readonly Screen[]; grow?: Screen; line?: string };
+  /** A photograph fills the frame and keeps pushing in; a headline stands over it, a pane of the interface beside it. The same photograph goes on into the next shot by \`stay\`. */
+  backdrop: { screen: Screen; line: string; glass?: Screen };
+  /** Cards slide by, fast and soft, slower and sharper, until one stands in the middle, larger: it is the one the next shot is about. */
+  carousel: { cards: readonly Screen[]; keep: number; line?: string };
+  /** A line on the left, two or three short rows; on the right the interface scrolls by. */
+  aside: { line: string; screen: Screen };
+  /** A request is typed into one large field, and the pointer sends it. */
+  ask: { prompt: string; line?: string };
+  /** Answers arrive one after another and settle under two or three labels. */
+  sort: { groups: readonly (readonly [label: string, cards: readonly Screen[]])[]; line?: string };
   end: { line?: string };
 }
 export type ShotKind = keyof Slots;
@@ -55,8 +68,6 @@ export interface Brand { name: string; /** A web address or handle for the last 
 export interface FilmContent<B extends Blueprint> { brand: Brand; look: Look; pictures?: Readonly<Record<string, string>>; shots: Content<B>;
   /** What is true in the film: numbers and words that more than one shot shows. */
   state?: FilmState;
-  /** `mouse` (default): an arrow that becomes a hand over what can be pressed, and a finger on phones. Or always one of them. */
-  pointer?: 'mouse' | 'hand' | 'arrow';
 }
 /**
  * The film's fields. `{name}` in any text of the content shows one, so a number is written once. `totals`: which fields add up
@@ -70,6 +81,8 @@ const FRAME = [1920, 1080] as const, MID: readonly [number, number] = [960, 540]
 export const fit = (line: string, max: number, width = 1620) => Math.round(Math.min(max, width / (Math.max(4, [...line].length) * .54)));
 const ended = (n: number, d: number, share = .5) => Math.min(.16, d * share / Math.max(1, n));
 const words = (s: string) => s.trim().split(/\s+/).length;
+/** A line broken into two or three rows of about the same length, at spaces. */
+function rows(line: string): string[] { const w = line.trim().split(/\s+/); if (w.length < 3 && line.length < 18) return [line]; const n = line.length > 30 ? 3 : 2, aim = line.length / n, out: string[] = []; let row = ''; for (const v of w) { if (row && (row + ' ' + v).length > aim + 3 && out.length < n - 1) { out.push(row); row = v; } else row = row ? `${row} ${v}` : v; } out.push(row); return out; }
 
 // ---------------------------------------------------------------- what carries one shot to the next
 
@@ -80,9 +93,9 @@ const round = (k: number, p: readonly [number, number]) => ({ k, x: p[0] * (1 - 
 /** How far a shot's picture reaches from the middle of the frame: left, right, up, down. */
 export type Reach = readonly [l: number, r: number, t: number, b: number];
 /** Seconds before and after the cut in which a handoff is on. */
-const SPAN: Record<Via, readonly [number, number]> = { slide: [.42, .42], rise: [.42, .42], sink: [.42, .42], stay: [.36, .44], lift: [.36, .3], zoom: [.38, .42], flood: [.36, .46], iris: [.36, .64], fold: [.5, .6] };
+const SPAN: Record<Via, readonly [number, number]> = { slide: [.42, .42], rise: [.42, .42], sink: [.42, .42], stay: [.36, .44], lift: [.36, .3], zoom: [.38, .42], flood: [.36, .46], iris: [.36, .64], fold: [.5, .6], cut: [0, 0] };
 /** Seconds a shot has been under way at its cut: on a strip its line is already there when it comes into sight. */
-const LEAD: Record<Via, number> = { slide: .4, rise: .4, sink: .4, stay: 0, lift: 0, zoom: .3, flood: .16, iris: .16, fold: .3 };
+const LEAD: Record<Via, number> = { slide: .4, rise: .4, sink: .4, stay: 0, lift: 0, zoom: .3, flood: .16, iris: .16, fold: .3, cut: 0 };
 const WAY: Partial<Record<Via, readonly [number, number]>> = { slide: [-1, 0], rise: [0, -1], sink: [0, 1] };
 const hump = (k: number) => Math.sin(Math.PI * clamp(k));
 /** The strip is as long as it must be for the first shot to be gone at its end and the second unseen at its start, no longer. */
@@ -99,7 +112,7 @@ const after = (a: Cam, b: Cam): Cam => ({ k: a.k * b.k, x: a.x * b.k + b.x, y: a
 /** What a shot hands on: the box on the frame the next ground opens from or the camera goes into, and the part that can be lifted. */
 export interface Part { screen: Screen; spot: string; way: (u: number) => Pose; /** It was pressed in this shot. */ pressed?: true; /** How it is focused. */ lens?: number; focus?: readonly [number, number] }
 export interface Handed { box: Box; part?: Part }
-interface Setup { d: number; /** When the shot's own time starts in the film. */ zero: number; look: Look; brand: Brand; tone: Tone; into: Via | undefined; out: Via | undefined; big: boolean; /** What the shot before hands on when it goes on in this one, in this shot's time. */ from?: Part;
+interface Setup { d: number; /** Across a straight cut both lines are set at this one size, the smaller of the two. */ cut?: number; /** When the screen the shot shows first came into the film, if the shots before it handed it on by \`stay\`. */ since?: number; /** When the shot's own time starts in the film. */ zero: number; look: Look; brand: Brand; tone: Tone; into: Via | undefined; out: Via | undefined; big: boolean; /** What the shot before hands on when it goes on in this one, in this shot's time. */ from?: Part;
   /** What has happened on a screen by now: the film keeps it, so it stays as it is in every later shot. */
   world?: (screen: Screen, u: number) => State; fields?: (u: number) => Readonly<Record<string, string | number>>;
   /** Where the pointer is on the frame. */
@@ -111,14 +124,14 @@ interface Setup { d: number; /** When the shot's own time starts in the film. */
 export interface Act {
   u: number; kind: 'click' | 'drop'; way: (u: number) => Pose; size: readonly [number, number]; /** The control on that surface, and where in it the tip lands. */ rect: Rect; tip?: readonly [number, number];
   screen?: Screen; /** Spots it switches on, and rows it brings. */ on?: readonly string[]; brings?: readonly string[];
-  /** It comes and goes at the side, clear of a line under the control. */ side?: boolean; /** On glass: a finger all the time. */ touch?: boolean }
+  /** It comes and goes at the side, clear of a line under the control. */ side?: boolean; /** On glass: a finger all the time. */ touch?: boolean; /** How many times its real size the control is drawn, when it is not on a screen (a large button of its own): the pointer is that much larger too. */ ui?: number }
 const names = new WeakMap<Screen, number>(); let named = 0;
 const nameOf = (s: Screen, spot: string) => { let n = names.get(s); if (n === undefined) names.set(s, n = ++named); return `${n} ${spot}`; };
 const corners = (p: Pose, size: readonly [number, number], r: Rect) => [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0] + r[2], r[1] + r[3]], [r[0], r[1] + r[3]]].flatMap(q => { const v = project(p, size, q as [number, number]); return [v.x, v.y]; });
 /** How a screen falls into the dark at night. */
 const SHADE = { by: .72, to: 46, from: .3 } as const;
 class Stage {
-  constructor(readonly c: Context2D, readonly g: Launch, readonly id: string, readonly u: number, readonly o: Setup, readonly cam: (u: number) => Cam, readonly color: string, readonly tail: string, /** The screen goes on in the next shot, which draws it. */ readonly bare = false) {}
+  constructor(readonly c: Context2D, readonly g: Launch, readonly id: string, readonly u: number, readonly o: Setup, readonly cam: (u: number) => Cam, readonly color: string, readonly tail: string, /** The screen that goes on in the next shot, which draws it (`true`: every screen). The shot's other screens leave with its type. */ readonly bare: boolean | Screen = false) {}
   get now() { return this.cam(this.u); }
   /** Type or flat drawing in frame coordinates, under the shot's camera; `z` is a slow push or settle of its own. */
   flat(name: string, draw: (c: Context2D) => void, z = 1, o: { blur?: number; alpha?: number; y?: number } = {}) {
@@ -131,7 +144,7 @@ class Stage {
   }
   /** A screen in space. `way` is where it stands at any time of the shot. */
   slab(screen: Screen, way: (u: number) => Pose, state: State = {}, o: Partial<SlabOptions> & { rect?: Rect; name?: string } = {}) {
-    if (this.bare) return; const been = this.o.world?.(screen, this.u), say = this.o.fields?.(this.u) ?? {}; setFields(say); if (been) state = { ...state, on: { ...been.on, ...state.on }, gone: been.gone ?? {} };
+    if (this.bare === true || this.bare === screen) return; const been = this.o.world?.(screen, this.u), say = this.o.fields?.(this.u) ?? {}; setFields(say); if (been) state = { ...state, on: { ...been.on, ...state.on }, gone: been.gone ?? {} };
     const held = this.o.into === 'stay' && this.o.from?.screen === screen ? this.o.from : undefined; if (held) { const k = going(this.u); o = { ...o, lens: lerp(held.lens ?? 22, o.lens ?? 22, k), ...(o.focus && held.focus ? { focus: [lerp(held.focus[0], o.focus[0], k), lerp(held.focus[1], o.focus[1], k)] } : {}), ...(o.shade && this.o.tone === 'night' ? { shade: { ...o.shade, by: lerp(SHADE.by, o.shade.by ?? SHADE.by, k), to: lerp(SHADE.to, o.shade.to ?? SHADE.to, k), from: lerp(SHADE.from, o.shade.from ?? SHADE.from, k) } } : {}) }; }
     const l = this.o.look, dark = this.o.tone === 'night', size = o.rect ? [o.rect[2], o.rect[3]] as const : screen.size, real = (u: number) => onto(way(u), this.cam(u)), m = this.now, live = [state.on, state.press, state.gone].flatMap(v => Object.values(v ?? {})).some(v => v > 0 && v < 1);
     const { rect, name, ...rest } = o; void name;
@@ -196,9 +209,15 @@ export interface Kind<K extends ShotKind> {
   not?: readonly Via[]; nor?: readonly Via[];
   /** How strongly the ground is lit, 0–1. */
   glow: number;
+  /** Its line stands alone in the middle, so a straight cut to the other ground may leave it (`out`) or also come into it (`both`). */
+  cuts?: 'out' | 'both';
   make(slot: Slots[K], o: Setup): Made;
 }
+/** A turn too small to see, so the browser draws type exactly where it is instead of on whole pixels: in a still shot a whole line otherwise steps by a pixel at once. */
+const unsnapped = (c: Context2D) => { c.translate(960, 540); c.rotate(.0005); c.translate(-960, -540); };
 const breathe = (u: number, rate = .05, from = 1.04) => from - rate * u;
+/** The slow settle of a line; across a straight cut both lines are at 1 on the cut, so the line keeps its size through it. */
+const settle = (o: Setup, rate: number, from: number) => (u: number) => o.into === 'cut' ? 1 - .03 * u : o.out === 'cut' ? 1 + .03 * (o.d - u) : breathe(u, rate, from);
 const glass = (s: Screen) => s.size[1] > s.size[0] * 1.9;
 const tall = (s: Screen) => s.size[1] > s.size[0] * 1.2;
 const lineReach = (line: string, size: number): Reach => { const w = [...line].length * size * .3 + 50; return [w, w, size * .75, size * .85]; };
@@ -212,14 +231,14 @@ const above = (s: Screen, p: Pose) => { let y = 540; for (let i = 0; i <= 24; i+
 
 export const SHOTS: { [K in ShotKind]: Kind<K> } = {
   /** A short line, alone. With `big` it nearly fills the frame. A stroke of light is drawn under its last word. */
-  say: { seconds: [1.1, 2.6], reach: (s, o) => lineReach(s.line, SHOTS.say.size(s, o.big)), words: 5, letters: 28, glow: 1, lines: s => [s.line], size: (s, big) => fit(s.line, big ? 300 : 176), make(slot, o) {
-    const size = SHOTS.say.size(slot, o.big), n = words(slot.line), step = ended(n, o.d, .34), last = Math.max(0, slot.line.trimEnd().lastIndexOf(' ') + 1);
-    return { draw(s) { s.flat('line', c => { const p = s.line(c, slot.line, 960, 540, size, .02, { step: n > 1 ? step : 0, by: n > 1 ? ' ' : '', ...(n > 1 ? {} : { step: .035 }) }); const k = at(s.u, n * step + .12, n * step + .62, arrive), a = p.at(last), b = p.left + p.width; if (k > 0 && b > a) { const y = 540 + size * .56, g = c.createLinearGradient(a, 0, b, 0), l = o.look; g.addColorStop(0, colorLerp(l.accent, l.warm, .1)); g.addColorStop(1, l.warm); c.strokeStyle = g; c.lineWidth = Math.max(5, size * .045); c.lineCap = 'round'; c.beginPath(); c.moveTo(a + size * .05, y); c.quadraticCurveTo(lerp(a, b, .5 * k), y + size * .07, lerp(a + size * .05, b, k), y - size * .01); c.globalAlpha *= clamp(k * 5); c.stroke(); } }, breathe(s.u, .055, 1.05)); } };
+  say: { seconds: [1.1, 2.6], reach: (s, o) => lineReach(s.line, SHOTS.say.size(s, o.big)), words: 5, letters: 28, glow: 1, cuts: 'both', lines: s => [s.line], size: (s, big) => fit(s.line, big ? 300 : 176), make(slot, o) {
+    const size = o.cut ?? SHOTS.say.size(slot, o.big), z = settle(o, .055, 1.05), held = o.into === 'cut', n = words(slot.line), step = ended(n, o.d, .34), last = Math.max(0, slot.line.trimEnd().lastIndexOf(' ') + 1);
+    return { draw(s) { s.flat('line', c => { const p = s.line(c, slot.line, 960, 540, size, held ? -2 : .02, { step: n > 1 ? step : 0, by: n > 1 ? ' ' : '', ...(n > 1 ? {} : { step: .035 }) }); const k = at(s.u, n * step + .12, n * step + .62, arrive), a = p.at(last), b = p.left + p.width; if (k > 0 && b > a) { const y = 540 + size * .56, g = c.createLinearGradient(a, 0, b, 0), l = o.look; g.addColorStop(0, colorLerp(l.accent, l.warm, .1)); g.addColorStop(1, l.warm); c.strokeStyle = g; c.lineWidth = Math.max(5, size * .045); c.lineCap = 'round'; c.beginPath(); c.moveTo(a + size * .05, y); c.quadraticCurveTo(lerp(a, b, .5 * k), y + size * .07, lerp(a + size * .05, b, k), y - size * .01); c.globalAlpha *= clamp(k * 5); c.stroke(); } }, z(s.u)); } };
   } },
   /** A line that is being typed, unevenly, with its caret. */
-  type: { seconds: [1.7, 3.6], reach: s => lineReach(s.line, SHOTS.type.size(s, false)), words: 8, letters: 34, glow: 1, lines: s => [s.line], size: s => fit(s.line, 128), make(slot, o) {
-    const size = SHOTS.type.size(slot, false), n = [...slot.line].length, each = Math.min(.075, (o.d - .95) / n), chars = [...slot.line], step = chars.map((_, n) => n - .7 * chars.slice(0, n + 1).filter(c => c === ' ').length).map(i => .12 + i * each + .01 * Math.sin(i * 2.7) + (i > n * .55 ? each * 2 : 0)), end = step[n - 1]!;
-    return { draw(s) { const on = s.u < end + .1 ? 1 : .5 + .5 * Math.tanh(5 * Math.cos((s.u - end) * 8)); s.flat('line', c => s.line(c, slot.line, 960, 540, size, 0, { by: '', step, duration: .2, reach: 4, caret: `rgba(${o.tone === 'night' ? '226, 232, 255' : '40, 50, 60'}, ${(.8 * on).toFixed(3)})` }), breathe(s.u, .036, 1.06)); } };
+  type: { seconds: [1.7, 3.6], reach: s => lineReach(s.line, SHOTS.type.size(s, false)), words: 8, letters: 34, glow: 1, cuts: 'out', lines: s => [s.line], size: s => fit(s.line, 128), make(slot, o) {
+    const size = o.cut ?? SHOTS.type.size(slot, false), z = settle(o, .036, 1.06), n = [...slot.line].length, each = Math.min(.075, (o.d - .95) / n), chars = [...slot.line], step = chars.map((_, n) => n - .7 * chars.slice(0, n + 1).filter(c => c === ' ').length).map(i => .12 + i * each + .01 * Math.sin(i * 2.7) + (i > n * .55 ? each * 2 : 0)), end = step[n - 1]!;
+    return { draw(s) { const on = s.u < end + .1 ? 1 : .5 + .5 * Math.tanh(5 * Math.cos((s.u - end) * 8)); s.flat('line', c => s.line(c, slot.line, 960, 540, size, 0, { by: '', step, duration: .2, reach: 4, caret: `rgba(${o.tone === 'night' ? '226, 232, 255' : '40, 50, 60'}, ${(.8 * on).toFixed(3)})` }), z(s.u)); } };
   } },
   /** A line too long for the frame: the camera follows its writing edge. */
   run: { seconds: [1.8, 3], reach: () => [960, 830, 190, 190], words: 8, letters: 40, glow: .5, lines: s => [s.line], size: () => 224, make(slot, o) {
@@ -338,8 +357,86 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
   /** One lit button, as large as the frame allows. */
   cta: { seconds: [1.6, 3.2], reach: () => even(900, 420), words: 4, letters: 22, glow: .8, gives: 'box', lines: s => [s.line], size: s => fit(s.line, 132, 1100), make(slot, o) {
     const size = SHOTS.cta.size(slot, false), w = [...slot.line].length * size * .56 + 260, h = size * 2.3, l = o.look, p = o.d - (opens(o) || o.out === 'zoom' ? .42 : .6), zoom = (u: number) => breathe(u, .045, 1.08); return { draw(s) { const k = at(s.u, -.05, .62, arrive), z = zoom(s.u) * (1 - .02 * dip(s.u, p)); s.glow(960, 540, w * .75, h * 1.5, l.accent, .42); s.flat('pill', c => { [1.35, 1.8, 2.35].forEach((r, i) => { c.strokeStyle = colorLerp(s.o.tone === 'night' ? l.night : l.day, l.accent, (.3 - .08 * i) * k); c.lineWidth = 2; const g = (r - 1) * 240 * (.8 + .2 * k) + 12 * s.u; c.stroke(roundRect(960 - w / 2 - g, 540 - h / 2 - g, w + g * 2, h + g * 2, h / 2 + g)); }); c.save(); c.translate(960, 540); pill(c, l, lerp(h, w, k), h, s.u, { edge: 6 }); c.restore(); s.line(c, slot.line, 960, 540, size, .28, { by: '', step: .028, duration: .3, color: l.snow, color2: l.tint }); }, z); },
-      acts: [{ u: p, kind: 'click', way: u => ({ x: 960, y: 540, scale: zoom(u) }), size: [w, h], rect: [0, 0, w, h], tip: [1 - 70 / w, .56] }],
+      acts: [{ u: p, kind: 'click', way: u => ({ x: 960, y: 540, scale: zoom(u) }), size: [w, h], rect: [0, 0, w, h], tip: [1 - 70 / w, .56], ui: h / 72 }],   // a button of 72 px, seen from close
       hands() { return { box: [960 - w / 2, 540 - h / 2, w, h, h / 2] }; } };
+  } },
+  frame: { seconds: [2, 4], reach: s => [s.grow ? 900 : 760, s.grow ? 900 : 760, s.line ? 470 : 520, 470], words: 5, letters: 30, glow: .7, gives: 'part', takes: 'stay', lines: s => s.line ? [s.line] : [], size: s => s.line ? fit(s.line, 104, 1500) : 104, make(slot, o) {
+    const { screen } = slot, line = slot.line, y = line ? 610 : 560, S = filling(screen, slot.grow ? 900 : 1080, line ? 600 : 700), W = screen.size[0] * S, H = screen.size[1] * S, size = line ? SHOTS.frame.size(slot, false) : 0, dx = slot.grow ? -190 : 0;
+    const way = stays(o, screen, poses([[-.45, { x: 960 + dx, y: y + 120, z: 360, scale: S * .94, rx: 10, ry: 12, rz: -2 }], [.6, { x: 960 + dx, y, scale: S, rx: 4, ry: 7, rz: -1.2 }], [o.d + .5, { x: 950 + dx, y: y - 10, scale: S * 1.06, rx: 2, ry: 3, rz: -.6 }]]));
+    const SPOT = [[-.5, -.28], [.5, .18], [-.42, .5], [.46, -.46]] as const, bits = (slot.bits ?? []).slice(0, 4);
+    const bitWay = (i: number) => { const b = bits[i]!, k = filling(b, 360, 190), a = .3 + i * .2, [fx, fy] = SPOT[i]!; return (u: number): Pose => { const card = way(u), m = at(u, a, a + .55, arrive), q = (card.scale ?? S) / S; return { x: card.x + fx * W * q, y: card.y + fy * H * q + 60 * (1 - m), z: -140 - 260 * (1 - m), scale: k * lerp(.86, 1, m) * q, rx: 4, ry: fx < 0 ? 10 : -8, rz: fx < 0 ? -2 : 2 }; }; };
+    const grow = slot.grow, G = grow ? filling(grow, 560, 640) : 1, growWay = (u: number): Pose => { const card = way(u), m = at(u, .5, 1.3, arrive); return { x: card.x + lerp(0, W / 2 + grow!.size[0] * G * .38, m), y: card.y + 10, z: 120, scale: G * lerp(.9, 1, m), rx: 4, ry: -6, rz: 1 }; };
+    return { draw(s) { if (grow) s.slab(grow, growWay, {}, { name: 'grow', lens: 20 }); s.slab(screen, way, {}, { lens: 18, rim: { color: '#000000', glow: 0, width: 0, alpha: 0 } }); bits.forEach((b, i) => { const w = bitWay(i), a = .3 + i * .2; if (s.u > a - .02) s.slab(b, w, {}, { name: `bit${i}`, lens: 0, alpha: at(s.u, a - .02, a + .14) }); }); if (line) s.flat('line', c => s.line(c, line, 960, 132, size, .2, { step: .08 }), breathe(s.u, .025, 1.03)); },
+      hands(u) { const q = project(way(u), screen.size, [screen.size[0] / 2, screen.size[1] / 2]); return { box: [q.x - W * q.scale / S / 2, q.y - H * q.scale / S / 2, W * q.scale / S, H * q.scale / S, 34], part: { screen, spot: whole(screen), way, lens: 18 } }; } };
+  } },
+  backdrop: { seconds: [2, 4.5], reach: () => [1150, 1150, 660, 660], words: 6, letters: 34, glow: .3, gives: 'part', takes: 'stay', not: ['zoom'], lines: s => [s.line], size: s => fit(s.line, 132, s.glass ? 1000 : 1500), make(slot, o) {
+    const { screen, glass } = slot, [W, H] = screen.size, S0 = Math.max(2040 / W, 1150 / H), since = o.since ?? o.zero, size = SHOTS.backdrop.size(slot, false), x = 150, y = 820;
+    // The push goes on at one speed for as long as the photograph is in the film, through every shot that hands it on.
+    const own = (u: number): Pose => ({ x: 960, y: 540, scale: S0 * (1 + .016 * (o.zero + u - since)) }), way = stays(o, screen, own);
+    const G = glass ? filling(glass, 600, 620) : 1, glassWay = (u: number): Pose => { const m = at(u, .25, .95, arrive); return { x: 1470 + 80 * (1 - m), y: 520 + 30 * (1 - m) - 6 * u, z: 220 * (1 - m), scale: G * lerp(.94, 1, m), rx: 3, ry: -9 + 2 * u, rz: .6 }; };
+    // What stands under the line, and so its colour and the shade behind it, are chosen once for the shot, for the lightest and darkest it passes over.
+    const w = [...slot.line].length * size * .5, box = (u: number) => { const p = own(u), k = p.scale!; return [((x - p.x) / k + W / 2) / W, ((y - size * .55 - p.y) / k + H / 2) / H, w / k / W, size * 1.1 / k / H] as const; };
+    // Chosen when first drawn: the photographs are loaded in setup, after the film is made.
+    let chosen: { white: boolean; shade: number; ink: string; under: string } | undefined;
+    const choose = () => {
+      if (chosen) return chosen;
+      const seen = screen.picture ? [0, .25, .5, .75, 1].map(f => lightness(screen.picture!, box(o.d * f), screen.size)) : [], mid = seen.length ? { low: Math.min(...seen.map(v => v.low)), high: Math.max(...seen.map(v => v.high)) } : { low: 30, high: 60 }, light = o.look.snow, dark = o.look.ink;
+      const shadeOf = (white: boolean) => { for (let a = 0; a <= .9; a += .025) if (contrast(grey(white ? light : dark), white ? lerp(mid.high, 0, a) : lerp(mid.low, 255, a)) >= 5.2) return a; return 1; };
+      const forWhite = shadeOf(true), forDark = shadeOf(false), white = forWhite <= forDark + .15;
+      return chosen = { white, shade: Math.min(.9, white ? forWhite : forDark), ink: white ? light : dark, under: white ? '#000000' : '#ffffff' };
+    };
+    return { draw(s) {
+      const { white, shade, ink, under } = choose();
+      // Handed on as a card, it loses its corners, its lit edge and its shadow as it grows to the frame, not on the first frame.
+      const card = o.into === 'stay' && o.from?.screen === screen ? 1 - going(s.u) : 0, night = o.tone === 'night', l = o.look;
+      s.slab(screen, way, {}, { lens: 0, radius: (screen.radius ?? 26) * card, sheen: .05 * card, shadow: { alpha: (night ? .5 : .24) * card, y: 50, blur: 110, color: night ? '#000000' : colorLerp(l.accent, l.ink, .55) },
+        rim: card > 0 ? { color: l.accent, color2: l.warm, at: night ? -120 : -150, glow: (night ? 110 : 46) * card, width: night ? 2.6 : 2.2, alpha: (night ? 1 : .75) * card } : { color: '#000000', glow: 0, width: 0, alpha: 0 } });
+      const follow = trace(); if (follow && screen.picture && s.u > .3 && s.u < o.d) { const v = lightness(screen.picture, box(s.u), screen.size); follow.contrast?.push({ text: slot.line, ratio: Math.round(contrast(grey(ink), white ? lerp(v.high, 0, shade) : lerp(v.low, 255, shade)) * 100) / 100 }); }
+      s.flat('shade', c => { const top = y - size * 2.2, g = c.createLinearGradient(0, top, 0, y - size * .8); g.addColorStop(0, `${under}00`); g.addColorStop(1, under + Math.round(shade * 255).toString(16).padStart(2, '0')); c.fillStyle = g; c.fillRect(-200, top, 2320, y - size * .8 - top); c.fillStyle = under + Math.round(shade * 255).toString(16).padStart(2, '0'); c.fillRect(-200, y - size * .8, 2320, 1400 - y); }, 1, { alpha: at(s.u, -.36, .3) });   // it comes in with the shot, also over the same photograph
+      if (glass) s.slab(glass, glassWay, {}, { name: 'glass', lens: 0, alpha: at(s.u, .2, .45), shade: { color: o.look.night, by: .2, to: 60, from: .5 } });
+      s.flat('line', c => s.line(c, slot.line, x, y, size, o.into === 'stay' ? 0 : .25, { step: .09, align: 'left', color: ink, color2: ink }), breathe(s.u, .02, 1.02)); },   // over the same photograph the new line comes while the old one leaves
+      hands(u) { if (glass) { const q = project(glassWay(u), glass.size, [glass.size[0] / 2, glass.size[1] / 2]), gw = glass.size[0] * q.scale, gh = glass.size[1] * q.scale; return { box: [q.x - gw / 2, q.y - gh / 2, gw, gh, 26], part: { screen, spot: whole(screen), way } }; } return { box: [x, y - size * .6, w, size * 1.2, 20], part: { screen, spot: whole(screen), way } }; } };
+  } },
+  carousel: { seconds: [2.4, 4], reach: () => [1500, 1500, 460, 440], words: 5, letters: 28, glow: .7, gives: 'part', not: ['sink'], lines: s => s.line ? [s.line] : [], size: s => s.line ? fit(s.line, 104, 1500) : 104, make(slot, o) {
+    const cards = slot.cards.slice(0, 7), n = cards.length, keep = clamp(Math.round(slot.keep), 0, n - 1), line = slot.line, y = line ? 600 : 545, size = line ? SHOTS.carousel.size(slot, false) : 0, CW = 520, gap = 70, step = CW + gap, d = o.d;
+    // The row moves left at one long, slowing glide and stops with the kept card in the middle.
+    const shift = (u: number) => lerp(2.6 * step, 0, at(u, -.45, d - .35, arrive)), xOf = (i: number, u: number) => 960 + (i - keep) * step + shift(u), K = cards.map(c => filling(c, CW, 600));
+    const ways = cards.map((c, i) => (u: number): Pose => { const x = xOf(i, u), near = clamp(1 - Math.abs(x - 960) / step), up = arrive(near); return { x, y: y - 14 * up, z: 160 * (1 - up), scale: K[i]! * (1 + .2 * up), rx: 3, ry: clamp((960 - x) / 60, -16, 16), rz: 0 }; });
+    return { draw(s) { const order = cards.map((_, i) => i).sort((a, b) => Math.abs(xOf(b, s.u) - 960) - Math.abs(xOf(a, s.u) - 960)); for (const i of order) { const x = xOf(i, s.u); if (x < -700 || x > 2620) continue; s.slab(cards[i]!, ways[i]!, {}, { name: `card${i}`, lens: 0, blur: i === keep ? 0 : 1.5 }); } if (line) s.flat('line', c => s.line(c, line, 960, 140, size, .3, { step: .08 }), breathe(s.u, .025, 1.03)); },
+      hands(u) { const c = cards[keep]!, q = project(ways[keep]!(u), c.size, [c.size[0] / 2, c.size[1] / 2]), w = c.size[0] * q.scale, h = c.size[1] * q.scale; return { box: [q.x - w / 2, q.y - h / 2, w, h, c.radius ?? 26], part: { screen: c, spot: Object.keys(c.spots)[0] ?? 'all', way: ways[keep]! } }; } };
+  } },
+  aside: { seconds: [2.4, 4.2], reach: () => [900, 900, 560, 560], words: 8, letters: 42, glow: .6, gives: 'box', not: ['slide'], lines: s => rows(s.line), size: s => Math.min(...rows(s.line).map(v => fit(v, 112, 760))), make(slot, o) {
+    const { screen } = slot, [W, H] = screen.size, vh = Math.min(H, Math.round(W * (tall(screen) ? 1.7 : .9))), S = filling({ ...screen, size: [W, vh] }, 640, 900), list = rows(slot.line), size = SHOTS.aside.size(slot, false), d = o.d;
+    const off = (u: number) => (H - vh) * at(u, .35, d - .2, ease.inOutSine), way = poses([[-.45, { x: 1460, y: 640, z: 300, scale: S * .94, rx: 8, ry: -22, rz: 1.5 }], [.6, { x: 1400, y: 545, scale: S, rx: 4, ry: -13, rz: .8 }], [d + .5, { x: 1390, y: 535, scale: S * 1.04, rx: 3, ry: -9, rz: .5 }]]);
+    return { draw(s) { const top = Math.round(off(s.u)); s.slab(screen, way, {}, { rect: [0, top, W, vh], lens: 24, key: undefined } as never); s.flat('line', c => list.forEach((v, i) => s.line(c, v, 150, 540 + (i - (list.length - 1) / 2) * size * 1.12, size, .15 + i * .22, { step: .08, align: 'left' })), breathe(s.u, .02, 1.02)); },
+      hands(u) { const q = project(way(u), [W, vh], [W / 2, vh / 2]); return { box: [q.x - W * q.scale / 2, q.y - vh * q.scale / 2, W * q.scale, vh * q.scale, screen.radius ?? 26] }; } };
+  } },
+  ask: { seconds: [2.4, 4.2], reach: s => [760, 760, s.line ? 470 : 200, 200], words: 5, letters: 30, glow: .9, gives: 'box', lines: s => s.line ? [s.line] : [], size: s => s.line ? fit(s.line, 104, 1500) : 104, make(slot, o) {
+    const chars = [...slot.prompt], n = chars.length; if (n > 64) throw new Error(`"${slot.prompt}" is ${n} letters: a request in \`ask\` has at most 64.`);
+    const l = o.look, line = slot.line, W = 1440, H = 156, Y = line ? 600 : 540, T = 62, p = o.out && ['flood', 'iris', 'zoom'].includes(o.out) ? o.d - .42 : Math.max(1.6, o.d - .7), each = Math.min(.055, (p - 1.05) / n), when = chars.map((_, i) => .3 + i * each + (chars[i - 1] === ' ' ? each * .6 : 0) + .012 * Math.sin(i * 2.3)), done = when[n - 1]!, size = line ? SHOTS.ask.size(slot, false) : 0;
+    const z = (u: number) => breathe(u, .05, 1.06), fy = (u: number) => 540 + (Y - 540) * z(u) + 10 - 12 * u, btn: Rect = [W - 140, 26, 112, 104], dark = o.tone === 'night';
+    return { draw(s) { const k = at(s.u, -.2, .5, arrive), sent = at(s.u, p, p + .35, arrive); s.glow(960, Y, W * .7, H * 2.2, l.accent, .25 + .25 * sent);
+      s.flat('field', c => { c.save(); unsnapped(c); c.translate(960 - W / 2, Y - H / 2 + 30 * (1 - k)); c.globalAlpha *= k; c.save(); c.shadowColor = dark ? 'rgba(0, 0, 0, .5)' : colorLerp(l.accent, l.ink, .5) + '55'; c.shadowBlur = 60; c.shadowOffsetY = 18; c.fillStyle = dark ? colorLerp(l.night, '#ffffff', .07) : '#ffffff'; c.fill(roundRect(0, 0, W, H, H / 2)); c.restore();
+        c.strokeStyle = colorLerp(dark ? colorLerp(l.night, '#ffffff', .2) : l.line, l.accent, .4 + .6 * sent); c.lineWidth = 3; c.stroke(roundRect(0, 0, W, H, H / 2));
+        const room = W - 260, base = { family: l.body, weight: 500, size: T, color: dark ? l.snow : l.ink, tracking: -T * .012 }, fits = Math.min(1, room / Math.max(1, measure(c, slot.prompt, base))), ts = T * fits, style = { ...base, size: ts, tracking: -ts * .012 }, shown = chars.filter((_, i) => s.u >= when[i]!).join(''), wide = measure(c, shown, style), shift = 0;   // the whole request is set to fit, so the line never scrolls under the typing
+        c.save(); c.beginPath(); c.rect(56, 0, room + 10, H); c.clip(); if (!shown) text(c, 'Describe what you want', 64, H / 2 + T * .36, { ...style, color: colorLerp(dark ? l.snow : l.ink, dark ? l.night : '#ffffff', .6) }); else text(c, shown, 64 - shift, H / 2 + ts * .36, style); c.restore();
+        const caret = 1 - sent; if (caret > .01) { c.save(); c.fillStyle = colorLerp(dark ? l.snow : l.ink, l.accent, .3); c.globalAlpha *= caret; c.fillRect(64 + Math.min(wide, room) + 6, H / 2 - ts * .5, 4, ts); c.restore(); }   // a caret that does not blink: a blink is a flash every half second
+        const ready = at(s.u, done, done + .25), press = dip(s.u, p); c.save(); c.translate(btn[0] + btn[2] / 2, btn[1] + btn[3] / 2); c.scale(1 - .08 * press, 1 - .08 * press); c.fillStyle = colorLerp(dark ? colorLerp(l.night, '#ffffff', .18) : l.fill, l.accent, ready); c.beginPath(); c.arc(0, 0, btn[3] / 2, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = colorLerp(l.soft, '#ffffff', ready); c.lineWidth = 7; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, 22); c.lineTo(0, -22); c.moveTo(-18, -4); c.lineTo(0, -22); c.lineTo(18, -4); c.stroke(); c.restore(); c.restore(); }, z(s.u), { y: 10 - 12 * s.u });   // it drifts as well as pushes: a field that only types is the stillest frame of a film
+      if (line) s.flat('line', c => { unsnapped(c); s.line(c, line, 960, 300, size, .1, { step: .08 }); }, breathe(s.u, .055, 1.06)); },
+      acts: [{ u: p, kind: 'click', way: u => ({ x: 960, y: fy(u), scale: z(u) }), size: [W, H], rect: btn, tip: [.5, .55], ui: H / 64 }],
+      hands(u) { const k = z(u); return { box: [960 - W / 2 * k, fy(u) - H / 2 * k, W * k, H * k, H / 2 * k] }; } };
+  } },
+  sort: { seconds: [2.6, 4.2], reach: s => [s.groups.length > 2 ? 900 : 700, s.groups.length > 2 ? 900 : 700, 470, 500], words: 5, letters: 30, glow: .7, gives: 'part', lines: s => s.line ? [s.line] : [], size: s => s.line ? fit(s.line, 96, 1500) : 96, make(slot, o) {
+    const groups = slot.groups.slice(0, 3), G = groups.length, gap = G > 2 ? 580 : 680, top = slot.line ? 300 : 210, l = o.look, line = slot.line, size = line ? SHOTS.sort.size(slot, false) : 0, d = o.d;
+    const all = groups.flatMap(([, cards], g) => cards.slice(0, 3).map((card, i) => ({ card, g, i }))).sort((a, b) => a.i - b.i || a.g - b.g), step = Math.min(.32, (d - 1.2) / Math.max(1, all.length));
+    const K = all.map(({ card }) => filling(card, 460, 190)), slotY = (g: number, i: number) => top + 150 + groups[g]![1].slice(0, i).reduce((y, c) => y + Math.min(190, c.size[1] * filling(c, 460, 190)) + 26, 0);
+    const ways = all.map(({ card, g, i }, n) => { const a = .25 + n * step, x = 960 + (g - (G - 1) / 2) * gap, h = Math.min(190, card.size[1] * K[n]!), y = slotY(g, i) + h / 2; return (u: number): Pose => { const k = at(u, a, a + .62, arrive), b = Math.sin(Math.PI * k) * 120; return { x: x + b * (g - (G - 1) / 2) * .04, y: lerp(1320, y, k) - 6 * u, z: 420 * (1 - k), scale: K[n]! * lerp(.86, 1, k), rx: 6 * (1 - k) + 2, ry: (g - (G - 1) / 2) * -6, rz: (1 - k) * (g - (G - 1) / 2) * 6 }; }; });
+    return { draw(s) {
+      s.flat('labels', c => groups.forEach(([label], g) => { const k = at(s.u, .05 + g * .1, .55 + g * .1, arrive), x = 960 + (g - (G - 1) / 2) * gap; c.save(); c.globalAlpha *= k; c.translate(x, top + 40 * (1 - k)); const w = [...label].length * 30 + 90; c.fillStyle = colorLerp(o.tone === 'night' ? l.night : l.day, l.accent, .22); c.fill(roundRect(-w / 2, -38, w, 76, 38)); text(c, label, 0, 20, { family: l.head, weight: l.weight, size: 60, color: o.tone === 'night' ? l.snow : l.ink, align: 'center', tracking: -1 }); c.restore(); }), breathe(s.u, .02, 1.02));
+      all.forEach(({ card }, n) => { const a = .25 + n * step; if (s.u > a - .02) s.slab(card, ways[n]!, {}, { name: `sort${n}`, lens: 0, alpha: at(s.u, a - .02, a + .16) }); });
+      if (line) s.flat('line', c => s.line(c, line, 960, 110, size, .1, { step: .08 }), breathe(s.u, .02, 1.02)); },
+      hands(u) { const n = all.findIndex(v => v.g === 0 && v.i === 0), c = all[n]!.card, q = project(ways[n]!(u), c.size, [c.size[0] / 2, c.size[1] / 2]), w = c.size[0] * q.scale, h = c.size[1] * q.scale; return { box: [q.x - w / 2, q.y - h / 2, w, h, c.radius ?? 26], part: { screen: c, spot: Object.keys(c.spots)[0] ?? 'all', way: ways[n]! } }; } };
   } },
   /** The last card: a ring of light closes into the mark, the name is written beside it, the address under both. */
   end: { seconds: [2.8, 4.6], reach: () => even(900, 420), words: 6, letters: 34, glow: 1, lines: s => s.line ? [s.line] : [], size: s => s.line ? fit(s.line, 72, 1300) : 72, make(slot, o) {
@@ -357,16 +454,20 @@ export const SHOTS: { [K in ShotKind]: Kind<K> } = {
 const CLASH: ReadonlySet<string> = new Set(['read rise press', 'swarm rise press', 'stack zoom phones', 'stack zoom choose', 'drop sink read', 'swarm slide drop', 'drop slide drop', 'read flood done', 'tilt iris name', 'tilt slide drop', 'cta zoom fan', 'swarm slide end', 'detail sink say', 'detail sink name', 'tilt sink end']);
 /** The kinds of handoff that may stand between two shots, in the order to prefer them. `same`: both show the same screen. */
 export function allowed(a: ShotKind, b: ShotKind, change = false, same = true): Via[] {
-  const from = SHOTS[a] as Kind<ShotKind>, to = SHOTS[b] as Kind<ShotKind>, all: Via[] = change ? [...(from.gives ? ['iris', 'flood'] as const : []), 'fold']
+  const from = SHOTS[a] as Kind<ShotKind>, to = SHOTS[b] as Kind<ShotKind>, all: Via[] = change ? [...(from.gives ? ['iris', 'flood'] as const : []), 'fold', ...(from.cuts && to.cuts === 'both' ? ['cut'] as const : [])]
     : [...(from.gives === 'part' && to.takes && same ? [to.takes] : []), ...(from.gives ? ['zoom'] as const : []), 'slide', 'rise', 'sink'];
   return all.filter(v => !from.not?.includes(v) && !to.nor?.includes(v) && !CLASH.has(`${a} ${v} ${b}`));
 }
+/** The screen a shot hands on or takes up: its own, or the card a carousel keeps. */
+/** The spot that is the whole of a screen: `all` on a photograph, else its first one. */
+const whole = (s: Screen) => s.spots.all ? 'all' : Object.keys(s.spots)[0] ?? 'all';
+const shownBy = (slot: unknown): Screen | undefined => { const v = slot as { screen?: Screen; cards?: readonly Screen[]; keep?: number; groups?: readonly (readonly [string, readonly Screen[]])[] } | undefined; return v?.screen ?? (v?.cards ? v.cards[clamp(Math.round(v.keep ?? 0), 0, v.cards.length - 1)] : v?.groups?.[0]?.[1][0]); };
 /** What is wrong with a table and its content, in words someone can act on. */
 export function problems(b: Blueprint, content: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = []; b.shots.forEach((r, i) => {
     const k = SHOTS[r.kind] as Kind<ShotKind>, slot = content[r.id] as Slots[ShotKind] | undefined, next = b.shots[i + 1];
     if (r.seconds < k.seconds[0] - 1e-6 || r.seconds > k.seconds[1] + 1e-6) out.push(`${r.id} ${r.kind}: ${r.seconds} s, it takes ${k.seconds[0]}–${k.seconds[1]} s.`);
-    if (next) { const x = (content[r.id] as { screen?: Screen } | undefined)?.screen, can = allowed(r.kind, next.kind, r.tone !== next.tone, !!x && x === (content[next.id] as { screen?: Screen } | undefined)?.screen); if (!r.via || !can.includes(r.via)) out.push(`${r.id} ${r.kind}: cannot become ${next.kind} by '${r.via ?? ''}'. Use ${can.join(', ')}${r.via === 'stay' || r.via === 'lift' ? '; or show the same screen in both' : ''}.`); }
+    if (next) { const x = shownBy(content[r.id]), can = allowed(r.kind, next.kind, r.tone !== next.tone, !!x && x === shownBy(content[next.id])); if (!r.via || !can.includes(r.via)) out.push(`${r.id} ${r.kind}: cannot become ${next.kind} by '${r.via ?? ''}'. Use ${can.join(', ')}${r.via === 'stay' || r.via === 'lift' ? '; or show the same screen in both' : ''}.`); }
     if (!slot) { out.push(`${r.id} ${r.kind}: its content is missing. It shows: ${r.see}.`); return; }
     for (const line of k.lines(slot)) { const w = words(line), n = [...line].length; if (w > k.words || n > k.letters) out.push(`${r.id} ${r.kind}: "${line}" is ${w} words and ${n} letters; at most ${k.words} words and ${k.letters} letters.`); }
   });
@@ -393,22 +494,36 @@ export function contradictions(rows: readonly Row[], content: Readonly<Record<st
   return out;
 }
 /** The pointer's times, in seconds: the way in, the rest before the press, the rest after it, the way out. */
-const TRAVEL = .8, CARRY = 1.1, REST = .34, STAY = .14, OFF = .44, ON = .4;
+const TRAVEL = .8, CARRY = 1.1, REST = .34, STAY = .14, OFF = .44, ON = .4, DOWN = .26, UP = .34;
 interface Timed { act: Act; shot: number; at: number }
 /** One pointer for the whole film, from act to act. */
-function pointing(list: readonly Timed[], hot: (n: number, t: number) => { x: number; y: number; w: number; h: number }, kind: 'mouse' | 'hand' | 'arrow') {
+/**
+ * The pointer is the size it would be on the interface: an arrow 3 % of the frame high when the interface fills the frame,
+ * a fingertip on a phone 5.5 %. It grows and shrinks only with the camera, never by itself.
+ */
+export const POINTER_SIZE = { arrow: 34, touch: 60 } as const;
+interface Hot { x: number; y: number; w: number; h: number; size: number }
+function pointing(list: readonly Timed[], hot: (n: number, t: number) => Hot) {
   const last = (n: number) => list[n]!.at + STAY, there = (n: number) => list[n]!.at - (n && direct(n) ? Math.min(REST, Math.max(.26, (list[n]!.at - last(n - 1)) * .4)) : REST), from = (n: number) => list[n]!.at - REST - (list[n]!.act.kind === 'drop' ? CARRY : TRAVEL);
   // No time to leave and come back: it goes straight over.
-  function direct(n: number) { return n > 0 && list[n]!.act.kind === 'click' && from(n) < last(n - 1) + OFF + .3; }
-  const start = list.map((_, n) => direct(n) ? last(n - 1) : n ? Math.max(from(n), last(n - 1) + OFF + .02) : from(n)), end = list.map((_, n) => n + 1 < list.length && direct(n + 1) ? last(n) : last(n) + OFF);
+  function direct(n: number) { return n > 0 && list[n]!.act.kind === 'click' && !finger(n) && !finger(n - 1) && from(n) < last(n - 1) + OFF + .3 && near(n); }
+  /** Going straight over, it may change its size only a little on the way: between a close shot and a far one it leaves and comes back. */
+  function near(n: number) { const a = hot(n - 1, list[n - 1]!.at).size, b = hot(n, list[n]!.at).size; return Math.max(a, b) / Math.min(a, b) < 1.4; }
+  /** A fingertip on a phone does not travel: it is put down on the control, presses and is lifted. */
+  function finger(n: number) { return !!list[n]!.act.touch && list[n]!.act.kind !== 'drop'; }
+  const start = list.map((_, n) => finger(n) ? list[n]!.at - DOWN : direct(n) ? last(n - 1) : n ? Math.max(from(n), last(n - 1) + OFF + .02) : from(n)), end = list.map((_, n) => finger(n) ? list[n]!.at + UP : n + 1 < list.length && direct(n + 1) ? last(n) : last(n) + OFF);
   /** Along a shallow bow, which is how a hand moves. */
   const bow = (a: { x: number; y: number }, b: { x: number; y: number }, k: number) => { const d = Math.sin(Math.PI * k) * .09; return { x: lerp(a.x, b.x, k) - (b.y - a.y) * d, y: lerp(a.y, b.y, k) + (b.x - a.x) * d }; };
   return (t: number) => {
     const n = list.findIndex((_, i) => t >= start[i]! && t <= end[i]!); if (n < 0) return; const { act, at: T } = list[n]!, q = hot(n, t), held = act.kind === 'drop' && t < T; let p: { x: number; y: number } = q;
-    if (t < there(n)) { const near = hot(n, there(n)), a = direct(n) ? hot(n - 1, start[n]!) : act.kind === 'drop' ? { x: near.x + 560, y: 1560 } : act.side ? { x: 2090, y: 640 } : { x: near.x + 440, y: 1260 }; const k = tween(t, start[n]!, there(n), direct(n) ? ease.inOutCubic : ease.outCubic), j = k * k; /* it heads for where the control will be, not after it while it still flies in */ p = bow(a, { x: lerp(near.x, q.x, j), y: lerp(near.y, q.y, j) }, k); }
+    if (finger(n)) { const size = hot(n, Math.min(t, T)).size, alpha = at(t, T - DOWN, T - DOWN + .12) * (1 - at(t, T + UP - .16, T + UP)); return { shot: list[n]!.shot, x: q.x, y: q.y, held: false, press: dip(t, T), size, alpha, shape: 'dot' as const, over: 0 }; }
+    // Its size follows the camera only while it rests on the control: on the way in and out it keeps the size it lands and leaves with.
+    let size = hot(n, Math.min(Math.max(t, there(n)), T)).size;
+    if (t < there(n)) { const near = hot(n, there(n)), a = direct(n) ? hot(n - 1, start[n]!) : act.kind === 'drop' ? { x: near.x + 560, y: 1560 } : act.side ? { x: 2090, y: 640 } : { x: near.x + 440, y: 1260 }; const k = tween(t, start[n]!, there(n), direct(n) ? ease.inOutCubic : ease.outCubic), j = k * k; /* it heads for where the control will be, not after it while it still flies in */ p = bow(a, { x: lerp(near.x, q.x, j), y: lerp(near.y, q.y, j) }, k); if (direct(n) && !!list[n - 1]!.act.touch === !!act.touch) size = lerp(hot(n - 1, list[n - 1]!.at).size, size, k); }
     else if (t > last(n)) { const a = hot(n, last(n)); p = bow(a, act.side ? { x: 2110, y: a.y + 120 } : { x: a.x + 260, y: 1300 }, tween(t, last(n), end[n]!, ease.inQuad)); }
-    const over = act.kind === 'click' && Math.abs(p.x - q.x - 0) < q.w && Math.abs(p.y - q.y) < q.h;
-    return { shot: list[n]!.shot, x: p.x, y: p.y, held, press: act.kind === 'drop' ? at(t, start[n]!, start[n]! + .01) * (1 - at(t, T, T + .14)) : dip(t, T), shape: kind === 'mouse' ? act.touch || over ? 'hand' as const : 'arrow' as const : kind };
+    // It turns into a hand as it comes over the control, over the last stretch of the way in, not on one frame.
+    const over = act.kind === 'click' && q.w > 0 && q.h > 0 ? clamp(Math.min(1 - Math.abs(p.x - q.x) / q.w, 1 - Math.abs(p.y - q.y) / q.h) / .4) : 0;
+    return { shot: list[n]!.shot, x: p.x, y: p.y, held, press: act.kind === 'drop' ? at(t, start[n]!, start[n]! + .01) * (1 - at(t, T, T + .14)) : dip(t, T), size, alpha: 1, shape: act.touch ? 'dot' as const : over >= .5 ? 'hand' as const : 'arrow' as const, over };
   };
 }
 function ground(c: Context2D, tone: Tone, l: Look, t: number, k: number) {
@@ -421,11 +536,12 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
   const known = stages(b.shots, film.state), content = Object.fromEntries(Object.entries(film.shots as unknown as Record<string, Slots[ShotKind]>).map(([id, slot]) => [id, Object.fromEntries(Object.entries(slot).map(([k, v]) => [k, filled(v, known[b.shots.findIndex(r => r.id === id)] ?? {})]))])) as unknown as Record<string, Slots[ShotKind]>, wrong = [...problems(b, content), ...contradictions(b.shots, content, film.state)]; if (wrong.length) throw new Error(`This film cannot be built yet:\n${wrong.join('\n')}`);
   const { look, brand } = film, rows = b.shots, ends: number[] = []; rows.reduce((t, r, i) => ends[i] = Math.round((t + r.seconds) * 1000) / 1000, 0);
   const starts = rows.map((_, i) => ends[i - 1] ?? 0), made: { m: Made; s: Setup }[] = [];
-  rows.forEach((r, i) => { const into = rows[i - 1]?.via, before = made[i - 1], p = into === 'lift' || into === 'stay' ? before?.m.hands?.(before.s.d).part : undefined, lead = into ? LEAD[into] : 0; const s: Setup = { d: r.seconds + lead, zero: starts[i]! - lead, look, brand, tone: r.tone, into, out: i < rows.length - 1 ? r.via : undefined, big: !!r.big, world: (screen, u) => world(screen, starts[i]! - lead + u), fields: u => fieldsAt(starts[i]! - lead + u), pointer: u => { const v = pointer(starts[i]! - lead + u); return v?.shot === i ? v : undefined; }, ...(p && before ? { from: { ...p, way: (u: number) => p.way(u + before.s.d) } } : {}) }; made.push({ s, m: (SHOTS[r.kind] as Kind<ShotKind>).make(content[r.id]!, s) }); });
+  const sizes = rows.map(r => (SHOTS[r.kind] as Kind<ShotKind>).size(content[r.id]!, !!r.big)), shared = rows.map((_, i) => { if (rows[i]?.via !== 'cut' && rows[i - 1]?.via !== 'cut') return undefined; let a = i, b = i; while (rows[a - 1]?.via === 'cut') a--; while (rows[b]?.via === 'cut') b++; return Math.min(...sizes.slice(a, b + 1)); });   // lines joined by straight cuts, one after another, all keep one size
+  rows.forEach((r, i) => { const into = rows[i - 1]?.via, before = made[i - 1], p = into === 'lift' || into === 'stay' ? before?.m.hands?.(before.s.d).part : undefined, lead = into ? LEAD[into] : 0; const scr = (content[r.id] as { screen?: Screen }).screen, since = into === 'stay' && scr && scr === (content[rows[i - 1]!.id] as { screen?: Screen }).screen ? made[i - 1]!.s.since ?? made[i - 1]!.s.zero : undefined; const s: Setup = { d: r.seconds + lead, zero: starts[i]! - lead, ...(shared[i] !== undefined ? { cut: shared[i] } : {}), ...(since !== undefined ? { since } : {}), look, brand, tone: r.tone, into, out: i < rows.length - 1 ? r.via : undefined, big: !!r.big, world: (screen, u) => world(screen, starts[i]! - lead + u), fields: u => fieldsAt(starts[i]! - lead + u), pointer: u => { const v = pointer(starts[i]! - lead + u); return v?.shot === i ? v : undefined; }, ...(p && before ? { from: { ...p, way: (u: number) => p.way(u + before.s.d) } } : {}) }; made.push({ s, m: (SHOTS[r.kind] as Kind<ShotKind>).make(content[r.id]!, s) }); });
   const reach = rows.map((r): Reach => (SHOTS[r.kind] as Kind<ShotKind>).reach(content[r.id]!, { big: !!r.big, brand })), strips = rows.map((r, i) => i < rows.length - 1 ? strip(r.via!, (SHOTS[r.kind] as Kind<ShotKind>).leaves?.(content[r.id]!) ?? reach[i]!, reach[i + 1]!) : [0, 0] as const), zero = starts.map((v, i) => v - (rows[i - 1]?.via ? LEAD[rows[i - 1]!.via!] : 0));
   const table = beats(rows.map((r, i) => ({ title: `${r.id} ${r.kind}`, end: ends[i]!, job: r.job, handoff: .3, note: r.see, ...(i < rows.length - 1 && r.via ? { via: r.via } : {}) })));
   const meta = { width: FRAME[0], height: FRAME[1], duration: table.duration, fps: 30, background: rows[0]!.tone === 'night' ? look.night : look.day, pace: 'launch' as const, ...(o.free ? {} : { blueprint: b.name }),
-    shots: table.shots.map((s, i) => { const k = SHOTS[rows[i]!.kind] as Kind<ShotKind>, slot = content[rows[i]!.id]!; return k.lines(slot).length ? { ...s, type: k.size(slot, !!rows[i]!.big) } : s; }) };
+    shots: table.shots.map((s, i) => { const k = SHOTS[rows[i]!.kind] as Kind<ShotKind>, slot = content[rows[i]!.id]!; return k.lines(slot).length ? { ...s, type: made[i]!.s.cut ?? k.size(slot, !!rows[i]!.big) } : s; }) };
   const level = (t: number) => { let v = SHOTS[rows[0]!.kind].glow; rows.forEach((r, i) => { if (i) v = lerp(v, SHOTS[r.kind].glow, at(t, starts[i]! - .4, starts[i]! + .5)); }); return v; };
   const boxOf = (i: number, t: number) => made[i]!.m.hands!(t - zero[i]!).box;
   // Both shots of a strip take their place from the same curve, fastest at the cut.
@@ -442,7 +558,7 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
     const via = rows[i]!.via, cut = ends[i]!, q = t - cut; if (!via || i === rows.length - 1 || q < -SPAN[via][0]) return STILL; const [x, y] = strips[i]!, m = along(t, cut);
     if (WAY[via]) return { ...STILL, x: x * m, y: y * m };
     if (via === 'zoom') { const b = boxOf(i, t), [X, Y, w] = opening(b, openAt(t, cut)), k = w / b[2], cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; return { ...STILL, k, x: X - cx * k, y: Y - cy * k }; }
-    if (via === 'stay') return { ...STILL, y: -760 * at(t, cut - .36, cut + .4, ease.inOutCubic) };
+    if (via === 'stay') { const k = at(t, cut - .36, cut + .4, ease.inOutCubic); return { ...STILL, y: -760 * k, alpha: (1 - k) ** 2 }; }   // what does not go on rises out and fades: nothing of it may be left standing when the shot stops being drawn
     if (via === 'lift' && rows[i]!.tone === 'day' && (content[rows[i]!.id] as { screen?: Screen }).screen?.dark?.()) { const k = at(q, -.36, .2); return { ...STILL, y: 1460 * k * k, blur: 6 * k }; } /* dark glass fading over daylight is only grey: it drops out of the frame */
     if (via === 'lift') { const k = at(q, -.36, .16); return { ...STILL, ...round(1 - .08 * k, MID), blur: 20 * k, alpha: (1 - k) ** 2 }; }
     return { ...STILL, ...round(1 + .05 * at(q, -.36, .4), MID) };
@@ -450,7 +566,7 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
   const cam = (i: number) => (u: number): Cam => after(arriving(i, zero[i]! + u), leaving(i, zero[i]! + u));
   const acts: Timed[] = made.flatMap(({ m }, i) => (m.acts ?? []).map(act => ({ act, shot: i, at: zero[i]! + act.u }))).sort((x, y) => x.at - y.at);
   const surface = ({ act, shot }: Timed, t: number) => { const u = t - zero[shot]!; return onto(act.way(u), cam(shot)(u)); };
-  const pointer = pointing(acts, (n, t) => { const { act } = acts[n]!, [fx, fy] = act.tip ?? [.5, .5], r = act.rect, q = project(surface(acts[n]!, t), act.size, [r[0] + r[2] * fx, r[1] + r[3] * fy]); return { x: q.x, y: q.y, w: r[2] * q.scale * Math.min(fx, 1 - fx), h: r[3] * q.scale * Math.min(fy, 1 - fy) }; }, film.pointer ?? 'mouse');
+  const pointer = pointing(acts, (n, t) => { const { act } = acts[n]!, [fx, fy] = act.tip ?? [.5, .5], r = act.rect, q = project(surface(acts[n]!, t), act.size, [r[0] + r[2] * fx, r[1] + r[3] * fy]); const whole = act.screen?.size, fill = whole ? Math.min(1920 / whole[0], 1080 / whole[1]) : 1; return { x: q.x, y: q.y, w: r[2] * q.scale * Math.min(fx, 1 - fx), h: r[3] * q.scale * Math.min(fy, 1 - fy), size: (act.touch ? POINTER_SIZE.touch : POINTER_SIZE.arrow) * q.scale * (act.ui ?? 1) / fill }; });
   // A row can only come in with a drop when no shot before it has shown that row.
   const shows = (i: number, screen: Screen, spot: string) => rows.slice(0, i).some(r => { const slot = content[r.id] as { screen?: Screen }; return slot.screen === screen && Object.values(slot).flat().includes(spot as never); });
   const events = acts.flatMap(({ act, shot, at: T }) => act.screen ? [...(act.on ?? []).map(spot => ({ screen: act.screen!, spot, T, brings: false })), ...(act.brings ?? []).filter(spot => !shows(shot, act.screen!, spot)).map(spot => ({ screen: act.screen!, spot, T, brings: true }))] : []);
@@ -458,9 +574,13 @@ export function launchFilm<const B extends Blueprint>(b: B, film: FilmContent<B>
   const turns = rows.map((r, i) => ({ t: acts.filter(a => a.shot === i).at(-1)?.at ?? starts[i]!, f: film.state?.then?.[r.id] })), fieldsAt = (t: number) => turns.reduce((f, v) => v.f && t >= v.t ? { ...f, ...v.f } : f, film.state?.fields ?? {});
   const point = (c: Context2D, t: number) => {
     const follow = trace(); if (follow) for (const a of acts) if (!a.act.screen && Math.abs(t - a.at) < 1) follow.spots.push({ name: `${rows[a.shot]!.id} button`, box: corners(surface(a, t), a.act.size, a.act.rect), click: true, on: 0 });
-    const p = pointer(t); if (p) hand(c, p.x, p.y, { size: 112, press: p.press, shape: p.shape, held: p.held, fill: '#ffffff', line: colorLerp(look.ink, '#000000', .3) });
+    const p = pointer(t); if (p) {
+      const o = { size: p.size, press: p.press, held: p.held, fill: '#ffffff', line: colorLerp(look.ink, '#000000', .3) }, k = p.shape === 'dot' ? 0 : p.over;
+      if (k > 0 && k < 1) { hand(c, p.x, p.y, { ...o, shape: 'arrow', alpha: 1 - k, trace: false }); hand(c, p.x, p.y, { ...o, shape: 'hand', alpha: k, trace: false }); trace()?.pointers.push({ x: p.x, y: p.y, size: p.size, alpha: 1, press: p.press, shape: p.shape }); }
+      else hand(c, p.x, p.y, { ...o, shape: p.shape, alpha: p.alpha });
+    }
   };
-  const draw = (c: Context2D, g: Launch, i: number, t: number, bare = false) => { const { m, s } = made[i]!, night = s.tone === 'night'; m.draw(new Stage(c, g, rows[i]!.id, t - zero[i]!, s, cam(i), night ? look.snow : look.ink, night ? look.tint : look.accent, bare)); };
+  const draw = (c: Context2D, g: Launch, i: number, t: number, bare = false) => { const { m, s } = made[i]!, night = s.tone === 'night', kept = bare ? m.hands?.(s.d).part?.screen ?? true : false; m.draw(new Stage(c, g, rows[i]!.id, t - zero[i]!, s, cam(i), night ? look.snow : look.ink, night ? look.tint : look.accent, kept)); };
   return {
     meta, params: {},
     async setup(ctx: SetupContext) { ctx.assets.launch = prepareLaunch(ctx); for (const [n, path] of Object.entries(film.pictures ?? {})) keep(n, await ctx.loadImage(path)); },

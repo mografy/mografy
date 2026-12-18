@@ -35,7 +35,7 @@ Three product films that people call excellent, taken apart frame by frame, agai
 | A line at rest | goes on shrinking, 3–9 % a second | frozen |
 | A window at rest | still pushes, turns or sinks: 3–5 % and 3–6° a second | frozen |
 | A move | fastest about a third of the way in, then a long soft landing (`arrive`) | starts at full speed |
-| Cursor | a hand, 8–13 % of the frame's height | a small arrow |
+| Cursor | a small arrow at the interface's own size (3 % of the frame high when the interface fills it), larger only on a push-in; a hand over a control; a fingertip dot on a phone | a large hand, or a cursor too small to see where it clicks |
 | End card | 3–4.5 s, its mark made from something already on screen | a logo fades in |
 
 So for this kind of film these rules replace the general ones: [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md) 3 (2.5–4 s a shot), 11 and 12 (40 % empty, no texture), 13 (nothing drifts), 20 (a still camera) and [story.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/story.md)'s one-second settle. Everything else there still holds. A how-to, a walkthrough or an explainer keeps the general rules.
@@ -114,7 +114,7 @@ Each overlaps its neighbour by 0.2–0.4 s: the next is already arriving as the 
 - **`kinetic(ctx, line, x, y, style, time, start, options)`**: the line starts 1.3–1.5× too big, its characters arrive soft and faint from left to right in the accent's light, then it settles fast and keeps shrinking (`settle` .03). One short line at a time, 130–270 px, always alone or over something out of focus. `out` and `leave` ('up', 'blur', 'through', 'shrink') take it away. Only text typed into a real field is typed.
 - **`phrase(ctx, line, x, y, style, time, start, { step, tail, reach })`** when the words have their own times: `step: [5.7, 5.9, 6.5]` is when each can be **read** (it starts a little earlier). The line opens from its middle as words come; `tail` is the hue its newest letters still carry, and goes to the style's colour before the line leaves. `by: ''` with `caret` types it, unevenly. A line wider than the frame: the camera follows its writing edge.
 - A line of up to six CJK characters is on screen 1.2–1.7 s, all of it; the caption hold of [taste.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/taste.md) 1 stays for anything longer.
-- **`hand(ctx, x, y, { press })`** with `handPath`: 110–125 px tall, two or three presses a film. It arrives 0.1–0.2 s before the press; the control answers on the same frame.
+- **`hand(ctx, x, y, { press, size, shape })`** with `handPath`: `shape: 'arrow'` at the interface's own size (34 px when the interface fills the frame, times the camera's push), `'hand'` over a control, `'dot'` (about 60 px) on a phone; two or three presses a film. It arrives 0.1–0.2 s before the press; the control answers on the same frame. Too small to see at the press? Push in first.
 - The moment: full frame or one word alone, the largest type after the name, the most light; with a score, its only low hit. Give it a place, not a tick: the evening behind the window, the packed hall, the finished page.
 - Only when music was asked for: put the shot ends on the beat grid (`meta.tempo`), a soft air sound on each big handoff and one low `impact` on the moment ([music.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/music.md)).
 

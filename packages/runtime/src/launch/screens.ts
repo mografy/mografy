@@ -31,6 +31,8 @@ export interface Screen {
   after?: Readonly<Record<string, string>>;
   /** What it says about whom: [who, what, value]. The same who and what must read the same on every screen of a film. */
   cells?: readonly (readonly [who: string, what: string, value: string])[];
+  /** The picture it is, for a photograph: what lies under type set over it can be measured (`lightness`). */
+  picture?: string;
   draw(c: Context2D, look: Look, s: State): void;
 }
 /** The film's fields as they stand at the moment being drawn: `{name}` in any text of a screen is one of them. */
@@ -193,3 +195,31 @@ export function shotScreen(name: string, size: readonly [number, number], spots:
     if (s.hide && spots[s.hide]) fill(c, spots[s.hide]!, 10, dark() ? '#141416' : l.fill);
   } };
 }
+
+/**
+ * A photograph as a screen: a picture named in the content, covering `size` and cut at the middle. Nothing on it can be
+ * pressed; its one spot, `all`, is the whole picture, so a shot can hand it on, lift it or open from it.
+ */
+export function photoScreen(name: string, size: readonly [number, number] = [1920, 1080], o: { radius?: number } = {}): Screen {
+  return { size, radius: o.radius ?? 34, picture: name, spots: { all: [0, 0, size[0], size[1]] }, areas: ['all'], sharp: 2.4, dark: () => darkOnes.has(name), draw(c, l) {
+    const p = pictures.get(name); if (!p) { fill(c, [0, 0, ...size], 0, l.fill); return; } cover(c, p, 0, 0, size[0], size[1]);
+  } };
+}
+const lights = new Map<string, { w: number; h: number; d: Uint8ClampedArray }>();
+/**
+ * How light a part of a picture is where it covers a box of `box` proportions: `part` is [x, y, w, h] in 0–1 of that box.
+ * `mean`, and `low` and `high`, the darkest and lightest tenth: type must stand against the worst of them, not the mean.
+ * Read once per picture from a 64-wide copy.
+ */
+export function lightness(name: string, part: readonly [number, number, number, number], box: readonly [number, number] = [16, 9]): { mean: number; low: number; high: number } {
+  const key = `${name}|${(box[0] / box[1]).toFixed(3)}`, p = pictures.get(name); let g = lights.get(key);
+  if (!g) { if (!p) return { mean: 128, low: 128, high: 128 }; const w = 64, h = Math.max(1, Math.round(64 * box[1] / box[0])), c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); if (!c) return { mean: 128, low: 128, high: 128 }; cover(c as unknown as Context2D, p, 0, 0, w, h); g = { w, h, d: c.getImageData(0, 0, w, h).data }; lights.set(key, g); }
+  const { w, h, d } = g, x0 = clamp(Math.floor(part[0] * w), 0, w - 1), y0 = clamp(Math.floor(part[1] * h), 0, h - 1), x1 = clamp(Math.ceil((part[0] + part[2]) * w), x0 + 1, w), y1 = clamp(Math.ceil((part[1] + part[3]) * h), y0 + 1, h), all: number[] = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; all.push(d[i]! * .2126 + d[i + 1]! * .7152 + d[i + 2]! * .0722); }
+  all.sort((a, b) => a - b); const at = (q: number) => all[Math.min(all.length - 1, Math.floor(q * all.length))]!;
+  return { mean: all.reduce((a, b) => a + b, 0) / all.length, low: at(.1), high: at(.9) };
+}
+/** WCAG contrast of two grey levels, 0–255 (sRGB). */
+export function contrast(a: number, b: number) { const L = (v: number) => { const c = v / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }, x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+/** The grey level of a colour, 0–255. */
+export function grey(color: string) { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(color); if (!m) return 128; return parseInt(m[1]!, 16) * .2126 + parseInt(m[2]!, 16) * .7152 + parseInt(m[3]!, 16) * .0722; }

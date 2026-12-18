@@ -4,7 +4,7 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, joins, blinks, pointerProblems, launchGates, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
+import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, joins, blinks, pointerProblems, contrastProblems, straightCuts, launchGates, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
 import type { ExportRequest, GateReport, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
 import { buildScene, renderReview, SceneHost, TIMELINE_FILE } from '@mografy/render';
 import type { SharedBrowsers } from '@mografy/render';
@@ -236,7 +236,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
       return {
         ...smoothness(frames, undefined, { loop: scene.meta.loop }),
         // A launch film keeps moving while it is read: its holds are measured the other way round.
-        ...(scene.meta.pace === 'launch' ? { dead: deadTime(frames, scene.meta.shots?.at(-2)?.end), joins: joins(frames, scene.meta.shots), blinks: blinks(frames.seen ?? [], frames.step), pointer: pointerProblems(frames.traces ?? [], frames.step) }
+        ...(scene.meta.pace === 'launch' ? { dead: deadTime(frames, scene.meta.shots?.at(-2)?.end), joins: straightCuts(joins(frames, scene.meta.shots), frames, scene.meta.shots), blinks: blinks(frames.seen ?? [], frames.step), pointer: pointerProblems(frames.traces ?? [], frames.step), contrast: contrastProblems(frames.traces ?? [], frames.step) }
           : { holds: holdMotion(frames, scene.meta.shots, { captions: subtitles.captions, top: subtitles.captionStyle?.position === 'top' }) }),
         crossings: crossings(frames, subtitles.captions?.map(c => c.text)),
       };

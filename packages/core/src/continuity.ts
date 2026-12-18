@@ -13,7 +13,7 @@ import type { MotionFrames } from './smoothness.js';
  */
 export const CONTINUITY = { around: .4, thin: .4, empty: .88, sparse: .6, lost: .1, light: 42, flow: .5 } as const;
 
-export type JoinFault = 'empty' | 'unrelated' | 'flash' | 'reverses';
+export type JoinFault = 'empty' | 'unrelated' | 'flash' | 'reverses' | 'unheld';
 export interface Join {
   shot: number; time: number;
   /** When the picture is thinnest. */ at: number;
@@ -91,7 +91,26 @@ const FAULT: Record<JoinFault, (j: Join) => string> = {
   unrelated: j => `nothing before it leads to what comes at ${j.at.toFixed(2)}s`,
   flash: j => `the light changes by ${j.light} of 255 in one frame`,
   reverses: () => 'the movement turns back on its way',
+  unheld: () => 'a straight cut, but the ground does not flip or the line does not stay at its place and size',
 };
+
+/**
+ * A straight cut (`via: 'cut'`) is the one cut that may flash: when the ground flips between light and dark and a line stands
+ * at the same place and size on both sides of it, so the line carries the cut. flip: the least change of mean brightness
+ * (0–255) across it; place: how far the line's middle may move, in pixels of a frame 1920 wide; size: its height, as a share.
+ */
+export const STRAIGHT_CUT = { flip: 60, place: 24, size: .05 } as const;
+/** The joins with the straight cuts judged by that rule instead: passed whole, or failed as `unheld`. */
+export function straightCuts(list: readonly Join[], frames: MotionFrames & { traces?: readonly { lines: readonly { box: readonly number[] }[] }[] | undefined }, shots: readonly { end: number; via?: string | undefined }[] = []): Join[] {
+  const { size, data, step } = frames, count = Math.floor(data.length / Math.max(1, size)), mean = (f: number) => { const o = Math.max(0, Math.min(count - 1, f)) * size; let t = 0; for (let i = 0; i < size; i++) t += data[o + i]!; return t / size; };
+  return list.map(j => {
+    if (shots[j.shot]?.via !== 'cut') return j;
+    const c = Math.round(shots[j.shot]!.end / step), flip = Math.abs(mean(c + 2) - mean(c - 2)), a = frames.traces?.[c - 2]?.lines ?? [], b = frames.traces?.[c + 1]?.lines ?? [];
+    const mid = (x: readonly number[]) => [x[0]! + x[2]! / 2, x[1]! + x[3]! / 2] as const;
+    const held = a.some(p => b.some(q => { const [px, py] = mid(p.box), [qx, qy] = mid(q.box); return Math.hypot(px - qx, py - qy) <= STRAIGHT_CUT.place && Math.abs(p.box[3]! / q.box[3]! - 1) <= STRAIGHT_CUT.size; }));
+    return { ...j, faults: flip >= STRAIGHT_CUT.flip && held ? [] : ['unheld'] };
+  });
+}
 /** Warnings of `mografy check --motion` for the cuts that do not read as one movement. */
 export function joinWarnings(list: readonly Join[]): string[] {
   const bad = list.filter(j => j.faults.length), name = (n: number) => `S${String(n + 1).padStart(2, '0')}`;

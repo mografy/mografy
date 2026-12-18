@@ -5,6 +5,7 @@ import { BLINK, blinkNames } from './blinks.js';
 import { CONTINUITY, type Join, type JoinFault } from './continuity.js';
 import { SHOT_ID } from './scene-checks.js';
 import { POINTER_FIX, POINTER_LIMIT, type PointerFault } from './pointer.js';
+import { CONTRAST, CONTRAST_FIX } from './contrast.js';
 import type { SceneMeta } from './scene-meta.js';
 import { DEAD_TIME, type MotionEventKind, type Smoothness } from './smoothness.js';
 
@@ -16,7 +17,7 @@ import { DEAD_TIME, type MotionEventKind, type Smoothness } from './smoothness.j
  */
 export const GATES = { fps: 30, mbits: 30, shot: 5, end: 6, median: 2.6, still: DEAD_TIME.share, run: DEAD_TIME.run, twice: 2, share: .25, type: 60, moment: 1.8, momentShare: .75 } as const;
 
-export type GateName = PointerFault | 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'blink' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'moment-too-short' | 'blueprint-changed';
+export type GateName = PointerFault | 'heavy' | 'jump' | 'hard-start' | 'hard-stop' | 'skipped-frame' | 'blink' | 'not-joined' | 'shot-too-long' | 'slow-cutting' | 'still-too-long' | 'repeated-handoff' | 'type-too-small' | 'low-contrast' | 'moment-too-short' | 'blueprint-changed';
 export interface GateFailure { gate: GateName; /** Seconds into the film. */ time?: number; /** S01, S02, … */ shot?: string; value: string; limit: string; fix: string }
 export interface GateReport { /** False for a film of another pace: nothing is asked of it. */ applies: boolean; failures: GateFailure[]; /** Seconds of film. */ duration?: number }
 
@@ -44,6 +45,7 @@ const JOIN: Record<JoinFault, { value: (j: Join) => string; limit: string }> = {
   unrelated: { value: j => `${Math.round(j.carried * 100)} % of the new picture comes from the one before`, limit: `${CONTINUITY.lost * 100} % at least` },
   flash: { value: j => `the light changes ${j.light} of 255 in one frame`, limit: `${CONTINUITY.light} at most` },
   reverses: { value: () => 'the movement turns back at the cut', limit: 'one direction' },
+  unheld: { value: () => 'a straight cut that nothing carries', limit: 'a straight cut only where the ground flips and the line stays at its place and size' },
 };
 
 /** Everything that keeps a launch film from being exported. `fps`: the frame rate it is exported at. */
@@ -54,9 +56,12 @@ export function launchGates(meta: Pick<SceneMeta, 'shots' | 'pace' | 'duration' 
   if ((o.fps ?? 30) > GATES.fps) out.push({ gate: 'heavy', value: `${o.fps} frames a second`, limit: `${GATES.fps}`, fix: 'set "fps": 30 with "samples": 16 and "shutter": 180 under "render" in mografy.json: browsers drop frames of a film this busy at more' });
   const table = meta.blueprint === undefined ? undefined : BLUEPRINTS[meta.blueprint];
   if (table && table !== tableOf(shots)) { const a = table.split(' | '), b = tableOf(shots).split(' | '), i = a.findIndex((r, n) => r !== b[n]); out.push({ gate: 'blueprint-changed', ...(i >= 0 ? { shot: name(Math.min(i, last)) } : {}), value: b[i] ?? `${b.length} shots`, limit: i >= 0 ? a[i]! : `${a.length} shots`, fix: `the '${meta.blueprint}' blueprint is what makes the film work: put its table back and change the content only. When the person asked for a design of their own, build it with launchFilm(table, content, { free: true })` }); }
-  for (const e of motion.events) { const g = EVENT[e.kind]; if (g) out.push({ gate: g.gate, time: e.time, ...at(e.time), value: g.value(e.diff), limit: g.limit, fix: g.fix }); }
+  // A straight cut changes the whole picture on purpose: `unheld` judges it, not the jump of its one frame.
+  const cuts = shots.flatMap(s => s.via === 'cut' ? [s.end] : []), atCut = (t: number) => cuts.some(c => Math.abs(t - c) <= 1.5 / (o.fps ?? 30));
+  for (const e of motion.events) { const g = EVENT[e.kind]; if (g && !(e.kind === 'jump' && atCut(e.time))) out.push({ gate: g.gate, time: e.time, ...at(e.time), value: g.value(e.diff), limit: g.limit, fix: g.fix }); }
   for (const b of motion.blinks ?? []) out.push({ gate: 'blink', time: b.time, ...at(b.time), value: `${blinkNames(b)} gone for ${b.frames} frame${b.frames > 1 ? 's' : ''}, then back`, limit: `nothing that stands there may go and come back within ${BLINK.most} frames`, fix: 'keep the old one drawn until the new one covers it whole, and only then take it away' });
   for (const p of motion.pointer ?? []) out.push({ gate: p.fault, time: p.time, ...at(p.time), value: p.value, limit: POINTER_LIMIT[p.fault], fix: POINTER_FIX[p.fault] });
+  for (const c of motion.contrast ?? []) out.push({ gate: 'low-contrast', time: c.time, ...at(c.time), value: `"${c.text}" at ${c.ratio.toFixed(1)}:1 over its photograph`, limit: `${CONTRAST.least}:1`, fix: CONTRAST_FIX });
   for (const j of motion.joins ?? []) for (const f of j.faults) out.push({ gate: 'not-joined', time: j.at, shot: `${name(j.shot)}→${name(j.shot + 1)}`, value: JOIN[f].value(j), limit: JOIN[f].limit, fix: 'one thing must carry the cut: both shots on one strip, a thing that opens or is lifted into the next shot, or the same screen that stays' });
   lengths.forEach((n, i) => { const most = i === last ? GATES.end : GATES.shot; if (n > most + 1e-6) out.push({ gate: 'shot-too-long', time: secs(starts[i]!), shot: name(i), value: `${secs(n)} s`, limit: `${most} s`, fix: 'cut it in two, or show less in it' }); });
   const sorted = [...lengths].sort((a, b) => a - b), median = sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;

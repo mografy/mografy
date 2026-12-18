@@ -310,7 +310,7 @@ const host = {
     traced = [];
     const words = watchWords(canvas), things = seen ? watchSeen(canvas) : undefined;
     try { for (const [i, t] of times.entries()) {
-      words.frame(); things?.frame(); if (seen) { const now = { pointers: [], spots: [], lines: [] }; traced.push(now); (globalThis as { mografyTrace?: FrameTrace }).mografyTrace = now; }
+      words.frame(); things?.frame(); if (seen) { const now = { pointers: [], spots: [], lines: [], contrast: [] }; traced.push(now); (globalThis as { mografyTrace?: FrameTrace }).mografyTrace = now; }
       runtime.render(t);
       c.fillStyle = '#000'; c.fillRect(0, 0, out.width, out.height); c.drawImage(canvas, 0, 0, out.width, out.height);
       const rgba = c.getImageData(0, 0, out.width, out.height).data;

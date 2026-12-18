@@ -493,20 +493,29 @@ export function light(t: Target2D, g: Glow) {
 const HAND = 'M-5 2 C-5 -2 5 -2 5 2 L5 30 C6 25 15 25 15.5 30 L16 34 C17 29 26 29.500 26 35 L26.500 38 C28 34 36 35 36 41 L36 58 C36 72 29 82 14 82 C3 82 -4 77 -10 67 L-23 45 C-26 39 -19 35 -14.500 39 L-5 49 Z';
 const ARROW = 'M0 0 L0 72 L16.500 57 L28 84 L41 78.500 L29.500 52.500 L52 52.500 Z';
 /** What `mografy check --motion` follows on every frame (nothing unless it is looking): the pointer, the controls and the lines of type. */
-export interface Trace { pointers: { x: number; y: number; size: number; alpha: number; press: number; held?: boolean }[]; spots: { name: string; box: readonly number[]; click: boolean; on: number }[]; lines: { box: readonly [x: number, y: number, w: number, h: number]; text: string }[] }
+export interface Trace { pointers: { x: number; y: number; size: number; alpha: number; press: number; held?: boolean; shape?: string }[]; spots: { name: string; box: readonly number[]; click: boolean; on: number }[]; lines: { box: readonly [x: number, y: number, w: number, h: number]; text: string }[]; /** Type set over a photograph: its contrast against the worst of what lies under it. */ contrast?: { text: string; ratio: number }[] }
 export const trace = (): Trace | undefined => (globalThis as { mografyTrace?: Trace }).mografyTrace;
 /**
  * A pointer whose tip is at (x, y): a pointing hand, or with `shape: 'arrow'` an arrow. `size` is its height (about a tenth of
  * the frame, the same in the whole film); `press` 0–1 dips it; `held` while it carries something. It comes from outside the
  * frame and goes out of it: it is never faded in or out on the picture.
  */
-export function hand(t: Target2D, x: number, y: number, o: { size?: number; press?: number; alpha?: number; fill?: string; line?: string; tilt?: number; shape?: 'hand' | 'arrow'; held?: boolean } = {}) {
-  const c = native(t), a = o.alpha ?? 1; if (a <= .002) return; const arrow = o.shape === 'arrow';
-  trace()?.pointers.push({ x, y, size: o.size ?? 104, alpha: a, press: o.press ?? 0, ...(o.held ? { held: true } : {}) });
-  const s = (o.size ?? 104) / 84 * (1 - .12 * (o.press ?? 0)), p = new Path2D(arrow ? ARROW : HAND), line = o.line ?? '#17131d';
-  c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate((o.tilt ?? (arrow ? 0 : -8)) * Math.PI / 180); c.scale(s, s); c.lineJoin = c.lineCap = 'round';
-  c.save(); c.shadowColor = 'rgba(0, 0, 0, .35)'; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = line; c.strokeStyle = line; c.lineWidth = 7; c.stroke(p); c.restore();
-  c.fillStyle = o.fill ?? '#fff'; c.strokeStyle = line; c.lineWidth = 4; c.fill(p); c.stroke(p);
+export function hand(t: Target2D, x: number, y: number, o: { size?: number; press?: number; alpha?: number; fill?: string; line?: string; tilt?: number; shape?: 'hand' | 'arrow' | 'dot'; held?: boolean; /** Leave it out of the trace: a caller drawing one pointer in two shapes traces it once. */ trace?: boolean } = {}) {
+  const c = native(t), a = o.alpha ?? 1; if (a <= .002) return; const shape = o.shape ?? 'hand', arrow = shape === 'arrow', size = o.size ?? 104, press = o.press ?? 0, line = o.line ?? '#17131d';
+  if (o.trace !== false) trace()?.pointers.push({ x, y, size, alpha: a, press, shape, ...(o.held ? { held: true } : {}) });
+  c.save(); c.globalAlpha *= a; c.translate(x, y);
+  if (shape === 'dot') {
+    // A fingertip on glass: a soft disc that presses in, and a ring that goes out from it.
+    const r = size / 2;
+    if (press > 0) { c.save(); c.globalAlpha *= .55 * press; c.strokeStyle = o.fill ?? '#fff'; c.lineWidth = r * .14; c.beginPath(); c.arc(0, 0, r * (1.05 + .7 * press), 0, Math.PI * 2); c.stroke(); c.restore(); }
+    c.save(); c.shadowColor = 'rgba(0, 0, 0, .3)'; c.shadowBlur = r * .5; c.shadowOffsetY = r * .12; c.fillStyle = 'rgba(255, 255, 255, .5)';   /* what it presses still reads through it */ c.beginPath(); c.arc(0, 0, r * (1 - .14 * press), 0, Math.PI * 2); c.fill(); c.restore();
+    c.strokeStyle = 'rgba(20, 20, 28, .34)'; c.lineWidth = Math.max(1, r * .06); c.beginPath(); c.arc(0, 0, r * (1 - .14 * press), 0, Math.PI * 2); c.stroke();
+    c.restore(); return;
+  }
+  const s = size / 84 * (1 - .12 * press), p = new Path2D(arrow ? ARROW : HAND), w = Math.max(.7, 84 / Math.max(24, size));
+  c.rotate((o.tilt ?? (arrow ? 0 : -8)) * Math.PI / 180); c.scale(s, s); c.lineJoin = c.lineCap = 'round';
+  c.save(); c.shadowColor = 'rgba(0, 0, 0, .35)'; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = line; c.strokeStyle = line; c.lineWidth = 7 * Math.min(1, w * .6); c.stroke(p); c.restore();
+  c.fillStyle = o.fill ?? '#fff'; c.strokeStyle = line; c.lineWidth = 4 * Math.min(1.6, w * .7); c.fill(p); c.stroke(p);
   if (!arrow) { c.lineWidth = 3.2; c.beginPath(); for (const [lx, y0, y1] of [[5, 30, 46], [15.700, 34, 48], [26.200, 38, 50]] as const) { c.moveTo(lx, y0); c.lineTo(lx, y1); } c.stroke(); }
   c.restore();
 }

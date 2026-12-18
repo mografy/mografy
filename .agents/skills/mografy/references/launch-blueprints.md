@@ -1,6 +1,6 @@
 # Launch films from a blueprint
 
-A launch film is **filled in, not designed**: three tables of shots whose length, order, camera, light, type and handoffs are set, and nineteen ready-made shots that draw them. You choose the table and write what is on the screens. Design a film of your own only when the person asks for one. Why each rule is there: [launch-film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-film.md).
+A launch film is **filled in, not designed**: three tables of shots whose length, order, camera, light, type and handoffs are set, and twenty-three ready-made shots that draw them. You choose the table and write what is on the screens. Design a film of your own only when the person asks for one. Why each rule is there: [launch-film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/launch-film.md).
 
 ```sh
 npx mografy add projects/ blueprint-tool    # or blueprint-app, blueprint-statement: a whole film to refill
@@ -41,7 +41,7 @@ Two fit? Take the one whose screens you can fill with true content. A second fil
 
 A viewer knows how a computer works. One thing that happens by itself and the film is not believed.
 
-- **You name controls; you never place a pointer.** `press` (`spot`), `drop` (`spot`, `lights`), `detail` (`tap` or `spot`), `choose` (`spots`, `button`), `tilt` (`tap`) and `cta` say what is used. The film moves one pointer over everything: in from outside the frame, a third of a second at rest on the control, the press, then the change, then on or out. An arrow; a hand over what can be pressed; a finger on a phone. `pointer: 'hand'` or `'arrow'` in the content keeps one shape.
+- **You name controls; you never place a pointer.** `press` (`spot`), `drop` (`spot`, `lights`), `detail` (`tap` or `spot`), `choose` (`spots`, `button`), `tilt` (`tap`) and `cta` say what is used. The film moves one pointer over everything: in from outside the frame, a third of a second at rest on the control, the press, then the change, then on or out. A small arrow, as large as it would be on the interface (3 % of the frame high when the interface fills the frame), which grows only when the camera pushes in; it turns into a hand as it comes over what can be pressed; on a phone a fingertip dot that is put down on the control, presses with a ripple and is lifted (it never travels in from the edge). A large button of its own (`cta`) counts as a close shot of a real one, so the pointer is as much larger. There is no setting for its size or shape. Where a press would be too small to see (a wide or tilted shot), push in first or make the press a close shot (`press`, `detail`).
 - **Write the real steps first**, as someone using the product would do them, then fill the table with them. Each press must cause the next screen: a button that says Export opens the export dialog, not a list. No screen that does? Another control, or another case.
 - **What happened stays.** The film keeps the state of each screen object: a row that was ticked is ticked in every later shot, and the row in `lights` is not in the list until the drop brings it. So use one object for one screen; do not draw a "before" and "after" by hand.
 - **A number is written once.** `state: { fields: { usual: 80, more: 40, order: 120 }, totals: { order: ['usual', 'more'] }, then: { S14: { clashes: 0 } } }`, and `{order}` in any text. A total that does not add up, an unknown field, or the same person's same value read two ways stops the film, with the shot.
@@ -130,7 +130,7 @@ When the person asks for another order or their own idea, write a table of your 
 | S14 | 2.2 | what to do next, as one lit button | `cta` | `line` | ≤ 4 | `zoom` |
 | S15 | 3.6 | the mark, the name, the address | `end` | `line`? | ≤ 6 | — |
 
-## The nineteen shots
+## The twenty-three shots
 
 | Kind | What it does | Length | Fill | Its line, at most |
 | --- | --- | --- | --- | --- |
@@ -152,20 +152,29 @@ When the person asks for another order or their own idea, write a table of your 
 | `done` | A ring is drawn, a tick lands in it, and a line says what is true now. | 1.7–3 s | `line` | 5 words, 30 letters |
 | `wall` | Everything there is, laid out as a floor the camera glides over; then it falls out of focus under a line. | 2.4–4.2 s | `screens` (4–8), `line` | 5 words, 28 letters |
 | `cta` | One lit button, as large as the frame allows, pressed. | 1.6–3.2 s | `line` | 4 words, 22 letters |
+| `frame` | A photograph in a rounded card that carries the shot; up to four small parts of the interface land on its edge (`bits`), one can grow from behind it (`grow`). | 2–4 s | `screen` (a `photoScreen`), `bits`? [≤4], `grow`?, `line`? | 5 words, 30 letters |
+| `backdrop` | A photograph fills the frame and keeps pushing in; a headline stands bottom left over a shade the shot sets for it, a pane of the interface (`glass`) beside it. | 2–4.5 s | `screen` (a `photoScreen`), `line`, `glass`? | 6 words, 34 letters |
+| `carousel` | Cards slide by, soft while fast, and slow until the one at `keep` stands in the middle, larger: it is handed on. | 2.4–4 s | `cards` [3–7], `keep`, `line`? | 5 words, 28 letters |
+| `aside` | Two or three rows of a line on the left; the interface scrolls by on the right. | 2.4–4.2 s | `line`, `screen` (taller than the part shown) | 8 words, 42 letters |
 | `end` | The last card: a ring of light closes into the mark, the name is written beside it, the address under both. | 2.8–4.6 s | `line`? | 6 words, 34 letters |
 
 `say` takes `big: true` in the table for an opening word that fills the frame. `?` is optional.
 
-## The nine ways from one to the next
+**Photographs** (`photoScreen(picture, size)`): real free-licence photographs, listed for the person first, under 500 KB, with `assets/CREDITS.md`; no one who can be recognised unless the person approved that portrait. A photograph goes on by `stay`: `backdrop` into `backdrop` keeps it and its push (two or three shots at most), `backdrop` into `frame` shrinks it into the card, `carousel` into `frame` or `tilt` takes the kept card. The headline of `backdrop` is measured against the photograph on every frame (`low-contrast`): put the calm part of the photograph bottom left.
+
+**In 9:16** (decided, not built yet; launch films are 16:9 today): `aside` puts its line on top and the interface below it, scrolling; `backdrop` keeps its headline in the lower third and its pane above it; `frame` and `carousel` stack their line over the card.
+
+## The ten ways from one to the next
 
 | `via` | What carries the cut | When |
 | --- | --- | --- |
 | `slide`, `rise`, `sink` | Both shots on one strip; the camera goes right, down or up it | Nothing in common. Not out of `press`; only `rise` into it |
-| `stay` | The same screen; the camera moves on | Same screen, into `press`, `drop` or `choose` |
+| `stay` | The same screen; the camera moves on | Same screen, into `press`, `drop`, `choose`, `frame` or `backdrop` |
 | `lift` | The part stays and comes forward, the rest falls away | `tilt` or `drop` into `detail`, same screen |
 | `zoom` | The thing handed on opens, the next shot is inside | Out of a control, a row, a ring, a number |
 | `flood`, `iris` | The other ground opens out of the thing handed on, or out of the press | Night to day or back |
 | `fold` | The whole frame becomes a card and goes up; the next follows it | Night to day or back, with nothing to open |
+| `cut` | A straight cut: the ground flips, the line stays at its place and size and the next line takes it | Night to day or back, from `say` or `type` into `say`; the two lines are set at one size. The gate fails any straight cut where the ground does not flip or the line moves |
 
 `allowed(a, b, groundChanges, sameScreen)` (from `@mografy/runtime/launch`) lists what may stand between two kinds, best first. No way more than a quarter of the cuts.
 
@@ -180,15 +189,17 @@ When the person asks for another order or their own idea, write a table of your 
 | `hard-start`, `hard-stop` | The first or last frame of a move at most 60 % of its fastest |
 | `skipped-frame` | No frame inside a move under 40 % of its neighbours |
 | `blink` | No word or picture that stands there may go and come back within 10 frames |
-| `cursor-jumps`, `cursor-appears`, `cursor-size`, `two-cursors` | 240 px a frame; in and out only past the edge, never faded; one size; one at a time |
+| `cursor-jumps`, `cursor-appears`, `cursor-size`, `two-cursors` | 240 px a frame; in and out only past the edge, never faded; its size changes 12 % a frame at most, only with the camera; one at a time |
+| `cursor-small` | Where it presses: an arrow 26 px high, a fingertip 40 px. Push in before the press instead of drawing it larger |
 | `cursor-misses`, `cursor-rushed`, `no-cause` | It presses a control (6 px beside it at most), stands on it 3 frames first, and nothing changes before its press |
 | `cursor-covers` | Over a line of type for 8 frames at most |
-| `not-joined` | No cut with an empty frame, a newcomer nothing leads to, a flash, or a turn back |
+| `not-joined` | No cut with an empty frame, a newcomer nothing leads to, a flash, or a turn back; a straight cut (`cut`) only with the ground flipping and the line held (24 px, 5 % of its size) |
 | `shot-too-long` | 5 s; the last shot 6 s |
 | `slow-cutting` | Half of the shots under 2.6 s |
 | `still-too-long` | Nothing moves for at most 30 % of the film and 1.5 s at a time |
 | `repeated-handoff` | One `via` for a quarter of the cuts at most |
 | `type-too-small` | 60 px in a frame 1080 high (the interface is not counted) |
+| `low-contrast` | 4.5 : 1 between a line over a photograph and the lightest (or darkest) tenth under its glyphs, on every frame |
 | `moment-too-short` | 1.8 s, and three quarters of the median shot |
 | `blueprint-changed` | The table is the blueprint's |
 
