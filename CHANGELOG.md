@@ -12,7 +12,9 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
-## Unreleased
+## Mografy Triangulum v0.1.8 — 2026-12-19
+
+A fix release after v0.1.7: faster exports and opening, safer editing, and fewer panels in the editor.
 
 ### Changed
 

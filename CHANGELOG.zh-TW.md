@@ -12,7 +12,9 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
-## Unreleased
+## Mografy Triangulum v0.1.8 — 2026-12-19
+
+v0.1.7 之後的修復版：匯出和開檔更快、編輯更安全，也拿掉編輯器裡用不到的面板。
 
 ### 變更
 
