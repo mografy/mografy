@@ -21,6 +21,10 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **Eight or more motion samples are mixed on the graphics card** when the film is drawn there: one picture is read back per frame instead of one per sample. A 16-sample export takes about 10 % less time. Pixels differ by at most one level of 256.
 - **Opening a film no longer keeps the computer busy** — the check after opening runs on the graphics card on macOS and Windows, once the player has been open for 15 seconds, and never beside other background work or an export; the project list's picture comes from the player itself. For a large 3D film the work after opening went from 73 s of every core to about 2 s.
 
+### Removed
+
+- **The editor's colour and style pages** — the player is for watching and checking a film; your agent writes the film's look to `style.md` and changes colours in the scene when you ask. Colours swapped in an earlier version still show. Films open faster the first time: the player no longer sets the whole film up a second time to find its colours.
+
 ### Security
 
 - **A film can no longer change your projects through the editor** — every change now needs a key that only the player's own page and the commands on your computer have, and the page may only connect to the editor itself, so a scene cannot send your files to another site. Scenes that load something from the web while playing must bring it into `assets/`. The player and the `mografy` command (or MCP server) must be the same version: restart both after updating. A film still runs inside the editor page, so open only projects you trust.

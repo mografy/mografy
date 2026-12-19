@@ -9,7 +9,6 @@ import type { Effects } from './EffectsPanel.js';
 import { AudioPanel, MusicVolume } from './AudioPanel.js';
 import { FrameReview } from './FrameReview.js';
 import { Subtitles } from './Subtitles.js';
-import { DesignPanel, useColourCount } from './DesignSystem.js';
 import { basename, transitionName } from './format.js';
 import { useT } from './i18n.js';
 import { addCaption, captionsInShot, captionsOf, deleteCaption, freeTimeIn, pasteCaptions, sceneSubtitles, setCaption, shotIndexAt, styleCaptions } from './captions.js';
@@ -23,8 +22,6 @@ import type { TimelineState } from './timeline-edit.js';
 import type { ScenePlayer } from './player.js';
 import { Block, Choices, secs, Stepper, TimeBar, Toggle } from './PanelControls.js';
 
-/** The film's own pages, opened from its panel: a back button returns. */
-type Page = 'design';
 /** The panel's three tabs: the whole film, the shot (picked or under the playhead), and the rarer tools. */
 type Tab = 'film' | 'shot' | 'more';
 /** Two shots meet no closer than this (core's shot_set keeps each at least a clip long). */
@@ -37,21 +34,16 @@ const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
  * at the bottom. A small kind label sits over the name, so it always says what you are looking at. Collapsed, the
  * panel is a narrow strip that names the selection; a click opens it again.
  */
-export function Inspector({ snapshot, session, values, onParam, onReset, effects, previewEffects, playing, sound, savingEffects, effectsError, onEffects, onEffectsPreview, editor, player, onSeek, designRequest, collapsed = false, onCollapse }: {
+export function Inspector({ snapshot, session, values, onParam, onReset, effects, previewEffects, playing, sound, savingEffects, effectsError, onEffects, onEffectsPreview, editor, player, onSeek, collapsed = false, onCollapse }: {
   snapshot: Snapshot | null; session: Session; values: ParameterValues;
   onParam(id: string, value: ParameterValue): void; onReset(id: string): void;
   effects: Effects; previewEffects: boolean; playing: boolean; sound: string;
   savingEffects: boolean; effectsError: string; onEffects(next: Effects): void; onEffectsPreview(enabled: boolean): void;
-  editor: TimelineEditor; player: ScenePlayer | null; onSeek(t: number): void; designRequest: number;
+  editor: TimelineEditor; player: ScenePlayer | null; onSeek(t: number): void;
   collapsed?: boolean; onCollapse?(collapsed: boolean): void;
 }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('film');
-  const [page, setPage] = useState<Page | null>(null);
-  // A colour picked on the film's panel opens the design page on it.
-  const [focusColour, setFocusColour] = useState<string | undefined>(undefined);
-  // The film panel's swatches: the colours the film draws with, most used first, counted once the project has settled.
-  const [colourCount, scanBox, filmColours] = useColourCount(snapshot, editor, values);
   // In a film whose layers are its shots, a moved cut shows here before the new scene version carries it.
   const [seqEnds, setSeqEnds] = useState<{ version: string; ends: number[] } | null>(null);
   const drag = useRef<TimelineState | null>(null);
@@ -59,14 +51,10 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const [typing, setTyping] = useState<{ shot: number; at: number; n: number } | null>(null);
   useEffect(() => { setTyping(null); }, [snapshot?.projectDir]);
   const clear = () => { editor.selectTransition(null); editor.selectShot(null); editor.selectMedia(null); };
-  const open = (p: Page, colour?: string) => { setFocusColour(colour); setPage(p); };
-  // ⌘K "design system" opens the design page.
-  useEffect(() => { if (designRequest) { clear(); setTab('film'); open('design'); } }, [designRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking something on the timeline shows it on the shot tab.
   const picked = editor.shot !== null ? `shot:${editor.shot}` : editor.transition !== null ? `tr:${editor.transition}` : editor.media ? `media:${editor.media.id}` : null;
   const [lastPicked, setLastPicked] = useState(picked);
-  if (lastPicked !== picked) { setLastPicked(picked); if (picked) { setPage(null); setTab('shot'); } }
-  useEffect(() => { setPage(null); }, [snapshot?.projectDir]);
+  if (lastPicked !== picked) { setLastPicked(picked); if (picked) setTab('shot'); }
 
   // T or the transport's button asks for a subtitle; the handler is set below, once the shots are known.
   const onAsk = useRef<(() => void) | null>(null);
@@ -95,7 +83,6 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   // A video or sound clip the AI placed: its name, its time and its volume.
   const mediaKind = editor.media?.kind;
   const clip = mediaKind ? (mediaKind === 'video' ? state?.edits.video : state?.edits.audio)?.find(c => c.id === editor.media!.id) : undefined;
-  const pageLabel: Record<Page, string> = { design: t.tabDesign };
   const caps = captionsOf(state);
   const sceneSubs = sceneSubtitles(snapshot, state?.layers ?? [], values);
   // T or the transport's button: type a subtitle into the shot at the playhead (the film, without shots), here.
@@ -105,7 +92,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
     const span = i < 0 ? { in: 0, out: duration } : { in: i ? ends[i - 1]! : 0, out: ends[i]! };
     const at = freeTimeIn(caps, span, time);
     if (at === null) { editor.flash(t.captionNoRoom, true); return; }
-    onCollapse?.(false); setPage(null); setTab(i >= 0 ? 'shot' : 'film');
+    onCollapse?.(false); setTab(i >= 0 ? 'shot' : 'film');
     if (i >= 0) editor.selectShot(i); else clear();
     setTyping(x => ({ shot: i, at, n: (x?.n ?? 0) + 1 }));
   };
@@ -155,7 +142,7 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
   const trName = (x: (typeof trs)[number]) => transitionName(x.name?.replace(/^S\d+\s*[-–→]\s*S\d+\s*/, '') || x.name || t.transitions, t.trNames);
   const trLabel = (x: (typeof trs)[number] | undefined) => x ? `${trName(x)} ${secs(x.end - x.start)}s` : t.inspTrNone;
 
-  let kind: string, titleText: string, body: ReactNode, brief: string, sub = '', back: (() => void) | null = null;
+  let kind: string, titleText: string, body: ReactNode, brief: string, sub = '';
   const shotIndex = editor.shot ?? Math.min(playShot, shots.length - 1);
   const shotPick = tab === 'shot' && !tr && !clip ? shots[shotIndex] : undefined;
   if (tab === 'shot' && !shots.length && !tr && !clip) {
@@ -242,25 +229,12 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       <AudioPanel key={snapshot.projectDir} snapshot={snapshot} session={session} sound={sound} />
       <FrameReview key={snapshot.projectDir} snapshot={snapshot} session={session} />
     </>;
-  } else if (page) {
-    kind = film; titleText = pageLabel[page]; back = () => setPage(null); brief = pageLabel[page];
-    body = <>
-      <Parameters snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} subtitles={null} />
-      {snapshot.scene && snapshot.project ? <DesignPanel key={focusColour ?? ''} snapshot={snapshot} session={session} editor={editor} player={player} values={values} onSeek={onSeek} focus={focusColour} /> : null}
-    </>;
   } else {
     // As in the design: the film's size, length and frame rate small above, 整部影片 as the title.
     const length = `${Math.floor(duration / 60)}:${String(Math.round(duration % 60)).padStart(2, '0')}`;
     kind = meta ? `${meta.width} × ${meta.height} · ${length} · ${meta.fps} fps` : film; titleText = t.xFilm;
     brief = `${t.xFilm} · ${length}`;
-    const swaps = snapshot.project?.colors ?? {};
     body = <>
-      {snapshot.scene && snapshot.project ? <Block label={t.xColours} aside={<button className="x-link" aria-label={`${t.tabDesign} · ${colourCount ? t.xColoursAll(colourCount) : t.xColoursAllPlain}`} onClick={() => open('design')}>{colourCount ? t.xColoursAll(colourCount) : t.xColoursAllPlain} ›</button>}>
-        <div className="x-swatches">
-          {filmColours.length ? filmColours.slice(0, 6).map(hex => <button key={hex} className="x-swatch" style={{ background: swaps[hex] ?? hex }} aria-label={t.xColourEdit(swaps[hex] ?? hex)} title={swaps[hex] ?? hex} onClick={() => open('design', hex)} />)
-            : colourCount === null ? <span className="x-faint">{t.dsScanning}</span> : null}
-        </div>
-      </Block> : null}
       {!shots.length ? styleBlock : null}
       {!shots.length ? captionBlock(-1, { in: 0, out: duration }) : null}
       <Subtitles snapshot={snapshot} values={values} onChange={onParam} onReset={onReset} layers={state?.layers ?? []} player={player} onSeek={onSeek} unbound />
@@ -272,25 +246,22 @@ export function Inspector({ snapshot, session, values, onParam, onReset, effects
       <span className="x-strip-cue">{t.xExpandShort}</span>
       <span className="x-strip-text"><b>{titleText}</b><small>{brief}</small></span>
     </button>
-    {scanBox}
   </aside>;
   return (
       <aside className="inspector">
         <div className="x-tabbar">
           <div className="x-tabs" role="tablist" aria-label={film}>
             {([['film', t.xTabFilm], ['shot', t.xTabShot], ['more', t.xTabMore]] as [Tab, string][]).map(([id, label]) =>
-              <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { if (id !== 'shot') clear(); setTab(id); setPage(null); }}>{label}</button>)}
+              <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { if (id !== 'shot') clear(); setTab(id); }}>{label}</button>)}
           </div>
           {onCollapse ? <button className="x-collapse" aria-label={t.xCollapse} title={`${t.xCollapse} ⌘⌥B`} aria-keyshortcuts="Meta+Alt+B" onClick={() => onCollapse(true)}>{t.xCollapseShort}</button> : null}
         </div>
         <header className="insp-head">
-          {back ? <button className="insp-back" onClick={back} aria-label={t.inspBack(film)}>{t.inspBack(film)}</button>
-            : <span className="insp-kind">{kind}</span>}
+          <span className="insp-kind">{kind}</span>
           <h2 className="insp-title">{titleText}</h2>
           {sub ? <p className="x-meta">{sub}</p> : null}
         </header>
         <section className="inspector-content" role="tabpanel" aria-label={titleText}>{body}</section>
-        {scanBox}
       </aside>
   );
 }

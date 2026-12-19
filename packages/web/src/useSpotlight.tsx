@@ -7,7 +7,6 @@ import { FilmSlateIcon } from '@phosphor-icons/react/dist/csr/FilmSlate';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { FrameCornersIcon } from '@phosphor-icons/react/dist/csr/FrameCorners';
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix';
-import { PaletteIcon } from '@phosphor-icons/react/dist/csr/Palette';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { PanelIcon } from './icons.js';
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
@@ -22,10 +21,10 @@ import type { TimelineEditor } from './useTimeline.js';
 export interface SpotlightInputs {
   snapshot: Snapshot | null; player: ScenePlayer | null; view: PlayerView; timeline: TimelineEditor;
   showProjects: boolean; seekTo(time: number): void; showExport(resume: boolean): void;
-  toggleProjects(): void; toggleGuides(): void; openDesign(): void; openSettings(): void; openBatch(): void;
+  toggleProjects(): void; toggleGuides(): void; openSettings(): void; openBatch(): void;
 }
 
-export function useSpotlight({ snapshot, player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides, openDesign, openSettings, openBatch }: SpotlightInputs) {
+export function useSpotlight({ snapshot, player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides, openSettings, openBatch }: SpotlightInputs) {
   const t = useT();
   const meta = snapshot?.scene?.meta, projectDir = snapshot?.projectDir;
   const [spotOpen, setSpotOpen] = useState(false);
@@ -40,7 +39,6 @@ export function useSpotlight({ snapshot, player, view, timeline, showProjects, s
       { id: 'c-play', group: 'command', label: view.playing ? t.pause : t.play, keywords: 'play pause space 播放 暫停', hint: 'Space', icon: <PlayIcon size={16} />, run: () => player?.toggle() },
       ...(snapshot?.scene ? [{ id: 'c-export', group: 'command' as const, label: t.export, keywords: 'export render mp4 匯出', icon: <ExportIcon size={16} />, run: () => showExport(snapshot?.render?.state === 'running') }] : []),
       { id: 'c-batch', group: 'command', label: t.batchExport, keywords: 'batch export queue 批次 匯出', icon: <StackIcon size={16} />, run: openBatch },
-      { id: 'c-design', group: 'command', label: t.designSystem, keywords: 'design system colours colors 設計 顏色', icon: <PaletteIcon size={16} />, run: openDesign },
       { id: 'c-settings', group: 'command', label: t.settings, keywords: 'settings preferences language 設定 語言', icon: <GearSixIcon size={16} />, run: openSettings },
       { id: 'c-projects', group: 'command', label: showProjects ? t.hideProjects : t.showProjects, keywords: 'projects sidebar 專案', hint: 'P', icon: <PanelIcon side="left" size={16} />, run: toggleProjects },
       // The timeline's names-column menu, findable here too.

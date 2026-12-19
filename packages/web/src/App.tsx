@@ -44,7 +44,6 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const t = DICTS[settings.lang];
   const rightPanel = usePanelWidth('mografy.panel.right', 312, 260, 600);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [designRequest, setDesignRequest] = useState(0);
   const session = useSession(), { snapshot } = session;
   const projectDir = snapshot?.projectDir;
   // A workspace with no film yet opens on the start screen; the placeholder project behind it stays hidden.
@@ -90,7 +89,7 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const playerError = view.error;
   const projectsKey = `${projectDir}|${welcome}|${snapshot?.scene?.version ?? ''}|${snapshot?.project?.name ?? ''}|${snapshot?.thumbnail ?? ''}`;
   const spot = useSpotlight({ snapshot, player: scene.player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides,
-    openDesign: () => setDesignRequest(n => n + 1), openSettings: () => setSettingsOpen(true), openBatch: showBatch });
+    openSettings: () => setSettingsOpen(true), openBatch: showBatch });
 
   return <div className="app">
     <TopBar session={session} view={view} showProjects={showProjects} onToggleProjects={toggleProjects} onExport={showExport} onBatch={showBatch} onSettings={() => setSettingsOpen(true)} />
@@ -108,7 +107,7 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
         effects={effects.values} previewEffects={effects.preview} playing={view.playing} sound={view.sound}
         savingEffects={effects.saving} effectsError={effects.error}
         onEffects={effects.onChange} onEffectsPreview={effects.onPreview}
-        editor={timeline} player={scene.player} onSeek={seekTo} designRequest={designRequest}
+        editor={timeline} player={scene.player} onSeek={seekTo}
         collapsed={panelFolded} onCollapse={setPanelFolded} />
       {/* Over the stage and inspector, which stay mounted so the first project opens without a reload. */}
       {welcome ? <Welcome /> : null}

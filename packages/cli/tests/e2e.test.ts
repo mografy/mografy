@@ -144,7 +144,7 @@ export function renderFrame(ctx, time) {
 });
 
 test('parameter panel saves values; scene updates drop incompatible ones', async () => {
-  await page.locator('.inspector').getByRole('button', { name: /^Design/ }).click(); // the scene's controls are on the design page
+  await page.locator('.inspector').getByRole('tab', { name: 'Advanced', exact: true }).click(); // the scene's controls are on the Advanced tab
   const input = page.locator('[data-param=speed] input[type=number]');
   await input.fill('1.5');
   for (let i = 0; i < 50 && (await api('snapshot')).data.project.params.speed !== 1.5; i++) await new Promise(r => setTimeout(r, 100));
@@ -198,7 +198,7 @@ test('only subtitles are editable; multiple edits save, survive reload and reset
   await api('source', 'POST', { files: { 'scenes/main.ts': source } });
 });
 
-test('the right panel has three tabs: Film, Shot and Advanced; Design opens from the colours and comes back', async () => {
+test('the right panel has three tabs: Film, Shot and Advanced; no colour or style page', async () => {
   await api('seek', 'POST', { t: 1 });
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('[data-testid=stage]')!.dataset.time) === 1);
   const inspector = page.locator('.inspector'), tab = (name: string) => inspector.getByRole('tab', { name, exact: true });
@@ -206,14 +206,10 @@ test('the right panel has three tabs: Film, Shot and Advanced; Design opens from
   await tab('Film').click();
   assert.equal(await tab('Film').getAttribute('aria-selected'), 'true');
   assert.equal(await page.getByRole('heading', { name: 'Controls', exact: true }).count(), 0, 'the film shows no scene controls');
-  await inspector.getByRole('button', { name: /^Design/ }).click();
-  assert.equal(await inspector.locator('.insp-title').innerText(), 'Design');
-  assert.ok(await page.getByRole('heading', { name: 'Colors', exact: true }).isVisible());
-  assert.ok(await page.getByRole('heading', { name: 'Controls', exact: true }).isVisible(), 'the scene controls are on the design page');
-  await inspector.getByRole('button', { name: /^Back to/ }).click();
-  assert.equal(await inspector.locator('.insp-title').innerText(), 'Whole film');
+  assert.equal(await inspector.getByRole('button', { name: /^Design/ }).count(), 0, 'no design page');
   // Advanced holds effects, the scene's controls, audio and frame review.
   await tab('Advanced').click();
+  assert.ok(await page.getByRole('heading', { name: 'Controls', exact: true }).isVisible(), 'the scene controls are on the Advanced tab');
   assert.ok(await page.getByRole('slider', { name: 'Glow', exact: true }).isVisible(), 'effects are on the Advanced tab');
   assert.ok(await page.getByRole('button', { name: 'Add music', exact: true }).isVisible(), 'audio is on the Advanced tab');
   assert.equal((await stage()).t, 1, 'changing tabs does not move the playhead');

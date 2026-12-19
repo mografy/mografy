@@ -5,7 +5,5 @@
 /* The 場景 / 設計 / 效果 / 音訊 tab strip. */
 
 /* Cards and grouped controls in the tabs. */
-.section-card, .inspector-footer .review-button, .dsp-card, .dsp-entry, .section-card .segmented, .section-card .audio-file { border: 0; }
+.section-card, .inspector-footer .review-button, .section-card .segmented, .section-card .audio-file { border: 0; }
 .section-card .segmented button.on, .bx-seg button.on { background: var(--sel-fill); color: var(--signal-text); box-shadow: none; }
-.dsp-shotchip, .dsp-shotchip[aria-current=true] { border-color: transparent; }
-.dsp-shotchip[aria-current=true] { background: var(--sel-fill); }

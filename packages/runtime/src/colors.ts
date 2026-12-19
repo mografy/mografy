@@ -1,16 +1,15 @@
 /**
- * Project colour swaps. The design system lets people change a film's colours without touching its code: each
+ * Project colour swaps. `colors` in mografy.json changes a film's colours without touching its code: each
  * swap maps one colour the scene draws with (`#rrggbb`) to another, keeping the alpha the scene asked for. The
  * runtime applies it where a colour enters a context (fill, stroke, shadow and gradient stops), on the frame's
  * own context and on every layer made from it, so the player and exports change together.
  */
 export type ColorSwaps = Readonly<Record<string, string>>;
 
-/** One swap table shared by a frame and its layers. `seen` counts the colours drawn, for the design system. */
+/** One swap table shared by a frame and its layers. */
 export interface ColorSwap {
   apply<T>(value: T): T;
   set(swaps: ColorSwaps | undefined): void;
-  seen?: Map<string, number> | undefined;
 }
 
 const hex2 = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
@@ -35,13 +34,12 @@ export function parseColor(value: string): [number, number, number, number] | nu
   return [Number(m[1]), Number(m[2]), Number(m[3]), alpha];
 }
 
-/** A swap table; `seen` (optional) receives a count for every colour drawn through it. */
-export function colorSwap(swaps?: ColorSwaps, seen?: Map<string, number>): ColorSwap {
+/** A swap table, applied to every colour the scene draws with. */
+export function colorSwap(swaps?: ColorSwaps): ColorSwap {
   let table: Record<string, string> = {};
   // string → [the colour's #rrggbb, what to draw]: every distinct string is parsed once
   const cache = new Map<string, [string, string] | null>();
   const swap: ColorSwap = {
-    seen,
     set(next) {
       table = {};
       for (const [from, to] of Object.entries(next ?? {})) if (parseColor(to)) table[from.toLowerCase()] = to.toLowerCase();
@@ -61,7 +59,6 @@ export function colorSwap(swaps?: ColorSwaps, seen?: Map<string, number>): Color
         cache.set(value, hit);
       }
       if (!hit) return value;
-      if (swap.seen) swap.seen.set(hit[0], (swap.seen.get(hit[0]) ?? 0) + 1);
       return hit[1] as T;
     },
   };

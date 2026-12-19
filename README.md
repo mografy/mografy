@@ -28,7 +28,7 @@ Everything runs on your computer. A film is a folder of plain files you own: a s
 
 - **A new editor.** A layer timeline where you drag, trim, duplicate, hide, lock and reorder parts of a film and give each one an enter and exit motion; ⌘K search over projects, layers and commands; settings for language, playback, text size and shortcuts.
 - **Every film is editable.** A film that marks its shots gets one layer per shot automatically, with no change to its code. Films the agent writes with `timeline()` get one layer per part, such as a title, a card or a logo.
-- **A design system for the film.** Swap any colour the film draws, apply motions to all layers at once, set each layer's start and length, and try the scene's own controls, with the film playing beside them. Player, review and export all use the changes.
+- **A design system for the film.** Your agent writes the film's colours, type and motion rules to the project's `style.md` and reads it before every change, so the look stays the same. To change a colour or a rule, tell the agent.
 - **Install with npm.** `npx mografy@latest init`, about 2 MB, no Git and no global install needed. FFmpeg and the Chromium shell download the first time they are needed, and Playwright is no longer needed at runtime.
 - **An MCP server.** `npx mografy mcp` lets any MCP client check, preview, review and export your films.
 
@@ -92,10 +92,9 @@ Every film is a project in `projects/`: the agent creates one when you ask, or r
 | **Preview** | Play, step frames (arrows) or beats (⇧ arrows), loop (`L`), safe-area guides (`G`), zoom, full screen (`F`) |
 | **Timeline** | One row per layer. Drag a layer to move it, drag its ends to trim it; right-click to rename, duplicate, hide, lock, change motions or colour. Changes snap to beats, the playhead and other layers (hold ⌘ to turn snapping off), and undo works. |
 | **Inspector** (right) | The selected layer, subtitles, the scene's colours and controls, effects (glow, grain) and audio |
-| **Design system** | Colours, motion, timing, type and the project's `style.md` |
 | **Export / Batch** | Export the open film, or queue several films at once |
 
-Your timeline edits are saved to `scenes/timeline.json` and your colour swaps to `colors` in `mografy.json`. The scene code itself is never changed, so the agent can keep working on the film and your edits stay. If you want to move an element inside a shot on its own, for example a title, ask the agent to give the film layers.
+Your timeline edits are saved to `scenes/timeline.json`. The scene code itself is never changed, so the agent can keep working on the film and your edits stay. If you want to move an element inside a shot on its own, for example a title, ask the agent to give the film layers.
 
 ## The Skill
 

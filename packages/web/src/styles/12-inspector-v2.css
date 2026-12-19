@@ -72,9 +72,6 @@
 .inspector-footer .review-button { width: 100%; padding: 8px; border-radius: 9px; background: var(--ui-raised); border: 1px solid var(--line); }
 .inspector-footer .review-button:hover:not(:disabled) { background: var(--ui-hover); }
 
-/* design tab blends into the same rhythm */
-.inspector .dsp { padding: 0; }
-.inspector .dsp-label > span { color: var(--muted); }
 .section-card .param:has(> .color-control) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .section-card .param:has(> .color-control) .param-head { margin: 0; }
 .section-card .param > .color-control { flex-direction: row-reverse; padding: 3px 3px 3px 10px; border-radius: 10px; background: var(--ui); border: 1px solid var(--line); }

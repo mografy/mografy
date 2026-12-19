@@ -2,7 +2,7 @@
 
 Read this when the person asks you to adjust a part of the film (retime, hide, copy, rename, lock or reorder a title, a card, a background), changes colours, or when the project has `scenes/timeline.json` or `colors`.
 
-The editor shows shots (with their subtitles), the clips you place and the music. It shows no layers: a person who wants a part changed asks you, and you change the scene. The editor writes only its own changes (shot ends, subtitles, colour swaps; layer edits only in files from older editors) to `scenes/timeline.json` and `mografy.json` `colors`; the server compiles and trial-renders them like any edit, so the player, review sheets and exports agree.
+The editor shows shots (with their subtitles), the clips you place and the music. It shows no layers: a person who wants a part changed asks you, and you change the scene. The editor writes only its own changes (shot ends, subtitles; layer edits and colour swaps only in files from older editors) to `scenes/timeline.json` and `mografy.json` `colors`; the server compiles and trial-renders them like any edit, so the player, review sheets and exports agree.
 
 ## Layers are optional
 
@@ -62,7 +62,7 @@ To layer an existing film: name the parts the person wants to adjust, give each 
 
 ## Colours the person swapped
 
-The editor's Design page (設計) shows the colours of the shot under the playhead and can swap any drawn colour for another without touching code. Swaps live in `mografy.json` as `"colors": { "#12b5a5": "#e05d44" }` (from → to) and apply everywhere; alpha, gradients and shadows follow.
+The editor has no colour or style page: a person who wants another colour asks you, and you change the token in the scene. An older editor could swap colours without touching code; those swaps still live in `mografy.json` as `"colors": { "#12b5a5": "#e05d44" }` (from → to) and apply everywhere; alpha, gradients and shadows follow.
 
-- Read `colors` before changing the palette. A swap wins over the scene: when you change a colour the person swapped, tell them, and leave the swap unless they ask you to fold it in (write the new value into the scene's tokens, then delete the key).
-- Keep palette values as tokens in one place in the scene and in `style.md`. The same page edits `style.md` and opens the design system (設計系統) view; read `style.md` again before every change ([film.md](film.md#4-status-and-stylemd-where-the-work-is-remembered)).
+- Read `colors` before changing the palette. A swap wins over the scene, so a new token value can stay invisible: when you change a colour that is swapped, write the value the person wants into the scene's tokens, delete that key, and say so. Leave the other swaps alone and never add one.
+- Keep palette values as tokens in one place in the scene and in `style.md`, and change both together ([film.md](film.md#4-status-and-stylemd-where-the-work-is-remembered)).

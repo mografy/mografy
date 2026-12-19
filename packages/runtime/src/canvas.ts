@@ -95,8 +95,6 @@ export interface RuntimeOptions {
   canvas?: 'cpu' | 'gpu' | undefined;
   /** The project's colour swaps (`#rrggbb` → `#rrggbb`), applied to every colour the scene draws with. */
   colors?: ColorSwaps | undefined;
-  /** Receives a count of every colour drawn, keyed `#rrggbb`: the design system's palette scan. */
-  colorUsage?: Map<string, number> | undefined;
 }
 
 const EFFECT_PROPS = new Set(['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']);
@@ -187,7 +185,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   // Public context speaks logical units; the native context receives device pixels.
   const base = new DOMMatrix([sx, 0, 0, sy, 0, 0]), inverse = base.inverse();
   const toNative = (m: DOMMatrix) => base.multiply(m);
-  const swap = colorSwap(options.colors, options.colorUsage);
+  const swap = colorSwap(options.colors);
   const film: FilmFrame = Object.freeze({ base, inverse, width: meta.width, height: meta.height, hidden: true, effects: true, swap });
   let filters = 0;
   const overrides: Record<string, unknown> = {

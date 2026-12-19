@@ -3,11 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { projectFile } from '@mografy/render';
-import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, gatesRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, styleRequestSchema, timelineRequestSchema, partRequestSchema } from '@mografy/core';
+import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, gatesRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, timelineRequestSchema, partRequestSchema } from '@mografy/core';
 import { ApiError, Project } from './project.js';
 import { body, json, num, rawBody, sendFile } from './http-io.js';
 import { sheetPlan } from './sheet-plan.js';
-import { atomicWrite } from './files.js';
 import { clipPeaks, clipThumbs, listVideos, prepareVideoUpload } from './videos.js';
 import { addComponentFiles, listAssets } from './rail.js';
 
@@ -72,12 +71,6 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
     case 'PUT /timeline': {
       const { edits, clientId } = await body(request, timelineRequestSchema);
       return json(response, 200, await project.updateTimeline(edits, clientId));
-    }
-    case 'PUT /style': {
-      // The design panel's style.md: plain text the AI reads, so it is written as is (no build).
-      const { text } = await body(request, styleRequestSchema);
-      await atomicWrite(join(project.dir, 'style.md'), text);
-      return json(response, 200, { ok: true });
     }
     case 'GET /source': return json(response, 200, await project.readSource());
     case 'POST /source': {

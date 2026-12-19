@@ -47,7 +47,19 @@ Done: S01–S03 built and reviewed · Next: S04 card morph
 
 Update it at each confirm point and after each build or review step. After a context reset, read it and `style.md` first, then continue; fetch only the section of a reference you need (`read_guide` with `section`).
 
-`style.md` at the project root holds the lasting design and motion decisions: the idea, the design system, the motion character and tempo, composition habits, reference stills, and anything the person calls lasting ("always", "from now on"). Short English rules, each checkable against a frame; mark rules you wrote until the person confirms them; values stay in scene code, defined once. Read it before every change (the person may edit it in the editor's Design page). A request that conflicts with it wins; ask whether the style should change. A scene without `style.md` gets one written from what it does, and you say so.
+`style.md` at the project root holds the lasting design and motion decisions: the idea, the design system, the motion character and tempo, composition habits, reference stills, and anything the person calls lasting ("always", "from now on"). Short English rules, each checkable against a frame; mark rules you wrote until the person confirms them; values stay in scene code, defined once. You write and keep it: the editor has no page for it, so when the person states a lasting rule in chat, add it in the same turn and say so. Read it before every change (the person may edit the file). A request that conflicts with it wins; ask whether the style should change. A scene without `style.md` gets one written from what it does, and you say so. Keep it to one page:
+
+```md
+# <Film> style
+**Idea.** The one sentence.
+## Look
+Palette by role with hex (background, ink, muted, accent, subject), the four type roles with face and size, card radius and shadow, margins.
+## Motion
+Entrance, easing and length; the hold per line; how shots join; the camera's character.
+## Rules
+- Titles are always centred. (person, 2026-12-19)
+- Nothing enters in under 0.4 s. (proposed)
+```
 
 ## 5. Structure: one world, one camera, one table
 

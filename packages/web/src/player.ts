@@ -38,8 +38,6 @@ export class ScenePlayer {
   private params: ParameterValues = {};
   private effects = { glow: 0, grain: 0 };
   private previewEffects = false;
-  /** Colours the design panel is trying out, over the saved ones, until it saves or cancels. */
-  private draftColors: Record<string, string> | undefined;
   private draftCaptions: CaptionOverride | undefined;
   private listeners = new Set<Listener>();
   private frame = 0;
@@ -97,12 +95,12 @@ export class ScenePlayer {
       const key = sceneRuntimeKey(look ?? version, project);
       if (key === this.loadedKey) {
         this.current!.project = project; this.current!.version = version; this.syncAudio(project); this.hidePoster();
-        if (!this.draftColors) { this.runtime?.setColors(project.colors); if (!this.playing) this.draw(); }
+        this.runtime?.setColors(project.colors); if (!this.playing) this.draw();
         this.notify();
         return;
       }
       const keptKey = `${projectDir}\n${key}`, kept = this.kept.get(keptKey);
-      if (kept) { this.kept.delete(keptKey); kept.runtime.setColors(this.draftColors ?? project.colors); this.adopt({ ...kept, version, project }, true); return; }
+      if (kept) { this.kept.delete(keptKey); kept.runtime.setColors(project.colors); this.adopt({ ...kept, version, project }, true); return; }
       for (const [k, old] of this.kept) if (old.dir === projectDir) { this.kept.delete(k); old.runtime.dispose(); old.stage.remove(); }
       const stage = await openSceneFrame(this.container, this.sources.sceneUrl(version), 'stage-frame');
       if (this.disposed || request !== this.loadRequest) { stage.remove(); return; }
@@ -111,7 +109,7 @@ export class ScenePlayer {
       const scale = this.stageScale(width);
       const creating = createSceneRuntime(canvas, scene, {
         seed: project.seed, renderScale: scale, params, assetBase: this.sources.assetBase, assetUrls: this.sources.assetUrls, fonts: project.fonts, audio: project.audio,
-        aspectRatio: project.aspectRatio, colors: this.draftColors ?? project.colors,
+        aspectRatio: project.aspectRatio, colors: project.colors,
         // The player never reads pixels back, so draw on the GPU: blurs, shadows and 3D layers stay smooth while playing.
         // Exports keep the default CPU canvas for identical output on every machine.
         canvas: 'gpu',
@@ -218,7 +216,7 @@ export class ScenePlayer {
    */
   async thumbnail(version: string, width = 480, share = .45): Promise<Blob | null> {
     const { runtime, canvas, project, current } = this;
-    if (!runtime || !canvas || !project || this.playing || this.error || this.draftColors || current?.version !== version) return null;
+    if (!runtime || !canvas || !project || this.playing || this.error || current?.version !== version) return null;
     const small = document.createElement('canvas');
     small.width = width; small.height = Math.round(width * runtime.meta.height / runtime.meta.width);
     const c = small.getContext('2d')!;
@@ -234,13 +232,6 @@ export class ScenePlayer {
     if (JSON.stringify(captions) === JSON.stringify(this.draftCaptions)) return;
     this.draftCaptions = captions;
     this.runtime?.setCaptions(captions);
-    if (!this.playing) this.draw();
-  }
-
-  /** Try colour swaps on the live film without saving; undefined goes back to the project's own. */
-  setColors(colors: Record<string, string> | undefined) {
-    this.draftColors = colors;
-    this.runtime?.setColors(colors ?? this.project?.colors);
     if (!this.playing) this.draw();
   }
 
