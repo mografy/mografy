@@ -12,6 +12,12 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
+## 尚未發布
+
+### 移除
+
+- **匯出成 Mografy Motion 檔（`.mografy`）**：匯出視窗與批次匯出不再有 **Mografy Motion** 格式，`npx mografy export --format mografy`、`npx mografy pack`、`--editable`，以及 MCP `export` 工具的 `editable` 也一併移除。影片請匯出成 MP4、WebM、MOV、Lottie 或 SVGA。播放器仍可開啟 `.mografy` 檔（`npx mografy dev <檔案>.mografy`），也仍可把它放到影片時間軸上當 Motion 片段。
+
 ## Mografy Triangulum v0.1.8 — 2026-12-19
 
 v0.1.7 之後的修復版：匯出和開檔更快、編輯更安全，也拿掉編輯器裡用不到的面板。

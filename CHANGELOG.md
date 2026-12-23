@@ -12,6 +12,12 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Unreleased
+
+### Removed
+
+- **Export to Mografy Motion (`.mografy`)** — the **Mografy Motion** format is gone from the Export dialog and batch export, along with `npx mografy export --format mografy`, `npx mografy pack`, `--editable` and the MCP `export` tool's `editable`. Export a film as MP4, WebM, MOV, Lottie or SVGA. `.mografy` files still open in the player (`npx mografy dev <file>.mografy`) and still work as Motion clips on a film's timeline.
+
 ## Mografy Triangulum v0.1.8 — 2026-12-19
 
 A fix release after v0.1.7: faster exports and opening, safer editing, and fewer panels in the editor.

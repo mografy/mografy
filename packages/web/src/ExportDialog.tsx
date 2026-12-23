@@ -29,8 +29,8 @@ export function ExportDialog({ snapshot, session, open, resume, onClose, onBatch
     const { format, size, settings } = saved ?? draft;
     setBusy(true); setError(''); setGates([]);
     try {
-      // A launch film passes the same checks as `mografy export` first; a Motion file is the film itself, not a video of it.
-      if (!anyway && format !== 'mografy' && snapshot.scene?.meta.pace === 'launch') {
+      // A launch film passes the same checks as `mografy export` first.
+      if (!anyway && snapshot.scene?.meta.pace === 'launch') {
         const { failures } = await session.checkGates(settings.fps);
         if (failures.length) { setGates(failures); return; }
       }

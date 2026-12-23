@@ -11,4 +11,3 @@ export * from './cdp.js';
 export * from './codecs.js';
 export type { Cell, SheetSpec, LoadSpec } from './host-page.js';
 export * from './fs-util.js';
-export * from './pack.js';

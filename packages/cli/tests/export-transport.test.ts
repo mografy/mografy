@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,10 +60,11 @@ test('CLI MP4 is H.265 by default and --codec h264 selects H.264 for one export'
   assert.equal(webm.code, 1); assert.match(webm.stderr, /--codec is an MP4 option/);
 });
 
-test('--editable goes only with the mografy format', { timeout: 20_000 }, async t => {
+test('a film is not exported as a .mografy file', { timeout: 20_000 }, async t => {
   const dir = await fixture(t);
-  const wrong = await run(dir, 'mp4', ['--editable']);
-  assert.equal(wrong.code, 1); assert.match(wrong.stderr, /--editable goes with --format mografy/);
+  const wrong = await run(dir, 'mografy');
+  assert.equal(wrong.code, 1); assert.match(wrong.stderr, /mp4[\s\S]*svga/);
+  await assert.rejects(access(join(dir, 'renders')), { code: 'ENOENT' });
 });
 
 test('CLI closes its owned project when export startup rejects', { timeout: 20_000 }, async t => {

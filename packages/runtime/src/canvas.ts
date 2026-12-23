@@ -5,7 +5,7 @@ import { hashNoise, seededRandom } from './math.js';
 import { createDrawing } from './draw.js';
 import type { DrawingApi } from './draw.js';
 import { FILM_FRAME, type FilmFrame } from './film.js';
-import { SOLO, VIDEO } from './timeline.js';
+import { VIDEO } from './timeline.js';
 import { COLOR_PROPS, colorSwap, swappedGradient, type ColorSwaps } from './colors.js';
 
 export interface SetupContext {
@@ -45,15 +45,9 @@ export interface SceneModule {
   setup?(ctx: SetupContext): void | Promise<void>;
   renderFrame(ctx: FrameContext, time: number, params: Readonly<ParameterValues>): void;
 }
-export interface SoloLayers { layers: readonly string[]; background?: boolean | undefined }
 export interface SceneRuntime {
   meta: SceneMeta; definitions: ParameterDefinitions; renderScale: number;
-  /**
-   * `only`: draw just these timeline layers (ids from `meta.layers`), on a clear canvas unless `background` asks for
-   * the usual background fill. Mografy Motion draws the layers of a packed film this way; the player and exports
-   * never pass it.
-   */
-  render(time: number, values?: ParameterValues, only?: SoloLayers): void;
+  render(time: number, values?: ParameterValues): void;
   /** Replace the project's colour swaps; the next render draws with them. */
   setColors(swaps: ColorSwaps | undefined): void;
   /**
@@ -137,10 +131,10 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
     const width = meta.width * factor, height = meta.height * factor, swap = colorSwap(options.colors);
     return {
       meta: runtime.meta, definitions: runtime.definitions, renderScale: runtime.renderScale,
-      render(time, values, only) {
-        runtime.render(time, values, only);
+      render(time, values) {
+        runtime.render(time, values);
         ctx.reset();
-        if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, size.width, size.height); }
+        ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, size.width, size.height);
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(source, (size.width - width) / 2, (size.height - height) / 2, width, height);
       },
@@ -257,14 +251,14 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   let disposed = false;
   return {
     meta, definitions, renderScale: scale,
-    render(time, values = options.params ?? {}, only) {
+    render(time, values = options.params ?? {}) {
       if (disposed) throw new Error('Runtime disposed');
       if (!Number.isFinite(time) || time < 0 || time > meta.duration) throw new Error(`Time outside scene: ${time}`);
       const resolved = resolveParams(definitions, values);
       // reset() also discards clip regions and unbalanced save stacks from the previous call.
       ctx.reset(); ctx.setTransform(base);
-      if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); }
-      const below = only ? [] : videos.filter(v => !v.above), above = only ? [] : videos.filter(v => v.above);
+      ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height);
+      const below = videos.filter(v => !v.above), above = videos.filter(v => v.above);
       // Without timeline layers the video sits under the whole scene; with them, timeline.ts draws it just before
       // the first layer that is not under v1 (or, when none draws, after the scene).
       const hook = { under, pending: below.length > 0 && !!meta.layers, draw() { if (!this.pending) return; this.pending = false; for (const v of below) drawVideo(v); } };
@@ -274,13 +268,11 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       const { Math: math, Date: date, performance: perf } = win;
       const saved = guard ? { random: math.random, now: date.now, perf: perf.now } : undefined;
       if (saved) { math.random = blocked('Math.random'); date.now = blocked('Date.now'); perf.now = blocked('performance.now'); }
-      const solo = win as unknown as Record<symbol, ReadonlySet<string> | undefined>;
-      if (only) solo[SOLO] = new Set(only.layers);
       const hooks = win as unknown as Record<symbol, typeof hook | undefined>;
       if (hook.pending) hooks[VIDEO] = hook;
       let result: unknown;
       try { result = scene.renderFrame(frame, time, resolved); }
-      finally { delete solo[SOLO]; delete hooks[VIDEO]; if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
+      finally { delete hooks[VIDEO]; if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
       hook.draw();
       for (const v of above) drawVideo(v);
       if (result instanceof Promise) throw new Error('renderFrame must be synchronous');

@@ -21,8 +21,6 @@ interface Entry { job: QueueJob; request: Request }
 export function jobRequest(request: Request, meta: { width: number; height: number }, render: SceneProject['render']): ExportRequest {
   const { shortSide, ...rest } = request;
   const out: ExportRequest = { ...rest, render: { ...rest.render } };
-  // A Mografy Motion file is the film itself: no output size or frame rate to settle.
-  if (request.format === 'mografy') return { format: request.format, ...(request.editable ? { editable: true } : {}) };
   const portrait = meta.height > meta.width;
   if (!out.size && isVideoFormat(request.format) && shortSide) {
     const scale = shortSide / Math.min(meta.width, meta.height), even = (v: number) => Math.max(2, Math.round(v * scale / 2) * 2);
@@ -125,7 +123,7 @@ export class ExportQueue extends EventEmitter<{ change: [ExportQueueStatus] }> {
       running.project = project;
       if (running.cancelled) throw new Error('Render cancelled');
       // A launch film passes the same checks as `mografy export`. Nobody is there to say "as it is": that is done in the film's own Export.
-      if (entry.request.format !== 'mografy' && project.snapshot().scene?.meta.pace === 'launch') {
+      if (project.snapshot().scene?.meta.pace === 'launch') {
         const { failures } = await project.gates(entry.request.render?.fps);
         if (failures.length) throw new Error(`Does not pass ${failures.length} check${failures.length > 1 ? 's' : ''} of a launch film: ${failures.map(f => `${f.gate}${f.shot ? ` ${f.shot}` : ''}${f.time !== undefined ? ` ${f.time.toFixed(1)}s` : ''}`).join(', ')}. Open the film and export it there to see each one.`);
         if (running.cancelled) throw new Error('Render cancelled');

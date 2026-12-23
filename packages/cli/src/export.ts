@@ -49,12 +49,10 @@ export async function exportProject(dir: string, flags: Flags, browsers?: Shared
   if (flags.codec && format !== 'mp4') throw new Error('--codec is an MP4 option (WebM is always VP9, MOV always ProRes)');
   const sized = (flags.orientation === 'portrait' ? MP4_PORTRAIT_SIZES : EXPORT_SIZES.mp4)[flags.resolution === '1080p' ? 1 : 0]!;
   const size = flags.orientation || flags.resolution ? { width: sized.width, height: sized.height, fit: 'contain' as const } : undefined;
-  if (flags.editable && format !== 'mografy') throw new Error('--editable goes with --format mografy (or mografy pack --editable)');
-  const request = { format, ...(flags.editable ? { editable: true } : {}), ...(size ? { size } : {}), ...(flags.output ? { output: exportOutput(flags.output) } : {}), ...(preset || flags.codec || flags.workers ? { render: { ...preset?.render, ...(flags.codec ? { codec: flags.codec } : {}), ...(flags.workers ? { workers: flags.workers } : {}) } } : {}) };
+  const request = { format, ...(size ? { size } : {}), ...(flags.output ? { output: exportOutput(flags.output) } : {}), ...(preset || flags.codec || flags.workers ? { render: { ...preset?.render, ...(flags.codec ? { codec: flags.codec } : {}), ...(flags.workers ? { workers: flags.workers } : {}) } } : {}) };
   const connection = await openExportConnection(dir, browsers);
   try {
-    // A .mografy file is handed on to Mografy Motion to be worked on; everything else is a finished film.
-    const gates = format === 'mografy' ? undefined : await connection.gates();
+    const gates = await connection.gates();
     if (gates?.failures.length) {
       if (!flags.despiteGates) throw new Error(gateRefusal(gates.failures));
       console.log(`! Exported despite ${gates.failures.length} failed check${gates.failures.length === 1 ? '' : 's'}:\n${gateLines(gates.failures).map(l => `  ✗ ${l}`).join('\n')}`);
