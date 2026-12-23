@@ -1,4 +1,4 @@
-# Output mixing for post.ts, compiled to src/post-wasm.ts by `node scripts/build-post-wasm.mjs`. No dependencies.
+# Output mixing for post.ts, compiled to src/post-wasm.ts by `node scripts/build-wasm.mjs`. No dependencies.
 [package]
 name = "mografy-post-core"
 version = "0.1.0"

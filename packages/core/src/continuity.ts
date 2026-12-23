@@ -1,6 +1,8 @@
 // `mografy check --motion` on a launch film: does every cut read as one movement? `smoothness` sees a jump between two
 // frames; it cannot see a thing that fades to an empty frame before the next fades in, which is what people call "not
 // continuous". This looks at the frames round each cut for what is carried across it.
+import { joinCore } from './join-core.js';
+import type { Carried } from './join-core.js';
 import type { MotionFrames } from './smoothness.js';
 
 /**
@@ -26,8 +28,8 @@ export interface Join {
 const round = (n: number, k = 100) => Math.round(n * k) / k;
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0;
 
-/** One entry for every cut between two shots. Empty without `width`. */
-export function joins(frames: MotionFrames, shots: readonly { end: number }[] = []): Join[] {
+/** One entry for every cut between two shots. Empty without `width`. The search runs compiled (join-core) unless `engine` is 'js'; both give the same numbers. */
+export function joins(frames: MotionFrames, shots: readonly { end: number }[] = [], engine: 'auto' | 'js' = 'auto'): Join[] {
   const { size, data, step, width: W } = frames;
   if (!W) return [];
   const H = size / W, count = Math.floor(data.length / size), cache = new Map<number, { d: Float32Array; mass: number; peak: number; mean: number }>();
@@ -46,9 +48,12 @@ export function joins(frames: MotionFrames, shots: readonly { end: number }[] = 
     const out = { d, mass, peak, mean: total / size }; cache.set(f, out); return out;
   };
   const B = 8, S = 22, T = 16; // a pan across the frame in .84 s goes 20 tiny pixels in two frames
+  const search = engine === 'auto' && shots.length > 1 ? joinCore(W, H) : undefined;
   /** How much of frame b stood in frame a, and the mean way it went in pixels. */
-  const from = (a: number, b: number): { share: number; x: number; y: number } => {
-    const d = look(b).d, A = a * size, C = b * size; let all = 0, got = 0, gx = 0, gy = 0;
+  const from = (a: number, b: number): Carried => {
+    const d = look(b).d;
+    if (search) return search(data.subarray(a * size, (a + 1) * size), data.subarray(b * size, (b + 1) * size), d);
+    const A = a * size, C = b * size; let all = 0, got = 0, gx = 0, gy = 0;
     for (let y = 0; y + B <= H; y += B) for (let x = 0; x + B <= W; x += B) {
       let w = 0, mq = 0, qq = 0;
       for (let j = y; j < y + B; j++) for (let i = x; i < x + B; i++) { w += d[j * W + i]!; const v = data[C + j * W + i]!; mq += v; qq += v * v; }
