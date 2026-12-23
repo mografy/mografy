@@ -1,8 +1,11 @@
 // Output post-processing: equal-weight sample mixing, glow and grain.
-// Pure typed-array code, so the browser preview, the headless capture and Node tests run the same math.
+// The browser preview, the headless capture and Node tests run the same math: compiled from Rust (post-core, loaded by
+// post-wasm-core.ts), or the typed-array code below where WebAssembly is not to be had. Both give the same bytes, so
+// change both together (tests/post-wasm.test.ts compares them).
 import { outputFrameCount, sampleTimes } from '@mografy/core/browser';
 import type { RenderSettings } from '@mografy/core';
 import type { SceneRuntime } from './canvas.js';
+import { PostCore } from './post-wasm-core.js';
 
 export type MixingSpace = 'srgb' | 'linear';
 
@@ -18,13 +21,19 @@ for (let i = 0; i < 256; i++) BYTE_TO_UNIT[i] = i / 255;
 
 /** Sums RGB samples in the chosen mixing space. Alpha is ignored: frames are opaque. */
 export class FrameAccumulator {
+  /** The sums, where they are kept in JavaScript (no `core`); empty otherwise. */
   readonly sum: Float32Array;
+  /** The compiled mixer, holding the sums in its own memory; undefined where it cannot run. */
+  readonly core: PostCore | undefined;
   count = 0;
-  constructor(readonly width: number, readonly height: number, readonly space: MixingSpace = 'srgb') {
-    this.sum = new Float32Array(width * height * 3);
+  /** `engine`: 'js' keeps to the JavaScript code (tests); by default the compiled mixer where there is one. */
+  constructor(readonly width: number, readonly height: number, readonly space: MixingSpace = 'srgb', engine: 'auto' | 'js' = 'auto') {
+    this.core = engine === 'js' ? undefined : PostCore.create(width, height, { unit: space === 'linear' ? Float64Array.from(SRGB_TO_LINEAR) : BYTE_TO_UNIT, encode: LINEAR_TO_SRGB, bayer: BAYER });
+    this.sum = new Float32Array(this.core ? 0 : width * height * 3);
   }
   add(rgba: ArrayLike<number>) {
     if (rgba.length !== this.width * this.height * 4) throw new Error('Sample size mismatch');
+    if (this.core) { this.core.add(rgba); this.count++; return; }
     // One table lookup per channel, no branch in the loop: this runs S times per output frame over every pixel.
     const sum = this.sum, n = sum.length, unit = this.space === 'linear' ? SRGB_TO_LINEAR : BYTE_TO_UNIT;
     for (let p = 0, s = 0; s < n; p += 4, s += 3) {
@@ -41,6 +50,7 @@ export class FrameAccumulator {
   addMixed(data: ArrayBuffer, count: number) {
     const sum = this.sum, half = this.width * this.height * 4, n = new Uint8Array(data), unit = this.space === 'linear' ? 65535 / count : 255;
     if (n.length !== half * 2) throw new Error('Mixed sample size mismatch');
+    if (this.core) { this.core.addMixed(n, unit); this.count += count; return; }
     for (let p = 0, s = 0; p < half; p += 4, s += 3) {
       sum[s] = sum[s]! + (n[p]! | n[half + p]! << 8) / unit;
       sum[s + 1] = sum[s + 1]! + (n[p + 1]! | n[half + p + 1]! << 8) / unit;
@@ -52,7 +62,7 @@ export class FrameAccumulator {
   image?: Float32Array;
   /** Glow scratch buffers, reused by finishFrame. */
   glow?: GlowBuffers;
-  reset() { this.sum.fill(0); this.count = 0; }
+  reset() { this.core?.reset(); this.sum.fill(0); this.count = 0; }
 }
 
 export interface PostSettings { glow: number; grain: number; seed: number; frame: number; dither?: boolean | undefined }
@@ -137,6 +147,7 @@ export function grainNoise(x: number, y: number, frame: number, seed: number) {
 export function finishFrame(acc: FrameAccumulator, settings: PostSettings): Uint8ClampedArray {
   if (!acc.count) throw new Error('No samples accumulated');
   const { width: w, height: h } = acc;
+  if (acc.core) return acc.core.finish(acc.count, acc.space === 'linear', settings);
   const image = acc.image ??= new Float32Array(acc.sum.length);
   const sum = acc.sum, count = acc.count;
   for (let i = 0; i < image.length; i++) image[i] = sum[i]! / count;

@@ -1,0 +1,17 @@
+# Output mixing for post.ts, compiled to src/post-wasm.ts by `node scripts/build-post-wasm.mjs`. No dependencies.
+[package]
+name = "mografy-post-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
