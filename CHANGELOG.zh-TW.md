@@ -14,7 +14,7 @@ npx mografy@latest init
 
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 
-新增四份發表片參考藍圖、修好兩支無法編譯的參考影片，並移除匯出成 Mografy Motion 檔。
+v0.1.8 之後的修正版：修好兩支無法編譯的參考影片、新增四份發表片參考藍圖，並移除匯出成 Mografy Motion 檔。
 
 ### 新增
 

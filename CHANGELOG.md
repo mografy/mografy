@@ -14,7 +14,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 
-Four new launch-film blueprints, two worked films that compile again, and no more export to Mografy Motion.
+A fix release after v0.1.8: two worked films compile again, four new launch-film blueprints, and no more export to Mografy Motion.
 
 ### Added
 
