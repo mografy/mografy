@@ -8,7 +8,7 @@
 <p align="center"><b>Some ideas need to move.</b></p>
 
 <p align="center">
-  <b>Mografy Triangulum v0.1.0</b> ·
+  <b>Mografy Open Source</b> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://www.mografy.app">mografy.app</a> ·
   <a href="README.zh-TW.md">繁體中文</a>
@@ -16,7 +16,7 @@
 
 # Mografy
 
-Mografy makes motion graphics with your coding agent. You describe a film to Claude Code or Codex; the agent writes it as Canvas code with the help of the `mografy` Skill; Mografy compiles it, trial-renders it in Chromium and shows it in a local editor, where you play it, retime its layers, change its colours and export it.
+Mografy makes motion graphics with your coding agent. You describe a film to Claude Code or Codex; the agent writes it as Canvas code with the help of the `mografy` Skill; Mografy compiles it, trial-renders it in Chromium and shows it in a local editor, where you play it, retime its layers and export it.
 
 Everything runs on your computer. A film is a folder of plain files you own: a scene in TypeScript, `mografy.json` for its settings, and the assets it uses.
 
@@ -24,15 +24,16 @@ Everything runs on your computer. A film is a folder of plain files you own: a s
 
 [Watch the intro with sound (MP4)](https://github.com/mografy/mografy/raw/refs/heads/main/docs/media/mografy-intro.mp4)
 
-## New in Triangulum v0.1.0
+## What you get
 
-- **A new editor.** A layer timeline where you drag, trim, duplicate, hide, lock and reorder parts of a film and give each one an enter and exit motion; ⌘K search over projects, layers and commands; settings for language, playback, text size and shortcuts.
+- **A local editor.** Play a film, drag, trim, duplicate, hide, lock and reorder its layers, and give each one an enter and exit motion. ⌘K searches projects, layers and commands.
 - **Every film is editable.** A film that marks its shots gets one layer per shot automatically, with no change to its code. Films the agent writes with `timeline()` get one layer per part, such as a title, a card or a logo.
-- **A design system for the film.** Your agent writes the film's colours, type and motion rules to the project's `style.md` and reads it before every change, so the look stays the same. To change a colour or a rule, tell the agent.
-- **Install with npm.** `npx mografy@latest init`, about 2 MB, no Git and no global install needed. FFmpeg and the Chromium shell download the first time they are needed, and Playwright is no longer needed at runtime.
+- **Launch films with a method.** Twelve reference blueprints, from 15 to 67 seconds, show the agent how a good launch film is paced shot by shot, and checks stop an export that jumps, stalls or is hard to read.
+- **A look that stays the same.** Your agent writes the film's colours, type and motion rules to the project's `style.md` and reads it before every change. To change a colour or a rule, tell the agent.
 - **An MCP server.** `npx mografy mcp` lets any MCP client check, preview, review and export your films.
+- **Install with npm.** `npx mografy@latest init` downloads about 12 MB, with no Git and no global install. FFmpeg and, on a computer without Chrome or Edge, a Chromium shell download the first time they are needed.
 
-Present mode has been removed so Mografy can focus on making films. See the [changelog](CHANGELOG.md) for everything in this release.
+What changed in each release is in the [changelog](CHANGELOG.md).
 
 ## Get started
 
@@ -90,7 +91,7 @@ Every film is a project in `projects/`: the agent creates one when you ask, or r
 | --- | --- |
 | **Projects** (left) | Search, recent projects, built-in components; `P` hides it |
 | **Preview** | Play, step frames (arrows) or beats (⇧ arrows), loop (`L`), safe-area guides (`G`), zoom, full screen (`F`) |
-| **Timeline** | One row per layer. Drag a layer to move it, drag its ends to trim it; right-click to rename, duplicate, hide, lock, change motions or colour. Changes snap to beats, the playhead and other layers (hold ⌘ to turn snapping off), and undo works. |
+| **Timeline** | One row per layer. Drag a layer to move it, drag its ends to trim it; right-click to rename, duplicate, hide, lock, change motions. Changes snap to beats, the playhead and other layers (hold ⌘ to turn snapping off), and undo works. |
 | **Inspector** (right) | The selected layer, subtitles, the scene's colours and controls, effects (glow, grain) and audio |
 | **Export / Batch** | Export the open film, or queue several films at once |
 
@@ -212,7 +213,7 @@ my-film/
 
 ## Versions
 
-From Mografy Triangulum v0.1.0, Mografy has numbered releases that follow [semantic versioning](https://semver.org): `mografy --version` prints the version you have, and the [changelog](CHANGELOG.md) lists each release. Updates from before v0.1.0 are listed by date.
+From v0.1.0, Mografy has numbered releases that follow [semantic versioning](https://semver.org): `mografy --version` prints the version you have, and the [changelog](CHANGELOG.md) lists each release. Updates from before v0.1.0 are listed by date.
 
 ## Contributing
 

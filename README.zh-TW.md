@@ -8,7 +8,7 @@
 <p align="center"><b>有些想法，值得動起來。</b></p>
 
 <p align="center">
-  <b>Mografy Triangulum v0.1.0</b> ·
+  <b>Mografy 開源版</b> ·
   <a href="CHANGELOG.zh-TW.md">更新紀錄</a> ·
   <a href="https://www.mografy.app">mografy.app</a> ·
   <a href="README.md">English</a>
@@ -16,7 +16,7 @@
 
 # Mografy
 
-Mografy 讓你用程式代理（coding agent）做動態設計。你跟 Claude Code 或 Codex 描述想要的影片，代理依照 `mografy` Skill 把它寫成 Canvas 程式碼。Mografy 接著編譯程式碼、在 Chromium 裡試算繪，再把結果顯示在本機的編輯器。你可以在編輯器裡播放影片、調整圖層的時間、換顏色，最後匯出。
+Mografy 讓你用程式代理（coding agent）做動態設計。你跟 Claude Code 或 Codex 描述想要的影片，代理依照 `mografy` Skill 把它寫成 Canvas 程式碼。Mografy 接著編譯程式碼、在 Chromium 裡試算繪，再把結果顯示在本機的編輯器。你可以在編輯器裡播放影片、調整圖層的時間，最後匯出。
 
 所有東西都在你的電腦上執行。一支影片就是一個資料夾，裡面是你自己的檔案：TypeScript 寫的場景、存放設定的 `mografy.json`，以及影片用到的素材。
 
@@ -24,15 +24,16 @@ Mografy 讓你用程式代理（coding agent）做動態設計。你跟 Claude C
 
 [觀看有聲音的介紹影片（MP4）](https://github.com/mografy/mografy/raw/refs/heads/main/docs/media/mografy-intro.mp4)
 
-## Triangulum v0.1.0 新功能
+## 你會得到什麼
 
-- **全新的編輯器**：圖層時間軸可以拖曳、修剪、複製、隱藏、鎖定、調整順序，也能替每個圖層設定進場和出場動態。另外有 ⌘K 搜尋（專案、圖層和指令都搜得到），以及語系、播放、文字大小和快捷鍵等設定。
+- **本機編輯器**：播放影片，拖曳、修剪、複製、隱藏、鎖定圖層或調整順序，也能替每個圖層設定進場和出場動態。⌘K 可以搜尋專案、圖層和指令。
 - **每支影片都能編輯**：有標出鏡頭的影片，每個鏡頭會自動變成一個圖層，不用改任何程式碼。代理用 `timeline()` 寫的影片，則是標題、卡片、標誌等每個元素各自一個圖層。
-- **為影片設計的設計系統**：代理會把影片的顏色、字型和動態規則寫進專案的 `style.md`，每次修改前都會先讀，畫面風格就能保持一致。想換顏色或改規則，直接跟代理說。
-- **用 npm 安裝**：`npx mografy@latest init`，約 2 MB，不需要 Git，也不用全域安裝。FFmpeg 和 Chromium shell 第一次用到時才下載，執行時也不再需要 Playwright。
+- **有方法的產品發表片**：十二份參考藍圖，長度從 15 到 67 秒，讓代理學會好的發表片每個鏡頭怎麼安排節奏。影片如果會跳動、停頓太久或字太難讀，匯出前的檢查會擋下來。
+- **風格保持一致**：代理會把影片的顏色、字型和動態規則寫進專案的 `style.md`，每次修改前都會先讀。想換顏色或改規則，直接跟代理說。
 - **MCP 伺服器**：`npx mografy mcp` 讓任何 MCP 客戶端都能檢查、預覽、審閱和匯出你的影片。
+- **用 npm 安裝**：`npx mografy@latest init` 會下載約 12 MB，不需要 Git，也不用全域安裝。FFmpeg 第一次用到時才下載；電腦上沒有 Chrome 或 Edge 時，也會在需要時下載 Chromium shell。
 
-為了專心做影片，這個版本移除了簡報模式。完整內容請看[更新紀錄](CHANGELOG.zh-TW.md)。
+每個版本改了什麼，請看[更新紀錄](CHANGELOG.zh-TW.md)。
 
 ## 開始使用
 
@@ -90,7 +91,7 @@ extras（cinema、含字型的 cjk、three、d3、p5、music、walkthrough、sta
 | --- | --- |
 | **專案**（左側） | 搜尋、最近開啟的專案、內建元件；按 `P` 可以收起 |
 | **預覽** | 播放、逐格（方向鍵）或依節拍（⇧ 方向鍵）移動、循環（`L`）、安全框（`G`）、縮放、全螢幕（`F`） |
-| **時間軸** | 每列是一個圖層。拖曳圖層可以移動，拖兩端可以修剪；按右鍵可以重新命名、複製、隱藏、鎖定，或改動態和顏色。拖曳時會吸附到節拍、播放頭和其他圖層（按住 ⌘ 可暫時關閉），也可以復原 |
+| **時間軸** | 每列是一個圖層。拖曳圖層可以移動，拖兩端可以修剪；按右鍵可以重新命名、複製、隱藏、鎖定，或改動態。拖曳時會吸附到節拍、播放頭和其他圖層（按住 ⌘ 可暫時關閉），也可以復原 |
 | **檢視器**（右側） | 選取中的圖層、字幕、場景的顏色和控制項、效果（光暈、顆粒）和音訊 |
 | **匯出／批次** | 匯出目前的影片，或一次排入多支影片 |
 
@@ -212,7 +213,7 @@ my-film/
 
 ## 版本
 
-從 Mografy Triangulum v0.1.0 開始，每次發布都會有版本號，並遵循[語意化版本](https://semver.org/lang/zh-TW/)。`mografy --version` 會顯示你目前的版本，[更新紀錄](CHANGELOG.zh-TW.md)列出每一版的內容。v0.1.0 以前的更新則依日期列出。
+從 v0.1.0 開始，每次發布都會有版本號，並遵循[語意化版本](https://semver.org/lang/zh-TW/)。`mografy --version` 會顯示你目前的版本，[更新紀錄](CHANGELOG.zh-TW.md)列出每一版的內容。v0.1.0 以前的更新則依日期列出。
 
 ## 參與開發
 
