@@ -23,7 +23,7 @@ export const TABLE = { name: 'tool-dense-47', shots: [
   { id: 'S16', kind: 'done', seconds: 2.4, job: 'demo', tone: 'night', via: 'fold', see: 'it is done' },
   { id: 'S17', kind: 'say', seconds: 1.8, job: 'end', tone: 'day', via: 'slide', see: 'what your day is like now' },
   { id: 'S18', kind: 'end', seconds: 3.6, job: 'end', tone: 'day', see: 'the mark, the name, the address' },
-], reasoning: { studied: ['tool-dense-47'], sold: 'one request turned into a covered shift in a minute', to: 'café managers who build next week's rota by hand', moment: 'a time-off note dropped into the rota finds its own cover' } } as const satisfies Blueprint;
+], reasoning: { studied: ['tool-dense-47'], sold: 'one request turned into a covered shift in a minute', to: 'café managers who build next week\'s rota by hand', moment: 'a time-off note dropped into the rota finds its own cover' } } as const satisfies Blueprint;
 
 const rows = [
   ['Mira Castell', 'Harbour Street · Barista', 'Mon 06:30', 'Open'], ['Joel Abara', 'Harbour Street · Kitchen', 'Mon 07:00', 'Set'], ['Petra Lind', 'Old Mill · Barista', 'Mon 07:30', 'Set'], ['Sam Okoro', 'Old Mill · Floor', 'Mon 09:00', 'Set'],

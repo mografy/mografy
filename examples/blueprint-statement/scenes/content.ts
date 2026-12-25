@@ -20,7 +20,7 @@ export const TABLE = { name: 'statement-quick-41', shots: [
   { id: 'S13', kind: 'say', seconds: 1.6, job: 'end', tone: 'day', via: 'fold', big: true, see: 'one or two words: how it feels' },
   { id: 'S14', kind: 'cta', seconds: 2.2, job: 'end', tone: 'night', via: 'zoom', see: 'what to do next, as one lit button' },
   { id: 'S15', kind: 'end', seconds: 3.6, job: 'end', tone: 'night', see: 'the mark, the name, the address' },
-], reasoning: { studied: ['statement-quick-41'], sold: 'a team that answers every letter while the shop sleeps', to: 'shop owners who lose customers' questions at night', moment: 'the handover in the morning: 211 of 214 already answered' } } as const satisfies Blueprint;
+], reasoning: { studied: ['statement-quick-41'], sold: 'a team that answers every letter while the shop sleeps', to: 'shop owners who lose customers\' questions at night', moment: 'the handover in the morning: 211 of 214 already answered' } } as const satisfies Blueprint;
 
 const people = ['Ivo Brandt', 'Nadia Roos', 'Theo Lam', 'Carla Mendes', 'Owen Pryce', 'Suki Arai', 'Ben Adler'];
 const inbox = (title: string, words: readonly string[], open = 1) => windowScreen({ app: 'Nightdesk', nav: ['Tonight', 'Inbox', 'Orders', 'Answers', 'Handover'], open, title, sub: 'While you slept', button: 'Read handover', columns: ['Customer', 'Asked', 'At', 'State'], rows: words.map((w, i) => [people[i % 7]!, w, `0${1 + i % 5}:${12 + i * 6}`, i % 3 ? 'Answered' : 'Waiting'] as const), stats: [['Letters', '214', ''], ['Answered', '211', '+9'], ['For you', '3', '']], after: 'Answered' });
