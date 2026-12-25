@@ -6,7 +6,7 @@ import type { Sheet } from '../src/launch/index.js';
 const sheets = Object.values(SHEETS) as Sheet[];
 
 test('every rhythm sheet is structure only, and its grounds agree with its joins', () => {
-  assert.equal(sheets.length, 8);
+  assert.equal(sheets.length, 12);
   for (const s of sheets) {
     assert.match(s.name, /^(tool|app|statement|prompt)-[a-z]+-\d+$/, s.name);
     assert.ok(s.name.startsWith(s.type), s.name);

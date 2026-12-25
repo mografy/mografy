@@ -1,0 +1,18 @@
+{
+  "name": "prompt-outline-15",
+  "type": "prompt",
+  "about": "very short and dark: 11 shots, one lit outline is the button, the box, the page and the mark; one question, one answer",
+  "lines": [
+    {"seconds": 0.9, "job": "hook", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 0.95, "job": "hook", "ground": "night", "picture": "type", "camera": "push", "join": "open", "scale": "big", "cursor": false},
+    {"seconds": 1, "job": "reveal", "ground": "night", "picture": "ui", "camera": "pull", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 1.55, "job": "reveal", "ground": "night", "picture": "type", "camera": "pull", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 0.5, "job": "demo", "ground": "night", "picture": "ui", "camera": "push", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.8, "job": "demo", "ground": "night", "picture": "ui", "camera": "tilt", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.65, "job": "demo", "ground": "night", "picture": "ui", "camera": "tilt", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.2, "job": "moment", "ground": "night", "picture": "ui", "camera": "tilt", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 0.8, "job": "moment", "ground": "night", "picture": "ui", "camera": "push", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.95, "job": "end", "ground": "night", "picture": "type", "camera": "pull", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 2.7, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "scale": "mid", "cursor": false}
+  ]
+}

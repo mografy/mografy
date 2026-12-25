@@ -1,6 +1,6 @@
 # Launch films from reference blueprints
 
-A launch film, product ad or concept film (發表片、產品廣告、概念片、品牌形象片) of 30–70 s. Eight reference blueprints, each a good launch film measured shot by shot and rebuilt as our own: its rhythm in numbers, how our film does every shot and **why**, and stills of it. Study the one or two closest to the product, then make your own film with your own reasons. The craft that makes any shot reach the bar (the slab, depth, light, joins, type, the hand) is in [launch-film.md](launch-film.md); the look in [launch-styles.md](launch-styles.md).
+A launch film, product ad or concept film (發表片、產品廣告、概念片、品牌形象片) of 15–70 s. Twelve reference blueprints, each a good launch film measured shot by shot and rebuilt as our own: its rhythm in numbers, how our film does every shot and **why**, and stills of it. Study the one or two closest to the product, then make your own film with your own reasons. The craft that makes any shot reach the bar (the slab, depth, light, joins, type, the hand) is in [launch-film.md](launch-film.md); the look in [launch-styles.md](launch-styles.md).
 
 ## The blueprints
 
@@ -15,7 +15,11 @@ Read only the one or two you pick (and their stills):
 | [app-phones-44](blueprints/app-phones-44/blueprint.md) | 44 s · 17 | An app people set up their own way; many phones, light and dark in turn |
 | [statement-quick-41](blueprints/statement-quick-41/blueprint.md) | 42 s · 24 | A service said in short words between pictures, dark |
 | [statement-long-56](blueprints/statement-long-56/blueprint.md) | 56 s · 19 | A platform with many parts; problem first, a long run of cards, a still end |
+| [statement-tiles-25](blueprints/statement-tiles-25/blueprint.md) | 25 s · 12 | Work done out of sight that can be counted; small tiles carry every join, real objects in the middle, dark |
 | [prompt-photo-34](blueprints/prompt-photo-34/blueprint.md) | 33 s · 16 | One request typed, then the answers by kind; photographs a third of the film |
+| [prompt-outline-15](blueprints/prompt-outline-15/blueprint.md) | 15 s · 11 | One question typed, one answer read; a single lit outline carries every join, dark. Also how to keep a camera film smooth |
+| [prompt-thermal-47](blueprints/prompt-thermal-47/blueprint.md) | 47 s · 36 | One request builds a whole app, told very fast; every picture arrives as a block of heat colour and turns real, light. Also how to make hard cuts feel smooth and flicker feel made |
+| [prompt-chat-43](blueprints/prompt-chat-43/blueprint.md) | 43 s · 23 | An agent you talk to that keeps offering the next job; one chat carries the film to a phone, mail, a channel and a laptop, light. Also how to make every cut a carried join |
 
 A blueprint is study material, not a form. Its numbers say what worked; its reasons say why; where your product asks for something else, do that and say why in the record.
 

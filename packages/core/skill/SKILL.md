@@ -30,7 +30,7 @@ A fix or tweak skips 2–4: change the scene, then step 6. Footage, sound and su
 | Job | Read |
 | --- | --- |
 | New film or redesign | taste, [story](references/story.md), film, review; scene-authoring's sections as you need them |
-| Launch film, product ad, concept or brand film, 30–70 s (發表片、產品廣告、概念片、品牌形象片) | [launch-blueprints.md](references/launch-blueprints.md), then only the one to three blueprints you study (one line each there); the craft of any shot: [launch-film.md](references/launch-film.md). Its board is the reasoning, the sections and the chosen shots (no PNGs) |
+| Launch film, product ad, concept or brand film, 15–70 s (發表片、產品廣告、概念片、品牌形象片) | [launch-blueprints.md](references/launch-blueprints.md), then only the one to three blueprints you study (one line each there); the craft of any shot: [launch-film.md](references/launch-film.md). Its board is the reasoning, the sections and the chosen shots (no PNGs) |
 | Fix or tweak: copy, one timing, an asset | scene-authoring, review |
 | Product promo, UI loop or hero: 4–12 s, one to three actions (產品宣傳片、假介面、UI 動畫) | New film's row + [ui-stage.md](references/ui-stage.md), [ux.md](references/ux.md); start from the closest `stage-*` film |
 | Demo, what's new or mobile preview through several screens (產品示範) | New film's row + [product-walkthrough.md](references/product-walkthrough.md), [ux.md](references/ux.md) |

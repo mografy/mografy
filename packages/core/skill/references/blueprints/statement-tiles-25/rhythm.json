@@ -1,0 +1,19 @@
+{
+  "name": "statement-tiles-25",
+  "type": "statement",
+  "about": "short and dark: 12 shots, one small tile carries every join, real objects in the middle",
+  "lines": [
+    {"seconds": 1.2, "job": "hook", "ground": "night", "picture": "type", "camera": "drift", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 2.2, "job": "hook", "ground": "night", "picture": "type", "camera": "push", "join": "hold", "scale": "big", "cursor": false},
+    {"seconds": 1, "job": "hook", "ground": "night", "picture": "type", "camera": "drift", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.1, "job": "reveal", "ground": "night", "picture": "type", "camera": "pull", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 3, "job": "demo", "ground": "night", "picture": "ui", "camera": "pull", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.9, "job": "demo", "ground": "night", "picture": "ui", "camera": "tilt", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 2, "job": "demo", "ground": "night", "picture": "ui", "camera": "tilt", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 3.6, "job": "moment", "ground": "night", "picture": "ui", "camera": "pull", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.3, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 2, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 2.7, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 3, "job": "end", "ground": "night", "picture": "type", "camera": "drift", "scale": "mid", "cursor": false}
+  ]
+}

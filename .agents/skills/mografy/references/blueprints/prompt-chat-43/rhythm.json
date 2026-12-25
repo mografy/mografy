@@ -1,0 +1,30 @@
+{
+  "name": "prompt-chat-43",
+  "type": "prompt",
+  "about": "calm and light: 23 shots, one long chat with an agent that keeps offering the next job; every cut is carried by the same box, bubble, window or mark, so the whole film reads as one unbroken conversation",
+  "lines": [
+    {"seconds": 1.4, "job": "hook", "ground": "day", "picture": "type", "camera": "drift", "join": "hold", "scale": "big", "cursor": false},
+    {"seconds": 1.9, "job": "reveal", "ground": "day", "picture": "type", "camera": "drift", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.0, "job": "reveal", "ground": "day", "picture": "type", "camera": "push", "join": "hold", "scale": "big", "cursor": false},
+    {"seconds": 2.0, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 4.1, "job": "demo", "ground": "day", "picture": "ui", "camera": "push", "join": "hold", "scale": "big", "cursor": true},
+    {"seconds": 1.2, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.1, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 1.63, "job": "moment", "ground": "day", "picture": "ui", "camera": "push", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 1.97, "job": "demo", "ground": "day", "picture": "ui", "camera": "pull", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 2.1, "job": "demo", "ground": "day", "picture": "ui", "camera": "push", "join": "way", "scale": "big", "cursor": false},
+    {"seconds": 2.3, "job": "demo", "ground": "day", "picture": "ui", "camera": "pull", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 2.6, "job": "moment", "ground": "day", "picture": "photo", "camera": "push", "join": "hold", "scale": "big", "cursor": false},
+    {"seconds": 2.5, "job": "demo", "ground": "day", "picture": "ui", "camera": "push", "join": "hold", "scale": "big", "cursor": false},
+    {"seconds": 4.5, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 3.5, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": true},
+    {"seconds": 1.0, "job": "demo", "ground": "day", "picture": "ui", "camera": "push", "join": "open", "scale": "big", "cursor": true},
+    {"seconds": 0.7, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 0.6, "job": "demo", "ground": "day", "picture": "ui", "camera": "drift", "join": "way", "scale": "mid", "cursor": false},
+    {"seconds": 0.8, "job": "demo", "ground": "day", "picture": "ui", "camera": "pull", "join": "hold", "scale": "mid", "cursor": false},
+    {"seconds": 1.4, "job": "moment", "ground": "day", "picture": "mixed", "camera": "push", "join": "open", "scale": "mid", "cursor": false},
+    {"seconds": 2.0, "job": "moment", "ground": "day", "picture": "ui", "camera": "push", "join": "open", "scale": "mid", "cursor": false},
+    {"seconds": 1.0, "job": "end", "ground": "day", "picture": "type", "camera": "drift", "join": "hold", "scale": "big", "cursor": false},
+    {"seconds": 1.8, "job": "end", "ground": "day", "picture": "type", "camera": "drift", "scale": "mid", "cursor": false}
+  ]
+}
