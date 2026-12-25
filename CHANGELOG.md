@@ -22,7 +22,7 @@ Four new launch-film blueprints, faster frame mixing, and no more export to Mogr
 
 ### Changed
 
-- **Motion blur, glow and grain are mixed in Rust (WebAssembly)** when an export mixes them on the processor, with the same pixels as before. Whole exports took 9 to 20 % less time on a Linux machine without a graphics card. Films mixed on the graphics card gain less. Nothing to install; a browser that cannot run it uses the earlier code.
+- **Motion blur, glow and grain are mixed in Rust (WebAssembly)** when an export mixes them on the processor, with the same pixels as before. Whole exports took 9 to 20 % less time on a Linux machine without a graphics card. On a Mac that exports on the graphics card (the default there), there is no measurable difference. Nothing to install; a browser that cannot run it uses the earlier code.
 - **`mografy check --motion` finds launch-film joins faster**: the search itself is about seven times faster, the whole check about 15 %, with the same results.
 - The player's export mascot is a 34 KB picture instead of 659 KB.
 

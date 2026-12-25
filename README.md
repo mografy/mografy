@@ -31,7 +31,7 @@ Everything runs on your computer. A film is a folder of plain files you own: a s
 - **Launch films with a method.** Twelve reference blueprints, from 15 to 67 seconds, show the agent how a good launch film is paced shot by shot, and checks stop an export that jumps, stalls or is hard to read.
 - **A look that stays the same.** Your agent writes the film's colours, type and motion rules to the project's `style.md` and reads it before every change. To change a colour or a rule, tell the agent.
 - **An MCP server.** `npx mografy mcp` lets any MCP client check, preview, review and export your films.
-- **Install with npm.** `npx mografy@latest init` downloads about 12 MB, with no Git and no global install. FFmpeg and, on a computer without Chrome or Edge, a Chromium shell download the first time they are needed.
+- **Install with npm.** `npx mografy@latest init` downloads about 18 MB (12 MB of it Mografy itself), with no Git and no global install. FFmpeg and, on a computer without Chrome or Edge, a Chromium shell download the first time they are needed.
 
 What changed in each release is in the [changelog](CHANGELOG.md).
 

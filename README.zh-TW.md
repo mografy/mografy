@@ -31,7 +31,7 @@ Mografy 讓你用程式代理（coding agent）做動態設計。你跟 Claude C
 - **有方法的產品發表片**：十二份參考藍圖，長度從 15 到 67 秒，讓代理學會好的發表片每個鏡頭怎麼安排節奏。影片如果會跳動、停頓太久或字太難讀，匯出前的檢查會擋下來。
 - **風格保持一致**：代理會把影片的顏色、字型和動態規則寫進專案的 `style.md`，每次修改前都會先讀。想換顏色或改規則，直接跟代理說。
 - **MCP 伺服器**：`npx mografy mcp` 讓任何 MCP 客戶端都能檢查、預覽、審閱和匯出你的影片。
-- **用 npm 安裝**：`npx mografy@latest init` 會下載約 12 MB，不需要 Git，也不用全域安裝。FFmpeg 第一次用到時才下載；電腦上沒有 Chrome 或 Edge 時，也會在需要時下載 Chromium shell。
+- **用 npm 安裝**：`npx mografy@latest init` 會下載約 18 MB（其中 Mografy 本身約 12 MB），不需要 Git，也不用全域安裝。FFmpeg 第一次用到時才下載；電腦上沒有 Chrome 或 Edge 時，也會在需要時下載 Chromium shell。
 
 每個版本改了什麼，請看[更新紀錄](CHANGELOG.zh-TW.md)。
 
