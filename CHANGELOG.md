@@ -12,7 +12,24 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
-## Unreleased
+## Mografy Triangulum v0.1.9 — 2026-12-25
+
+Four new launch-film blueprints, faster frame mixing, and no more export to Mografy Motion.
+
+### Added
+
+- **Four reference blueprints for launch films**, twelve in all, and launch films may now be as short as 15 seconds. `prompt-outline-15`: 15 s, 11 shots, one question and one answer, carried by a single lit outline. `statement-tiles-25`: 25 s, 12 shots, work done out of sight that can be counted, carried by small tiles. `prompt-chat-43`: 43 s, 23 shots, an assistant you talk to, told as one conversation. `prompt-thermal-47`: 47 s, 36 shots, one request that builds a whole app, told very fast. Their rhythms are in `SHEETS` of `@mografy/runtime/launch`.
+
+### Changed
+
+- **Motion blur, glow and grain are mixed in Rust (WebAssembly)** when an export mixes them on the processor, with the same pixels as before. Whole exports took 9 to 20 % less time on a Linux machine without a graphics card. Films mixed on the graphics card gain less. Nothing to install; a browser that cannot run it uses the earlier code.
+- **`mografy check --motion` finds launch-film joins faster**: the search itself is about seven times faster, the whole check about 15 %, with the same results.
+- The player's export mascot is a 34 KB picture instead of 659 KB.
+
+### Fixed
+
+- **The worked films `blueprint-tool` and `blueprint-statement` compile again.** An unescaped apostrophe broke both in v0.1.7 and v0.1.8. If you already added one, put a backslash before the apostrophe in the `reasoning` line of `scenes/content.ts`.
+- The README describes the editor and the install size as they are now.
 
 ### Removed
 

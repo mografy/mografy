@@ -12,7 +12,24 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
-## 尚未發布
+## Mografy Triangulum v0.1.9 — 2026-12-25
+
+新增四份發表片參考藍圖、畫面混合更快，並移除匯出成 Mografy Motion 檔。
+
+### 新增
+
+- **四份發表片參考藍圖**，總共十二份，發表片也可以短到 15 秒。`prompt-outline-15`：15 秒 11 個鏡頭，一個問題、一個答案，由同一道發光的輪廓帶過全片。`statement-tiles-25`：25 秒 12 個鏡頭，適合在看不見的地方完成、而且數得出來的工作，由小圖塊帶過每個銜接。`prompt-chat-43`：43 秒 23 個鏡頭，適合用聊天交代事情的助理，整部片是一段對話。`prompt-thermal-47`：47 秒 36 個鏡頭，一句需求做出整個 App，節奏最快。它們的節奏都在 `@mografy/runtime/launch` 的 `SHEETS` 裡。
+
+### 變更
+
+- **動態模糊、光暈和顆粒改用 Rust（WebAssembly）混合**：匯出時由處理器混合的影片會用到，畫面和原本相同。在沒有顯示晶片的 Linux 電腦上，整支匯出少花 9% 到 20% 的時間；由顯示晶片混合的影片差別較小。不用另外安裝，瀏覽器不支援時會自動用原本的算法。
+- **`mografy check --motion` 檢查發表片銜接更快**：搜尋本身快約七倍，整個檢查快約 15%，結果相同。
+- 匯出時的吉祥物圖從 659 KB 縮成 34 KB。
+
+### 修正
+
+- **參考影片 `blueprint-tool` 和 `blueprint-statement` 可以編譯了**：v0.1.7 和 v0.1.8 裡，文案有一個沒處理好的撇號。如果你已經加過其中一支，請在 `scenes/content.ts` 的 `reasoning` 那一行，在撇號前加上反斜線。
+- README 改成符合現在的編輯器和安裝大小。
 
 ### 移除
 
