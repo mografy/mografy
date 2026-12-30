@@ -4,6 +4,7 @@
 // HTML storyboard page on any 2D context.
 import { clamp } from './math.js';
 import type { FrameContext } from './canvas.js';
+import { evenCanvas, frameCount, hasFilter, isEven } from './safari.js';
 import { COLOR_PROPS, swappedGradient, type ColorSwap } from './colors.js';
 
 export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -134,16 +135,25 @@ const pool = new Map<string, OffscreenCanvas>();
  * between frames (only memory is reused, never content), so renderFrame never allocates canvases.
  */
 export function buffer(name: string, width: number, height: number) {
-  const w = Math.max(1, Math.ceil(width)), h = Math.max(1, Math.ceil(height)), key = `${name} ${w}×${h}`;
+  const w = Math.max(1, Math.ceil(width)), h = Math.max(1, Math.ceil(height));
+  let key = `${name} ${w}×${h}`;
+  // Safari's engine may read a drawn canvas only once the frame is done. Drawn again before that, it would show the later
+  // picture in both places, so there every use in a frame gets a canvas of its own.
+  if (!isEven()) {
+    const now = frameCount(), first = key;
+    for (let i = 1; now - (used.get(key) ?? -2) < 2; i++) key = `${first} ${i}`;
+    used.set(key, now);
+  }
   let b = pool.get(key);
   if (!b) {
     b = new OffscreenCanvas(w, h); pool.set(key, b);
-    if (pool.size > 64) for (const old of pool.keys()) { if (old === key) continue; pool.delete(old); if (pool.size <= 48) break; }
+    if (pool.size > 64) for (const old of pool.keys()) { if (old === key) continue; pool.delete(old); used.delete(old); if (pool.size <= 48) break; }
   } else { pool.delete(key); pool.set(key, b); }
-  const x = b.getContext('2d')!;
-  x.reset();
+  evenCanvas(b.getContext('2d')!).reset();
   return b;
 }
+/** The frame each canvas of the pool was last used in (Safari only). */
+const used = new Map<string, number>();
 
 /** A rectangle `[x, y, width, height]` in the current coordinates. */
 export type Bounds = readonly [x: number, y: number, width: number, height: number];
@@ -182,7 +192,7 @@ function frameLayer(c: Context2D, name: string, res: number, bounds?: Bounds, ma
   let [x0, y0, x1, y1] = bounds ? box(corners(d, bounds), margin) : full;
   x0 = Math.floor(Math.max(x0!, full[0]!)); y0 = Math.floor(Math.max(y0!, full[1]!)); x1 = Math.ceil(Math.min(x1!, full[2]!)); y1 = Math.ceil(Math.min(y1!, full[3]!));
   const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
-  const canvas = alloc(w * res, h * res), raw = canvas.getContext('2d')!;
+  const canvas = alloc(w * res, h * res), raw = evenCanvas(canvas.getContext('2d')!);
   // device pixels of the rect → layer pixels; then the caller's current transform
   const toLayer = new DOMMatrix([res, 0, 0, res, -x0 * res, -y0 * res]);
   raw.setTransform(toLayer.multiply(d));
@@ -287,15 +297,13 @@ export function cached(t: Target, name: string, key: string, draw: (c: Context2D
   composite(c, part.layer.canvas, { ...part.layer, frame: f }, alpha, o.mode);
 }
 
-let canFilter: boolean | undefined;
 /**
  * Draw `source` into the empty context `x`, blurred with a standard deviation of `sigma` pixels. Safari has no
  * `ctx.filter` (a film handed off to a web page runs there), so without it the blur is made from shifted copies: the
  * picture is halved until the blur is a few pixels wide, then spread across and down with Gaussian weights.
  */
-function drawBlurred(x: OffscreenCanvasRenderingContext2D, source: OffscreenCanvas, sigma: number) {
-  canFilter ??= Reflect.has(x, 'filter');
-  if (canFilter) { x.filter = `blur(${sigma.toFixed(2)}px)`; x.drawImage(source, 0, 0); return; }
+export function drawBlurred(x: OffscreenCanvasRenderingContext2D, source: OffscreenCanvas, sigma: number) {
+  if (hasFilter()) { x.filter = `blur(${sigma.toFixed(2)}px)`; x.drawImage(source, 0, 0); return; }
   const { width, height } = source;
   let from = source, w = width, h = height, s = sigma;
   while (s > 3 && Math.min(w, h) > 8) {

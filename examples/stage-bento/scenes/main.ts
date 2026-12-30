@@ -67,7 +67,7 @@ export function renderFrame(ctx: FrameContext, time: number, p: { look: 'dark' |
             const tw = ui.text(w, label, x + 66, yy, { size: 17, weight: 500, color: ck > 0.5 ? L.mute : L.ink, role: 'keep', max: 360 });
             if (ck > 0) ui.hline(w, x + 66, yy + 1, tw * ck, L.mute, 1.5);
           } else ui.bar(w, x + 66, yy, [170, 0, 210, 150][i]!, 9);
-          ui.hline(w, x + 18, yy + 29, 520, L.line, 1);
+          ui.hline(w, x + 18, yy + 28.5, 520, L.line, 1);
           w.restore(); yy += h;
         });
       });

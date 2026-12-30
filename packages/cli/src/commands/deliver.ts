@@ -10,6 +10,7 @@ const NOTES: Record<DeliveryNote, string> = {
   older: 'The film has an error right now, so this is its last working version. Fix it and deliver again.',
   music: 'The page plays the film without sound: its music and sound clips are left out. Export MP4 for a version with sound.',
   effects: 'Glow, grain and motion blur belong to exported videos; the page shows the film as the player does.',
+  fonts: 'Some letters are in none of the project\'s fonts, so each device draws them with a font of its own. Add a font that has them to assets/ and mografy.json to make them look the same everywhere.',
   heavy: 'The script is large, so a phone will wait for it. Smaller pictures or models make it lighter; an MP4 is the other way.',
 };
 const size = (bytes: number) => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;

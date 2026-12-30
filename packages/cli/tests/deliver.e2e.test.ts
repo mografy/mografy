@@ -2,6 +2,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFile, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -134,26 +136,79 @@ test('while the scene has an error, the last working version is made and the per
   } finally { await project.close(); }
 });
 
-test('without ctx.filter, as in Safari, a glow looks the same', async () => {
-  const dir = await film('glow', '#101820');
-  await writeFile(join(dir, 'scenes/main.ts'), `import { bloom, blurLayer } from '@mografy/runtime';
+test('where canvas has no filter and centres text lower, as in Safari, a film looks the same', async () => {
+  const dir = await film('safari', '#101820');
+  await writeFile(join(dir, 'scenes/main.ts'), `import { bloom, blurLayer, blurText } from '@mografy/runtime';
 export const meta = { width: 640, height: 360, duration: 2, fps: 30, background: '#101820' };
 export const params = {};
 export function renderFrame(ctx: any) {
-  bloom(ctx, c => { c.fillStyle = '#30c0ff'; c.fillRect(120, 80, 90, 90); }, { radius: 14 });
-  blurLayer(ctx, 'soft', 9, c => { c.fillStyle = '#ff7040'; c.fillRect(400, 120, 120, 120); });
+  const c = ctx.canvas;
+  bloom(ctx, (b: any) => { b.fillStyle = '#30c0ff'; b.fillRect(60, 40, 90, 90); }, { radius: 14 });
+  blurLayer(ctx, 'soft', 9, (b: any) => { b.fillStyle = '#ff7040'; b.fillRect(220, 40, 90, 90); });
+  c.save(); c.translate(380, 40); c.filter = 'blur(6px) saturate(40%)'; c.fillStyle = '#ffd040'; c.beginPath(); c.arc(45, 45, 40, 0, 7); c.fill(); c.restore();
+  c.save(); c.filter = 'drop-shadow(8px 8px 4px rgba(255,0,0,.8)) brightness(.7)'; c.fillStyle = '#ffffff'; c.fillRect(520, 40, 70, 70); c.restore();
+  const own = new OffscreenCanvas(100, 100), x = own.getContext('2d')!; x.filter = 'invert(1) blur(4px)'; x.fillStyle = '#206020'; x.fillRect(20, 20, 60, 60); c.drawImage(own, 40, 180);
+  const fade = c.createLinearGradient(180, 0, 420, 0); fade.addColorStop(0, '#ff40a0'); fade.addColorStop(1, '#40ffa0');
+  blurText(ctx, '今天', 180, 270, { size: 90, family: 'Noto Sans CJK TC', weight: 500, color: fade }, 8);
+  c.font = '500 90px "Noto Sans CJK TC"'; c.textBaseline = 'middle'; c.filter = 'blur(5px)'; c.fillStyle = '#ffffff'; c.fillText('買一', 420, 250);
 }`);
   const project = await Project.open(dir);
   let page: string; try { const d = await project.deliver(); page = pathToFileURL(join(d.folder, d.files.page)).href; } finally { await project.close(); }
+  const asSafari = () => {
+    for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D] as unknown as { prototype: CanvasRenderingContext2D }[]) {
+      delete (prototype as { filter?: string }).filter;
+      const { fillText, measureText } = prototype;
+      // 'middle' is halfway between the top and the bottom of the line, and the hanging line is the top.
+      prototype.measureText = function (text) {
+        const line = this.textBaseline; this.textBaseline = 'alphabetic'; const m = measureText.call(this, text); this.textBaseline = line;
+        const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent, off = line === 'middle' ? (up - down) / 2 : 0;
+        return { width: m.width, fontBoundingBoxAscent: up - off, fontBoundingBoxDescent: down + off, hangingBaseline: up - off, actualBoundingBoxAscent: m.actualBoundingBoxAscent - off, actualBoundingBoxDescent: m.actualBoundingBoxDescent + off } as TextMetrics;
+      };
+      prototype.fillText = function (text, x, y, ...rest) {
+        const line = this.textBaseline; this.textBaseline = 'alphabetic';
+        const m = measureText.call(this, text);
+        fillText.call(this, text, x, line === 'middle' ? y + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 : y, ...rest); this.textBaseline = line;
+      };
+    }
+  };
   const pixels = async (safari: boolean) => {
     const tab = await browser.newPage({ viewport: { width: 640, height: 360 } });
-    if (safari) await tab.addInitScript('delete CanvasRenderingContext2D.prototype.filter; delete OffscreenCanvasRenderingContext2D.prototype.filter;');
+    if (safari) await tab.addInitScript(asSafari);
     await tab.goto(page);
     await tab.waitForFunction(() => document.querySelector('mografy-film')!.shadowRoot?.querySelector('canvas'));
     const data = await tab.evaluate(() => { const c = document.querySelector('mografy-film')!.shadowRoot!.querySelector('canvas')!; return [...c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data]; });
     await tab.close(); return data;
   };
-  const [filter, copies] = await Promise.all([pixels(false), pixels(true)]);
-  assert.ok(new Set(filter).size > 60, 'the glow is there');
-  assert.ok(filter.every((v, i) => Math.abs(v - copies[i]!) <= 16), 'no pixel is far off');
+  const [chrome, safari] = await Promise.all([pixels(false), pixels(true)]);
+  assert.ok(new Set(chrome).size > 60, 'the glow is there');
+  const far = chrome.map((v, i) => Math.abs(v - safari[i]!)).reduce((most, d) => Math.max(most, d), 0);
+  assert.ok(far <= 24, `no pixel is far off: ${far}`);
+});
+
+test('it plays where the page is strict, narrow or written wrong', async () => {
+  const blue = made['Blue Film']!, script = await readFile(join(blue.folder, blue.files.script));
+  const server = createServer((request, response) => {
+    if (request.url === '/blue-film.js') { response.setHeader('content-type', 'text/javascript'); response.end(script); return; }
+    response.setHeader('content-type', 'text/html'); response.setHeader('content-security-policy', "default-src 'none'; script-src 'self'");
+    response.end('<script src="blue-film.js" defer></script><div style="display:inline-block"><mografy-film id="a"></mografy-film></div><div><mografy-film id="b" /><h2>After</h2></div>');
+  });
+  await new Promise<void>(done => { server.listen(0, '127.0.0.1', done); });
+  const page = await browser.newPage(), errors: string[] = [];
+  // The test page's own style attribute is refused too; that is not the film's.
+  page.on('console', m => { if (m.type() === 'error' && !/inline style|favicon/.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(e.message));
+  try {
+    await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+    await page.evaluate(() => { const box = document.querySelector<HTMLElement>('#a')!.parentElement!; box.style.display = 'inline-block'; });
+    await page.waitForFunction(() => [...document.querySelectorAll('mografy-film')].every(e => (e as unknown as { currentTime: number }).currentTime > .1));
+    const state = await page.evaluate(() => ({ wide: document.querySelector('#a')!.clientWidth, after: document.querySelector('h2')!.offsetHeight, inside: document.querySelector('#b')!.children.length }));
+    assert.equal(state.wide, 640); assert.ok(state.after > 0, 'the page after `/>` shows'); assert.equal(state.inside, 0);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); server.close(); }
+});
+
+test('letters that no font of the project has are pointed out', async () => {
+  const dir = await film('borrowed', '#000000');
+  await writeFile(join(dir, 'scenes/main.ts'), scene('#000000').replace("c.fillText('今天買一送一', 40, 260);", "c.fillText('今天買一送一', 40, 260); c.font = '40px sans-serif'; c.fillText('Shop', 40, 330);"));
+  const project = await Project.open(dir);
+  try { assert.deepEqual((await project.deliver()).notes, ['fonts']); } finally { await project.close(); }
 });

@@ -8,8 +8,10 @@ import { build as esbuild } from 'esbuild';
 import subsetFont from 'subset-font';
 import type { DeliveryNote, DeliveryResult, SceneMeta, SceneProject } from '@mografy/core';
 import type { SceneBuild } from './build.js';
+import type { Page } from './cdp.js';
 import { projectFile, SceneHost } from './host.js';
 import type { FilmData } from './film-element.js';
+import { fontFacts } from './font-tables.js';
 
 /** A delivery before it is written: the contents of its two files, and what the person is told. */
 export interface Delivery extends Omit<DeliveryResult, 'folder' | 'path' | 'files' | 'size' | 'gzip'> { script: string; page: string }
@@ -96,25 +98,70 @@ async function timelineMedia(projectDir: string) {
   } catch { return { video: false, audio: false }; }
 }
 
+/** The letters a film draws, by the CSS font list they are drawn with, and the families the page has loaded. */
+interface DrawnText { loaded: string[]; text: Record<string, string> }
+/** Watch the text of a few moments across the film. */
+function drawnText(page: Page, duration: number): Promise<DrawnText> {
+  return page.evaluate(async duration => {
+    const text = new Map<string, Set<string>>(), undo: (() => void)[] = [];
+    for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D] as unknown as { prototype: Record<string, (...a: unknown[]) => unknown> & { font: string; globalAlpha: number } }[]) for (const name of ['fillText', 'strokeText']) {
+      const draw = prototype[name]!;
+      prototype[name] = function (this: typeof prototype, value: unknown, ...rest: unknown[]) {
+        const seen = text.get(this.font) ?? new Set();
+        text.set(this.font, seen);
+        if (this.globalAlpha > 0) for (const ch of String(value)) seen.add(ch);
+        return draw.call(this, value, ...rest);
+      };
+      undo.push(() => { prototype[name] = draw; });
+    }
+    const moments = 12;
+    try { for (let i = 0; i < moments; i++) await window.mografyHost.rawHash(duration * (i + .5) / moments); } finally { for (const u of undo) u(); }
+    return { loaded: [...document.fonts].map(f => f.family.replace(/^["']|["']$/g, '').toLowerCase()), text: Object.fromEntries([...text].map(([font, seen]) => [font, [...seen].join('')])) };
+  }, duration);
+}
+/** Some letters are in none of the film's own fonts: they come from the device of whoever watches. */
+function borrowsLetters(drawn: DrawnText, holds: ReadonlyMap<string, ReadonlySet<number>>) {
+  return Object.entries(drawn.text).some(([font, text]) => {
+    const families = font.replace(/^.*?[\d.]+px(?:\/\S+)?\s+/, '').split(',').map(f => f.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    // A font the scene loaded by itself: its file is packed, but nothing says which letters it is meant for.
+    if (families.some(f => drawn.loaded.includes(f) && !holds.has(f))) return false;
+    return [...text].some(ch => /[\p{L}\p{N}]/u.test(ch) && !families.some(f => holds.get(f)?.has(ch.codePointAt(0)!)));
+  });
+}
+
 export async function deliverFilm(projectDir: string, project: SceneProject, build: SceneBuild): Promise<Delivery> {
   const media = project.motion ? { video: false, audio: false } : await timelineMedia(projectDir);
   if (media.video) throw new Error('This film has video clips on its timeline, which a web page cannot play from the film itself. Export it as MP4 instead: npx mografy export --preset share');
   // Set the film up once, as the page will, and note the files it asks for.
   const host = await SceneHost.start(projectDir);
-  let meta: SceneMeta, paths: string[];
+  let meta: SceneMeta, paths: string[], drawn: DrawnText;
   try {
     const page = await host.open(build, project, { renderScale: .25 });
-    try { await page.warm(); meta = page.scene.meta; } finally { await page.close(); }
+    try { await page.warm(); meta = page.scene.meta; drawn = await drawnText(page.page, meta.duration); } finally { await page.close(); }
     paths = [...host.loaded].sort();
   } finally { await host.close(); }
 
   const contents = new Map(await Promise.all(paths.map(async path => [path, await readFile(await projectFile(projectDir, path))] as const)));
   const source = build.code.replace(/\n\/\/# sourceMappingURL=data:[^\n]*\s*$/, '\n');
   const characters = filmCharacters([source, JSON.stringify(project.params), ...[...contents].filter(([path]) => TEXT.test(path)).map(([, data]) => data.toString('utf8'))]);
-  const files: FilmData['files'] = {}, packed = new Set<string>();
+  const files: FilmData['files'] = {}, packed = new Set<string>(), lines: FilmData['lines'] = {}, holds = new Map<string, Set<number>>();
+  // A library the scene imports goes into the script as code: smaller than as a file, and a page's security policy allows it.
+  const library = (path: string) => {
+    if (!/\.m?js$/i.test(path)) return false;
+    const code = contents.get(path)!.toString('utf8');
+    return /^\s*export\b|[;}]\s*export\s*[{*]|\bexport\s+(?:default|const|class|function)\b/m.test(code) && !/\b(?:from|import)\s*["']\./.test(code);
+  };
+  const libraries = /\bimport\((?!\s*["'`])/.test(source) ? [...contents.keys()].filter(library) : [];
   for (const [path, data] of contents) {
+    if (libraries.includes(path)) continue;
     let type = TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream', body: Buffer = data;
     if (FONT.test(path)) {
+      const facts = await subsetFont(data, characters, { targetFormat: 'sfnt' }).then(fontFacts).catch(() => undefined);
+      for (const font of project.fonts) if (facts && font.path === path) {
+        const family = font.family.toLowerCase();
+        if (facts.line !== undefined) lines[family] ??= Math.round(facts.line * 1e4) / 1e4;
+        holds.set(family, new Set([...holds.get(family) ?? [], ...facts.characters]));
+      }
       // Only the letters the film draws: a Chinese font is 4 to 5 MB whole. One that cannot be cut goes in whole.
       const small = await subsetFont(data, characters, { targetFormat: 'woff2' }).catch(() => undefined);
       if (small && small.length < data.length) { body = small; type = 'font/woff2'; packed.add(path); }
@@ -127,18 +174,20 @@ export async function deliverFilm(projectDir: string, project: SceneProject, bui
     seed: project.seed, params: project.params, aspectRatio: project.aspectRatio, colors: project.colors,
     audio: project.audio ? { bpm: project.audio.bpm, offset: project.audio.offset, beatsPerBar: project.audio.beatsPerBar } : undefined,
     fonts: project.fonts.map(f => ({ family: f.family, weight: f.weight, path: f.path, range: packed.has(f.path) ? range : undefined })),
-    files,
+    lines, files,
   };
   const self = fileURLToPath(import.meta.url);
   const result = await esbuild({
     entryPoints: ['deliver:entry'], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', minify: true, write: false, logLevel: 'silent', legalComments: 'inline',
+    inject: [join(self, '..', `film-page${extname(self)}`)],
     plugins: [{
       name: 'mografy-deliver',
       setup(b) {
         b.onResolve({ filter: /^deliver:/ }, args => ({ path: args.path, namespace: 'deliver' }));
-        b.onLoad({ filter: /.*/, namespace: 'deliver' }, args => args.path === 'deliver:scene' ? { contents: source, loader: 'js' }
+        b.onLoad({ filter: /.*/, namespace: 'deliver' }, args => args.path === 'deliver:scene' ? { contents: libraries.length ? source.replace(/\bimport\((?!\s*["'`])/g, 'filmImport(') : source, loader: 'js' }
+          : args.path.startsWith('deliver:library/') ? { contents: contents.get(args.path.slice('deliver:library/'.length))!, loader: 'js' }
           : args.path === 'deliver:film' ? { contents: JSON.stringify(film), loader: 'json' }
-          : { contents: `import { register } from ${JSON.stringify(join(self, '..', `film-element${extname(self)}`))};\nimport * as scene from 'deliver:scene';\nimport film from 'deliver:film';\nregister(film, scene);`, loader: 'js', resolveDir: join(self, '..') });
+          : { contents: `import { register } from ${JSON.stringify(join(self, '..', `film-element${extname(self)}`))};\nimport * as scene from 'deliver:scene';\nimport film from 'deliver:film';\nregister(film, scene, {${libraries.map(path => `${JSON.stringify(path)}: () => import(${JSON.stringify(`deliver:library/${path}`)})`).join(', ')}});`, loader: 'js', resolveDir: join(self, '..') });
       },
     }],
   });
@@ -147,6 +196,7 @@ export async function deliverFilm(projectDir: string, project: SceneProject, bui
   const notes: DeliveryNote[] = [];
   if (project.audio || media.audio) notes.push('music');
   if (project.render.glow > 0 || project.render.grain > 0) notes.push('effects');
+  if (borrowsLetters(drawn, holds)) notes.push('fonts');
   if (Buffer.byteLength(script) > HEAVY) notes.push('heavy');
   return { name, script, page: examplePage(name, project.name, meta), code: deliveryCode(name), notes, width: meta.width, height: meta.height, duration: meta.duration };
 }

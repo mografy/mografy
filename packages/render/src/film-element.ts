@@ -1,8 +1,9 @@
 // Runs on someone's web page: the <mografy-film> element that plays a delivered film (see deliver.ts).
 // A delivered script calls `register` with its film. Several scripts can share a page: the first one defines the
 // element, the others add their films to the same list.
-import { createSceneRuntime } from '@mografy/runtime';
+import { createSceneRuntime, filtersStarted, setFontLines } from '@mografy/runtime';
 import type { SceneModule, SceneRuntime } from '@mografy/runtime';
+import { fetch as filmFetch, fileUrl, moduleUrl } from './film-page.js';
 import type { BeatGrid, ParameterValues, SceneProject } from '@mografy/core';
 
 export interface FilmData {
@@ -12,6 +13,8 @@ export interface FilmData {
   aspectRatio?: SceneProject['aspectRatio']; colors?: SceneProject['colors']; audio?: BeatGrid | undefined;
   /** Fonts of mografy.json; `range` lists the letters the packed file holds. */
   fonts: { family: string; weight: number; path: string; range?: string | undefined }[];
+  /** Where Chrome centres each font's text: Safari cannot tell by itself. */
+  lines: Record<string, number>;
   /** The project files the film loads, by project-relative path. */
   files: Record<string, { type: string; base64: string }>;
 }
@@ -34,12 +37,15 @@ function bytes(base64: string) {
   return out;
 }
 
-export function register(data: FilmData, scene: SceneModule) {
+/** `libraries`: the scripts the film imports while it is set up, by project-relative path. */
+export function register(data: FilmData, scene: SceneModule, libraries: Record<string, () => Promise<unknown>>) {
   // Shared by every element that shows this film.
   let prepared: Promise<Record<string, string>> | undefined;
   const prepare = async () => {
+    setFontLines(data.lines);
     const urls: Record<string, string> = {};
-    for (const [path, file] of Object.entries(data.files)) urls[path] = URL.createObjectURL(new Blob([bytes(file.base64)], { type: file.type }));
+    for (const [path, file] of Object.entries(data.files)) urls[path] = fileUrl(new Blob([bytes(file.base64)], { type: file.type }));
+    for (const [path, load] of Object.entries(libraries)) urls[path] = moduleUrl(load);
     await Promise.all(data.fonts.map(async font => {
       const file = data.files[font.path]!;
       const face = new FontFace(font.family, bytes(file.base64), { weight: String(font.weight), ...(font.range ? { unicodeRange: font.range } : {}) });
@@ -53,7 +59,7 @@ export function register(data: FilmData, scene: SceneModule) {
       const assetUrls = await (prepared ??= prepare());
       return createSceneRuntime(canvas, scene, {
         seed: data.seed, params: data.params, renderScale, assetUrls, audio: data.audio, aspectRatio: data.aspectRatio, colors: data.colors,
-        canvas: 'gpu',
+        canvas: 'gpu', fetch: filmFetch,
         // The page's own scripts keep their clock and Math.random; Mografy already checked the scene's source.
         guard: false,
       });
@@ -70,7 +76,9 @@ function filmElement() {
   return class MografyFilm extends HTMLElement {
     static observedAttributes = ['name'];
     private box = this.attachShadow({ mode: 'open' });
-    private style0 = document.createElement('style');
+    private styles: { textContent: string | null };
+    /** Never seen. It is as wide as the film, so a parent that takes its width from what it holds gets one too. */
+    private size = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     private canvas: HTMLCanvasElement | undefined;
     private film: Film | undefined;
     private runtime: SceneRuntime | undefined;
@@ -87,7 +95,16 @@ function filmElement() {
     private watchers: { disconnect(): void }[] = [];
     private retry = () => this.start();
 
-    constructor() { super(); this.box.append(this.style0); }
+    constructor() {
+      super();
+      // A style sheet made by script is allowed where a page's security policy forbids <style>.
+      try {
+        const sheet = new CSSStyleSheet();
+        this.box.adoptedStyleSheets = [sheet];
+        this.styles = { set textContent(css: string) { sheet.replaceSync(css); } } as { textContent: string };
+      } catch { this.box.append(this.styles = document.createElement('style')); }
+      this.box.append(this.size);
+    }
 
     get duration() { return this.film?.data.duration ?? 0; }
     get currentTime() { return this.time; }
@@ -102,6 +119,16 @@ function filmElement() {
       // A still picture for people who asked their device for less motion, and with the attribute `paused`; play() starts it.
       if (this.hasAttribute('paused') || matchMedia('(prefers-reduced-motion: reduce)').matches) this.wanted = false;
       this.start();
+      if (document.readyState !== 'loading') this.release(); else document.addEventListener('DOMContentLoaded', () => this.release(), { once: true });
+    }
+    /**
+     * HTML does not know `<mografy-film />`: written that way the element stays open and swallows the rest of its parent,
+     * which then never shows. Give that back. (Closed properly, something follows the element, if only a line break.)
+     */
+    private release() {
+      if (!this.isConnected || this.nextSibling || !this.firstElementChild) return;
+      console.warn(`<mografy-film name="${this.getAttribute('name')}">: close it with </mografy-film>. HTML does not read "/>", so the page after it was inside it.`);
+      this.after(...this.childNodes);
     }
     disconnectedCallback() { this.stop(); }
     attributeChangedCallback() { if (this.isConnected) { this.stop(); this.time = 0; this.start(); } }
@@ -120,7 +147,8 @@ function filmElement() {
       this.film = film;
       const { width, height, background, title } = film.data;
       // The background shows until the first frame is ready. A page's own rule for `mografy-film` wins over :host.
-      this.style0.textContent = `:host{display:block;width:100%;aspect-ratio:${width}/${height};overflow:hidden;background:${background}}:host([hidden]){display:none}canvas{display:block;width:100%;height:100%;object-fit:contain}`;
+      this.size.setAttribute('width', String(width)); this.size.setAttribute('height', '1');
+      this.styles.textContent = `:host{display:block;position:relative;width:100%;aspect-ratio:${width}/${height};overflow:hidden;background:${background}}:host([hidden]){display:none}canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}svg{display:block;max-width:100%;height:0;visibility:hidden}`;
       if (!this.hasAttribute('role')) this.setAttribute('role', 'img');
       if (!this.hasAttribute('aria-label')) this.setAttribute('aria-label', title);
       if (!this.wanted && this.time === 0) this.time = film.data.duration * .45;
@@ -133,9 +161,9 @@ function filmElement() {
         this.visible = e.isIntersecting && e.intersectionRect.height >= Math.min(e.boundingClientRect.height, screen) * VISIBLE;
         this.run();
       }, { threshold: [0, .05, .1, .15, .2, VISIBLE, .3, .5, 1] });
-      const size = new ResizeObserver(() => { if (this.near) this.fit(); });
-      for (const w of [near, seen, size]) w.observe(this);
-      this.watchers = [near, seen, size];
+      const resized = new ResizeObserver(() => { if (this.near) this.fit(); });
+      for (const w of [near, seen, resized]) w.observe(this);
+      this.watchers = [near, seen, resized];
     }
     private stop() {
       this.turn++;
@@ -179,7 +207,11 @@ function filmElement() {
 
     private draw() {
       if (!this.runtime) return;
-      try { this.runtime.render(Math.min(this.time, this.runtime.meta.duration)); } catch (error) { this.fail(error); }
+      const time = Math.min(this.time, this.runtime.meta.duration), filters = filtersStarted();
+      try {
+        this.runtime.render(time);
+        if (filtersStarted() !== filters) this.runtime.render(time);
+      } catch (error) { this.fail(error); }
     }
     private run() {
       const go = this.wanted && this.visible && !!this.runtime;
