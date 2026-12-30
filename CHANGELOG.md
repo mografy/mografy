@@ -12,6 +12,17 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Unreleased
+
+### Added
+
+- **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays.
+
+### Changed
+
+- **Motion clips are drawn by Mografy Motion's own renderer (WebAssembly)**, so they look as they do in Motion. Animations with film layers or subtracted shapes still use the older renderer. Shader effects are not drawn yet.
+- Every Motion clip has a row of its own on the timeline.
+
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 
 A fix release after v0.1.8: two worked films compile again, four new launch-film blueprints, and no more export to Mografy Motion.

@@ -154,7 +154,7 @@ export const en: Dict = {
   railNewProject: 'New project',
   captionAdd: 'Add subtitle',
   trNames: {} as Record<string, string>, inspShot: 'Shot', inspTransition: 'Transition', inspTrNone: 'Straight cut',
-  namesMenuHint: 'Right-click: shortcuts, zoom',
+  namesMenuHint: 'Right-click: add a Mografy Motion animation, shortcuts, zoom',
   captionText: 'Subtitle text', captionNoRoom: 'No room for a new subtitle here', captionDeleted: 'Subtitle deleted',
   captionPasted: (n: number) => `Added ${n} subtitle${n === 1 ? '' : 's'}`, 
   captionDelete: 'Delete', captionStyleTitle: 'Subtitles', captionPosition: 'Position',
@@ -179,6 +179,7 @@ export const en: Dict = {
   wsGroups: { library: 'Projects', example: 'Examples', showcase: 'Showcase', template: 'Templates', recent: 'Elsewhere', component: 'Built-in components' } as Record<string, string>,
   wsProjectsEmpty: 'No projects', wsExamplesEmpty: 'No examples', wsTemplatesEmpty: 'No templates', wsTemplateUse: 'Run this in a terminal to start a new project from this template:',
   wsShowcaseEmpty: 'No showcase films', welcomeHint: 'Click a component or project on the left to open it here', welcomeWorkspace: 'Workspace',
+  clipAdd: 'Add a Mografy Motion animation…', clipFilesOnly: 'Only .mografy files from Mografy Motion can be dropped here.',
   clipsTrack: 'Motion clips', clipRemove: 'Remove clip', clipShow: 'Show clip', clipHide: 'Hide clip', clipDrag: 'drag to move its start, right-click to remove', clipLayersOnly: 'This film has no layers yet, so it cannot hold clips. Ask AI to declare layers with timeline() first.',
   // W5: the right panel's direct controls and the collapsed strip.
   xTabFilm: 'Film', xTabShot: 'Shot', xTabMore: 'Advanced', xNoShots: 'This film has no shots.',

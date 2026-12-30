@@ -12,6 +12,17 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
+## 未發布
+
+### 新增
+
+- **Mografy Motion 的檔案會變成可以繼續剪的影片。** `npx mografy dev <檔案.mografy>` 會建立一般的影片專案，動畫是時間軸上的第一個片段。把其他 `.mografy` 檔拖到時間軸（或在軌道名稱上按右鍵）就能再加動畫，也能加字幕和音樂。之後打開同名的新檔案，只會換掉那個片段，其他內容都留著。
+
+### 變更
+
+- **Motion 片段改用 Mografy Motion 自己的繪圖核心（WebAssembly）**，畫面和 Motion 一致。含影片圖層或減去形狀的動畫仍用舊的畫法，著色特效還不會畫。
+- 每個 Motion 片段在時間軸上各有一列。
+
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 
 v0.1.8 之後的修正版：修好兩支無法編譯的參考影片、新增四份發表片參考藍圖，並移除匯出成 Mografy Motion 檔。

@@ -22,6 +22,7 @@ import { clipsOf, deleteClip } from './video-edit.js';
 import { captionsOf, sceneSubtitles, shotIndexAt } from './captions.js';
 import { audioOf, removeSound } from './audio-edit.js';
 import { COMPONENT_DRAG, placeComponent } from './parts.js';
+import { placeMotionFile } from './motion-clips.js';
 import { VideoIcon } from '@phosphor-icons/react/dist/csr/Video';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
@@ -294,9 +295,23 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     onContextMenu: (e: ReactMouseEvent) => { e.preventDefault(); setClipMenu({ id: c.id, x: e.clientX, y: e.clientY }); },
   });
   // A built-in component dragged from the left rail becomes one part of the film (an unlisted layer), from where it was dropped.
+  // A .mografy file (dropped here, or picked from the names column's menu) becomes a clip.
+  const filePicker = useRef<HTMLInputElement>(null);
+  const placeFile = (file: File, time: number) => {
+    const meta = snapshot.scene?.meta; if (!state || !meta) { editor.flash(t.clipLayersOnly, true); return; }
+    void placeMotionFile(editor, snapshot.projectDir, file, { width: meta.width, height: meta.height, duration, fps: meta.fps }, time)
+      .then(name => editor.flash(t.railComponentAdded(name)), (error: Error) => editor.flash(t.railComponentFailed(error.message), true));
+  };
   const dropProps = {
-    onDragOver: (e: React.DragEvent) => { if (![...e.dataTransfer.types].includes(COMPONENT_DRAG)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; },
+    onDragOver: (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; if (!types.includes(COMPONENT_DRAG) && !types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; },
     onDrop: (e: React.DragEvent) => {
+      const files = [...e.dataTransfer.files];
+      if (files.length) {
+        e.preventDefault();
+        const file = files.find(f => /\.mografy$/i.test(f.name));
+        if (file) placeFile(file, area.current ? at(e.clientX) : view.t); else editor.flash(t.clipFilesOnly, true);
+        return;
+      }
       const component = e.dataTransfer.getData(COMPONENT_DRAG); if (!component) return;
       e.preventDefault();
       const { id, name } = JSON.parse(component) as { id: string; name: string };
@@ -315,18 +330,19 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
 
   // ---------------------------------------------------------------- rows: each has its name on the left and its lane on the right
   type Row = { name: React.ReactNode; lane: React.ReactNode };
-  const motionClipRow = (): Row[] => clips.length ? [{
-    name: <li key="clips" className="clips"><span><i />{t.clipsTrack}</span></li>,
-    lane: <div key="clips" className="tl-row clip-lane">
-      {clips.map(c => {
-        const length = clipLengths[c.file] ?? 2, end = c.loop ? duration : Math.min(duration, c.start + length);
-        return <div key={c.id} className={`solid clip ${c.hidden ? 'is-hidden' : ''}`} data-clip={c.id} style={{ left: pct(c.start), width: pct(Math.max(frame, end - c.start)), '--c': '#e8823a' } as CSSProperties}
-          title={`${c.name ?? c.id}: ${c.start.toFixed(2)}s · ${basename(c.file)} · ${t.clipDrag}`} {...clipProps(c)}>
-          <span>{c.name ?? basename(c.file)}</span>
-        </div>;
-      })}
-    </div>,
-  }] : [];
+  // One row a clip, the front one first: clips may play at the same time.
+  const motionClipRow = (): Row[] => [...clips].reverse().map(c => {
+    const length = clipLengths[c.file] ?? 2, end = c.loop ? duration : Math.min(duration, c.start + length), name = c.name ?? basename(c.file);
+    return {
+      name: <li key={`clip-${c.id}`} className="clips" title={`${t.clipsTrack}: ${name}`}><span><i />{name}</span></li>,
+      lane: <div key={`clip-${c.id}`} className="tl-row clip-lane">
+        <div className={`solid clip ${c.hidden ? 'is-hidden' : ''}`} data-clip={c.id} style={{ left: pct(c.start), width: pct(Math.max(frame, end - c.start)), '--c': '#e8823a' } as CSSProperties}
+          title={`${name}: ${c.start.toFixed(2)}s · ${basename(c.file)} · ${t.clipDrag}`} {...clipProps(c)}>
+          <span>{name}</span>
+        </div>
+      </div>,
+    };
+  });
   const musicLane = () => <>
     {audio ? <Waveform audio={audio} duration={duration} zoom={zoom} ready={view.sound !== 'loading' && view.sound !== 'none' && view.sound !== 'error'} /> : null}
     {view.sound === 'loading' || view.sound === 'error' ? <span className="music-label">{view.sound === 'loading' ? t.loadingMusic : (audio?.error || t.musicFailed)}</span> : null}
@@ -439,8 +455,10 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     </div>
     </div>
     {layered ? null : <div className="timeline-foot"><span>{t.noLayersHint}</span></div>}
+    <input ref={filePicker} type="file" accept=".mografy" hidden aria-label={t.clipAdd} onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) placeFile(file, view.t); }} />
     {/* The names column's own menu (right-click its empty space): what the toolbar row used to hold. */}
     {addMenu ? <div ref={fitMenu} className="layer-menu add-track-menu" role="menu" aria-label={t.timeline} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 320) }}>
+      <button role="menuitem" disabled={!layered} onClick={() => { filePicker.current?.click(); setAddMenu(null); }}>{t.clipAdd}</button>
       <button role="menuitem" onClick={() => { setKeysOpen(true); setAddMenu(null); }}>{t.shortcuts}<kbd>?</kbd></button>
       <hr />
       <button role="menuitem" disabled={zoom === 1} onClick={() => { zoomTo(1); setAddMenu(null); }}>{t.fit}</button>

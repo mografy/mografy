@@ -9,6 +9,8 @@ import { paintColor } from './model/paint.ts';
 import { loopTime, sampleTimeline } from './model/timeline.ts';
 import type { MotionDoc } from './model/types.ts';
 import { drawFrame, prepareAssets, type Assets } from './render/canvas.ts';
+import { coreCanDraw, openCore, type CoreDrawing } from './core/draw.ts';
+import { loadFontFor } from './model/fonts.ts';
 import { setFilmHost, type FilmHost, type FilmRequest } from './render/films.ts';
 import type { FilmSource } from './model/types.ts';
 
@@ -142,7 +144,8 @@ export interface ClipPlacement { start: number; x: number; y: number; w: number;
 
 /**
  * A .mografy animation drawn over a Mografy film (timeline clips). It renders on its own canvas at the size of its
- * box and is drawn onto the film, so its glass, blur and shadows stay inside it.
+ * box and is drawn onto the film, so its glass, blur and shadows stay inside it. Motion's own core draws it, from the
+ * file as it is; only a file with something the core lacks (coreCanDraw) goes through the older Canvas renderer.
  */
 export function motionClip(raw: unknown, place: ClipPlacement) {
   const doc = readMotion(raw);
@@ -150,9 +153,16 @@ export function motionClip(raw: unknown, place: ClipPlacement) {
   const length = Math.max(1 / 60, motionDuration(doc));
   let assets: Assets = new Map();
   let surface: { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D } | null = null;
+  let core: CoreDrawing | null = null;
   return {
     doc, length,
-    async setup(ctx: SetupContext) { await openFilms(doc); assets = await prepareAssets(doc, { fonts: true, image: path => ctx.loadImage(path) }); },
+    async setup(ctx: SetupContext) {
+      if (coreCanDraw(raw)) {
+        core = await openCore(raw, { image: async src => (/^(data:|blob:)/i.test(src) ? createImageBitmap(await decode(src)) : ctx.loadImage(src)), font: loadFontFor });
+        return;
+      }
+      await openFilms(doc); assets = await prepareAssets(doc, { fonts: true, image: path => ctx.loadImage(path) });
+    },
     /** Draws the clip at film time `time` onto the film's native context (device pixels). */
     draw(native: CanvasRenderingContext2D, time: number) {
       if (place.hidden) return;
@@ -161,19 +171,28 @@ export function motionClip(raw: unknown, place: ClipPlacement) {
       const W = native.canvas.width, H = native.canvas.height;
       const bw = place.w * W, bh = place.h * H, k = Math.min(bw / doc.width, bh / doc.height);
       const w = Math.max(1, Math.round(doc.width * k)), h = Math.max(1, Math.round(doc.height * k));
+      const x = place.x * W + (bw - w) / 2, y = place.y * H + (bh - h) / 2;
+      // Played once it stops just before its end: a looping animation is back at its first frame there.
+      const t = place.loop ? local % length : Math.min(local, length - 1e-4);
+      if (core) { lay(native, core.draw(loopTime(doc.timeline, t), w, h), x, y); return; }
       if (!surface || surface.canvas.width !== w || surface.canvas.height !== h) {
         const canvas = new OffscreenCanvas(w, h);
         surface = { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true })! };
       }
-      const t = place.loop ? local % length : Math.min(local, length);
       drawFrame(surface.ctx, doc, motionFrameAt(doc, t, baked), assets, k, doc.background === 'transparent' ? null : doc.background, undefined, { reuse: true });
-      native.save();
-      native.setTransform(1, 0, 0, 1, 0, 0);
-      native.drawImage(surface.canvas, place.x * W + (bw - w) / 2, place.y * H + (bh - h) / 2);
-      native.restore();
+      lay(native, surface.canvas, x, y);
     },
   };
 }
+/** Puts a finished picture on the film, in device pixels. */
+function lay(native: CanvasRenderingContext2D, picture: OffscreenCanvas, x: number, y: number) {
+  native.save();
+  native.setTransform(1, 0, 0, 1, 0, 0);
+  native.drawImage(picture, x, y);
+  native.restore();
+}
+/** A picture inside the file. An <img> also reads SVG, which createImageBitmap does not read from a blob. */
+async function decode(src: string): Promise<HTMLImageElement> { const i = new Image(); i.src = src; await i.decode(); return i; }
 
 import { readMotion } from './model/format.ts';
 export { readMotion };
