@@ -150,6 +150,8 @@ export function renderFrame(ctx: any) {
   const own = new OffscreenCanvas(100, 100), x = own.getContext('2d')!; x.filter = 'invert(1) blur(4px)'; x.fillStyle = '#206020'; x.fillRect(20, 20, 60, 60); c.drawImage(own, 40, 180);
   const fade = c.createLinearGradient(180, 0, 420, 0); fade.addColorStop(0, '#ff40a0'); fade.addColorStop(1, '#40ffa0');
   blurText(ctx, '今天', 180, 270, { size: 90, family: 'Noto Sans CJK TC', weight: 500, color: fade }, 8);
+  blurText(ctx, '送', 520, 180, { size: 60, family: 'Noto Sans CJK TC', weight: 500, color: '#ffffff', alpha: .4 }, 4);
+  c.save(); c.globalAlpha = .3; c.shadowColor = '#ff0000'; c.shadowBlur = 12; c.font = '500 60px "Noto Sans CJK TC"'; c.fillText('天', 420, 180); c.restore();
   c.font = '500 90px "Noto Sans CJK TC"'; c.textBaseline = 'middle'; c.filter = 'blur(5px)'; c.fillStyle = '#ffffff'; c.fillText('買一', 420, 250);
 }`);
   const project = await Project.open(dir);
@@ -164,10 +166,11 @@ export function renderFrame(ctx: any) {
         const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent, off = line === 'middle' ? (up - down) / 2 : 0;
         return { width: m.width, fontBoundingBoxAscent: up - off, fontBoundingBoxDescent: down + off, hangingBaseline: up - off, actualBoundingBoxAscent: m.actualBoundingBoxAscent - off, actualBoundingBoxDescent: m.actualBoundingBoxDescent + off } as TextMetrics;
       };
+      // Text with a shadow does not fade.
       prototype.fillText = function (text, x, y, ...rest) {
-        const line = this.textBaseline; this.textBaseline = 'alphabetic';
+        const line = this.textBaseline, alpha = this.globalAlpha; this.textBaseline = 'alphabetic'; if (this.shadowBlur) this.globalAlpha = 1;
         const m = measureText.call(this, text);
-        fillText.call(this, text, x, line === 'middle' ? y + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 : y, ...rest); this.textBaseline = line;
+        fillText.call(this, text, x, line === 'middle' ? y + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 : y, ...rest); this.textBaseline = line; this.globalAlpha = alpha;
       };
     }
   };
@@ -182,7 +185,8 @@ export function renderFrame(ctx: any) {
   const [chrome, safari] = await Promise.all([pixels(false), pixels(true)]);
   assert.ok(new Set(chrome).size > 60, 'the glow is there');
   const far = chrome.map((v, i) => Math.abs(v - safari[i]!)).reduce((most, d) => Math.max(most, d), 0);
-  assert.ok(far <= 24, `no pixel is far off: ${far}`);
+  const where = chrome.findIndex((v, i) => Math.abs(v - safari[i]!) === far) >> 2;
+  assert.ok(far <= 24, `no pixel is far off: ${far} at ${where % 640}, ${Math.floor(where / 640)} ${chrome.slice(where * 4, where * 4 + 3)} ${safari.slice(where * 4, where * 4 + 3)}`);
 });
 
 test('it plays where the page is strict, narrow or written wrong', async () => {

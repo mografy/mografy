@@ -1,6 +1,7 @@
-// Safari's canvas differs from Chrome's in two ways that change how a film looks: it has no `ctx.filter`, and its text
-// baselines other than 'alphabetic' sit elsewhere, so text centred with 'middle' lands 6 to 15 % of its size too low.
-// `evenCanvas` gives one context both, the way Chrome draws them. Films are made and exported in Chrome, so there it does
+// Safari's canvas differs from Chrome's in three ways that change how a film looks: it has no `ctx.filter`; its text
+// baselines other than 'alphabetic' sit elsewhere, so text centred with 'middle' lands 6 to 15 % of its size too low; and
+// text with a shadow (all glowing and blurred text) does not fade with `globalAlpha`.
+// `evenCanvas` makes one context draw all of it the way Chrome does. Films are made and exported in Chrome, so there it does
 // nothing at all. Only the context it is given changes, never the page's own canvases.
 import { buffer, drawBlurred } from './film.js';
 
@@ -48,37 +49,52 @@ function lineShift(x: Native, measure: Method) {
   x.textBaseline = 'alphabetic';
   const m = measure.call(x, 'x') as TextMetrics;
   x.textBaseline = line;
-  const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent;
+  const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent, own = up - (measure.call(x, 'x') as TextMetrics).fontBoundingBoxAscent;
   if (!size || !(up + down > 0)) return 0;
   const name = (family?.[1] ?? family?.[2] ?? family?.[3] ?? '').trim().toLowerCase();
   const share = (globalThis as unknown as Record<symbol, Map<string, number> | undefined>)[LINES]?.get(name) ?? up / (up + down);
-  if (line === 'middle') return (share - .5) * size - (up - down) / 2;
-  if (line === 'top') return share * size - up;
-  if (line === 'hanging') return -.2 * up;
-  return (share - 1) * size + down;
+  return (line === 'middle' ? (share - .5) * size : line === 'top' ? share * size : line === 'hanging' ? .8 * up : (share - 1) * size) - own;
 }
 
 let probe: Offscreen | undefined;
-const inks = new Map<string, [above: number, below: number] | undefined>();
+interface Ink { up: number; down: number; left: number }
+const inks = new Map<string, Ink | undefined>();
 /**
- * How far the ink of a text reaches above and below its baseline, as parts of the font size. Safari answers 0 where that
- * is negative (a quote mark ends above the baseline), so then the pixels are read, once for every text and font.
+ * How far the ink of a text reaches above, below and to the left of where it is drawn, as parts of the font size. Safari
+ * answers 0 where that is negative (a quote mark ends above the baseline, most letters start right of their place), so
+ * then the pixels are read, once for every text and font.
  */
 function ink(font: string, text: string) {
   const plain = font.replace(/([\d.]+)px/, '100px'), key = `${plain} ${text}`;
   if (inks.has(key)) return inks.get(key);
   if (inks.size > 500) inks.clear();
-  const W = 400, H = 300, base = 180;
+  const W = 400, H = 300, left = 40, base = 180;
   probe ??= new globalThis.OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true })!;
   probe.clearRect(0, 0, W, H);
-  probe.font = plain; probe.fillText(text, 40, base, W - 80);
+  // Only the start of a long text fits: the probe would press the rest together.
+  probe.font = plain; probe.fillText(text, left, base);
   const { data } = probe.getImageData(0, 0, W, H);
-  let top = 3, end = data.length - 1;
-  while (top < data.length && data[top]! < 128) top += 4;
-  while (end > top && data[end]! < 128) end -= 4;
-  const found: [number, number] | undefined = top < data.length ? [(base - Math.floor(top / 4 / W)) / 100, (Math.floor(end / 4 / W) + 1 - base) / 100] : undefined;
+  let top = H, bottom = -1, first = W;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3]! > 127) { top = Math.min(top, y); bottom = y; first = Math.min(first, x); }
+  const found = bottom < 0 ? undefined : { up: (base - top) / 100, down: (bottom + 1 - base) / 100, left: (left - first) / 100 };
   inks.set(key, found);
   return found;
+}
+/** Text measures as Chrome gives them. Films measure text all the time and mostly want its width, so the rest is worked out when it is asked for. */
+function measured(x: Native, measure: Method, text: string): TextMetrics {
+  const m = measure.call(x, text) as TextMetrics, line = x.textBaseline, font = x.font, align = x.textAlign, size = Number(/([\d.]+)px/.exec(font)?.[1] ?? 0);
+  const shift = lineShift(x, measure);
+  let plain = m;
+  if (line !== 'alphabetic') { x.textBaseline = 'alphabetic'; plain = measure.call(x, text) as TextMetrics; x.textBaseline = line; }
+  const out: Record<string, number> = { width: m.width };
+  for (const key in m) if (key !== 'width') Object.defineProperty(out, key, { enumerable: true, get() {
+    const value = (m as unknown as Record<string, number>)[key]!;
+    if (key === 'actualBoundingBoxAscent') return value - shift + (plain.actualBoundingBoxAscent === 0 ? (ink(font, text)?.up ?? 0) * size : 0);
+    if (key === 'actualBoundingBoxDescent') return value + shift + (plain.actualBoundingBoxDescent === 0 ? (ink(font, text)?.down ?? 0) * size : 0);
+    if (key === 'actualBoundingBoxLeft') return value === 0 && (align === 'left' || align === 'start') ? (ink(font, text)?.left ?? 0) * size : value;
+    return /Ascent$|Baseline$/.test(key) ? value - shift : /Descent$/.test(key) ? value + shift : value;
+  } });
+  return out as unknown as TextMetrics;
 }
 
 // ---------------------------------------------------------------- filters
@@ -143,11 +159,18 @@ export function recolor(data: Uint8ClampedArray, m: readonly number[]) {
 
 /** Everything that decides how a shape or a letter is drawn, apart from what happens when it lands on the canvas. */
 const LOOK = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'font', 'textAlign', 'textBaseline', 'direction', 'letterSpacing', 'wordSpacing', 'imageSmoothingEnabled', 'imageSmoothingQuality'] as const;
+const SHADOW = ['shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY'] as const;
 const PATH = ['closePath', 'moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arcTo', 'arc', 'ellipse', 'rect', 'roundRect'] as const;
 const MOVES = ['setTransform', 'resetTransform', 'transform', 'translate', 'scale', 'rotate'] as const;
 const DRAWS = ['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'drawImage'] as const;
 type Point = [x: number, y: number];
+const place = (list: Point[], m: DOMMatrix) => list.map(([x, y]): Point => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y], [x + w, y], [x, y + h], [x + w, y + h]];
+/** Points that surround a text, with room for any alignment and accent. */
+function aroundText(x: Native, measure: Method, args: unknown[]) {
+  const [text, left, top] = args as [string, number, number], wide = (measure.call(x, text) as TextMetrics).width, size = Number(/([\d.]+)px/.exec(x.font)?.[1] ?? 16);
+  return place(box(left - wide - size, top - size * 2, wide * 2 + size * 2, size * 4), x.getTransform());
+}
 /** Points that surround one step of a path. */
 function around(name: string, a: number[]): Point[] {
   const [x = 0, y = 0, p = 0, q = 0] = a;
@@ -175,15 +198,13 @@ function addFilter(x: Native, own: (name: string, value: unknown) => void, nativ
     const reach = Math.ceil(steps.reduce((sum, s) => sum + (s.kind === 'blur' ? s.size * 3 : s.kind === 'shadow' ? s.size * 3 + Math.max(Math.abs(s.x), Math.abs(s.y)) : 0), 0)) + 2;
     const ownPath = typeof args[0] !== 'object';
     let points: Point[] | undefined, grow = 0;
-    const place = (list: Point[], m: DOMMatrix) => list.map(([px, py]): Point => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]);
     if (name === 'fillRect' || name === 'strokeRect') points = place(box(n[0]!, n[1]!, n[2]!, n[3]!), now);
     else if (name === 'drawImage') {
       const image = args[0] as { width?: number; height?: number }, wide = args.length >= 9 ? 5 : 1;
       const w = n[wide + 2] ?? image.width, h = n[wide + 3] ?? image.height;
       if (typeof w === 'number' && typeof h === 'number') points = place(box(n[wide]!, n[wide + 1]!, w, h), now);
     } else if (name === 'fillText' || name === 'strokeText') {
-      const m = native('measureText').call(x, args[0]) as TextMetrics, size = Number(/([\d.]+)px/.exec(x.font)?.[1] ?? 16);
-      points = place(box(n[1]! - m.width - size, n[2]! - size * 2, m.width * 2 + size * 2, size * 4), now);
+      points = aroundText(x, native('measureText'), args);
     } else if (ownPath) points = path.flatMap(p => place(around(p.name, p.args as number[]), p.at));
     if (name.startsWith('stroke')) grow = x.lineWidth / 2 * (x.lineJoin === 'miter' ? Math.min(10, x.miterLimit) : 1.5) * scale;
     const { width, height } = x.canvas;
@@ -258,6 +279,32 @@ function addFilter(x: Native, own: (name: string, value: unknown) => void, nativ
   });
 }
 
+/** Text with a shadow at less than full `globalAlpha`: its shadow, made beside the canvas, is laid in first and then the text, both faded. */
+function fadedText(x: Native, name: 'fillText' | 'strokeText', args: unknown[], native: (name: string) => Method) {
+  const text = aroundText(x, native('measureText'), args), xs = text.map(p => p[0] + x.shadowOffsetX), ys = text.map(p => p[1] + x.shadowOffsetY), reach = x.shadowBlur * 1.5 + 2;
+  const left = Math.max(0, Math.floor(Math.min(...xs) - reach)), right = Math.min(x.canvas.width, Math.ceil(Math.max(...xs) + reach)), top = Math.max(0, Math.floor(Math.min(...ys) - reach)), bottom = Math.min(x.canvas.height, Math.ceil(Math.max(...ys) + reach));
+  native('save').call(x);
+  if (right > left && bottom > top) {
+    const w = Math.ceil((right - left) / 64) * 64, layer = buffer('faded', w, Math.ceil((bottom - top) / 64) * 64), f = layer.getContext('2d')!, m = x.getTransform();
+    const copy = f as unknown as Record<string, unknown>, look = x as unknown as Record<string, unknown>;
+    for (const key of [...LOOK, ...SHADOW]) if (key in x) copy[key] = look[key];
+    f.setLineDash(x.getLineDash());
+    // The letters stand left of the layer, only their shadow falls into it.
+    const away = Math.ceil(Math.max(...xs) - Math.min(...xs) + Math.abs(x.shadowOffsetX) + w + reach * 2);
+    f.shadowOffsetX = x.shadowOffsetX + away;
+    f.setTransform(m.a, m.b, m.c, m.d, m.e - left - away, m.f - top);
+    (copy[name] as Method)(...args);
+    x.shadowColor = 'transparent';
+    native('setTransform').call(x, 1, 0, 0, 1, 0, 0);
+    native('drawImage').call(x, layer, left, top);
+    native('setTransform').call(x, m.a, m.b, m.c, m.d, m.e, m.f);
+  }
+  x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetX = x.shadowOffsetY = 0;
+  (x as unknown as Record<string, Method>)[name]!(...args);
+  native('restore').call(x);
+}
+const clear = (color: string) => color === 'transparent' || /^rgba\(.*,\s*0(?:\.0+)?\)$/.test(color) || /^#[\da-f]{6}00$/i.test(color);
+
 /** This browser draws films as Chrome does. */
 export const isEven = () => !gaps().filter && !gaps().lines;
 /** Make this 2D context draw filters and place text as Chrome does. Returns it. */
@@ -271,28 +318,12 @@ export function evenCanvas<T extends Native>(x: T): T {
   if (lines) {
     const measure = native('measureText');
     for (const name of ['fillText', 'strokeText'] as const) {
-      own(name, (text: string, px: number, py: number, ...rest: unknown[]) => { native(name).call(x, text, px, py + lineShift(x, measure), ...rest); });
+      own(name, (text: string, px: number, py: number, ...rest: unknown[]) => {
+        if (x.globalAlpha < 1 && (x.shadowBlur || x.shadowOffsetX || x.shadowOffsetY) && !clear(x.shadowColor)) { fadedText(x, name, [text, px, py, ...rest], native); return; }
+        native(name).call(x, text, px, py + lineShift(x, measure), ...rest);
+      });
     }
-    own('measureText', (text: string) => {
-      const line = x.textBaseline, shift = lineShift(x, measure), font = x.font;
-      const m = measure.call(x, text) as TextMetrics;
-      x.textBaseline = 'alphabetic';
-      const plain = measure.call(x, text) as TextMetrics;
-      x.textBaseline = line;
-      const flat = plain.actualBoundingBoxDescent === 0 || plain.actualBoundingBoxAscent === 0;
-      if (!shift && !flat) return m;
-      const out: Record<string, number> = {};
-      for (const key in m) out[key] = (m as unknown as Record<string, number>)[key]! + (/Ascent$|Baseline$/.test(key) ? -shift : /Descent$/.test(key) ? shift : 0);
-      if (flat && m.width) {
-        // Asked for by few scenes, so only then looked up.
-        const size = Number(/([\d.]+)px/.exec(font)?.[1] ?? 0), up = out.actualBoundingBoxAscent!, down = out.actualBoundingBoxDescent!;
-        Object.defineProperties(out, {
-          actualBoundingBoxAscent: { enumerable: true, get: () => plain.actualBoundingBoxAscent === 0 ? up + (ink(font, text)?.[0] ?? 0) * size : up },
-          actualBoundingBoxDescent: { enumerable: true, get: () => plain.actualBoundingBoxDescent === 0 ? down + (ink(font, text)?.[1] ?? 0) * size : down },
-        });
-      }
-      return out;
-    });
+    own('measureText', (text: string) => measured(x, measure, text));
   }
   if (filter) addFilter(x, own, native);
   return x;
