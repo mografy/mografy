@@ -16,6 +16,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ### Added
 
+- **`npx mografy open <link>` opens an animation straight from Mografy Motion.** Copy the command in Motion (Export, Open Source) and paste it in the terminal or to Claude Code: the animation becomes a film in your workspace, also when the terminal is in another folder. Sending it again replaces that clip only. A link works once, for 10 minutes.
 - **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays.
 
 ### Changed

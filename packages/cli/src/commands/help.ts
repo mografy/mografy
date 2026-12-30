@@ -27,6 +27,7 @@ export function helpText(color: boolean) {
       row('npx mografy@latest init', 'Inside the workspace: update its Mografy and templates'),
       row('mografy dev', 'Open the player: built-in animations and your projects'),
       row('mografy dev <project>', 'Open a project in the player'),
+      row('mografy open <link>', 'Open an animation sent from Mografy Motion (a .mografy file works too)'),
     ]),
     section('Skill', [
       row('npx skills add mografy/mografy', 'Install the Skill in this folder (add -g for every folder); init does not install it'),

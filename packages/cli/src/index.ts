@@ -15,6 +15,7 @@ import { hasProject, implicitProject, resolveProjectArg } from './project-args.j
 import { checkProject } from './commands/check.js';
 import { dev, openBrowser, switchActive } from './commands/dev.js';
 import { HELP, VERSION, helpText } from './commands/help.js';
+import { openMotion } from './commands/open.js';
 import { reviewProject } from './commands/review.js';
 import { setup } from './commands/setup.js';
 import { runMcp } from './mcp/index.js';
@@ -28,7 +29,7 @@ export { openBrowser };
 export async function main(argv = process.argv.slice(2)) {
   useProjectTools();
   const { flags, rest } = parse(argv);
-  const commands = new Set(['dev', 'init', 'check', 'review', 'export', 'render', 'stop', 'update', 'add', 'setup', 'mcp', 'help']);
+  const commands = new Set(['dev', 'open', 'init', 'check', 'review', 'export', 'render', 'stop', 'update', 'add', 'setup', 'mcp', 'help']);
   const command = rest[0] && commands.has(rest[0]) ? rest.shift()! : 'dev';
   const explicit = rest[0] !== undefined;
   if (argv.includes('--help') || argv.includes('-h') || command === 'help') { console.log(helpText(Boolean(process.stdout.isTTY) && !process.env.NO_COLOR)); return; }
@@ -67,7 +68,7 @@ export async function main(argv = process.argv.slice(2)) {
     }, flags.force, hasProject);
   }
   const configured = process.env.MOGRAFY_PROJECT;
-  const dir = explicit
+  const dir = command === 'open' ? await openMotion(rest) : explicit
     ? command === 'init' ? resolve(rest[0]!) : await resolveProjectArg(rest[0]!)
     : command === 'init'
       // Bare `init`: the workspace around the current folder (update its Mografy), else the current folder when it is
@@ -81,6 +82,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (command !== 'init' && !await hasProject(dir) && insideFolder(componentRoot(), resolve(dir))) await ensureComponentProjects();
 
   switch (command) {
+    case 'open':
     case 'dev': {
       // `dev` only opens projects (agents create them with the internal `init`), so a mistyped path or a
       // terminal in the wrong repository can never leave an empty starter behind.
@@ -94,7 +96,7 @@ export async function main(argv = process.argv.slice(2)) {
       const real = (path: string) => { try { return realpathSync(path); } catch { return resolve(path); } };
       const welcome = !explicit && !configured && workspaceDir() !== undefined && insideFolder(real(componentRoot()), real(dir));
       // `npx mografy@latest` inside a project with its own older copy: move that copy to this version first.
-      if (!explicit) await updateProjectCopy(workspaceDir() ?? dir);
+      if (!explicit && command === 'dev') await updateProjectCopy(workspaceDir() ?? dir);
       await refreshSkill(workspaceRoot);
       skillHint(dir);
       await ensureAgentFiles(dir);
