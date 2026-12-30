@@ -178,6 +178,11 @@ export const zh = {
   wsProjectsEmpty: '沒有專案', wsExamplesEmpty: '沒有範例', wsTemplatesEmpty: '沒有模板', wsTemplateUse: '在終端機執行，用這個模板開一個新專案：',
   wsShowcaseEmpty: '沒有 Showcase 影片', welcomeHint: '點擊左側的元件或專案，就會在這裡打開', welcomeWorkspace: '工作區',
   clipsTrack: '動畫片段', clipRemove: '移除片段', clipShow: '顯示片段', clipHide: '隱藏片段', clipDrag: '拖曳可移動開始時間，右鍵可移除', clipLayersOnly: '這支影片還沒有圖層，無法放片段。請 AI 先用 timeline() 宣告圖層。',
+  // Hand-off to a web page.
+  dvTitle: '交付', dvHelp: '把動畫放進網頁', dvHeading: '交付：放進網頁', dvPreparing: '正在準備檔案…', dvPreview: '在網頁上的樣子',
+  dvStep1: '下載檔案', dvStep1Note: (file: string) => `把 ${file} 放進你的網頁資料夾，跟網頁檔放在一起。`, dvDownload: (size: string) => `下載（${size}）`,
+  dvStep2: '貼上程式碼', dvStep2Note: '貼在網頁裡要放動畫的地方。', dvNoPage: '還沒有網頁？', dvNoPageNote: '這個資料夾裡已經有做好的網頁，整個資料夾上傳就能上線：', dvOpenPage: '打開網頁看看', dvRetry: '再試一次',
+  dvNotes: { music: '網頁版沒有聲音。需要配樂時，請匯出 MP4。', effects: '光暈和顆粒只會出現在匯出的影片，網頁版沒有。', heavy: '檔案比較大，手機要等一下才會出現。' },
   // W5: the right panel's direct controls and the collapsed strip.
   xTabFilm: '影片', xTabShot: '鏡頭', xTabMore: '進階', xNoShots: '這部片沒有分鏡。',
   xFilm: '整部影片',

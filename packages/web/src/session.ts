@@ -2,7 +2,7 @@
 import { apiPath } from './api.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from './api.js';
-import type { ExportQueueStatus, ExportRequest, GateReport, ProjectPatch, QueueRequest, RenderStatus, ServerEvent, Snapshot } from '@mografy/core';
+import type { DeliveryResult, ExportQueueStatus, ExportRequest, GateReport, ProjectPatch, QueueRequest, RenderStatus, ServerEvent, Snapshot } from '@mografy/core';
 
 export type Connection = 'connecting' | 'connected' | 'offline';
 export interface Session {
@@ -17,6 +17,8 @@ export interface Session {
   /** What keeps a launch film from being exported at this frame rate. */
   checkGates(fps: number): Promise<GateReport>;
   cancelRender(id?: string): Promise<void>;
+  /** The film as files for a web page. */
+  deliver(): Promise<DeliveryResult>;
   review(): Promise<{ files: string[]; report: string }>;
   /** Batch export queue, shared by every project in this player. */
   queue: ExportQueueStatus;
@@ -59,7 +61,7 @@ export function useSession(): Session {
   }, [clientId]);
 
   const scopedDir = snapshot?.projectDir;
-  const actions = useMemo<Pick<Session, 'patchProject' | 'reportPlayhead' | 'startRender' | 'checkGates' | 'cancelRender' | 'review'>>(() => ({
+  const actions = useMemo<Pick<Session, 'patchProject' | 'reportPlayhead' | 'startRender' | 'checkGates' | 'cancelRender' | 'review' | 'deliver'>>(() => ({
     async patchProject(patch) { await callApi('project', 'PATCH', { patch, clientId }, scopedDir); },
     reportPlayhead(t) {
       clearTimeout(playheadTimer.current);
@@ -69,6 +71,7 @@ export function useSession(): Session {
     checkGates: fps => callApi<GateReport>('check/gates', 'POST', { fps }, scopedDir),
     startRender: (request = {}) => callApi<RenderStatus>('render', 'POST', request, scopedDir),
     async cancelRender(id) { await callApi('render/cancel', 'POST', id ? { id } : {}, scopedDir); },
+    deliver: () => callApi<DeliveryResult>('deliver', 'POST', {}, scopedDir),
     review: () => callApi('review', 'POST', {}, scopedDir),
   }), [clientId, scopedDir]);
   const queueActions = useMemo<Pick<Session, 'enqueue' | 'cancelQueued' | 'clearQueue'>>(() => ({

@@ -12,6 +12,12 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Unreleased
+
+### Added
+
+- **Hand off a film to a web page**: **Hand off** in the player, or `npx mografy deliver <project>`. It makes one script that holds the film, its pictures and only the letters it uses, plus a finished page that plays when you double-click it. For your own page, put the script beside it and paste two lines. The film is drawn live, starts when it scrolls into view and loops. The page has no sound; export MP4 when you need the music.
+
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 
 A fix release after v0.1.8: two worked films compile again, four new launch-film blueprints, and no more export to Mografy Motion.

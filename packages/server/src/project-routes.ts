@@ -110,6 +110,7 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
       return json(response, 202, project.cancelRender(id));
     }
     case 'POST /review': return json(response, 200, await project.review());
+    case 'POST /deliver': return json(response, 200, await project.deliver());
     case 'POST /check': return json(response, 200, await project.check());
     case 'POST /check/motion': return json(response, 200, await project.motion());
     // The command line asks without a body: the project's own frame rate.

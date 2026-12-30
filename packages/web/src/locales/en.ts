@@ -189,4 +189,9 @@ export const en: Dict = {
   xShotEdge: { in: 'Shot start', out: 'Shot end' }, xShotNoCaptions: 'This shot has no subtitles yet. Ask Claude to add them.', xFilmNoCaptions: 'This film has no subtitles yet. Ask Claude to add them.', xShotCaptionCount: (n: number) => `${n} ${n === 1 ? 'subtitle' : 'subtitles'}`, xSceneCaption: 'A subtitle written in the scene code', xSceneCaptionShort: 'Scene', captionNew: 'New line, Enter adds it', xShotCaptions: "This shot's subtitles", xCount: (n: number) => `${n}`,
   xCaptionTime: 'Time', xStyleWholeFilm: 'One style for the whole film: change it under “Whole film”',
   xListSep: ', ', xCollapse: 'Collapse panel', xExpand: 'Open panel', xCollapseShort: 'Hide', xExpandShort: 'Show', panelOpen: 'Open', panelReset: 'Reset', frShow: 'Show', frHide: 'Hide',
+  // Hand-off to a web page.
+  dvTitle: 'Hand off', dvHelp: 'Put the animation on a web page', dvHeading: 'Hand off to a web page', dvPreparing: 'Preparing the files…', dvPreview: 'On a web page',
+  dvStep1: 'Download the file', dvStep1Note: (file: string) => `Put ${file} in your site’s folder, next to the page.`, dvDownload: (size: string) => `Download (${size})`,
+  dvStep2: 'Paste the code', dvStep2Note: 'Paste it where the animation should be.', dvNoPage: 'No page yet?', dvNoPageNote: 'This folder already has a finished page. Upload the whole folder to publish it:', dvOpenPage: 'Open the page', dvRetry: 'Try again',
+  dvNotes: { music: 'The page has no sound. Export MP4 when you need the music.', effects: 'Glow and grain appear only in exported videos, not on the page.', heavy: 'The file is large, so a phone takes a moment to show it.' },
 };

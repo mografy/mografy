@@ -1,0 +1,25 @@
+/* Hand-off to a web page. Part of styles.css: the files load in their numbered order, and later files override earlier ones. */
+.export-dialog.dv-dialog { width: 980px; }
+.dv-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; padding: 22px 24px 24px; max-height: calc(100dvh - 110px); overflow: auto; }
+.dv-page { display: flex; flex-direction: column; min-height: 400px; margin: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--canvas); }
+.dv-bar { display: flex; align-items: center; gap: 6px; padding: 10px 13px; background: var(--ui-raised); border-bottom: 1px solid var(--line); }
+.dv-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.dv-bar span { margin-left: 8px; padding: 2px 12px; border-radius: 7px; background: var(--ui); color: var(--muted); font-size: 11.5px; min-height: 20px; }
+.dv-view { flex: 1; display: grid; }
+.dv-view iframe { width: 100%; height: 100%; border: 0; }
+.dv-view p { place-self: center; margin: 0; color: var(--muted); font-size: 13px; }
+.dv-steps { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.dv-steps h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; font-size: 14.5px; font-weight: 600; }
+.dv-steps h3 b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); font-size: 12px; }
+.dv-steps p { margin: 0 0 11px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+.dv-download { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; font-size: 13px; text-decoration: none; }
+.dv-code { overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: var(--canvas); }
+.dv-code pre { margin: 0; padding: 13px 14px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.7; }
+.dv-copy { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--ui-raised); color: var(--text); font-size: 12.5px; }
+.dv-notes { display: grid; gap: 4px; margin: 0; padding: 10px 13px; border-radius: 11px; background: var(--ui-raised); color: var(--muted); font-size: 12px; line-height: 1.6; list-style: none; }
+.dv-folder { padding-top: 18px; border-top: 1px solid var(--line); }
+.dv-folder h3 { font-size: 13px; }
+.dv-folder code { display: block; margin-bottom: 11px; color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+.dv-folder a { display: inline-flex; align-items: center; gap: 6px; color: var(--signal); font-size: 12.5px; }
+.dv-error p { color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .dv-body { grid-template-columns: 1fr; } .dv-page { min-height: 260px; } }

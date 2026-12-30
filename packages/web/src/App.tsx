@@ -11,6 +11,7 @@ import { LeftRail } from './LeftRail.js';
 import { Welcome } from './Welcome.js';
 import { exportPanelReducer, INITIAL_EXPORT_PANEL } from './export-state.js';
 import { ExportDialog } from './ExportDialog.js';
+import { DeliverDialog } from './DeliverDialog.js';
 import { ExportProgressToast } from './ExportProgressToast.js';
 import { DICTS, initialLang, LangContext } from './i18n.js';
 import { loadSettings, saveSettings, SettingsContext } from './settings.js';
@@ -86,13 +87,15 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   const showExport = (resume: boolean) => { scene.player?.pause(); dispatchExport({ type: resume ? 'resume' : 'settings' }); };
   const [batchOpen, setBatchOpen] = useState(false);
   const showBatch = () => { scene.player?.pause(); if (exportOpen) dispatchExport({ type: 'close', keepJob: snapshot?.render?.state === 'running' }); setBatchOpen(true); };
+  const [deliverOpen, setDeliverOpen] = useState(false);
+  const showDeliver = () => { scene.player?.pause(); setDeliverOpen(true); };
   const playerError = view.error;
   const projectsKey = `${projectDir}|${welcome}|${snapshot?.scene?.version ?? ''}|${snapshot?.project?.name ?? ''}|${snapshot?.thumbnail ?? ''}`;
   const spot = useSpotlight({ snapshot, player: scene.player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides,
-    openSettings: () => setSettingsOpen(true), openBatch: showBatch });
+    openSettings: () => setSettingsOpen(true), openBatch: showBatch, openDeliver: showDeliver });
 
   return <div className="app">
-    <TopBar session={session} view={view} showProjects={showProjects} onToggleProjects={toggleProjects} onExport={showExport} onBatch={showBatch} onSettings={() => setSettingsOpen(true)} />
+    <TopBar session={session} view={view} showProjects={showProjects} onToggleProjects={toggleProjects} onExport={showExport} onDeliver={showDeliver} onBatch={showBatch} onSettings={() => setSettingsOpen(true)} />
     <Notices snapshot={snapshot} stopped={scene.error || playerError || ''} />
 
     <main className="workspace with-projects with-rail" style={{ '--left-w': `${settings.railOpen ? 64 + 250 : 64}px`, '--right-w': panelFolded ? '44px' : `${rightPanel.width}px` } as CSSProperties}>
@@ -117,6 +120,7 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
     {!exportOpen && snapshot?.render?.state === 'running' ? <ExportProgressToast key={snapshot.render.id} job={snapshot.render} session={session} onOpen={() => showExport(true)} /> : null}
     {exportPanel.mode !== 'closed' && snapshot?.scene && snapshot.project ? <ExportDialog key={`${snapshot.projectDir}:${exportPanel.generation}`} snapshot={snapshot} session={session} open={exportOpen} resume={exportPanel.mode === 'job' || exportPanel.mode === 'hidden'} onClose={keepJob => dispatchExport({ type: 'close', keepJob })} onBatch={showBatch} /> : null}
     {!batchOpen ? <BatchToast jobs={session.queue.jobs} onOpen={showBatch} /> : null}
+    {deliverOpen && snapshot?.scene ? <DeliverDialog key={projectDir} session={session} version={snapshot.scene.version} projectDir={projectDir} onClose={() => setDeliverOpen(false)} /> : null}
     {batchOpen ? <BatchExportDialog session={session} current={snapshot?.builtIn ? undefined : projectDir} onClose={() => setBatchOpen(false)} /> : null}
   </div>;
 }

@@ -507,3 +507,16 @@ test('export dialog opens and changes format', { timeout: 90_000 }, async () => 
   await modal.waitFor({ state: 'hidden' });
   assert.equal(await f.banner(), 0);
 });
+
+test('hand off: the film plays on a page in the dialog, with its file and the two lines to paste', async () => {
+  const { page } = fixture!;
+  await page.getByRole('button', { name: 'Hand off', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  assert.equal(await dialog.locator('.dv-code code').innerText(), '<script src="first.js" defer></script>\n<mografy-film name="first"></mografy-film>');
+  const film = dialog.frameLocator('iframe').locator('mografy-film');
+  await waitFor(() => film.evaluate(e => (e as unknown as { currentTime: number }).currentTime > .2), 'the film plays');
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('link', { name: /^Download/ }).click()]);
+  assert.equal(download.suggestedFilename(), 'first.js');
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.count(), 0);
+});

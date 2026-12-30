@@ -192,6 +192,8 @@ export class SceneHost {
   private builds = new Map<string, string>();
   private waiters = new Map<string, FrameWaiter>();
   private outgoing = new Map<string, Buffer>();
+  /** Project files the pages of this host loaded, by project-relative path. */
+  readonly loaded = new Set<string>();
   private browsers: Browsers;
   private constructor(readonly projectDir: string, private server: Server, readonly origin: string, private shared?: SharedBrowsers) {
     this.browsers = shared?.browsers ?? {};
@@ -199,7 +201,7 @@ export class SceneHost {
 
   static async start(projectDir: string, shared?: SharedBrowsers) {
     let host!: SceneHost;
-    const server = createServer((request, response) => { void handleHostRequest({ origin: host.origin, projectDir: host.projectDir, builds: host.builds, waiters: host.waiters, outgoing: host.outgoing }, request, response); });
+    const server = createServer((request, response) => { void handleHostRequest({ origin: host.origin, projectDir: host.projectDir, builds: host.builds, waiters: host.waiters, outgoing: host.outgoing, onFile: path => host.loaded.add(path) }, request, response); });
     await new Promise<void>((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('Host server failed to start');

@@ -12,6 +12,12 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
+## 未發布
+
+### 新增
+
+- **把影片交付到網頁**：按播放器裡的「交付」，或執行 `npx mografy deliver <專案>`。會產生一個檔案，裡面有整支動畫、圖片和用到的字，另外附一個做好的網頁，點兩下就能看。要放進自己的網頁，把檔案放在旁邊、貼上兩行程式碼就好。動畫在網頁上即時繪製，捲到畫面時開始播放並循環。網頁版沒有聲音，需要配樂時請匯出 MP4。
+
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 
 v0.1.8 之後的修正版：修好兩支無法編譯的參考影片、新增四份發表片參考藍圖，並移除匯出成 Mografy Motion 檔。

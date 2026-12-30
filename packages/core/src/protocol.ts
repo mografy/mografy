@@ -93,3 +93,21 @@ export interface ProjectList {
   workspace?: WorkspaceFolders | null | undefined;
   templates?: TemplateSummary[] | undefined;
 }
+
+/** What a film loses on a web page, for the person to read. */
+export type DeliveryNote = 'music' | 'effects' | 'heavy';
+/** `mografy deliver`: the film as files for a web page. */
+export interface DeliveryResult {
+  /** The film's name in the tag, and its script's file name without `.js`. */
+  name: string;
+  /** The folder with both files, absolute and project-relative. */
+  folder: string; path: string;
+  /** The film, and a finished page with it. */
+  files: { script: string; page: string };
+  /** The lines to paste into another page. */
+  code: string;
+  notes: DeliveryNote[];
+  /** Bytes of the script, and as a web server sends it (gzip). */
+  size: number; gzip: number;
+  width: number; height: number; duration: number;
+}
