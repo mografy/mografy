@@ -18,10 +18,11 @@ npx mografy@latest init
 
 - **`npx mografy open <連結>` 直接打開 Mografy Motion 的動畫。** 在 Motion 複製指令（匯出 → 開源版），貼到終端機或貼給 Claude Code，動畫就會變成工作區裡的影片，終端機在別的資料夾也可以。再傳一次只會換掉那一段。連結 10 分鐘內有效，只能用一次。
 - **Mografy Motion 的檔案會變成可以繼續剪的影片。** `npx mografy dev <檔案.mografy>` 會建立一般的影片專案，動畫是時間軸上的第一個片段。把其他 `.mografy` 檔拖到時間軸（或在軌道名稱上按右鍵）就能再加動畫，也能加字幕和音樂。之後打開同名的新檔案，只會換掉那個片段，其他內容都留著。
+- **Motion 檔案裡的每個 Frame 都會一起進來。** 每個 Frame 是一個片段，照順序排好；打開新版檔案時，各自更新自己的片段，新的 Frame 接在最後。
 
 ### 變更
 
-- **Motion 片段改用 Mografy Motion 自己的繪圖核心（WebAssembly）**，畫面和 Motion 一致。含影片圖層或減去形狀的動畫仍用舊的畫法，著色特效和在 Motion 設定的動態模糊還不會畫，一個檔案也只會用打開中的那個 Frame；匯入時會說明。
+- **Motion 片段改用 Mografy Motion 自己的繪圖核心（WebAssembly）**，畫面和 Motion 一致。含影片圖層或減去形狀的動畫仍用舊的畫法，著色特效和在 Motion 設定的動態模糊還不會畫；匯入時會說明。
 - 每個 Motion 片段在時間軸上各有一列。
 - **匯入時會帶上字型**：從 Google Fonts 下載一次檔案用到的字，存進專案，編輯器和輸出的畫面就會一樣，離線也是。
 

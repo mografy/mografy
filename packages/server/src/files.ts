@@ -2,6 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { clipMadeFrom, withFonts } from './clip-fonts.js';
+import { motionGaps, splitFrames, type MotionGap } from './clip-frames.js';
 import { PROJECT_STATE_DIR, retryWhileLocked } from '@mografy/render/fs-util';
 
 export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
@@ -65,19 +66,29 @@ export async function saveAsset(root: string, name: string, data: Buffer) {
 /**
  * Save a Mografy Motion file (.mografy) into the project's clips/ folder, for a clip on the film's timeline.
  * The same content keeps its existing file; another file of the same name gets -2, -3….
+ * A file with several Frames gives a clip for each, in their order. `missing`: fonts that could not be fetched.
  */
-export async function saveClip(root: string, name: string, data: Buffer) {
+export interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number }[]; gaps: MotionGap[]; missing: string[] }
+export async function saveClips(root: string, name: string, data: Buffer): Promise<SavedClips> {
   const base = name.split(/[\\/]/).pop()!.normalize('NFC').replace(/\.mografy$/i, '').replace(/[^\p{L}\p{N}._\- ]+/gu, '-').replace(/\s+/g, '-').replace(/^[.-]+/, '') || 'clip';
   let doc: { motion?: unknown; format?: unknown; layers?: unknown };
   try { doc = JSON.parse(data.toString('utf8')) as typeof doc; } catch { throw new Error('This is not a .mografy file (it is not JSON)'); }
   const isMotion = (!!doc && typeof doc.motion === 'object' && doc.motion !== null) || ((doc?.format === 'mografy-motion' || doc?.format === 'mografy-app-motion') && Array.isArray(doc.layers));
   if (!isMotion) throw new Error('This .mografy file holds no Mografy Motion animation');
+  const missing = new Set<string>(), clips: SavedClips['clips'] = [];
+  for (const { name: frame, width, height, seconds, data: own } of splitFrames(data)) clips.push({ path: await saveOne(root, base, own, missing), name: frame, width, height, seconds });
+  return { clips, gaps: motionGaps(data), missing: [...missing] };
+}
+async function saveOne(root: string, base: string, data: Buffer, missing: Set<string>) {
   let kept: Buffer | undefined;
   for (let i = 1; i < 1000; i++) {
     const file = `${base}${i === 1 ? '' : `-${i}`}.mografy`, path = join(root, 'clips', file);
     const existing = await readFile(path).catch(() => undefined);
     if (existing && clipMadeFrom(existing, data)) return `clips/${file}`;
-    if (!existing) { kept ??= (await withFonts(data)).data; await atomicWrite(path, kept); return `clips/${file}`; }
+    if (existing) continue;
+    if (!kept) { const packed = await withFonts(data); kept = packed.data; for (const font of packed.missing) missing.add(font); }
+    await atomicWrite(path, kept);
+    return `clips/${file}`;
   }
   throw new Error('Too many clips with that name');
 }

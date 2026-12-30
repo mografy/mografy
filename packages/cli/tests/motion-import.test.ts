@@ -99,8 +99,45 @@ test('behind a transparent animation the stage is white', async () => {
 
 test('what a film does not draw is said', async () => {
   const layer = { id: 'a', name: '海報', kind: 'rect', base: { x: 0, y: 0, w: 9, h: 9 }, shaders: [{ id: 'grain' }] };
-  const { note } = await importMotion(await save('Gaps.mografy', animation('#111111', 3, { layers: [layer], motionBlur: true, frames: [{ id: '1' }, { id: '2' }] })));
-  assert.match(note!, /Shader effects.*海報[^]*Motion blur[^]*2 Frames/);
+  const { note } = await importMotion(await save('Gaps.mografy', animation('#111111', 3, { layers: [layer], motionBlur: true })));
+  assert.match(note!, /Shader effects.*海報[^]*Motion blur/);
+});
+
+test('every Frame of a file is a clip, and each keeps its own clip when the file comes again', async () => {
+  const layer = (fill: string) => [{ id: 'a', name: 'Box', kind: 'rect', base: { x: 0, y: 0, w: 300, h: 300, fill } }];
+  const own = (id: string, name: string, fill: string, duration: number) => ({ id, name, width: 1080, height: 1920, background: '#ffffff', mode: 'keyframes', layers: layer(fill), timeline: { duration, fps: 60, loop: 'loop', tracks: {} } });
+  // The second Frame is the one that is open: it lies at the top of the file.
+  const shop = (more: object[] = [], fill = '#00ff00') => animation(fill, 2, { layers: layer(fill), frame: 'f2', frames: [own('f1', '首頁', '#ff0000', 3), { id: 'f2', name: '商品' }, ...more] });
+  const { dir } = await importMotion(await save('Shop.mografy', shop([own('f3', '完成', '#0000ff', 1)])));
+  const timeline = () => json(join(dir, 'scenes/timeline.json')), clipsNow = async () => (await timeline()).clips.map((c: { name: string; file: string; start: number }) => [c.name, c.file, c.start]);
+  assert.deepEqual(await clipsNow(), [['首頁', 'clips/Shop.mografy', 0], ['商品', 'clips/Shop.2.mografy', 3], ['完成', 'clips/Shop.3.mografy', 5]]);
+  assert.match(await readFile(join(dir, 'clips/Shop.2.mografy'), 'utf8'), /#00ff00/);
+  assert.match(await readFile(join(dir, 'scenes/main.ts'), 'utf8'), /^const duration = 6;[^]*title: "首頁", end: 3 }, { title: "商品", end: 5 }, { title: "完成", end: duration }/m);
+  assert.match((await build(dir)).code, /motionClip/);
+  assert.equal((await importMotion(await save('Shop.mografy', shop([own('f3', '完成', '#0000ff', 1)])))).result, 'same');
+
+  // In the editor 商品 was moved and 完成 taken away; in Motion 商品 got another colour, 完成 is open now and a Frame is new.
+  const edited = await timeline();
+  edited.clips[1].start = 3.5; edited.clips.pop();
+  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify(edited));
+  const again = animation('#0000ff', 1, { layers: layer('#0000ff'), frame: 'f3', frames: [own('f1', '首頁', '#ff0000', 3), own('f2', '商品', '#ffff00', 2), { id: 'f3', name: '完成' }, own('f4', '感謝', '#123456', 1)] });
+  const { result, note } = await importMotion(await save('Shop (1).mografy', again));
+  assert.equal(result, 'replaced');
+  assert.deepEqual(await clipsNow(), [['首頁', 'clips/Shop.mografy', 0], ['商品', 'clips/Shop.2.mografy', 3.5], ['感謝', 'clips/Shop.4.mografy', 5.5]]);
+  assert.match(await readFile(join(dir, 'clips/Shop.2.mografy'), 'utf8'), /#ffff00/);
+  assert.match(note!, /感謝 is new in the file: its clip starts at 5.5 s/);
+
+  // A Frame that is gone from the file stays in the film, and that is said.
+  const less = await importMotion(await save('Shop.mografy', { ...again, motion: { ...again.motion, frames: [own('f1', '首頁', '#ff0000', 3), { id: 'f3', name: '完成' }] } }));
+  assert.equal((await clipsNow()).length, 3);
+  assert.match(less.note!, /商品 is no longer in the file/);
+});
+
+test('a file that had one Frame and gets a second keeps its first clip', async () => {
+  const { dir } = await importMotion(await save('Grow.mografy', animation('#ff0000')));
+  const two = animation('#ff0000', 3, { frame: 'f1', frames: [{ id: 'f1', name: 'A' }, { id: 'f2', name: 'B', ...animation('#00ff00', 2).motion }] });
+  await importMotion(await save('Grow.mografy', two));
+  assert.deepEqual((await json(join(dir, 'scenes/timeline.json'))).clips.map((c: { file: string; start: number }) => [c.file, c.start]), [['clips/Grow.mografy', 0], ['clips/Grow.2.mografy', 3]]);
 });
 
 test('other files are refused before anything is written', async () => {

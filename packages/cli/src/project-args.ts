@@ -32,7 +32,7 @@ export async function implicitProject(command: string) {
 export async function resolveProjectArg(arg: string) {
   if (isMotionFileArg(arg)) {
     const { dir, result, note } = await importMotion(resolve(arg));
-    console.log(result === 'created' ? `Made the film ${displayPath(dir)} with your Mografy Motion animation as its first clip.`
+    console.log(result === 'created' ? `Made the film ${displayPath(dir)} with your Mografy Motion animation on its timeline.`
       : result === 'replaced' ? `Replaced the Mografy Motion animation in ${displayPath(dir)}; the rest of the film is as you left it.`
       : `Opening ${displayPath(dir)}; its Mografy Motion animation is up to date.`);
     if (note) console.log(note);

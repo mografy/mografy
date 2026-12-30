@@ -18,10 +18,11 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 - **`npx mografy open <link>` opens an animation straight from Mografy Motion.** Copy the command in Motion (Export, Open Source) and paste it in the terminal or to Claude Code: the animation becomes a film in your workspace, also when the terminal is in another folder. Sending it again replaces that clip only. A link works once, for 10 minutes.
 - **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays.
+- **Every Frame of a Motion file comes along.** Each is a clip of its own, one after the other; opening a newer file updates each Frame's clip and adds new Frames at the end.
 
 ### Changed
 
-- **Motion clips are drawn by Mografy Motion's own renderer (WebAssembly)**, so they look as they do in Motion. Animations with film layers or subtracted shapes still use the older renderer. Shader effects and motion blur set in Motion are not drawn yet, and only the open Frame of a file is used; the import says so.
+- **Motion clips are drawn by Mografy Motion's own renderer (WebAssembly)**, so they look as they do in Motion. Animations with film layers or subtracted shapes still use the older renderer. Shader effects and motion blur set in Motion are not drawn yet; the import says so.
 - Every Motion clip has a row of its own on the timeline.
 - **Fonts come along on import**: the letters a Motion file uses are fetched from Google Fonts once and kept in the project, so the editor and the export look the same, also offline.
 

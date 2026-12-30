@@ -180,6 +180,8 @@ export const en: Dict = {
   wsProjectsEmpty: 'No projects', wsExamplesEmpty: 'No examples', wsTemplatesEmpty: 'No templates', wsTemplateUse: 'Run this in a terminal to start a new project from this template:',
   wsShowcaseEmpty: 'No showcase films', welcomeHint: 'Click a component or project on the left to open it here', welcomeWorkspace: 'Workspace',
   clipAdd: 'Add a Mografy Motion animation…', clipFilesOnly: 'Only .mografy files from Mografy Motion can be dropped here.',
+  clipNoShaders: (names: string) => `Shader effects are not drawn yet: ${names}.`, clipNoBlur: (names: string) => `Motion blur is not drawn yet${names ? `: ${names}` : ''}.`,
+  clipNoFont: (names: string) => `Could not get the font ${names}; the text shows in another font.`, clipLate: (names: string) => `The film is too short for ${names}. Make it longer, then add the file again.`,
   clipsTrack: 'Motion clips', clipRemove: 'Remove clip', clipShow: 'Show clip', clipHide: 'Hide clip', clipDrag: 'drag to move its start, right-click to remove', clipLayersOnly: 'This film has no layers yet, so it cannot hold clips. Ask AI to declare layers with timeline() first.',
   // W5: the right panel's direct controls and the collapsed strip.
   xTabFilm: 'Film', xTabShot: 'Shot', xTabMore: 'Advanced', xNoShots: 'This film has no shots.',

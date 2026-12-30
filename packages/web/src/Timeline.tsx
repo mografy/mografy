@@ -300,7 +300,13 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const placeFile = (file: File, time: number) => {
     const meta = snapshot.scene?.meta; if (!state || !meta) { editor.flash(t.clipLayersOnly, true); return; }
     void placeMotionFile(editor, snapshot.projectDir, file, { width: meta.width, height: meta.height, duration, fps: meta.fps }, time)
-      .then(name => editor.flash(t.railComponentAdded(name)), (error: Error) => editor.flash(t.railComponentFailed(error.message), true));
+      .then(({ name, gaps, fonts, late }) => {
+        const notes = [
+          ...gaps.map(g => (g.what === 'shaders' ? t.clipNoShaders : t.clipNoBlur)(g.names.slice(0, 3).join(', '))),
+          ...(fonts.length ? [t.clipNoFont(fonts.join(', '))] : []), ...(late.length ? [t.clipLate(late.join(', '))] : []),
+        ];
+        editor.flash([t.railComponentAdded(name), ...notes].join(' '), notes.length > 0);
+      }, (error: Error) => editor.flash(t.railComponentFailed(error.message), true));
   };
   const dropProps = {
     onDragOver: (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; if (!types.includes(COMPONENT_DRAG) && !types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; },
