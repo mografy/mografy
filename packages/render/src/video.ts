@@ -13,7 +13,7 @@ import { LOSSLESS, concatList, planCodec, segmentArgs } from './codecs.js';
 import type { CodecPlan } from './codecs.js';
 import { ensureFfmpeg, runFfmpeg, startFfmpeg } from './ffmpeg.js';
 import { SceneHost, exportCanvas } from './host.js';
-import { decodeFrames, musicMuted, soundingAudio, timelineSound, timelineVideoTracks } from './timeline-video.js';
+import { decodeFrames, evenStereo, musicMuted, soundingAudio, timelineSound, timelineVideoTracks } from './timeline-video.js';
 import type { CanvasBacking } from './host.js';
 
 export interface VideoJob {
@@ -157,7 +157,7 @@ export async function renderVideo(job: VideoJob): Promise<VideoResult> {
     const joined = ['-f', 'concat', '-safe', '0', '-i', 'segments.txt'];
     // The clips' own sound plays with the music: both at their own volume, mixed without normalising.
     const audio = clipSound && audioPath
-      ? ['-i', clipSound, '-i', audioPath, '-filter_complex', `[1:a]apad,atrim=0:${length}[c];[2:a]volume=${project.audio!.gain},apad,atrim=0:${length}[m];[c][m]amix=inputs=2:duration=first:normalize=0[a]`, '-map', '0:v:0', '-map', '[a]', ...plan.audio]
+      ? ['-i', clipSound, '-i', audioPath, '-filter_complex', `[1:a]apad,atrim=0:${length}[c];[2:a]${await evenStereo(audioPath)},volume=${project.audio!.gain},apad,atrim=0:${length}[m];[c][m]amix=inputs=2:duration=first:normalize=0[a]`, '-map', '0:v:0', '-map', '[a]', ...plan.audio]
       : clipSound
         ? ['-i', clipSound, '-map', '0:v:0', '-map', '1:a:0', '-af', `apad,atrim=0:${length}`, ...plan.audio]
         : audioPath

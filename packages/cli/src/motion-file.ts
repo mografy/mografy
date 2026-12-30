@@ -5,7 +5,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { atomicWrite, clipMadeFrom, createProject, FILM_LENGTH as LENGTH, frameOf, libraryDir, queueProjectWrite, saveAsset, soundOf, soundPiece, splitFrames, withFonts, type MotionFrame } from '@mografy/server';
+import { atomicWrite, clipMadeFrom, createProject, FILM_LENGTH as LENGTH, frameOf, keepSound, libraryDir, queueProjectWrite, saveAsset, soundOf, soundPiece, splitFrames, withFonts, type MotionFrame } from '@mografy/server';
 import { motionDuration, paintColor, parseColor, readMotion, type MotionDoc } from '@mografy/motion';
 
 export const isMotionFileArg = (arg: string) => /\.mografy$/i.test(arg) && existsSync(arg) && statSync(arg).isFile();
@@ -97,7 +97,7 @@ export async function importMotion(file: string): Promise<MotionImport> {
     for (const font of packed.missing) lost.add(font);
     await atomicWrite(join(dir, path), packed.data);
     clips.push(placed(clips, path, parts.length > 1 ? part.name : title, part, first.doc, end));
-    const sound = music ? undefined : sounds[i], piece = sound && soundPiece(audio, await saveAsset(dir, sound.name, sound.data), sound, end, part.length);
+    const sound = music ? undefined : sounds[i], piece = sound && soundPiece(audio, await keepSound(dir, sound), end, part.length);
     if (piece) audio.push(piece);
     end += part.length;
   }
@@ -160,7 +160,7 @@ function replaceClips(dir: string, name: string, parts: Part[]): Promise<MotionI
       if (clips.length >= MOST_CLIPS) { notes.push(`A film holds ${MOST_CLIPS} clips, so ${part.name} is not on the timeline.`); continue; }
       clips.push(placed(clips, path, part.name || name, part, film, end));
       added++;
-      const sound = before ? undefined : soundOf(part.data), piece = sound && soundPiece(audio, await saveAsset(dir, sound.name, sound.data), sound, end, part.length);
+      const sound = before ? undefined : soundOf(part.data), piece = sound && soundPiece(audio, await keepSound(dir, sound), end, part.length);
       if (piece) audio.push(piece);
       if (!before) notes.push(`${part.name} is new in the file: its clip starts at ${Number(end.toFixed(2))} s.`);
     }

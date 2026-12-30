@@ -4,7 +4,7 @@ import { uploadApi } from './api.js';
 import type { TimelineEditor } from './useTimeline.js';
 
 interface MotionSize { name?: string; width?: number; height?: number }
-interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number; sound?: { file: string; start: number; volume: number } }[]; missing: string[]; length?: number }
+interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number; sound?: { file: string; start: number; volume: number; seconds?: number } }[]; missing: string[]; length?: number }
 export interface PlacedMotion { name: string; /** Fonts that could not be fetched. */ fonts: string[]; /** Frames that start after the film's end, so they are not placed. */ late: string[]; /** Where the last clip ends, and the film's length now. */ end: number; length: number }
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
 
@@ -29,7 +29,7 @@ export function clipsFor(taken: readonly Clip[], saved: SavedClips['clips'], tit
     if (sound && sound.start < seconds && from + sound.start < film.duration) {
       let n = 1;
       while ([...sounds, ...audio].some(a => a.id === `au${n}`)) n++;
-      audio.push({ id: `au${n}`, file: sound.file, from: 0, to: round(seconds - sound.start), start: round(from + sound.start), volume: sound.volume, track: 'a1' });
+      audio.push({ id: `au${n}`, file: sound.file, from: 0, to: round(Math.min(seconds - sound.start, sound.seconds ?? Infinity)), start: round(from + sound.start), volume: sound.volume, track: 'a1' });
     }
     start = from + seconds;
   }

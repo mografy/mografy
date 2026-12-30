@@ -29,6 +29,10 @@ export async function mediaDuration(file: string): Promise<number | undefined> {
   const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(await ffmpegInfo(file).catch(() => ''));
   return d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : undefined;
 }
+/** FFmpeg turns one channel into two 3 dB quieter; the player does not. This filter keeps the level, and leaves any other sound as it is. */
+export async function evenStereo(file: string) {
+  return /Audio:.*\b(mono|1 channels)\b/.test(await ffmpegInfo(file).catch(() => '')) ? 'pan=stereo|c0=c0|c1=c0' : 'aformat=channel_layouts=stereo';
+}
 export async function probeVideo(file: string): Promise<VideoInfo> {
   const text = await ffmpegInfo(file);
   const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(text);
@@ -146,9 +150,10 @@ export async function timelineSound(projectDir: string, pieces: readonly SoundPi
   const sounding = pieces.filter(c => c.volume > 0 && c.start < duration - 1e-6 && c.to > c.from);
   if (!sounding.length) return undefined;
   for (const f of new Set(sounding.map(c => c.file))) await stat(join(projectDir, f)).catch(() => { throw new Error(`Sound not found: ${f}`); });
+  const stereo = new Map(await Promise.all([...new Set(sounding.map(c => c.file))].map(async f => [f, await evenStereo(join(projectDir, f))] as const)));
   const graph = sounding.map((c, n) => {
     const len = Math.min(clipLength(c), duration - c.start), delay = Math.round(c.start * 1000);
-    return `[${n}:a]atrim=start=${ft(c.from)}:duration=${ft(len)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${c.volume},adelay=${delay}|${delay}[a${n}]`;
+    return `[${n}:a]atrim=start=${ft(c.from)}:duration=${ft(len)},asetpts=PTS-STARTPTS,aresample=48000,${stereo.get(c.file)},volume=${c.volume},adelay=${delay}|${delay}[a${n}]`;
   });
   graph.push(`${sounding.map((_, n) => `[a${n}]`).join('')}amix=inputs=${sounding.length}:duration=longest:normalize=0,apad,atrim=0:${ft(duration)}[a]`);
   const sound = join(work, 'timeline-sound.wav');

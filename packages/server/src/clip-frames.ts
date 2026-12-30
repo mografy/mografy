@@ -36,7 +36,7 @@ export function frameOf(clip: Buffer): string {
 }
 
 /** The sound a Frame plays: the file, the moment of its timeline it begins at, and how loud it is. */
-export interface MotionSound { name: string; data: Buffer; start: number; volume: number }
+export interface MotionSound { name: string; data: Buffer; start: number; volume: number; /** How long the file is, when that is known. */ seconds?: number | undefined }
 const SOUNDS: Record<string, string> = { mpeg: 'mp3', mp3: 'mp3', wav: 'wav', 'x-wav': 'wav', wave: 'wav', mp4: 'm4a', 'x-m4a': 'm4a', m4a: 'm4a', aac: 'aac', ogg: 'ogg', flac: 'flac', 'x-flac': 'flac' };
 export function soundOf(frame: Buffer): MotionSound | undefined {
   const file = JSON.parse(frame.toString('utf8')) as MotionFile, a = ((file.motion ?? file) as Body).audio as { src?: string; name?: string; start?: number; volume?: number } | undefined;
@@ -45,10 +45,10 @@ export function soundOf(frame: Buffer): MotionSound | undefined {
   return { name: `${(a!.name ?? '').replace(/\.\w{2,4}$/, '').trim() || 'music'}.${ext}`, data: Buffer.from(m[2]!, 'base64'), start: Math.max(0, Number(a!.start) || 0), volume: Math.min(1, Math.max(0, a!.volume ?? 1)) };
 }
 /** That sound as a piece of the film's sound row, for a clip that starts at `at` and lasts `seconds`. Undefined when it would begin after the clip. */
-export function soundPiece(taken: readonly { id: string }[], file: string, sound: Pick<MotionSound, 'start' | 'volume'>, at: number, seconds: number) {
-  const round = (n: number) => Number(n.toFixed(4)), length = seconds - sound.start;
+export function soundPiece(taken: readonly { id: string }[], sound: Pick<MotionSound, 'start' | 'volume' | 'seconds'> & { file: string }, at: number, seconds: number) {
+  const round = (n: number) => Number(n.toFixed(4)), length = Math.min(seconds - sound.start, sound.seconds ?? Infinity);
   if (length <= 0) return undefined;
   let n = 1;
   while (taken.some(t => t.id === `au${n}`)) n++;
-  return { id: `au${n}`, file, from: 0, to: round(length), start: round(at + sound.start), volume: sound.volume, track: 'a1' };
+  return { id: `au${n}`, file: sound.file, from: 0, to: round(length), start: round(at + sound.start), volume: sound.volume, track: 'a1' };
 }

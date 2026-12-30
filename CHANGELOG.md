@@ -18,7 +18,7 @@ Shots can now be edited as layers and keyframes, and animations made in Mografy 
 
 ### Added
 
-- **`npx mografy open <link>` opens an animation straight from Mografy Motion.** Copy the command in Motion (Export, Open Source) and paste it in the terminal or to Claude Code: the animation becomes a film in your workspace, also when the terminal is in another folder. Sending it again replaces that clip only. A link works once, for 10 minutes.
+- **`npx mografy@latest open <link>` opens an animation straight from Mografy Motion.** Copy the command in Motion (Export, Open Source) and paste it in the terminal or to Claude Code: the animation becomes a film in your workspace, also when the terminal is in another folder. Sending it again replaces that clip only. A link works once, for 10 minutes.
 - **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays. A film made this way grows when an animation is added at its end or runs past it.
 - **Every Frame of a Motion file comes along.** Each is a clip of its own, one after the other; opening a newer file updates each Frame's clip and adds new Frames at the end.
 - **Sound in a Motion file goes on the film's own sound rows**, at the same moment as in Motion, where it can be moved, cut and turned down.
@@ -38,6 +38,7 @@ Shots can now be edited as layers and keyframes, and animations made in Mografy 
 
 - Small animations that loop in Mografy Motion keep looping in a film instead of playing once.
 - A picture that cannot be read is left out instead of stopping the whole film.
+- Sounds with one channel on the timeline are no longer 3 dB quieter in an export than in the player.
 
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 

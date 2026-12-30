@@ -2,7 +2,8 @@ import { randomUUID, createHash } from 'node:crypto';
 import { lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { clipMadeFrom, withFonts } from './clip-fonts.js';
-import { soundOf, splitFrames } from './clip-frames.js';
+import { soundOf, splitFrames, type MotionSound } from './clip-frames.js';
+import { mediaDuration } from '@mografy/render';
 import { PROJECT_STATE_DIR, retryWhileLocked } from '@mografy/render/fs-util';
 
 export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
@@ -68,7 +69,13 @@ export async function saveAsset(root: string, name: string, data: Buffer) {
  * The same content keeps its existing file; another file of the same name gets -2, -3….
  * A file with several Frames gives a clip for each, in their order. `missing`: fonts that could not be fetched.
  */
-export interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number; /** Its sound, saved in assets/. */ sound?: { file: string; start: number; volume: number } }[]; missing: string[]; /** The film's length now, when it was made longer. */ length?: number }
+export interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number; /** Its sound, saved in assets/. */ sound?: { file: string; start: number; volume: number; seconds?: number | undefined } }[]; missing: string[]; /** The film's length now, when it was made longer. */ length?: number }
+/** Saves an animation's sound in assets/, and finds how long it is. */
+export async function keepSound(root: string, sound: MotionSound) {
+  const file = await saveAsset(root, sound.name, sound.data);
+  const seconds = await mediaDuration(join(root, file)).catch(() => undefined);
+  return { file, start: sound.start, volume: sound.volume, ...(seconds ? { seconds } : {}) };
+}
 /** The film's length as written in the empty stage an imported animation gets (CLI, motion-file.ts). */
 export const FILM_LENGTH = /^(const duration = )([\d.]+)/m;
 /** Make an imported film longer by `by` seconds. Any other scene is the person's own and stays as it is. */
@@ -88,7 +95,7 @@ export async function saveClips(root: string, name: string, data: Buffer, place?
   const missing = new Set<string>(), clips: SavedClips['clips'] = [];
   for (const { name: frame, width, height, seconds, data: own } of splitFrames(data)) {
     const sound = soundOf(own);
-    clips.push({ path: await saveOne(root, base, own, missing), name: frame, width, height, seconds, ...(sound ? { sound: { file: await saveAsset(root, sound.name, sound.data), start: sound.start, volume: sound.volume } } : {}) });
+    clips.push({ path: await saveOne(root, base, own, missing), name: frame, width, height, seconds, ...(sound ? { sound: await keepSound(root, sound) } : {}) });
   }
   const over = place ? place.at + clips.reduce((sum, c) => sum + c.seconds, 0) - place.length : 0;
   return { clips, missing: [...missing], ...(place && over > 1e-3 && await growFilm(root, over) ? { length: Number((place.length + over).toFixed(4)) } : {}) };
