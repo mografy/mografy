@@ -552,3 +552,19 @@ test('the Keyframes panel in the left rail: a shot becomes layers that can be mo
   assert.equal(await readFile(join(dir, 'scenes/main.ts'), 'utf8'), SCENE, 'the film\'s code is untouched');
   assert.equal(await f.banner(), 0);
 });
+
+test('hand off: the film plays on a page in the dialog, with its file and the two lines to paste', async () => {
+  const { page } = fixture!;
+  await page.getByRole('button', { name: 'Hand off', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  assert.equal(await dialog.locator('.dv-code code').innerText(), '<script src="first.js" defer></script>\n<mografy-film name="first"></mografy-film>');
+  const film = dialog.frameLocator('iframe').locator('mografy-film');
+  await waitFor(() => film.evaluate(e => (e as unknown as { currentTime: number }).currentTime > .2), 'the film plays');
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('link', { name: /^Download/ }).click()]);
+  assert.equal(download.suggestedFilename(), 'first.js');
+  // The page in the dialog never takes the keyboard, so Escape always closes, and the focus goes back to the button.
+  await dialog.locator('.dv-view').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Hand off');
+});

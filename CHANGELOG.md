@@ -14,7 +14,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ## Mografy Triangulum v0.2.0 — 2026-12-30
 
-Shots can now be edited as layers and keyframes, and animations made in Mografy Motion open as films. The editor and its shots work as before.
+Shots can now be edited as layers and keyframes, animations made in Mografy Motion open as films, and a film can go on a web page. The editor and its shots work as before.
 
 ### Added
 
@@ -27,6 +27,7 @@ Shots can now be edited as layers and keyframes, and animations made in Mografy 
 - **Add layers and Three.js models.** Text, rectangles, ellipses and stars, and six ready-made models (can, bottle, bouquet, gift, phone, star) that turn with keyframes.
 - **3D is a layer too.** Three.js, pictures, glass and pixel filters stay one layer drawn by the film's code; it can be moved, scaled, turned and faded between the other layers.
 - **A shot can go to Mografy Motion.** The panel's download button gives it as a `.mografy` file. Both draw with the same Rust core.
+- **Hand off a film to a web page**: **Hand off** in the player, or `npx mografy deliver <project>`. It makes one script that holds the film, its pictures and only the letters it uses, plus a finished page that plays when you double-click it. For your own page, put the script beside it and paste two lines. The film is drawn live, starts when it scrolls into view and loops. It keeps its motion blur, glow, grain, timeline video clips, music and sound; the page starts silent and a speaker button turns the sound on. Letters that none of the film's fonts holds come in Noto, a free font, so every device shows the same.
 
 ### Changed
 
@@ -39,6 +40,9 @@ Shots can now be edited as layers and keyframes, and animations made in Mografy 
 - Small animations that loop in Mografy Motion keep looping in a film instead of playing once.
 - A picture that cannot be read is left out instead of stopping the whole film.
 - Sounds with one channel on the timeline are no longer 3 dB quieter in an export than in the player.
+- **Films look the same in Safari**, in the player and on a web page: text centred with `middle` sits where Chrome puts it, glowing and blurred text fades, and `ctx.filter`, `ctx.blur` and blurred gradient text work.
+- Launch films: the pointer comes in from outside the frame also right after a fingertip pressed something, instead of standing there all at once.
+- Films with p5.js no longer ask a CDN for a file while they load. For a project you already have, run `npx mografy add p5 <project>` again.
 
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 

@@ -40,7 +40,7 @@ A fix or tweak skips 2–4: change the scene, then step 6. Footage, sound and su
 | Adjust a part (圖層), colours the person swapped, `timeline.json` | [layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md) |
 | An extra: camera on stills, CJK, 3D, data, p5, glass, music, components | [extras.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/extras.md), then the file it names |
 | Paper theatre (紙劇場), logo sting, intro | [examples.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/examples.md), [intro.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/intro.md) |
-| Aspect ratio, export, file too large | [output.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/output.md), [video-compression.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/video-compression.md) |
+| Aspect ratio, export, file too large, put the film on a web page (交付、放進網頁) | [output.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/output.md), [video-compression.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/video-compression.md) |
 | Choppy or slow (卡、掉幀) | [performance.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/performance.md) |
 | Install, folders, environment | [configuration.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/configuration.md) |
 | Changing Mografy itself | [project.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/project.md) |

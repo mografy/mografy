@@ -12,6 +12,8 @@ try {
   writeFileSync(join(work, 'package.json'), '{"private":true}');
   execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--silent', '--no-audit', '--no-fund', `p5@${version}`], { cwd: work, stdio: 'inherit', shell: process.platform === 'win32' });
   copyFileSync(join(work, 'node_modules/p5/lib/p5.esm.min.js'), join(here, 'p5.module.js'));
+  const helper = join(here, 'p5.ts');
+  writeFileSync(helper, readFileSync(helper, 'utf8').replace(/const P5_VERSION = '[^']*'/, `const P5_VERSION = '${version}'`));
   const head = readFileSync(join(here, 'LICENSE-p5.txt'), 'utf8').split('                    GNU LESSER')[0].replace(/p5\.js \d[\w.-]*/g, `p5.js ${version}`).replace(/tree\/v[\w.-]+/, `tree/v${version}`);
   writeFileSync(join(here, 'LICENSE-p5.txt'), head + readFileSync(join(work, 'node_modules/p5/license.txt'), 'utf8'));
   console.log(`Wrote extras/p5/p5.module.js (p5.js ${version})`);

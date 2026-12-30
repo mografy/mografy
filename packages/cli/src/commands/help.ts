@@ -39,6 +39,7 @@ export function helpText(color: boolean) {
       row('mografy check --motion <project>', 'Also find jumps, hard starts and hard stops'),
       row('mografy review <project>', 'Create visual-review sheets in renders/'),
       row('mografy export <project>', 'Export MP4, WebM, Lottie or SVGA'),
+      row('mografy deliver <project>', 'Files for a web page: one script, two lines to paste'),
       row('mografy export <project> <project>...', 'Batch export: each project in turn, same options'),
       row('mografy export --all [folder]', 'Batch export every project in the folder (default: projects folder)'),
     ]),

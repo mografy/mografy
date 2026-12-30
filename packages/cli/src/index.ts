@@ -16,6 +16,7 @@ import { checkProject } from './commands/check.js';
 import { dev, openBrowser, switchActive } from './commands/dev.js';
 import { HELP, VERSION, helpText } from './commands/help.js';
 import { openMotion } from './commands/open.js';
+import { deliverProject } from './commands/deliver.js';
 import { reviewProject } from './commands/review.js';
 import { setup } from './commands/setup.js';
 import { runMcp } from './mcp/index.js';
@@ -29,7 +30,7 @@ export { openBrowser };
 export async function main(argv = process.argv.slice(2)) {
   useProjectTools();
   const { flags, rest } = parse(argv);
-  const commands = new Set(['dev', 'open', 'init', 'check', 'review', 'export', 'render', 'stop', 'update', 'add', 'setup', 'mcp', 'help']);
+  const commands = new Set(['dev', 'open', 'init', 'check', 'review', 'export', 'render', 'deliver', 'stop', 'update', 'add', 'setup', 'mcp', 'help']);
   const command = rest[0] && commands.has(rest[0]) ? rest.shift()! : 'dev';
   const explicit = rest[0] !== undefined;
   if (argv.includes('--help') || argv.includes('-h') || command === 'help') { console.log(helpText(Boolean(process.stdout.isTTY) && !process.env.NO_COLOR)); return; }
@@ -122,6 +123,7 @@ export async function main(argv = process.argv.slice(2)) {
     case 'review': return reviewProject(dir, flags.video);
     case 'export':
     case 'render': return exportProject(dir, flags);
+    case 'deliver': return deliverProject(dir);
     case 'stop': {
       const running = await findServer(dir);
       if (!running) { console.log('This project has no running dev server.'); return; }

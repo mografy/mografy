@@ -40,7 +40,7 @@ A fix or tweak skips 2–4: change the scene, then step 6. Footage, sound and su
 | Adjust a part (圖層), colours the person swapped, `timeline.json` | [layers.md](references/layers.md) |
 | An extra: camera on stills, CJK, 3D, data, p5, glass, music, components | [extras.md](references/extras.md), then the file it names |
 | Paper theatre (紙劇場), logo sting, intro | [examples.md](references/examples.md), [intro.md](references/intro.md) |
-| Aspect ratio, export, file too large | [output.md](references/output.md), [video-compression.md](references/video-compression.md) |
+| Aspect ratio, export, file too large, put the film on a web page (交付、放進網頁) | [output.md](references/output.md), [video-compression.md](references/video-compression.md) |
 | Choppy or slow (卡、掉幀) | [performance.md](references/performance.md) |
 | Install, folders, environment | [configuration.md](references/configuration.md) |
 | Changing Mografy itself | [project.md](references/project.md) |

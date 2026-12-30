@@ -18,12 +18,15 @@ before(async () => {
   base = await mkdtemp(join(tmpdir(), 'mografy-shots-')); await cp(join(root, 'packages/server/template'), base, { recursive: true });
   for (const [from, to] of EXTRAS.launch!.files) { await mkdir(dirname(join(base, to)), { recursive: true }); await cp(join(root, 'extras', from), join(base, to)); }
   await cp(join(root, 'packages/render/tests/launch-pairs.ts'), join(base, 'scenes/pairs.ts')); await mkdir(join(base, 'assets'), { recursive: true });
-  for (const f of ['dusk.jpg', 'day.jpg']) await cp(join(root, 'packages/render/tests/fixtures/photos', f), join(base, 'assets', f)); host = await SceneHost.start(base);
+  for (const f of ['dusk.jpg', 'day.jpg']) await cp(join(root, 'packages/render/tests/fixtures/photos', f), join(base, 'assets', f)); 
+  // The look asks for Inter: without the file every machine would draw the words with some font of its own, each as wide as it likes.
+  for (const weight of [500, 600, 700, 800]) await cp(join(root, `templates/fonts/Inter-${weight}-latin.ttf`), join(base, `assets/Inter-${weight}-latin.ttf`));
+  host = await SceneHost.start(base);
 });
 after(async () => { await host?.close(); await rm(base, { recursive: true, force: true }); });
 
 async function film(part: number) {
-  const file = join(base, 'mografy.json'), json = JSON.parse(await readFile(file, 'utf8')); json.scene = `scenes/part${part}.ts`; await writeFile(file, JSON.stringify(json));
+  const file = join(base, 'mografy.json'), json = JSON.parse(await readFile(file, 'utf8')); json.scene = `scenes/part${part}.ts`; json.fonts = [500, 600, 700, 800].map(weight => ({ family: 'Inter', path: `assets/Inter-${weight}-latin.ttf`, weight })); await writeFile(file, JSON.stringify(json));
   await writeFile(join(base, json.scene), `import { pairs } from './pairs.js';\nexport const { meta, params, setup, renderFrame } = pairs(${part}, ${PER}, ${JSON.stringify(which)});\n`);
   const project = validateSceneProject(json), build = await buildScene(base, project), { meta } = await host.inspect(build, project), frames = await host.motionFrames(build, project, { seen: true }); return { meta, frames };
 }

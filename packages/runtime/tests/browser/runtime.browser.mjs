@@ -54,10 +54,8 @@ const bundle = await build({
           const digest = await crypto.subtle.digest('SHA-256', data);
           return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
         },
-        pixels(t, params) {
-          runtime.render(t, params);
-          return Array.from(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data);
-        },
+        bytes(t, params) { runtime.render(t, params); return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data; },
+        pixels(t, params) { return Array.from(this.bytes(t, params)); },
         render(t, params) { runtime.render(t, params); },
         stats() { return runtime.stats(); },
         /** Mean absolute RGB difference between two pixel arrays, the second downsampled by factor. */
@@ -221,17 +219,20 @@ try {
 
   await check('sixteen component overview tiles animate and support out-of-order rendering', async () => {
     await page.evaluate(o => window.mografy.load('components', o), { fonts });
-    const early = await page.evaluate(() => window.mografy.pixels(0));
-    const late = await page.evaluate(() => window.mografy.pixels(2));
-    for (let i = 0; i < 16; i++) {
-      const x0 = i % 4 * 600, y0 = 72 + Math.floor(i / 4) * 372;
-      let changes = 0;
-      for (let y = y0 + 12; y < y0 + 336; y++) for (let x = x0 + 12; x < x0 + 588; x++) {
-        const index = (y * 2400 + x) * 4;
-        if (early[index] !== late[index] || early[index + 1] !== late[index + 1]) changes++;
-      }
-      assert.ok(changes > 100, `component ${i + 1} must visibly animate`);
-    }
+    // Counted in the page: two frames of this size as arrays of numbers are too much to send for a small machine.
+    const changes = await page.evaluate(() => {
+      const early = window.mografy.bytes(0), late = window.mografy.bytes(2);
+      return Array.from({ length: 16 }, (_, i) => {
+        const x0 = i % 4 * 600, y0 = 72 + Math.floor(i / 4) * 372;
+        let n = 0;
+        for (let y = y0 + 12; y < y0 + 336; y++) for (let x = x0 + 12; x < x0 + 588; x++) {
+          const index = (y * 2400 + x) * 4;
+          if (early[index] !== late[index] || early[index + 1] !== late[index + 1]) n++;
+        }
+        return n;
+      });
+    });
+    changes.forEach((n, i) => assert.ok(n > 100, `component ${i + 1} must visibly animate`));
     const reference = await page.evaluate(() => window.mografy.sample(1.237));
     for (const time of [8, 0, 4, 6.9, .5]) await page.evaluate(time => window.mografy.render(time), time);
     assert.equal(await page.evaluate(() => window.mografy.sample(1.237)), reference);
@@ -339,7 +340,8 @@ try {
     assert.ok(at(100, 100) > 100 && at(100, 100) < 160);
   });
   await check('steady type moves by less than a pixel a frame without stepping', async () => {
-    await page.evaluate(() => window.mografy.load('film', { renderScale: 1 }));
+    // The font is a fixed one: how evenly a system font moves differs between machines.
+    await page.evaluate(o => window.mografy.load('film', o), { renderScale: 1, fonts });
     const y = [];
     for (let i = 0; i <= 20; i++) {
       const px = await page.evaluate(t => window.mografy.pixels(t, { mode: 'glide' }), i / 30);

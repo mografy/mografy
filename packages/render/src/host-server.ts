@@ -38,7 +38,9 @@ const UPLOAD_LIMIT = 512 * 1024 ** 2;
 export interface FrameWaiter { resolve(data: Buffer): void; reject(error: Error): void }
 export interface HostRoutes { readonly origin: string; readonly projectDir: string; readonly builds: Map<string, string>; readonly waiters: Map<string, FrameWaiter>
   /** Bytes the page fetches once by token (the timeline's decoded video frames). */
-  readonly outgoing?: Map<string, Buffer> }
+  readonly outgoing?: Map<string, Buffer>
+  /** Told the project-relative path of every project file the page loads. */
+  readonly onFile?: ((path: string) => void) | undefined }
 
 export async function handleHostRequest(host: HostRoutes, request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url ?? '/', host.origin);
@@ -76,7 +78,8 @@ export async function handleHostRequest(host: HostRoutes, request: IncomingMessa
       response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); response.end(code); return;
     }
     if (url.pathname.startsWith('/project/')) {
-      const file = await projectFile(host.projectDir, decodeURIComponent(url.pathname.slice(9)));
+      const path = decodeURIComponent(url.pathname.slice(9)), file = await projectFile(host.projectDir, path);
+      host.onFile?.(path);
       response.writeHead(200, { 'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream' });
       response.end(await readFile(file)); return;
     }

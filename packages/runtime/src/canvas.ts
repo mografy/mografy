@@ -5,6 +5,7 @@ import { hashNoise, seededRandom } from './math.js';
 import { createDrawing } from './draw.js';
 import type { DrawingApi } from './draw.js';
 import { FILM_FRAME, type FilmFrame } from './film.js';
+import { addFont, countFrame, evenCanvas } from './safari.js';
 import { SOLO, VIDEO } from './timeline.js';
 import { COLOR_PROPS, colorSwap, swappedGradient, type ColorSwaps } from './colors.js';
 
@@ -93,6 +94,8 @@ export interface RuntimeOptions {
   seed?: number; renderScale?: number; assetBase?: string; params?: ParameterValues;
   /** Project-relative path → URL, for assets that are not served under assetBase (a standalone presentation file). */
   assetUrls?: Record<string, string> | undefined;
+  /** Reads the files of `loadImage` instead of the page's own fetch. */
+  fetch?: typeof fetch | undefined;
   fonts?: FontSource[]; audio?: BeatGrid | undefined;
   outputSize?: ExportSize | undefined;
   aspectRatio?: AspectRatio | undefined;
@@ -186,8 +189,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   // dispose() removes them again, so reloading versions does not pile up faces in the document.
   const faces: FontFace[] = [];
   for (const font of options.fonts ?? []) {
-    const face = new win.FontFace(font.family, `url(${JSON.stringify(url(font.path))})`, { weight: String(font.weight ?? 400) });
-    doc.fonts.add(await face.load()); faces.push(face);
+    faces.push(...await addFont(win, font.family, `url(${JSON.stringify(url(font.path))})`, { weight: String(font.weight ?? 400) }));
   }
   await doc.fonts.ready;
 
@@ -197,7 +199,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   await scene.setup?.({
     width: meta.width, height: meta.height, renderScale: scale, seed, random: seededRandom(seed), assets, asset: url,
     async loadImage(path) {
-      const response = await win.fetch(url(path));
+      const response = await (options.fetch ?? win.fetch)(url(path));
       if (!response.ok) throw new Error(`Image failed: ${path} (${response.status})`);
       return win.createImageBitmap(await response.blob());
     },
@@ -205,6 +207,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   Object.freeze(assets);
   const ctx = element.getContext('2d', { willReadFrequently: options.canvas !== 'gpu' });
   if (!ctx) throw new Error('Canvas 2D unavailable');
+  evenCanvas(ctx);
 
   // Public context speaks logical units; the native context receives device pixels.
   const base = new DOMMatrix([sx, 0, 0, sy, 0, 0]), inverse = base.inverse();
@@ -298,6 +301,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       if (!Number.isFinite(time) || time < 0 || time > meta.duration) throw new Error(`Time outside scene: ${time}`);
       const resolved = resolveParams(definitions, values);
       // reset() also discards clip regions and unbalanced save stacks from the previous call.
+      countFrame();
       ctx.reset(); ctx.setTransform(base);
       if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); }
       const below = only ? [] : videos.filter(v => !v.above), above = only ? [] : videos.filter(v => v.above);

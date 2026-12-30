@@ -95,3 +95,21 @@ export interface ProjectList {
   workspace?: WorkspaceFolders | null | undefined;
   templates?: TemplateSummary[] | undefined;
 }
+
+/** What is different on a web page, for the person to read; `older`: the scene has an error now, so this is its last working version; `music`: it starts silent; `standIns`: letters in none of its fonts come with a free one; `fonts`: some of those come from each device. */
+export type DeliveryNote = 'older' | 'music' | 'standIns' | 'fonts' | 'heavy';
+/** `mografy deliver`: the film as files for a web page. */
+export interface DeliveryResult {
+  /** The film's name in the tag, and its script's file name without `.js`. */
+  name: string;
+  /** The folder with both files, absolute and project-relative. */
+  folder: string; path: string;
+  /** The film, and a finished page with it. */
+  files: { script: string; page: string };
+  /** The lines to paste into another page. */
+  code: string;
+  notes: DeliveryNote[];
+  /** Bytes of the script, and as a web server sends it (gzip). */
+  size: number; gzip: number;
+  width: number; height: number; duration: number;
+}

@@ -180,6 +180,11 @@ export const zh = {
   clipAdd: '加入 Mografy Motion 動畫…', clipFilesOnly: '這裡只能放 Mografy Motion 的 .mografy 檔。',
   clipNoFont: (names: string) => `拿不到字型 ${names}，文字會用別的字型顯示。`, clipLate: (names: string) => `影片太短，放不下 ${names}。先把影片加長，再加入一次。`,
   clipsTrack: '動畫片段', clipRemove: '移除片段', clipShow: '顯示片段', clipHide: '隱藏片段', clipDrag: '拖曳可移動開始時間，右鍵可移除', clipLayersOnly: '這支影片還沒有圖層，無法放片段。請 AI 先用 timeline() 宣告圖層。',
+  // Hand-off to a web page.
+  dvTitle: '交付', dvHelp: '把動畫放進網頁', dvHeading: '交付：放進網頁', dvPreparing: '正在準備檔案…', dvPreview: '在網頁上的樣子',
+  dvStep1: '下載檔案', dvStep1Note: (file: string) => `把 ${file} 放進你的網頁資料夾，跟網頁檔放在一起。`, dvDownload: (size: string) => `下載（${size}）`,
+  dvStep2: '貼上程式碼', dvStep2Note: '貼在網頁裡要放動畫的地方。', dvNoPage: '還沒有網頁？', dvNoPageNote: '這個資料夾裡已經有做好的網頁，整個資料夾上傳就能上線：', dvOpenPage: '打開網頁看看', dvRetry: '再試一次',
+  dvNotes: { older: '動畫的程式目前有錯，這是上一個正常的版本。', music: '網頁一開始是靜音，這是瀏覽器的規定。看的人點動畫上的喇叭，就有聲音。', standIns: '有些字沒有附字型，網頁改用免費的 Noto 字型，每台裝置都一樣。想自己選字型，可以請 AI 加進作品。', fonts: '有些字沒有附字型，免費字型也沒有下載成功，每台裝置看起來會不一樣。請確認網路，再開一次交付。', heavy: '檔案比較大，手機要等一下才會出現。' },
   // W5: the right panel's direct controls and the collapsed strip.
   xTabFilm: '影片', xTabShot: '鏡頭', xTabMore: '進階', xNoShots: '這部片沒有分鏡。',
   xFilm: '整部影片',

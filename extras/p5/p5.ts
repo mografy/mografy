@@ -28,6 +28,19 @@ export interface Sketch<T = unknown> { p: P5; data: T; width: number; height: nu
 
 const libraries = new Map<string, Promise<P5>>();
 
+/** The release in p5.module.js; update-p5.mjs keeps it right. */
+const P5_VERSION = '2.4.0';
+/**
+ * As it loads, p5.js asks a CDN for its error messages in the reader's language. Films never show them: tell it that it
+ * already has them, for as long as it loads, so a film needs no network.
+ */
+async function quietly<T>(load: () => Promise<T>): Promise<T> {
+  const key = `${navigator.language}-${P5_VERSION}`;
+  let ours = false;
+  try { if (localStorage.getItem(key) === null) { localStorage.setItem(key, '{}'); ours = true; } } catch { /* storage is off: p5.js asks, and works without an answer */ }
+  try { return await load(); } finally { if (ours) try { localStorage.removeItem(key); } catch { /* as above */ } }
+}
+
 /**
  * In setup: load p5.js, create a hidden instance-mode sketch with noLoop(), randomSeed(seed) and noiseSeed(seed),
  * and run `prepare`. The p5 draw loop never runs; renderFrame draws it with sketch().
@@ -35,7 +48,7 @@ const libraries = new Map<string, Promise<P5>>();
 export async function prepareSketch<T = unknown>(ctx: SetupContext, o: SketchOptions = {}): Promise<Sketch<T>> {
   const url = ctx.asset(o.library ?? 'assets/p5.module.js');
   let pending = libraries.get(url);
-  if (!pending) { pending = import(/* @vite-ignore */ url).then(m => m.default ?? m.p5); libraries.set(url, pending); }
+  if (!pending) { pending = quietly(() => import(/* @vite-ignore */ url)).then(m => m.default ?? m.p5); libraries.set(url, pending); }
   const P5Class = await pending.catch((error: unknown) => {
     libraries.delete(url);
     throw new Error(`p5.js failed to load from ${o.library ?? 'assets/p5.module.js'}. Copy extras/p5/p5.module.js into the project's assets/ (npx mografy add p5). (${String(error)})`);

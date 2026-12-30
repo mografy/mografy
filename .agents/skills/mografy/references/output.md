@@ -20,6 +20,19 @@ An export follows the version the film is playing: with `"on": true` in `scenes/
 
 Export with `npx mografy export [project] --format mp4|webm|mov|lottie|svga`, or `--preset share|high|fast|master`: `share` is H.264 for any player, `high` H.265 10-bit in software (what the default, `encoding: auto`, does off the Mac; on a Mac the default is the hardware encoder), `fast` the hardware H.265 encoder (VideoToolbox, NVENC, Quick Sync, AMF; software fallback), `master` ProRes 422 HQ in a MOV for editing. Ask which when the destination is unclear: a website, Firefox or an unknown Windows PC needs `share`. The command prints capture and encoding or packaging progress and writes the finished file under `renders/`. Press Ctrl+C to cancel a CLI export. When `npx mografy dev` is running, player exports also print progress in that terminal and can be stopped with `npx mografy export [project] --cancel`. Batch export: `npx mografy export <project> <project>...` or `npx mografy export --all [folder]` (default: the projects folder; `_`-prefixed folders skipped) exports each in turn with the same options, skips past failures and prints a summary; in the player, **Batch** next to **Export** opens the same as a dialog (format, encoder, resolution Own/720p/1080p by shorter side, frame rate, Use less memory). Export only when the user asks for a file.
 
+## Hand-off to a web page
+
+When the person wants the animation on a web page (交付、放進網頁、嵌入), run `npx mografy deliver [project]`, or tell them to press **Hand off** beside **Export** in the player. It writes `renders/<name>-web/`: `<name>.js`, the whole film with its pictures and only the letters it draws, and `index.html`, a finished page with it. Double-clicking `index.html` plays it; uploading the folder publishes it. For a page of their own, put `<name>.js` beside it and paste the two printed lines:
+
+```html
+<script src="my-film.js" defer></script>
+<mografy-film name="my-film"></mografy-film>
+```
+
+The film is drawn live, so it stays sharp and small. It fills the width it is given (set `width` on `mografy-film` in CSS), starts when a quarter of it is on screen, pauses off screen and loops. `loop="false"` plays it once and keeps the last frame; `paused` shows a still. In a script the element has `play()`, `pause()`, `currentTime`, `duration` and the events `ready`, `ended` and `error`. A visitor who asked their device for less motion sees a still. Several films can share a page. A folder name without Latin letters gets a short code (`animation-4417`): copy the printed lines as they are. Safari has no `ctx.filter` of its own; the film brings one, slower than the browser's, so blur whole groups with `blurLayer` rather than many small draws. Letters in none of the project's fonts come in Noto, a free font, which may look different from this computer; add a font that has them to choose it. Emoji stay those of each device.
+
+The page has the film's motion blur, glow and grain, its music, sound clips and timeline video clips. Browsers start every page silent, so the visitor turns the sound on with the speaker button at the lower right; `sound="off"` on the element removes the button and the sound, and a script may set `muted` to false from a click. A slow device gets fewer motion-blur samples, then no effects, so that it keeps up. A page with a strict security policy needs `media-src blob:` for video clips. A film too heavy to play live belongs in a `<video>`: export it with `--preset share`. Open the page on a phone before calling it done. After a change to the film, deliver again and replace the file.
+
 ## Export details
 
 Read this section when the user asks about a preset, codec, size, frame rate, the Export dialog or a setting; the paragraphs above are enough for an ordinary export.

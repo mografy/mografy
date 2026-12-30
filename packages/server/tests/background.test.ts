@@ -1,8 +1,12 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BackgroundWork } from '../src/background.js';
 
 const gate = () => { let open!: () => void; const wait = new Promise<void>(done => { open = done; }); return { wait, open }; };
+
+// The timers of background work never keep a program running; the test has to stay up until they fire.
+const awake = setInterval(() => {}, 1000);
+after(() => clearInterval(awake));
 
 test('background work runs one at a time, in the order it falls due, and a failure does not stop the next', async () => {
   const log: string[] = [], first = gate(), done = gate(), work = new BackgroundWork(() => false);

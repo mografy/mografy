@@ -28,7 +28,8 @@
     "@mografy/motion": "workspace:*",
     "@mografy/runtime": "workspace:*",
     "esbuild": "0.28.2",
-    "protobufjs": "^8.8.0"
+    "protobufjs": "^8.8.0",
+    "subset-font": "^2.10.0"
   },
   "devDependencies": {
     "lottie-web": "^5.13.0",

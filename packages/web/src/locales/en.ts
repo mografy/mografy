@@ -207,4 +207,9 @@ export const en: Dict = {
   kfCode: 'The film\'s code draws this layer (3D, for example). Move, scale, rotate or fade it as a whole; ask Claude to change what is in it.', kfAnimated: 'This property is animated: a change is kept as a keyframe here.', kfDragKey: 'Drag to change its time, Delete removes it',
   kfParamHint: 'This shot is playing its keyframe version. Press Remake to apply this change.',
   kfProps: { radius: 'Corner radius', corners: 'Corners', smooth: 'Corner smoothing', points: 'Points', arc: 'Arc', path: 'Outline', dash: 'Dashes', trim: 'Line length', shadow: 'Shadow', inset: 'Inner shadow', blur: 'Blur', glass: 'Glass', filmTime: 'Code time', reveal: 'Text reveal', wiggle: 'Wiggle' },
+  // Hand-off to a web page.
+  dvTitle: 'Hand off', dvHelp: 'Put the animation on a web page', dvHeading: 'Hand off to a web page', dvPreparing: 'Preparing the files…', dvPreview: 'On a web page',
+  dvStep1: 'Download the file', dvStep1Note: (file: string) => `Put ${file} in your site’s folder, next to the page.`, dvDownload: (size: string) => `Download (${size})`,
+  dvStep2: 'Paste the code', dvStep2Note: 'Paste it where the animation should be.', dvNoPage: 'No page yet?', dvNoPageNote: 'This folder already has a finished page. Upload the whole folder to publish it:', dvOpenPage: 'Open the page', dvRetry: 'Try again',
+  dvNotes: { older: 'The film has an error right now, so this is its last working version.', music: 'Browsers start a page without sound. The visitor turns it on with the speaker button.', standIns: 'Some letters have no font in this project. The page shows them in Noto, a free font, the same on every device. To choose the font, ask your AI to add one.', fonts: 'Some letters have no font in this project and the free one could not be downloaded, so each device shows its own. Check the connection and open Hand off again.', heavy: 'The file is large, so a phone takes a moment to show it.' },
 };

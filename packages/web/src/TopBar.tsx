@@ -1,5 +1,6 @@
-// The top bar: projects toggle, brand, project name, scene facts, connection, batch export, export and settings.
+// The top bar: projects toggle, brand, project name, scene facts, connection, hand-off to a web page, batch export, export and settings.
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
+import { CodeIcon } from '@phosphor-icons/react/dist/csr/Code';
 import { FileVideoIcon } from '@phosphor-icons/react/dist/csr/FileVideo';
 import { PanelIcon } from './icons.js';
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
@@ -19,9 +20,9 @@ export function Logo() {
 
 const Gear = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>;
 
-export function TopBar({ session, view, showProjects, onToggleProjects, onExport, onBatch, onSettings }: {
+export function TopBar({ session, view, showProjects, onToggleProjects, onExport, onDeliver, onBatch, onSettings }: {
   session: Session; view: PlayerView; showProjects: boolean;
-  onToggleProjects(): void; onExport(resume: boolean): void; onBatch(): void; onSettings(): void;
+  onToggleProjects(): void; onExport(resume: boolean): void; onDeliver(): void; onBatch(): void; onSettings(): void;
 }) {
   const t = useT();
   // On the start screen no project is open yet: no project name, scene facts or export.
@@ -38,6 +39,7 @@ export function TopBar({ session, view, showProjects, onToggleProjects, onExport
       <span className={`conn ${session.connection}`} role="status" title={snapshot?.scene ? `${short(view.version)} · ${new Date(snapshot.scene.publishedAt).toLocaleTimeString()}` : undefined}><i />{connection}</span>
       {snapshot?.render && snapshot.render.state !== 'running' ? <button className="last-export" aria-label={t.apLastExport} title={basename(snapshot.render.output)} onClick={() => onExport(true)}><FileVideoIcon size={17} /><span>{snapshot.render.state === 'done' ? t.lastExport : snapshot.render.state === 'failed' ? t.exportFailed : t.exportCancelled}</span></button> : null}
       <button className="export-primary topbar-export" disabled={!snapshot?.scene || welcome} aria-label={snapshot?.render?.state === 'running' ? t.apActiveExport : t.export} onClick={() => onExport(snapshot?.render?.state === 'running')}><ExportIcon size={17} />{snapshot?.render?.state === 'running' ? snapshot.render.cancelling ? t.cancelling : t.exporting : t.export}</button>
+      <button className="topbar-secondary" disabled={!snapshot?.scene || welcome} title={t.dvHelp} onClick={onDeliver}><CodeIcon size={15} />{t.dvTitle}</button>
       <button className={`topbar-secondary batch-button ${batchLeft ? 'busy' : ''}`} onClick={onBatch} aria-label={batchLeft ? t.batchToGoLabel(batchLeft) : t.batchExport} title={t.batchHelp}><StackIcon size={15} />{batchLeft ? t.batchToGo(batchLeft) : t.batch}</button>
       <button className="icon-button gear" aria-label={t.settings} title={t.settings} onClick={onSettings}><Gear /></button>
     </div>

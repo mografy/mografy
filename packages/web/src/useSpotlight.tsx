@@ -1,4 +1,5 @@
 // The spotlight's contents: "/" or ⌘K opens one search over commands, shots, layers, projects and a time to jump to.
+import { CodeIcon } from '@phosphor-icons/react/dist/csr/Code';
 import { useCallback, useEffect, useState } from 'react';
 import type { ProjectList, Snapshot } from '@mografy/core';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
@@ -21,10 +22,10 @@ import type { TimelineEditor } from './useTimeline.js';
 export interface SpotlightInputs {
   snapshot: Snapshot | null; player: ScenePlayer | null; view: PlayerView; timeline: TimelineEditor;
   showProjects: boolean; seekTo(time: number): void; showExport(resume: boolean): void;
-  toggleProjects(): void; toggleGuides(): void; openSettings(): void; openBatch(): void;
+  toggleProjects(): void; toggleGuides(): void; openSettings(): void; openBatch(): void; openDeliver(): void;
 }
 
-export function useSpotlight({ snapshot, player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides, openSettings, openBatch }: SpotlightInputs) {
+export function useSpotlight({ snapshot, player, view, timeline, showProjects, seekTo, showExport, toggleProjects, toggleGuides, openSettings, openBatch, openDeliver }: SpotlightInputs) {
   const t = useT();
   const meta = snapshot?.scene?.meta, projectDir = snapshot?.projectDir;
   const [spotOpen, setSpotOpen] = useState(false);
@@ -38,6 +39,7 @@ export function useSpotlight({ snapshot, player, view, timeline, showProjects, s
     const commands: SpotItem[] = [
       { id: 'c-play', group: 'command', label: view.playing ? t.pause : t.play, keywords: 'play pause space 播放 暫停', hint: 'Space', icon: <PlayIcon size={16} />, run: () => player?.toggle() },
       ...(snapshot?.scene ? [{ id: 'c-export', group: 'command' as const, label: t.export, keywords: 'export render mp4 匯出', icon: <ExportIcon size={16} />, run: () => showExport(snapshot?.render?.state === 'running') }] : []),
+      ...(snapshot?.scene ? [{ id: 'c-deliver', group: 'command' as const, label: t.dvTitle, keywords: 'deliver hand off web page embed code 交付 網頁 程式碼', icon: <CodeIcon size={16} />, run: openDeliver }] : []),
       { id: 'c-batch', group: 'command', label: t.batchExport, keywords: 'batch export queue 批次 匯出', icon: <StackIcon size={16} />, run: openBatch },
       { id: 'c-settings', group: 'command', label: t.settings, keywords: 'settings preferences language 設定 語言', icon: <GearSixIcon size={16} />, run: openSettings },
       { id: 'c-projects', group: 'command', label: showProjects ? t.hideProjects : t.showProjects, keywords: 'projects sidebar 專案', hint: 'P', icon: <PanelIcon side="left" size={16} />, run: toggleProjects },

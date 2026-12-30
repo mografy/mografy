@@ -3,10 +3,11 @@
 import { projectPaths } from '@mografy/render/fs-util';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { keyframeFile, KEYFRAMES_FILE, shotSpans, outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, joins, blinks, pointerProblems, contrastProblems, straightCuts, launchGates, normalizeKeyframes, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
-import type { ExportRequest, GateReport, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
-import { buildScene, renderReview, SceneHost, shotKeyframes, TIMELINE_FILE } from '@mografy/render';
+import type { DeliveryResult, ExportRequest, GateReport, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
+import { buildScene, deliverFilm, renderReview, SceneHost, shotKeyframes, TIMELINE_FILE } from '@mografy/render';
 import type { SharedBrowsers } from '@mografy/render';
 import type { Cell, SceneBuild } from '@mografy/render';
 import { atomicWrite, queueProjectWrite, readJson, saveAsset, saveClips, sha256, sourcePath } from './files.js';
@@ -491,6 +492,26 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
       write: (file, data) => this.run(() => atomicWrite(file, data)),
       video: comparisonVideo,
     });
+    this.reviews.add(task);
+    void task.catch(() => {}).finally(() => this.reviews.delete(task));
+    return task;
+  }
+
+  /**
+   * The film as files for a web page, in renders/<name>-web/: its script and a finished page with it. Made from a
+   * frozen version outside the project queue, like a review.
+   */
+  deliver(): Promise<DeliveryResult> {
+    if (this.closed) return Promise.reject(new ApiError(503, 'CLOSED', 'Server is closing'));
+    const { project, build } = this.current(), older = !!this.error;
+    const task = (async () => {
+      const { script, page, ...made } = await deliverFilm(this.dir, structuredClone(project), build)
+        .catch(error => { throw new ApiError(422, 'DELIVER', describe(error)); });
+      if (older) made.notes.unshift('older');
+      const path = `renders/${made.name}-web`, folder = join(this.dir, 'renders', `${made.name}-web`), files = { script: `${made.name}.js`, page: 'index.html' };
+      await this.run(async () => { await atomicWrite(join(folder, files.script), script); await atomicWrite(join(folder, files.page), page); });
+      return { ...made, folder, path, files, size: Buffer.byteLength(script), gzip: gzipSync(script).length };
+    })();
     this.reviews.add(task);
     void task.catch(() => {}).finally(() => this.reviews.delete(task));
     return task;
