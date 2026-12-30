@@ -120,11 +120,26 @@ export function wordLine(c: C2D, line: string, x: number, y: number, s: Ink, tim
   return total;
 }
 
+const inkBottoms = new Map<string, number>();
+/** How far a glyph's ink reaches below the baseline; negative for a quote mark. Safari measures those as 0, so there its pixels are read, once. */
+function inkBottom(ch: string, size: number, measured: number) {
+  if (measured !== 0) return measured;
+  let bottom = inkBottoms.get(ch);
+  if (bottom === undefined) {
+    const S = 200, x = new OffscreenCanvas(S * 3, S * 2).getContext('2d', { willReadFrequently: true })!;
+    x.font = `400 ${S}px ${DISPLAY}`; x.fillText(ch, S / 2, S * 1.5);
+    const { data, width, height } = x.getImageData(0, 0, S * 3, S * 2);
+    let end = data.length - 1; while (end > 0 && data[end]! < 128) end -= 4;
+    bottom = end > 0 ? (Math.min(height, Math.floor(end / 4 / width) + 1) - S * 1.5) / S : 0;
+    inkBottoms.set(ch, bottom);
+  }
+  return bottom * size;
+}
 /** A quote mark (or any glyph) drawn around its own ink centre, so it can drop, spin, flatten and fly. */
 export function glyph(c: C2D, ch: string, cx: number, cy: number, size: number, color: string, o: { rot?: number; sx?: number; sy?: number; alpha?: number } = {}) {
   if ((o.alpha ?? 1) <= .001 || size <= 0) return;
   c.save(); c.font = `400 ${size}px ${DISPLAY}`;
-  const m = c.measureText(ch), gx = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, gy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  const m = c.measureText(ch), gx = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, gy = (m.actualBoundingBoxAscent - inkBottom(ch, size, m.actualBoundingBoxDescent)) / 2;
   c.translate(cx, cy); c.rotate(o.rot ?? 0); c.scale(o.sx ?? 1, o.sy ?? 1); c.globalAlpha *= clamp(o.alpha ?? 1);
   c.fillStyle = color; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillText(ch, -gx + m.actualBoundingBoxLeft, gy);
   c.restore();

@@ -133,3 +133,27 @@ test('while the scene has an error, the last working version is made and the per
     assert.equal((await project.deliver()).notes[0], 'older');
   } finally { await project.close(); }
 });
+
+test('without ctx.filter, as in Safari, a glow looks the same', async () => {
+  const dir = await film('glow', '#101820');
+  await writeFile(join(dir, 'scenes/main.ts'), `import { bloom, blurLayer } from '@mografy/runtime';
+export const meta = { width: 640, height: 360, duration: 2, fps: 30, background: '#101820' };
+export const params = {};
+export function renderFrame(ctx: any) {
+  bloom(ctx, c => { c.fillStyle = '#30c0ff'; c.fillRect(120, 80, 90, 90); }, { radius: 14 });
+  blurLayer(ctx, 'soft', 9, c => { c.fillStyle = '#ff7040'; c.fillRect(400, 120, 120, 120); });
+}`);
+  const project = await Project.open(dir);
+  let page: string; try { const d = await project.deliver(); page = pathToFileURL(join(d.folder, d.files.page)).href; } finally { await project.close(); }
+  const pixels = async (safari: boolean) => {
+    const tab = await browser.newPage({ viewport: { width: 640, height: 360 } });
+    if (safari) await tab.addInitScript('delete CanvasRenderingContext2D.prototype.filter; delete OffscreenCanvasRenderingContext2D.prototype.filter;');
+    await tab.goto(page);
+    await tab.waitForFunction(() => document.querySelector('mografy-film')!.shadowRoot?.querySelector('canvas'));
+    const data = await tab.evaluate(() => { const c = document.querySelector('mografy-film')!.shadowRoot!.querySelector('canvas')!; return [...c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data]; });
+    await tab.close(); return data;
+  };
+  const [filter, copies] = await Promise.all([pixels(false), pixels(true)]);
+  assert.ok(new Set(filter).size > 60, 'the glow is there');
+  assert.ok(filter.every((v, i) => Math.abs(v - copies[i]!) <= 16), 'no pixel is far off');
+});

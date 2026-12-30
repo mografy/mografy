@@ -287,6 +287,36 @@ export function cached(t: Target, name: string, key: string, draw: (c: Context2D
   composite(c, part.layer.canvas, { ...part.layer, frame: f }, alpha, o.mode);
 }
 
+let canFilter: boolean | undefined;
+/**
+ * Draw `source` into the empty context `x`, blurred with a standard deviation of `sigma` pixels. Safari has no
+ * `ctx.filter` (a film handed off to a web page runs there), so without it the blur is made from shifted copies: the
+ * picture is halved until the blur is a few pixels wide, then spread across and down with Gaussian weights.
+ */
+function drawBlurred(x: OffscreenCanvasRenderingContext2D, source: OffscreenCanvas, sigma: number) {
+  canFilter ??= Reflect.has(x, 'filter');
+  if (canFilter) { x.filter = `blur(${sigma.toFixed(2)}px)`; x.drawImage(source, 0, 0); return; }
+  const { width, height } = source;
+  let from = source, w = width, h = height, s = sigma;
+  while (s > 3 && Math.min(w, h) > 8) {
+    const half = buffer('blur:half', w / 2, h / 2), hx = half.getContext('2d')!;
+    hx.drawImage(from, 0, 0, w, h, 0, 0, w / 2, h / 2);
+    from = half; w /= 2; h /= 2; s /= 2;
+  }
+  // Two neighbouring weights are one copy placed between two pixels.
+  const reach = Math.ceil(s * 3), weight = (i: number) => Math.exp(-i * i / (2 * s * s)), copies: [offset: number, weight: number][] = [[0, 1]];
+  for (let i = 1; i <= reach; i += 2) { const a = weight(i), b = weight(i + 1), at = (i * a + (i + 1) * b) / (a + b || 1); copies.push([at, a + b], [-at, a + b]); }
+  const total = copies.reduce((sum, [, k]) => sum + k, 0);
+  const spread = (name: string, image: OffscreenCanvas, dx: number, dy: number) => {
+    const b = buffer(name, image.width, image.height), bx = b.getContext('2d')!;
+    bx.globalCompositeOperation = 'lighter';
+    for (const [at, k] of copies) { bx.globalAlpha = k / total; bx.drawImage(image, at * dx, at * dy); }
+    return b;
+  };
+  const soft = spread('blur:down', spread('blur:across', from, 1, 0), 0, 1);
+  x.drawImage(soft, 0, 0, w, h, 0, 0, width, height);
+}
+
 export interface BlurOptions extends LayerOptions {
   alpha?: number;
   /** Lengths in the frame's units instead of the current (camera-scaled) ones. */
@@ -306,7 +336,7 @@ export function blurLayer(t: Target, name: string, radius: number, draw: (c: Con
   const a = frameLayer(c, `blur:${name}:a`, res, o.bounds, px * 3);
   draw(a.ctx);
   const b = buffer(`blur:${name}:b`, a.canvas.width, a.canvas.height), bx = b.getContext('2d')!;
-  bx.filter = `blur(${(px * res).toFixed(2)}px)`; bx.drawImage(a.canvas, 0, 0);
+  drawBlurred(bx, a.canvas, px * res);
   composite(c, b, a, alpha, o.mode);
 }
 
@@ -337,7 +367,7 @@ export function bloom(t: Target, draw: (c: Context2D) => void, o: BloomOptions =
   const pass = (radius: number, alpha: number) => {
     if (alpha <= 0.001) return;
     const b = buffer('bloom:b', a.canvas.width, a.canvas.height), bx = b.getContext('2d')!;
-    bx.filter = `blur(${Math.max(.6, radius * res).toFixed(2)}px)`; bx.drawImage(a.canvas, 0, 0);
+    drawBlurred(bx, a.canvas, Math.max(.6, radius * res));
     c.save();
     try { c.globalAlpha = 1; composite(c, b, a, alpha, o.mode ?? 'lighter'); } finally { c.restore(); }
   };
