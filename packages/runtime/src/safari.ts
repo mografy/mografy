@@ -1,5 +1,5 @@
 // Safari's canvas differs from Chrome's in three ways that change how a film looks: it has no `ctx.filter`; its text
-// baselines other than 'alphabetic' sit elsewhere, so text centred with 'middle' lands 6 to 15 % of its size too low; and
+// baselines other than 'alphabetic' sit elsewhere, so text centred with 'middle' lands up to 15 % of its size off; and
 // text with a shadow (all glowing and blurred text) does not fade with `globalAlpha`.
 // `evenCanvas` makes one context draw all of it the way Chrome does. Films are made and exported in Chrome, so there it does
 // nothing at all. Only the context it is given changes, never the page's own canvases.
@@ -22,9 +22,11 @@ function gaps() {
   // The browser's own class: in a delivered film the plain name is one that is made with the answer given here.
   const x = new globalThis.OffscreenCanvas(1, 1).getContext('2d')!;
   x.font = '100px sans-serif';
-  // Safari hangs text from the very top of the font; Chrome and Firefox from 80 % of it.
+  // Every other browser has `ctx.filter`, so one without it is Safari. Should it get one, older rules for text still show:
+  // it hung text from the very top of the font, others from 80 % of it. Newer versions have yet other places for text, so
+  // the place itself is always measured (`lineShift`).
   const m = x.measureText('x');
-  return missing = { filter, lines: m.fontBoundingBoxAscent > 0 && m.hangingBaseline === m.fontBoundingBoxAscent };
+  return missing = { filter, lines: filter || (m.fontBoundingBoxAscent > 0 && m.hangingBaseline === m.fontBoundingBoxAscent) };
 }
 /** The browser has `ctx.filter` of its own. */
 export const hasFilter = () => !gaps().filter;
