@@ -5,7 +5,7 @@ import { hashNoise, seededRandom } from './math.js';
 import { createDrawing } from './draw.js';
 import type { DrawingApi } from './draw.js';
 import { FILM_FRAME, type FilmFrame } from './film.js';
-import { countFrame, evenCanvas } from './safari.js';
+import { addFont, countFrame, evenCanvas } from './safari.js';
 import { VIDEO } from './timeline.js';
 import { COLOR_PROPS, colorSwap, swappedGradient, type ColorSwaps } from './colors.js';
 
@@ -159,8 +159,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   // dispose() removes them again, so reloading versions does not pile up faces in the document.
   const faces: FontFace[] = [];
   for (const font of options.fonts ?? []) {
-    const face = new win.FontFace(font.family, `url(${JSON.stringify(url(font.path))})`, { weight: String(font.weight ?? 400) });
-    doc.fonts.add(await face.load()); faces.push(face);
+    faces.push(...await addFont(win, font.family, `url(${JSON.stringify(url(font.path))})`, { weight: String(font.weight ?? 400) }));
   }
   await doc.fonts.ready;
 

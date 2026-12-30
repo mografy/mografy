@@ -1,7 +1,7 @@
 // Runs on someone's web page: the <mografy-film> element that plays a delivered film (see deliver.ts).
 // A delivered script calls `register` with its film. Several scripts can share a page: the first one defines the
 // element, the others add their films to the same list.
-import { createSceneRuntime, filtersStarted, setFontLines } from '@mografy/runtime';
+import { addFont, createSceneRuntime, filtersStarted, setFontLines } from '@mografy/runtime';
 import type { SceneModule, SceneRuntime } from '@mografy/runtime';
 import { fetch as filmFetch, fileUrl, moduleUrl } from './film-page.js';
 import type { BeatGrid, ParameterValues, SceneProject } from '@mografy/core';
@@ -48,8 +48,7 @@ export function register(data: FilmData, scene: SceneModule, libraries: Record<s
     for (const [path, load] of Object.entries(libraries)) urls[path] = moduleUrl(load);
     await Promise.all(data.fonts.map(async font => {
       const file = data.files[font.path]!;
-      const face = new FontFace(font.family, bytes(file.base64), { weight: String(font.weight), ...(font.range ? { unicodeRange: font.range } : {}) });
-      document.fonts.add(await face.load());
+      await addFont(window, font.family, bytes(file.base64), { weight: String(font.weight), ...(font.range ? { unicodeRange: font.range } : {}) });
     }));
     return urls;
   };

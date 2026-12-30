@@ -152,6 +152,8 @@ export function renderFrame(ctx: any) {
   blurText(ctx, '今天', 180, 270, { size: 90, family: 'Noto Sans CJK TC', weight: 500, color: fade }, 8);
   blurText(ctx, '送', 520, 180, { size: 60, family: 'Noto Sans CJK TC', weight: 500, color: '#ffffff', alpha: .4 }, 4);
   c.save(); c.globalAlpha = .3; c.shadowColor = '#ff0000'; c.shadowBlur = 12; c.font = '500 60px "Noto Sans CJK TC"'; c.fillText('天', 420, 180); c.restore();
+  // A mark set in the middle of its own ink.
+  c.font = '500 160px "Noto Sans CJK TC"'; c.textBaseline = 'alphabetic'; const ink = c.measureText('。'); c.fillText('。', 560 + (ink.actualBoundingBoxLeft - ink.actualBoundingBoxRight) / 2, 60 + (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2);
   c.font = '500 90px "Noto Sans CJK TC"'; c.textBaseline = 'middle'; c.filter = 'blur(5px)'; c.fillStyle = '#ffffff'; c.fillText('買一', 420, 250);
 }`);
   const project = await Project.open(dir);
@@ -164,7 +166,7 @@ export function renderFrame(ctx: any) {
       prototype.measureText = function (text) {
         const line = this.textBaseline; this.textBaseline = 'alphabetic'; const m = measureText.call(this, text); this.textBaseline = line;
         const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent, off = line === 'middle' ? (up - down) / 2 : 0;
-        return { width: m.width, fontBoundingBoxAscent: up - off, fontBoundingBoxDescent: down + off, hangingBaseline: up - off, actualBoundingBoxAscent: m.actualBoundingBoxAscent - off, actualBoundingBoxDescent: m.actualBoundingBoxDescent + off } as TextMetrics;
+        return { width: m.width, fontBoundingBoxAscent: up - off, fontBoundingBoxDescent: down + off, hangingBaseline: up - off, actualBoundingBoxAscent: m.actualBoundingBoxAscent - off, actualBoundingBoxDescent: m.actualBoundingBoxDescent + off, actualBoundingBoxLeft: Math.max(0, m.actualBoundingBoxLeft), actualBoundingBoxRight: Math.max(m.width, m.actualBoundingBoxRight) } as TextMetrics;
       };
       // Text with a shadow does not fade.
       prototype.fillText = function (text, x, y, ...rest) {

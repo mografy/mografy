@@ -58,13 +58,34 @@ function lineShift(x: Native, measure: Method) {
   return (line === 'middle' ? (share - .5) * size : line === 'top' ? share * size : line === 'hanging' ? .8 * up : (share - 1) * size) - own;
 }
 
+/**
+ * With letter spacing Chrome turns off the joined and adapted letters of a font; Safari leaves them on, so a dash beside
+ * a number sits higher there. Every font of a film is therefore added twice in Safari, the second time without them.
+ */
+const SPACED = ' (spaced)';
+export async function addFont({ document: { fonts }, FontFace }: typeof globalThis, family: string, source: string | BufferSource, look: FontFaceDescriptors): Promise<FontFace[]> {
+  const faces = [new FontFace(family, source, look)];
+  if (gaps().lines) faces.push(new FontFace(family + SPACED, source, { ...look, featureSettings: '"calt" 0, "liga" 0, "clig" 0' }));
+  for (const face of await Promise.all(faces.map(f => f.load()))) fonts.add(face);
+  return faces;
+}
+/** Run a native text call with the font for spaced letters where the text has letter spacing. */
+function spaced<T>(x: Native, run: () => T): T {
+  if (!('letterSpacing' in x) || !parseFloat(x.letterSpacing)) return run();
+  const font = x.font, twin = font.replace(/(px(?:\/\S+)?\s+)(?:"([^"]+)"|'([^']+)'|([^,]+))/, (_, size: string, a?: string, b?: string, c?: string) => `${size}"${(a ?? b ?? c ?? '').trim()}${SPACED}", "${(a ?? b ?? c ?? '').trim()}"`);
+  // A generic name must stay without quotes, and has no second font.
+  if (/^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|math|emoji)$/.test((/px(?:\/\S+)?\s+([^,]+)/.exec(font)?.[1] ?? '').trim())) return run();
+  x.font = twin;
+  try { return run(); } finally { x.font = font; }
+}
+
 let probe: Offscreen | undefined;
-interface Ink { up: number; down: number; left: number }
+interface Ink { up: number; down: number; left: number; right: number }
 const inks = new Map<string, Ink | undefined>();
 /**
- * How far the ink of a text reaches above, below and to the left of where it is drawn, as parts of the font size. Safari
- * answers 0 where that is negative (a quote mark ends above the baseline, most letters start right of their place), so
- * then the pixels are read, once for every text and font.
+ * How far the ink of a text reaches above, below, left and right of where it is drawn, as parts of the font size. Safari
+ * takes the letter's own space for ink (a quote mark ends above the baseline, most letters start right of their place and
+ * end before the next one), so then the pixels are read, once for every text and font.
  */
 function ink(font: string, text: string) {
   // Large, so that a quote mark set over half the frame still lands on its pixel.
@@ -78,9 +99,9 @@ function ink(font: string, text: string) {
   // Only the start of a long text fits: the probe would press the rest together.
   probe.font = plain; probe.fillText(text, left, base);
   const { data } = probe.getImageData(0, 0, W, H);
-  let top = H, bottom = -1, first = W;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3]! > 127) { top = Math.min(top, y); bottom = y; first = Math.min(first, x); }
-  const found = bottom < 0 ? undefined : { up: (base - top) / E, down: (bottom + 1 - base) / E, left: (left - first) / E };
+  let top = H, bottom = -1, first = W, last = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3]! > 127) { top = Math.min(top, y); bottom = y; first = Math.min(first, x); last = Math.max(last, x); }
+  const found = bottom < 0 ? undefined : { up: (base - top) / E, down: (bottom + 1 - base) / E, left: (left - first) / E, right: (last + 1 - left) / E };
   inks.set(key, found);
   return found;
 }
@@ -90,12 +111,25 @@ function measured(x: Native, measure: Method, text: string): TextMetrics {
   const shift = lineShift(x, measure);
   let plain = m;
   if (line !== 'alphabetic') { x.textBaseline = 'alphabetic'; plain = measure.call(x, text) as TextMetrics; x.textBaseline = line; }
+  // Where the text starts, left of the point it is drawn at.
+  const spacing = 'letterSpacing' in x ? x.letterSpacing : '';
+  const start = align === 'center' ? m.width / 2 : align === 'right' || align === 'end' ? m.width : 0, letters = [...text];
   const out: Record<string, number> = { width: m.width };
   for (const key in m) if (key !== 'width') Object.defineProperty(out, key, { enumerable: true, get() {
     const value = (m as unknown as Record<string, number>)[key]!;
     if (key === 'actualBoundingBoxAscent') return value - shift + (plain.actualBoundingBoxAscent === 0 ? (ink(font, text)?.up ?? 0) * size : 0);
     if (key === 'actualBoundingBoxDescent') return value + shift + (plain.actualBoundingBoxDescent === 0 ? (ink(font, text)?.down ?? 0) * size : 0);
-    if (key === 'actualBoundingBoxLeft') return value === 0 && (align === 'left' || align === 'start') ? (ink(font, text)?.left ?? 0) * size : value;
+    if (key === 'actualBoundingBoxLeft' && Math.abs(value - start) < .01) return start + (ink(font, letters[0] ?? '')?.left ?? 0) * size;
+    // Safari may round the width it takes for the ink.
+    if (key === 'actualBoundingBoxRight' && Math.abs(value + start - m.width) < 1) {
+      const end = letters.at(-1) ?? '', edge = ink(font, end)?.right;
+      if (edge === undefined) return value;
+      const now = x.font, gap = 'letterSpacing' in x ? x.letterSpacing : '';
+      x.font = font; if (gap) x.letterSpacing = spacing;
+      const wide = (measure.call(x, end) as TextMetrics).width;
+      x.font = now; if (gap) x.letterSpacing = gap;
+      return m.width - start - wide + edge * size;
+    }
     return /Ascent$|Baseline$/.test(key) ? value - shift : /Descent$/.test(key) ? value + shift : value;
   } });
   return out as unknown as TextMetrics;
@@ -324,7 +358,8 @@ export function evenCanvas<T extends Native>(x: T): T {
     for (const name of ['fillText', 'strokeText'] as const) {
       own(name, (text: string, px: number, py: number, ...rest: unknown[]) => {
         if (x.globalAlpha < 1 && (x.shadowBlur || x.shadowOffsetX || x.shadowOffsetY) && !clear(x.shadowColor)) { fadedText(x, name, [text, px, py, ...rest], native); return; }
-        native(name).call(x, text, px, py + lineShift(x, measure), ...rest);
+        const shift = lineShift(x, measure);
+        spaced(x, () => native(name).call(x, text, px, py + shift, ...rest));
       });
     }
     own('measureText', (text: string) => measured(x, measure, text));

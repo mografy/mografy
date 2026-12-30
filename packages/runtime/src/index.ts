@@ -8,4 +8,4 @@ export * from './timeline.js';
 export type { DrawingApi, Paint, ColorStops } from './draw.js';
 export * from './post.js';
 export * from './captions.js';
-export { evenCanvas, filtersStarted, isEven, setFontLines } from './safari.js';
+export { addFont, evenCanvas, filtersStarted, isEven, setFontLines } from './safari.js';
