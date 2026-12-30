@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 
 interface Text { content?: string; font?: string; weight?: number }
 interface Body { layers?: { kind?: string; hidden?: boolean; text?: Text }[] }
-export interface ClipFile { motion?: Body; layers?: Body['layers']; embed?: { fonts?: { family: string; weight: number; src: string }[]; from?: string; [key: string]: unknown }; [key: string]: unknown }
+export interface ClipFile { motion?: Body; layers?: Body['layers']; embed?: { fonts?: { family: string; weight: number; src: string }[]; from?: string; uploaded?: boolean; [key: string]: unknown }; [key: string]: unknown }
 
 /** What Motion writes text without a font in, and the letters a font does not have. `system-ui` is its name in a file. */
 const STAND_IN = 'system-ui', STAND_IN_FONT = 'Noto Sans TC';
@@ -25,7 +25,11 @@ export const clipMadeFrom = (clip: Buffer, file: Buffer) => {
 /** The file as it is kept in the project, and the fonts that could not be fetched (their text shows in another font). */
 export async function withFonts(data: Buffer, get: Get = fetchFont): Promise<{ data: Buffer; missing: string[] }> {
   const file = JSON.parse(data.toString('utf8')) as ClipFile;
-  if (file.embed?.fonts?.length) return { data, missing: [] };
+  // A one-time link brings the fonts the person uploaded to Motion (`uploaded`); the others are still to be fetched.
+  // Any other file with fonts in it holds all it needs.
+  const own = file.embed?.fonts ?? [];
+  if (own.length && (!file.embed?.uploaded || file.embed.from)) return { data, missing: [] };
+  const has = new Set(own.map(f => f.family));
   const wanted = new Map<string, { name: string; family: string; weight: number; letters: Set<string> }>();
   const want = (name: string, family: string, weight: number, content: string) => {
     const key = `${name}|${weight}`, w = wanted.get(key) ?? { name, family, weight, letters: new Set<string>() };
@@ -36,7 +40,7 @@ export async function withFonts(data: Buffer, get: Get = fetchFont): Promise<{ d
     const text = l.kind === 'text' ? l.text : undefined;
     if (!text?.content?.trim()) continue;
     const weight = Number(text.weight) || 400;
-    if (text.font) want(text.font, text.font, weight, text.content);
+    if (text.font && !has.has(text.font)) want(text.font, text.font, weight, text.content);
     want(STAND_IN, STAND_IN_FONT, weight, text.content);
   }
   if (!wanted.size) return { data, missing: [] };
@@ -48,7 +52,7 @@ export async function withFonts(data: Buffer, get: Get = fetchFont): Promise<{ d
   }))).flat();
   if (!fonts.length) return { data, missing: [...missing] };
   // With a font missing the file is not marked as done: placing it again tries again.
-  const embed = { ...file.embed, fonts, ...(missing.size ? {} : { from: hash(data) }) };
+  const embed = { ...file.embed, fonts: [...own, ...fonts], ...(missing.size ? {} : { from: hash(data) }) };
   return { data: Buffer.from(JSON.stringify({ ...file, embed })), missing: [...missing] };
 }
 

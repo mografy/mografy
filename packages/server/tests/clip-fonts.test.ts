@@ -39,3 +39,16 @@ test('a font Google does not have is named; offline the file still comes in', as
   const none = await withFonts(f, async () => { throw new Error('offline'); });
   assert.equal(none.data, f); assert.deepEqual(none.missing.sort(), ['My Own', 'Noto Sans TC']);
 });
+test('fonts a one-time link brings stay, and only the others are fetched', async () => {
+  const mine = { family: 'My Own', weight: 400, src: 'data:font/ttf;base64,AAEA' }, asked: string[] = [];
+  const source = Buffer.from(JSON.stringify({ version: 1, embed: { fonts: [mine], uploaded: true }, motion: { v: 4, layers: [
+    { id: 'a', kind: 'text', text: { content: 'Mine', font: 'My Own' } }, { id: 'b', kind: 'text', text: { content: 'Run', font: 'Anton' } }] } }));
+  const { data, missing } = await withFonts(source, google(asked)), { embed } = JSON.parse(data.toString());
+  assert.deepEqual(missing, []);
+  assert.deepEqual(embed.fonts[0], mine);
+  assert.deepEqual(embed.fonts.map((f: { family: string }) => f.family), ['My Own', 'system-ui', 'Anton']);
+  assert.ok(!asked.some(u => u.includes('My')));
+  assert.equal(clipMadeFrom(data, source), true);
+  // The project's own copy is done: nothing is asked again.
+  assert.equal((await withFonts(data, async () => { throw new Error('asked'); })).data, data);
+});
