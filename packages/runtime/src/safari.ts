@@ -67,10 +67,12 @@ const inks = new Map<string, Ink | undefined>();
  * then the pixels are read, once for every text and font.
  */
 function ink(font: string, text: string) {
-  const plain = font.replace(/([\d.]+)px/, '100px'), key = `${plain} ${text}`;
+  // Large, so that a quote mark set over half the frame still lands on its pixel.
+  const E = 300;
+  const plain = font.replace(/([\d.]+)px/, `${E}px`), key = `${plain} ${text}`;
   if (inks.has(key)) return inks.get(key);
   if (inks.size > 500) inks.clear();
-  const W = 400, H = 300, left = 40, base = 180;
+  const W = E * 4, H = E * 3, left = E * .4, base = E * 1.8;
   probe ??= new globalThis.OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true })!;
   probe.clearRect(0, 0, W, H);
   // Only the start of a long text fits: the probe would press the rest together.
@@ -78,7 +80,7 @@ function ink(font: string, text: string) {
   const { data } = probe.getImageData(0, 0, W, H);
   let top = H, bottom = -1, first = W;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3]! > 127) { top = Math.min(top, y); bottom = y; first = Math.min(first, x); }
-  const found = bottom < 0 ? undefined : { up: (base - top) / 100, down: (bottom + 1 - base) / 100, left: (left - first) / 100 };
+  const found = bottom < 0 ? undefined : { up: (base - top) / E, down: (bottom + 1 - base) / E, left: (left - first) / E };
   inks.set(key, found);
   return found;
 }

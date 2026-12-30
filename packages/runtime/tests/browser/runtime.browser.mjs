@@ -340,7 +340,8 @@ try {
     assert.ok(at(100, 100) > 100 && at(100, 100) < 160);
   });
   await check('steady type moves by less than a pixel a frame without stepping', async () => {
-    await page.evaluate(() => window.mografy.load('film', { renderScale: 1 }));
+    // The font is a fixed one: how evenly a system font moves differs between machines.
+    await page.evaluate(o => window.mografy.load('film', o), { renderScale: 1, fonts });
     const y = [];
     for (let i = 0; i <= 20; i++) {
       const px = await page.evaluate(t => window.mografy.pixels(t, { mode: 'glide' }), i / 30);

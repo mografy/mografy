@@ -119,13 +119,14 @@ function drawnText(page: Page, duration: number): Promise<DrawnText> {
     return { loaded: [...document.fonts].map(f => f.family.replace(/^["']|["']$/g, '').toLowerCase()), text: Object.fromEntries([...text].map(([font, seen]) => [font, [...seen].join('')])) };
   }, duration);
 }
-/** Some letters are in none of the film's own fonts: they come from the device of whoever watches. */
+/** Some letters or signs are in none of the film's own fonts: they come from the device of whoever watches. */
 function borrowsLetters(drawn: DrawnText, holds: ReadonlyMap<string, ReadonlySet<number>>) {
   return Object.entries(drawn.text).some(([font, text]) => {
     const families = font.replace(/^.*?[\d.]+px(?:\/\S+)?\s+/, '').split(',').map(f => f.trim().replace(/^["']|["']$/g, '').toLowerCase());
     // A font the scene loaded by itself: its file is packed, but nothing says which letters it is meant for.
     if (families.some(f => drawn.loaded.includes(f) && !holds.has(f))) return false;
-    return [...text].some(ch => /[\p{L}\p{N}]/u.test(ch) && !families.some(f => holds.get(f)?.has(ch.codePointAt(0)!)));
+    // Emoji and drawn symbols are left out: hardly any font has them, and scenes know it.
+    return [...text].some(ch => /[\p{L}\p{N}\p{P}\p{Sm}\p{Sc}]/u.test(ch) && !families.some(f => holds.get(f)?.has(ch.codePointAt(0)!)));
   });
 }
 

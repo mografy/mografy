@@ -20,7 +20,7 @@ npx mografy@latest init
 
 ### 修正
 
-- **動畫在 Safari 裡看起來和 Chrome 一樣**，播放器和網頁都是：用 `middle` 置中的文字不再偏低，`ctx.filter`、`ctx.blur` 和漸層文字的模糊也有效果。
+- **動畫在 Safari 裡看起來和 Chrome 一樣**，播放器和網頁都是：用 `middle` 置中的文字不再偏低，發光和模糊的文字會正常淡入淡出，`ctx.filter`、`ctx.blur` 和漸層文字的模糊也有效果。
 - 發表片：手指剛按完東西時，滑鼠也會從畫面外進來，不會突然出現在中間。
 - 用到 p5.js 的動畫，載入時不再向外部網站讀檔。已經有的專案，請再執行一次 `npx mografy add p5 <專案>`。
 

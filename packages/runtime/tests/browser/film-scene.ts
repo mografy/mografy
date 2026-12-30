@@ -16,7 +16,7 @@ export function renderFrame(ctx: FrameContext, time: number, p: { mode: string }
   }
   if (p.mode === 'glide') {
     // moves .05 px a frame: far under a pixel, so a glyph that snaps stands still and then steps
-    withCamera(ctx, { x: 200, y: 100 - time * 1.5, zoom: 1 }, x => steady(x, 'line', [40, 60, 320, 90], y => text(y, 'Glide', 60, 120, { size: 40, color: '#ffffff', family: 'sans-serif', weight: 700 })));
+    withCamera(ctx, { x: 200, y: 100 - time * 1.5, zoom: 1 }, x => steady(x, 'line', [40, 60, 320, 90], y => text(y, 'Glide', 60, 120, { size: 40, color: '#ffffff', family: 'ABeeZee', weight: 400 })));
     return;
   }
   if (p.mode === 'overlap') {
