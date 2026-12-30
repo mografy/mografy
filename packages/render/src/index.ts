@@ -5,6 +5,7 @@ export * from './timeline-video.js';
 export * from './animation.js';
 export * from './review.js';
 export * from './deliver.js';
+export { freeFont } from './free-fonts.js';
 export * from './ffmpeg.js';
 export * from './tools.js';
 export * from './chromium.js';

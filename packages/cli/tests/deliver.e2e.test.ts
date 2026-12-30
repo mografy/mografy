@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import type { Browser } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import type { DeliveryResult } from '@mografy/core';
-import { deliveryName, filmCharacters, unicodeRange } from '@mografy/render';
+import { buildScene, deliveryName, filmCharacters, freeFont, runFfmpeg, SceneHost, unicodeRange } from '@mografy/render';
 import { createProject, Project } from '@mografy/server';
 
 const cjk = resolve(fileURLToPath(import.meta.url), '../../../../extras/cjk/fonts/NotoSansCJKtc-Medium-subset.otf');
@@ -64,7 +64,7 @@ test('one small script and a page, with only what the film loads', async () => {
   assert.equal(blue.name, 'blue-film'); assert.equal(blue.path, 'renders/blue-film-web');
   assert.equal(blue.code, '<script src="blue-film.js" defer></script>\n<mografy-film name="blue-film"></mografy-film>');
   assert.ok(blue.size < 300 * 1024, `the 4 MB font is cut to its letters: ${blue.size}`);
-  assert.deepEqual(blue.notes, []); assert.deepEqual(made.green!.notes, ['effects']);
+  assert.deepEqual(blue.notes, []); assert.deepEqual(made.green!.notes, []);
   const script = await readFile(join(blue.folder, blue.files.script), 'utf8');
   assert.ok(script.includes('assets/dot.svg.png')); assert.ok(!script.includes('assets/unused.png')); assert.ok(!script.includes('sourceMappingURL'));
   assert.ok(/^[\x00-\x7f]*$/.test(script), 'a page without a charset still reads it');
@@ -116,13 +116,72 @@ test('several films on one page; loop="false" ends; off screen waits; less motio
   await calm.close();
 });
 
-test('a film with video clips on its timeline is refused with the way out', async () => {
-  const dir = await film('clips', '#000000');
+/** What a page shows at a time, as RGBA of `width` × `height`. */
+const shownAt = (page: Page, t: number, width: number, height: number) => page.evaluate(async ([t, width, height]) => {
+  const e = document.querySelector('mografy-film') as HTMLElement & { currentTime: number };
+  e.currentTime = t!; await new Promise(done => setTimeout(done, 500));
+  const from = [...e.shadowRoot!.querySelectorAll('canvas')].find(c => !c.hidden)!, to = document.createElement('canvas');
+  to.width = width!; to.height = height!; const x = to.getContext('2d')!; x.drawImage(from, 0, 0, width!, height!);
+  return [...x.getImageData(0, 0, width!, height!).data];
+}, [t, width, height]);
+const stillPage = async (d: DeliveryResult, attributes = '') => {
+  const file = join(d.folder, 'still.html');
+  await writeFile(file, `<body style="margin:0"><script src="${d.files.script}" defer></script><mografy-film paused ${attributes} style="width:${d.width}px"></mografy-film>`);
+  const page = await browser.newPage({ viewport: { width: d.width, height: d.height } });
+  await page.goto(pathToFileURL(file).href);
+  await page.waitForFunction(() => document.querySelector('mografy-film')!.shadowRoot?.querySelector('canvas'));
+  return page;
+};
+
+test('motion blur, glow and grain: a still of the page is the frame of the video', async () => {
+  const dir = await film('look', '#101820', { render: { glow: .4, grain: .04, samples: 8, shutter: 180 } });
   const project = await Project.open(dir);
   try {
-    await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ video: [{ id: 'v', file: 'assets/a.mp4', start: 0, from: 0, to: 1 }] }));
-    await assert.rejects(project.deliver(), /video clips[\s\S]*--preset share/);
+    const d = await project.deliver(), page = await stillPage(d), scene = project.snapshot().project;
+    const host = await SceneHost.start(dir), open = await host.open(await buildScene(dir, scene), scene);
+    try {
+      for (const k of [0, 31]) {
+        const video = await open.outputFrame(k, scene.render), still = await shownAt(page, k / scene.render.fps + 1e-4, d.width, d.height);
+        const far = still.reduce((most, v, i) => i % 4 === 3 ? most : Math.max(most, Math.abs(v - video[i]!)), 0);
+        assert.ok(far <= 2, `frame ${k}: ${far}`);
+      }
+    } finally { await open.close(); await host.close(); await page.close(); }
   } finally { await project.close(); }
+});
+
+test('timeline video clips and sound: pictures at their time, silent until the speaker is pressed, in step after', async () => {
+  const dir = await film('clips', '#000000');
+  await writeFile(join(dir, 'scenes/main.ts'), scene('#000000').replace("fps: 30,", "fps: 30, shots: [{ name: 'One', start: 0, end: 2 }],"));
+  await runFfmpeg(['-f', 'lavfi', '-i', 'color=red:s=320x180:r=30:d=1', '-f', 'lavfi', '-i', 'sine=440:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-y', join(dir, 'assets/a.mp4')]);
+  await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ video: [{ id: 'v', file: 'assets/a.mp4', start: .5, from: 0, to: 1 }] }));
+  const project = await Project.open(dir);
+  let d: DeliveryResult; try { d = await project.deliver(); } finally { await project.close(); }
+  assert.deepEqual(d.notes, ['music']);
+  const still = await stillPage(d), corner = async (t: number) => (await shownAt(still, t, d.width, d.height)).slice(0, 3);
+  assert.deepEqual(await corner(.3), [0, 0, 0]);
+  const [r, g, b] = await corner(1); assert.ok(r! > 235 && g! < 20 && b! < 20, `the clip: ${[r, g, b]}`);
+  assert.deepEqual(await corner(1.7), [0, 0, 0]);
+  await still.close();
+
+  const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+  await page.goto(pathToFileURL(join(d.folder, d.files.page)).href);
+  type Film = HTMLElement & { currentTime: number; muted: boolean };
+  await page.waitForFunction(() => (document.querySelector('mografy-film') as Film).currentTime > .2);
+  const button = page.locator('mografy-film button');
+  assert.equal(await page.evaluate(() => (document.querySelector('mografy-film') as Film).muted), true);
+  assert.equal(await button.getAttribute('aria-pressed'), 'false');
+  await button.click(); await page.waitForTimeout(700);
+  // Past the end of the film: the sound starts over with the picture.
+  for (const wait of [0, 2300]) {
+    await page.waitForTimeout(wait);
+    const [t, heard] = await page.evaluate(() => { const e = document.querySelector('mografy-film') as Film & { sound: { time: number | undefined } }; return [e.currentTime, e.sound.time]; });
+    assert.ok(heard !== undefined, 'it sounds'); assert.ok(Math.abs(t! - heard) < .15, `${t} and ${heard}`);
+  }
+  await button.click();
+  assert.equal(await page.evaluate(() => (document.querySelector('mografy-film') as unknown as { sound: { time?: number } }).sound.time), undefined);
+  await page.close();
+  const off = await stillPage(d, 'sound="off"');
+  assert.equal(await off.locator('mografy-film button').count(), 0); await off.close();
 });
 
 test('while the scene has an error, the last working version is made and the person is told', async () => {
@@ -181,7 +240,7 @@ export function renderFrame(ctx: any) {
     if (safari) await tab.addInitScript(asSafari);
     await tab.goto(page);
     await tab.waitForFunction(() => document.querySelector('mografy-film')!.shadowRoot?.querySelector('canvas'));
-    const data = await tab.evaluate(() => { const c = document.querySelector('mografy-film')!.shadowRoot!.querySelector('canvas')!; return [...c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data]; });
+    const data = await tab.evaluate(() => { const c = [...document.querySelector('mografy-film')!.shadowRoot!.querySelectorAll('canvas')].find(c => !c.hidden)!; return [...c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data]; });
     await tab.close(); return data;
   };
   const [chrome, safari] = await Promise.all([pixels(false), pixels(true)]);
@@ -212,9 +271,18 @@ test('it plays where the page is strict, narrow or written wrong', async () => {
   } finally { await page.close(); server.close(); }
 });
 
-test('letters that no font of the project has are pointed out', async () => {
+test('letters that no font of the project has come in a free one; without a connection they are pointed out', async t => {
   const dir = await film('borrowed', '#000000');
   await writeFile(join(dir, 'scenes/main.ts'), scene('#000000').replace("c.fillText('今天買一送一', 40, 260);", "c.fillText('今天買一送一', 40, 260); c.font = '40px sans-serif'; c.fillText('Shop', 40, 330);"));
-  const project = await Project.open(dir);
-  try { assert.deepEqual((await project.deliver()).notes, ['fonts']); } finally { await project.close(); }
+  const project = await Project.open(dir), tools = process.env.MOGRAFY_TOOLS, { fetch } = globalThis;
+  try {
+    process.env.MOGRAFY_TOOLS = join(home, 'empty'); globalThis.fetch = () => Promise.reject(new Error('offline'));
+    assert.deepEqual((await project.deliver()).notes, ['fonts']);
+    globalThis.fetch = fetch;
+    if (tools === undefined) delete process.env.MOGRAFY_TOOLS; else process.env.MOGRAFY_TOOLS = tools;
+    if (!await freeFont('NotoSans').catch(() => undefined)) { t.diagnostic('no connection: the free font itself is not tested'); return; }
+    const d = await project.deliver(); assert.deepEqual(d.notes, ['standIns']);
+    const page = await stillPage(d);
+    assert.ok(await page.evaluate(() => document.fonts.check('40px "Mografy sans"', 'Shop'))); await page.close();
+  } finally { globalThis.fetch = fetch; if (tools === undefined) delete process.env.MOGRAFY_TOOLS; else process.env.MOGRAFY_TOOLS = tools; await project.close(); }
 });

@@ -9,3 +9,5 @@ export type { DrawingApi, Paint, ColorStops } from './draw.js';
 export * from './post.js';
 export * from './captions.js';
 export { addFont, evenCanvas, filtersStarted, isEven, setFontLines } from './safari.js';
+export { familiesOf, fontKind, plainFamily, setStandIns, withStandIns } from './stand-ins.js';
+export type { StandIns } from './stand-ins.js';

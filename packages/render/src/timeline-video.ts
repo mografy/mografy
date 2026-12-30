@@ -206,3 +206,14 @@ export function decodeFrames(video: string, width: number, height: number, fps: 
     close() { child.kill('SIGKILL'); },
   };
 }
+
+/**
+ * FFmpeg arguments that mix a film's sound: its clips (timelineSound) and its music, each at its own volume, without
+ * normalising, `length` seconds long. `first` is the number of the first input here. Undefined without sound.
+ */
+export function soundMix(clips: string | undefined, music: { path: string; gain: number } | undefined, length: number, first = 0) {
+  const inputs = [...clips ? ['-i', clips] : [], ...music ? ['-i', music.path] : []];
+  if (clips && music) return { inputs, map: ['-filter_complex', `[${first}:a]apad,atrim=0:${length}[c];[${first + 1}:a]volume=${music.gain},apad,atrim=0:${length}[m];[c][m]amix=inputs=2:duration=first:normalize=0[a]`, '-map', '[a]'] };
+  if (clips || music) return { inputs, map: ['-map', `${first}:a:0`, '-af', `${music ? `volume=${music.gain},` : ''}apad,atrim=0:${length}`] };
+  return undefined;
+}

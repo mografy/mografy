@@ -1,16 +1,22 @@
 // Deliver a film to a web page: one script that holds the film, its letters and its pictures, and plays it with
 // <mografy-film>. A classic script, so the page also works when it is opened from disk by double-clicking.
 import { createHash } from 'node:crypto';
-import { basename, extname, join } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { basename, extname, join, resolve } from 'node:path';
+import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import subsetFont from 'subset-font';
+import { outputFrameCount } from '@mografy/core';
+import { familiesOf, fontKind, plainFamily } from '@mografy/runtime';
 import type { DeliveryNote, DeliveryResult, SceneMeta, SceneProject } from '@mografy/core';
 import type { SceneBuild } from './build.js';
 import type { Page } from './cdp.js';
 import { projectFile, SceneHost } from './host.js';
-import type { FilmData } from './film-element.js';
+import type { FilmClips, FilmData } from './film-element.js';
+import { ensureFfmpeg, ffmpegPath, listEncoders, runFfmpeg } from './ffmpeg.js';
+import { freeFont, freeFonts } from './free-fonts.js';
+import { projectPaths } from './fs-util.js';
+import { musicMuted, soundMix, soundingAudio, timelineSound, timelineVideoTracks } from './timeline-video.js';
 import { fontFacts } from './font-tables.js';
 
 /** A delivery before it is written: the contents of its two files, and what the person is told. */
@@ -90,12 +96,37 @@ function examplePage(name: string, title: string, meta: SceneMeta) {
 `;
 }
 
-/** Timeline clips a page cannot play: their files are decoded by FFmpeg for exports and by the player's own elements. */
-async function timelineMedia(projectDir: string) {
+/** The film's sound as one file and each video track of its timeline as one video, both as long as the film. */
+async function filmMedia(projectDir: string, project: SceneProject, meta: SceneMeta): Promise<Pick<FilmData, 'sound' | 'clips'>> {
+  const edits = meta.layers?.edits, settings = project.render, { fps } = settings;
+  const music = project.audio && settings.includeAudio && !musicMuted(edits?.tracks) ? { path: resolve(projectDir, project.audio.path), gain: project.audio.gain } : undefined;
+  if (music) await stat(music.path).catch(() => { throw new Error(`Audio not found: ${project.audio!.path}`); });
+  if (!music && !edits?.video?.length && !edits?.audio?.length) return {};
+  await ensureFfmpeg();
+  const frames = outputFrameCount(meta.duration, fps), length = frames / fps;
+  const temp = projectPaths(resolve(projectDir)).tmp;
+  await mkdir(temp, { recursive: true });
+  const work = await mkdtemp(join(temp, 'deliver-'));
   try {
-    const raw = JSON.parse(await readFile(join(projectDir, 'scenes', 'timeline.json'), 'utf8')) as { video?: unknown; audio?: unknown };
-    return { video: Array.isArray(raw.video) && raw.video.length > 0, audio: Array.isArray(raw.audio) && raw.audio.length > 0 };
-  } catch { return { video: false, audio: false }; }
+    // No larger than the page draws them (see film-element), and even, as video needs.
+    const even = (n: number) => Math.round(n / 2) * 2, fit = Math.min(1, 1920 / Math.max(meta.width, meta.height));
+    const video = edits?.video?.length ? await timelineVideoTracks(projectDir, edits.video, edits.tracks, work, even(meta.width * fit), even(meta.height * fit), fps, length) : undefined;
+    const clips = await Promise.all((video?.pictures ?? []).map(async (p): Promise<FilmClips> => {
+      const file = join(work, `web-${p.id}.mp4`), spans: FilmClips['spans'] = [];
+      // From the very pictures an export draws. The colours are named, so no browser has to guess them.
+      await runFfmpeg(['-i', p.video, '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-an',
+        '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-g', String(Math.max(1, Math.round(fps / 2))), '-movflags', '+faststart', '-y', file]);
+      for (let k = 0; k < frames; k++) if (p.shows(k)) { const last = spans.at(-1); if (last && Math.abs(last[1] - k / fps) < 1e-6) last[1] = (k + 1) / fps; else spans.push([k / fps, (k + 1) / fps]); }
+      return { base64: (await readFile(file)).toString('base64'), fps, spans, layout: p.layout, above: p.above };
+    }));
+    const pieces = settings.includeAudio ? await timelineSound(projectDir, [...video?.sounding ?? [], ...soundingAudio(edits?.audio, edits?.tracks, length)], work, length) : undefined;
+    const mix = soundMix(pieces, music, length);
+    if (!mix) return { clips };
+    // Every browser reads both; MP3 also where a browser was built without AAC.
+    const mp3 = (await listEncoders(ffmpegPath()))?.has('libmp3lame'), file = join(work, mp3 ? 'sound.mp3' : 'sound.m4a');
+    await runFfmpeg([...mix.inputs, ...mix.map, '-vn', '-ac', '2', '-ar', '44100', '-c:a', mp3 ? 'libmp3lame' : 'aac', '-b:a', '160k', '-t', String(length), '-y', file]);
+    return { clips, sound: { type: mp3 ? 'audio/mpeg' : 'audio/mp4', base64: (await readFile(file)).toString('base64') } };
+  } finally { await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {}); }
 }
 
 /** The letters a film draws, by the CSS font list they are drawn with, and the families the page has loaded. */
@@ -119,20 +150,53 @@ function drawnText(page: Page, duration: number): Promise<DrawnText> {
     return { loaded: [...document.fonts].map(f => f.family.replace(/^["']|["']$/g, '').toLowerCase()), text: Object.fromEntries([...text].map(([font, seen]) => [font, [...seen].join('')])) };
   }, duration);
 }
-/** Some letters or signs are in none of the film's own fonts: they come from the device of whoever watches. */
-function borrowsLetters(drawn: DrawnText, holds: ReadonlyMap<string, ReadonlySet<number>>) {
-  return Object.entries(drawn.text).some(([font, text]) => {
-    const families = font.replace(/^.*?[\d.]+px(?:\/\S+)?\s+/, '').split(',').map(f => f.trim().replace(/^["']|["']$/g, '').toLowerCase());
-    // A font the scene loaded by itself: its file is packed, but nothing says which letters it is meant for.
-    if (families.some(f => drawn.loaded.includes(f) && !holds.has(f))) return false;
-    // Emoji and drawn symbols are left out: hardly any font has them, and scenes know it.
-    return [...text].some(ch => /[\p{L}\p{N}\p{P}\p{Sm}\p{Sc}]/u.test(ch) && !families.some(f => holds.get(f)?.has(ch.codePointAt(0)!)));
-  });
+const EMOJI = /\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Regional_Indicator}/u;
+const LETTER = /[\p{L}\p{N}\p{P}\p{S}]/u;
+/**
+ * Free fonts for what the film draws in fonts it does not hold: those stay on the computer it was made on. `left`: some
+ * letters still come from the device of whoever watches (no connection, or no free font has them). Emoji always do.
+ */
+async function standInFonts(drawn: DrawnText, holds: ReadonlyMap<string, ReadonlySet<number>>, characters: string) {
+  const own = [...new Set([...holds.keys(), ...drawn.loaded])];
+  const held = (family: string) => own.includes(plainFamily(family));
+  const wanted = new Map<ReturnType<typeof fontKind>, Set<string>>();
+  let borrowed = false;
+  for (const [font, text] of Object.entries(drawn.text)) {
+    const all = familiesOf(font), mine = all.filter(held).map(plainFamily);
+    // A font the scene loaded by itself: its file is packed, but nothing says which letters it holds.
+    if (mine.some(f => !holds.has(f))) continue;
+    const lacks = (ch: string) => LETTER.test(ch) && !EMOJI.test(ch) && !mine.some(f => holds.get(f)!.has(ch.codePointAt(0)!));
+    const missing = [...text].filter(lacks);
+    if (missing.length) borrowed = true;
+    // Named first and not held: the maker's computer may have it, the visitor's not.
+    if (!missing.length && !(all[0] && !held(all[0]) && !/^(?:sans-serif|serif|monospace|system-ui|ui-[a-z-]+)$/.test(plainFamily(all[0])))) continue;
+    const kind = fontKind(all.find(f => !held(f)) ?? 'sans-serif'), letters = wanted.get(kind) ?? new Set<string>();
+    wanted.set(kind, letters);
+    // Only a part of the film was looked at: with the letters seen, every other of its code that these fonts lack.
+    for (const ch of [...missing, ...[...characters].filter(lacks)]) letters.add(ch);
+  }
+  const standIns: NonNullable<FilmData['standIns']> = { own, files: [] };
+  let left = false;
+  for (const [kind, letters] of wanted) {
+    const family = `Mografy ${kind}`, need = new Set(letters), seen = new Set(Object.values(drawn.text).join(''));
+    for (const name of freeFonts(kind, [...letters])) {
+      if (!need.size) break;
+      const data = await freeFont(name).catch(() => undefined);
+      if (!data) break;
+      const small = await subsetFont(data, [...need].join(''), { targetFormat: 'sfnt' }), { characters } = fontFacts(small), has = [...need].filter(c => characters.has(c.codePointAt(0)!));
+      if (!has.length) continue;
+      for (const c of has) need.delete(c);
+      // The space gives a font list its measures: it belongs to the first font.
+      const text = [...new Set([...has, ...standIns.files.some(f => f.family === family) ? [] : [' ']])].sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!).join('');
+      standIns.files.push({ family, weight: /Math|Symbols2/.test(name) ? '400' : '100 900', range: unicodeRange(text), base64: (await subsetFont(data, text, { targetFormat: 'woff2' })).toString('base64') });
+    }
+    if (standIns.files.some(f => f.family === family)) standIns[kind] = family;
+    if ([...need].some(c => seen.has(c) && /[\p{L}\p{N}\p{P}\p{Sm}\p{Sc}]/u.test(c))) left = true;
+  }
+  return { standIns, borrowed, left };
 }
 
 export async function deliverFilm(projectDir: string, project: SceneProject, build: SceneBuild): Promise<Delivery> {
-  const media = project.motion ? { video: false, audio: false } : await timelineMedia(projectDir);
-  if (media.video) throw new Error('This film has video clips on its timeline, which a web page cannot play from the film itself. Export it as MP4 instead: npx mografy export --preset share');
   // Set the film up once, as the page will, and note the files it asks for.
   const host = await SceneHost.start(projectDir);
   let meta: SceneMeta, paths: string[], drawn: DrawnText;
@@ -169,13 +233,16 @@ export async function deliverFilm(projectDir: string, project: SceneProject, bui
     }
     files[path] = { type, base64: body.toString('base64') };
   }
+  const { standIns, borrowed, left } = await standInFonts(drawn, holds, characters);
+  const media = await filmMedia(projectDir, project, meta), { render } = project;
   const name = deliveryName(projectDir), range = unicodeRange(characters);
   const film: FilmData = {
     name, title: project.name, width: meta.width, height: meta.height, duration: meta.duration, background: project.colors?.[meta.background.toLowerCase()] ?? meta.background,
     seed: project.seed, params: project.params, aspectRatio: project.aspectRatio, colors: project.colors,
     audio: project.audio ? { bpm: project.audio.bpm, offset: project.audio.offset, beatsPerBar: project.audio.beatsPerBar } : undefined,
     fonts: project.fonts.map(f => ({ family: f.family, weight: f.weight, path: f.path, range: packed.has(f.path) ? range : undefined })),
-    lines, files,
+    lines, files, standIns, ...media,
+    look: { fps: render.fps, samples: render.samples, mixing: render.mixing, shutter: render.shutter, centred: render.sampleWindow === 'centred', glow: render.glow, grain: render.grain, dither: render.dither, seed: project.seed },
   };
   const self = fileURLToPath(import.meta.url);
   const result = await esbuild({
@@ -195,9 +262,8 @@ export async function deliverFilm(projectDir: string, project: SceneProject, bui
   // Plain ASCII: a page that does not name its encoding would read Chinese wrong. esbuild escapes strings, not regular expressions.
   const script = `/* Made with Mografy, https://www.mografy.app */\n${result.outputFiles[0]!.text}`.replace(/[^\x00-\x7f]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
   const notes: DeliveryNote[] = [];
-  if (project.audio || media.audio) notes.push('music');
-  if (project.render.glow > 0 || project.render.grain > 0) notes.push('effects');
-  if (borrowsLetters(drawn, holds)) notes.push('fonts');
+  if (media.sound) notes.push('music');
+  if (left) notes.push('fonts'); else if (borrowed) notes.push('standIns');
   if (Buffer.byteLength(script) > HEAVY) notes.push('heavy');
   return { name, script, page: examplePage(name, project.name, meta), code: deliveryCode(name), notes, width: meta.width, height: meta.height, duration: meta.duration };
 }

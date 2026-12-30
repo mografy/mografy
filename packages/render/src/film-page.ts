@@ -1,6 +1,6 @@
 // What a delivered film uses in place of the page's own `fetch` and `OffscreenCanvas` (see deliver.ts, which binds these
 // names in the film's script only: the page keeps its own).
-import { evenCanvas, isEven } from '@mografy/runtime';
+import { evenCanvas } from '@mografy/runtime';
 
 const files = new Map<string, Blob>();
 /** A URL for a file the film carries. */
@@ -19,8 +19,8 @@ const filmFetch: typeof fetch = (input, init) => {
 };
 
 const Page = globalThis.OffscreenCanvas as typeof OffscreenCanvas | undefined;
-/** Canvases a scene makes itself also draw filters and text in Safari as they do in Chrome. */
-const FilmCanvas = Page && !isEven() ? class extends Page {
+/** Canvases a scene makes itself also draw filters and text in Safari as they do in Chrome, with the film's fonts. */
+const FilmCanvas = Page ? class extends Page {
   override getContext(...args: unknown[]) {
     const context = (super.getContext as (...a: unknown[]) => unknown)(...args);
     if (args[0] === '2d' && context) evenCanvas(context as OffscreenCanvasRenderingContext2D);

@@ -94,8 +94,8 @@ export interface ProjectList {
   templates?: TemplateSummary[] | undefined;
 }
 
-/** What a film loses on a web page, for the person to read; `older`: the scene has an error now, so this is its last working version; `fonts`: some letters are in none of its own fonts. */
-export type DeliveryNote = 'older' | 'music' | 'effects' | 'fonts' | 'heavy';
+/** What is different on a web page, for the person to read; `older`: the scene has an error now, so this is its last working version; `music`: it starts silent; `standIns`: letters in none of its fonts come with a free one; `fonts`: some of those come from each device. */
+export type DeliveryNote = 'older' | 'music' | 'standIns' | 'fonts' | 'heavy';
 /** `mografy deliver`: the film as files for a web page. */
 export interface DeliveryResult {
   /** The film's name in the tag, and its script's file name without `.js`. */

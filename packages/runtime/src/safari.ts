@@ -4,6 +4,7 @@
 // `evenCanvas` makes one context draw all of it the way Chrome does. Films are made and exported in Chrome, so there it does
 // nothing at all. Only the context it is given changes, never the page's own canvases.
 import { buffer, drawBlurred } from './film.js';
+import { hasStandIns, standIn } from './stand-ins.js';
 
 type Native = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Method = (...args: unknown[]) => unknown;
@@ -348,7 +349,9 @@ export const isEven = () => !gaps().filter && !gaps().lines;
 /** Make this 2D context draw filters and place text as Chrome does. Returns it. */
 export function evenCanvas<T extends Native>(x: T): T {
   const { filter, lines } = gaps();
-  if (!filter && !lines || EVEN in x) return x;
+  if (EVEN in x) return x;
+  if (hasStandIns()) standIn(x);
+  if (!filter && !lines) return x;
   Object.defineProperty(x, EVEN, { value: true });
   const proto = Object.getPrototypeOf(x) as Record<string, Method>;
   const native = (name: string) => proto[name]!;
