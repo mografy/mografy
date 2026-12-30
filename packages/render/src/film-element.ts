@@ -330,8 +330,11 @@ function filmElement() {
     private draw() {
       if (!this.runtime || !this.canvas) return;
       const time = Math.min(this.time, this.runtime.meta.duration), filters = filtersStarted();
+      // Tells a runtime that asks what it draws for: the frame of a video, or a film that plays.
+      const { look } = this.film!.data, runtime = this.runtime as SceneRuntime & { setOutput?(output: { time?: number; fps?: number; playing?: boolean } | undefined): void };
       try {
         this.syncClips(time);
+        runtime.setOutput?.(this.wanted && this.visible ? { playing: true } : look && { time: Math.floor(time * look.fps + 1e-3) / look.fps, fps: look.fps });
         this.picture(time);
         if (filtersStarted() !== filters) this.picture(time);
       } catch (error) { this.fail(error); }

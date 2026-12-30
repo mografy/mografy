@@ -124,7 +124,7 @@ async function filmMedia(projectDir: string, project: SceneProject, meta: SceneM
     if (!mix) return { clips };
     // Every browser reads both; MP3 also where a browser was built without AAC.
     const mp3 = (await listEncoders(ffmpegPath()))?.has('libmp3lame'), file = join(work, mp3 ? 'sound.mp3' : 'sound.m4a');
-    await runFfmpeg([...mix.inputs, ...mix.map, '-vn', '-ac', '2', '-ar', '44100', '-c:a', mp3 ? 'libmp3lame' : 'aac', '-b:a', '160k', '-t', String(length), '-y', file]);
+    await runFfmpeg([...mix.inputs, ...mix.map, '-vn', '-ar', '44100', '-c:a', mp3 ? 'libmp3lame' : 'aac', '-b:a', '160k', '-t', String(length), '-y', file]);
     return { clips, sound: { type: mp3 ? 'audio/mpeg' : 'audio/mp4', base64: (await readFile(file)).toString('base64') } };
   } finally { await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {}); }
 }
