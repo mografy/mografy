@@ -5,7 +5,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { atomicWrite, clipMadeFrom, createProject, frameOf, libraryDir, motionGaps, queueProjectWrite, splitFrames, withFonts, type MotionFrame } from '@mografy/server';
+import { atomicWrite, clipMadeFrom, createProject, FILM_LENGTH as LENGTH, frameOf, libraryDir, queueProjectWrite, saveAsset, soundOf, soundPiece, splitFrames, withFonts, type MotionFrame } from '@mografy/server';
 import { motionDuration, paintColor, parseColor, readMotion, type MotionDoc } from '@mografy/motion';
 
 export const isMotionFileArg = (arg: string) => /\.mografy$/i.test(arg) && existsSync(arg) && statSync(arg).isFile();
@@ -39,17 +39,10 @@ export function renderFrame(ctx: FrameContext) {
 `;
 /** clipSchema's limit on a timeline. */
 const MOST_CLIPS = 32;
-const LENGTH = /^(const duration = )([\d.]+)/m;
 
-interface TimelineFile { version?: number; clips?: { id: string; file: string; start: number }[]; [key: string]: unknown }
+interface TimelineFile { version?: number; clips?: { id: string; file: string; start: number }[]; audio?: { id: string }[]; [key: string]: unknown }
 const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8'));
 const writeJson = (file: string, value: unknown) => atomicWrite(file, JSON.stringify(value, null, 2) + '\n');
-
-/** What Motion shows and a film does not (yet), in words, so nothing goes missing without a word. */
-export const missing = (data: Buffer): string[] => motionGaps(data).map(({ what, names }) => {
-  const list = `${names.slice(0, 5).join(', ')}${names.length > 5 ? `, and ${names.length - 5} more` : ''}`;
-  return what === 'shaders' ? `Shader effects are not drawn yet: ${list}.` : 'Motion blur set in Mografy Motion is not drawn on the clip.';
-});
 
 const fontNote = (missing: string[]) => missing.length ? `Could not get ${missing.join(', ')} from Google Fonts, so that text shows in another font. Import the file again to try again.` : undefined;
 
@@ -73,17 +66,16 @@ function placed(taken: readonly { id: string }[], file: string, name: string, pa
  */
 export async function importMotion(file: string): Promise<MotionImport> {
   const data = await readFile(file);
-  let parts: Part[], gaps: string[], docName: string | undefined;
+  let parts: Part[], notes: string[] = [], docName: string | undefined;
   try {
     const raw = JSON.parse(data.toString('utf8')) as { motion?: unknown; layers?: unknown } | null;
     if (!raw || typeof raw !== 'object' || !(raw.motion || Array.isArray(raw.layers))) throw new Error('no animation');
     docName = readMotion(raw).name;
     parts = splitFrames(data).map(frame => { const doc = readMotion(JSON.parse(frame.data.toString('utf8'))); return { ...frame, doc, length: motionDuration(doc) }; });
-    gaps = missing(data);
   } catch (error) { throw new Error(`${file} is not a Mografy Motion file${error instanceof SyntaxError ? ' (not JSON)' : ''}.`); }
   // A film's own limits (sceneMeta): said here, before anything is written.
   for (const { doc } of parts) if (![doc.width, doc.height].every(n => n >= 2 && n <= 7680)) throw new Error(`${file} is ${Math.round(doc.width)}×${Math.round(doc.height)}; a film can be 2 to 7680 pixels a side. Make the Frame smaller in Mografy Motion first.`);
-  if (parts.length > MOST_CLIPS) { gaps.push(`A film holds ${MOST_CLIPS} clips; the last ${parts.length - MOST_CLIPS} Frames were left out.`); parts = parts.slice(0, MOST_CLIPS); }
+  if (parts.length > MOST_CLIPS) { notes.push(`A film holds ${MOST_CLIPS} clips; the last ${parts.length - MOST_CLIPS} Frames were left out.`); parts = parts.slice(0, MOST_CLIPS); }
   const name = slug(file), clip = `clips/${name}.mografy`, first = parts[0]!;
 
   // A folder of this name that is not this file's film (somebody's own project) is left alone.
@@ -91,34 +83,38 @@ export async function importMotion(file: string): Promise<MotionImport> {
   for (let n = 2; existsSync(dir) && !(existsSync(join(dir, clip)) && existsSync(join(dir, SCENE))); n++) dir = join(libraryDir(), `${name}-${n}`);
   if (existsSync(join(dir, 'mografy.json'))) {
     const replaced = await replaceClips(dir, name, parts);
-    return gaps.length ? { ...replaced, note: [replaced.note, ...gaps].filter(Boolean).join('\n') } : replaced;
+    return notes.length ? { ...replaced, note: [replaced.note, ...notes].filter(Boolean).join('\n') } : replaced;
   }
 
   // Another run may have been interrupted: what is there is written again, the manifest comes last (createProject).
   const title = (docName && docName !== 'Untitled' ? docName.trim().slice(0, 120) : '') || name;
   const clips: PlacedClip[] = [], lost = new Set<string>();
+  // One animation with music from the start: that is the film's music. Otherwise each sound is a piece of its own, in its place.
+  const sounds = parts.map(p => soundOf(p.data)), music = parts.length === 1 && !sounds[0]?.start ? sounds[0] : undefined, audio: NonNullable<ReturnType<typeof soundPiece>>[] = [];
   let end = 0;
   for (const [i, part] of parts.entries()) {
     const path = i ? `clips/${name}.${i + 1}.mografy` : clip, packed = await withFonts(part.data);
     for (const font of packed.missing) lost.add(font);
     await atomicWrite(join(dir, path), packed.data);
     clips.push(placed(clips, path, parts.length > 1 ? part.name : title, part, first.doc, end));
+    const sound = music ? undefined : sounds[i], piece = sound && soundPiece(audio, await saveAsset(dir, sound.name, sound.data), sound, end, part.length);
+    if (piece) audio.push(piece);
     end += part.length;
   }
   const fonts = fontNote([...lost]);
-  if (fonts) gaps.push(fonts);
-  await writeJson(join(dir, TIMELINE), { version: 1, clips });
+  if (fonts) notes.push(fonts);
+  await writeJson(join(dir, TIMELINE), { version: 1, clips, ...(audio.length ? { audio } : {}) });
   let at = 0;
   await createProject(dir, title, stage(first.doc, parts.length > 1 ? parts.map(p => ({ title: p.name, end: seconds(at += p.length) })) : [{ title, end: 0 }], seconds(end)));
-  const music = musicOf(first.doc);
   if (music) {
-    await atomicWrite(join(dir, music.path), music.data);
+    const path = await saveAsset(dir, music.name, music.data);
     const manifest = await readJson(join(dir, 'mografy.json')) as Record<string, unknown>;
-    await writeJson(join(dir, 'mografy.json'), { ...manifest, audio: { path: music.path, bpm: 120, gain: music.gain } });
+    await writeJson(join(dir, 'mografy.json'), { ...manifest, audio: { path, bpm: 120, gain: music.volume } });
   }
-  return { dir, result: 'created', ...(gaps.length ? { note: gaps.join('\n') } : {}) };
+  return { dir, result: 'created', ...(notes.length ? { note: notes.join('\n') } : {}) };
 }
 
+const soundKey = (frame: Buffer) => { const s = soundOf(frame); return s ? `${s.data.length}|${s.data.toString('base64').slice(0, 4000)}` : ''; };
 const ownClip = (name: string, file: string) => file === `clips/${name}.mografy` || (file.startsWith(`clips/${name}.`) && /^\.\d+\.mografy$/.test(file.slice(`clips/${name}`.length)));
 
 /** Which file of the film each Frame goes to: the one that holds it now, else a new one. */
@@ -148,6 +144,7 @@ function replaceClips(dir: string, name: string, parts: Part[]): Promise<MotionI
     const size = (key: string) => Number(new RegExp(`\\b${key}:\\s*(\\d+)`).exec(scene)?.[1]), film = { width: size('width') || parts[0]!.doc.width, height: size('height') || parts[0]!.doc.height };
     // A clip somebody took off the timeline stays off, unless nothing of the file is left there: it was asked for again.
     const shown = files.some(f => clips.some(c => c.file === f.path));
+    const audio = [...timeline.audio ?? []];
     let changed = false, added = 0;
     for (const c of clips) if (ownClip(name, c.file) && !files.some(f => f.path === c.file)) notes.push(`${c.name ?? c.file} is no longer in the file; its clip stays in the film as it was.`);
     for (const [i, part] of parts.entries()) {
@@ -155,15 +152,19 @@ function replaceClips(dir: string, name: string, parts: Part[]): Promise<MotionI
       // The very file, still without fonts: they could not be fetched last time, so they are asked for again.
       const packed = before && clipMadeFrom(before, part.data) && !before.equals(part.data) ? undefined : await withFonts(part.data);
       for (const font of packed?.missing ?? []) lost.add(font);
+      // The film's sound is the person's to edit: a new one in the file is said, not put over it.
+      if (packed && before && soundKey(before) !== soundKey(part.data)) notes.push(`The sound of ${part.name || name} is another one in Mografy Motion now; the film keeps its own. Add the new one to the film's sound row if you want it.`);
       if (packed && !(before && packed.data.equals(before))) { await atomicWrite(join(dir, path), packed.data); changed = true; }
       if (clips.some(c => c.file === path) || (before && shown)) continue;
       const lengths = new Map(files.map((f, n) => [f.path, parts[n]!.length])), end = Math.max(0, ...clips.filter(c => lengths.has(c.file)).map(c => c.start + lengths.get(c.file)!));
       if (clips.length >= MOST_CLIPS) { notes.push(`A film holds ${MOST_CLIPS} clips, so ${part.name} is not on the timeline.`); continue; }
       clips.push(placed(clips, path, part.name || name, part, film, end));
       added++;
+      const sound = before ? undefined : soundOf(part.data), piece = sound && soundPiece(audio, await saveAsset(dir, sound.name, sound.data), sound, end, part.length);
+      if (piece) audio.push(piece);
       if (!before) notes.push(`${part.name} is new in the file: its clip starts at ${Number(end.toFixed(2))} s.`);
     }
-    if (added) await writeJson(timelineFile, { ...timeline, clips });
+    if (added) await writeJson(timelineFile, { ...timeline, clips, ...(audio.length ? { audio } : {}) });
     // A longer animation would be cut off by the film's end. The film only ever grows, by its one number, and only
     // while that number is written plainly in the scene.
     const spans = parts.flatMap((part, i) => clips.filter(c => c.file === files[i]!.path).map(c => ({ name: part.name, start: c.start, end: c.start + part.length })));
@@ -178,12 +179,4 @@ function replaceClips(dir: string, name: string, parts: Part[]): Promise<MotionI
     if (fonts) notes.unshift(fonts);
     return { dir, result: changed || added ? 'replaced' : 'same', ...(notes.length ? { note: notes.join('\n') } : {}) };
   });
-}
-
-/** Music packed in the file, as a file for the film's own music row. Only for a new film: later it is the film's. */
-function musicOf(doc: MotionDoc): { path: string; data: Buffer; gain: number } | undefined {
-  const m = /^data:audio\/([\w.+-]+)[^,]*;base64,(.+)$/s.exec(doc.audio?.src ?? '');
-  if (!m) return undefined;
-  const kind = m[1]!.toLowerCase(), ext = { mpeg: 'mp3', mp3: 'mp3', wav: 'wav', 'x-wav': 'wav', wave: 'wav', mp4: 'm4a', 'x-m4a': 'm4a', m4a: 'm4a', aac: 'aac', ogg: 'ogg', flac: 'flac' }[kind];
-  return ext ? { path: `assets/music.${ext}`, data: Buffer.from(m[2]!, 'base64'), gain: Math.max(0, Math.min(4, doc.audio!.volume ?? 1)) } : undefined;
 }

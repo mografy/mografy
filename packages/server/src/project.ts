@@ -353,8 +353,8 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
 
   /** Filename allocation and the write form one serialized project operation. */
   /** A Motion animation dropped on the timeline: copied into clips/; the timeline edit that places it follows. */
-  saveClips(name: string, data: Buffer) {
-    return this.run(() => saveClips(this.dir, name, data));
+  saveClips(name: string, data: Buffer, place?: { at: number; length: number }) {
+    return this.run(() => saveClips(this.dir, name, data, place));
   }
   saveAsset(name: string, data: Buffer) {
     return this.run(() => saveAsset(this.dir, name, data));

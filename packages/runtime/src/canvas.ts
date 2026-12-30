@@ -10,6 +10,8 @@ import { COLOR_PROPS, colorSwap, swappedGradient, type ColorSwaps } from './colo
 
 export interface SetupContext {
   width: number; height: number; seed: number;
+  /** Canvas pixels per scene pixel. */
+  renderScale: number;
   /** Stateful seeded random. Only for one-time preparation in setup. */
   random(): number;
   /** Resolve a project-relative asset path to a URL. */
@@ -35,10 +37,17 @@ export interface FrameContext {
   withCanvas(draw: (canvas: CanvasRenderingContext2D) => void): void;
   /** Clip a synchronous drawing scope to a logical Path2D. */
   clip(path: Path2D, draw: () => void, rule?: CanvasFillRule): void;
+  /** The output frame being made; undefined for a frame of its own (a still, the paused editor). */
+  output?: OutputMoment | undefined;
   blur(radius: number): void;
   shadow(color: string, blur: number, x?: number, y?: number): void;
   vignette(strength: number, inner?: number): void;
 }
+/**
+ * What a frame is drawn for. In a video: the output frame's own moment and the video's frame rate, the same for each
+ * of its samples. `playing`: shown once in the editor, so speed counts more than the last detail.
+ */
+export interface OutputMoment { time?: number | undefined; fps?: number | undefined; playing?: boolean | undefined }
 export interface SceneModule {
   meta: SceneMeta; params: ParameterDefinitions;
   /** Optional: prepare assets and seeded data once. */
@@ -62,6 +71,8 @@ export interface SceneRuntime {
    * track `above` the animation draws over the whole scene. A scene without timeline layers draws over all of them.
    */
   setVideo(frames: readonly TrackVideo[] | undefined): void;
+  /** What the next renders are for (FrameContext.output); undefined: frames of their own. */
+  setOutput(output: OutputMoment | undefined): void;
   /** Costs counted during the last render, for `mografy check`. */
   stats(): FrameStats;
   dispose(): void;
@@ -141,6 +152,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       setColors(swaps) { swap.set(swaps); runtime.setColors(swaps); },
       setCaptions(captions) { runtime.setCaptions(captions); },
       setVideo(frames) { runtime.setVideo(frames); },
+      setOutput(output) { runtime.setOutput(output); },
       stats: () => runtime.stats(),
       dispose() { runtime.dispose(); source.width = source.height = 0; },
     };
@@ -165,7 +177,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   const sx = element.width / meta.width, sy = element.height / meta.height, effect = Math.sqrt(sx * sy);
   const assets: Record<string, unknown> = {};
   await scene.setup?.({
-    width: meta.width, height: meta.height, seed, random: seededRandom(seed), assets, asset: url,
+    width: meta.width, height: meta.height, renderScale: scale, seed, random: seededRandom(seed), assets, asset: url,
     async loadImage(path) {
       const response = await win.fetch(url(path));
       if (!response.ok) throw new Error(`Image failed: ${path} (${response.status})`);
@@ -279,6 +291,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
     },
     setColors(swaps) { swap.set(swaps); },
     setCaptions(next) { (frame as { captions?: CaptionOverride | undefined }).captions = next; },
+    setOutput(output) { frame.output = output; },
     setVideo(frames) {
       videos = (frames ?? []).map(f => {
         const size = f.source as { videoWidth?: number; videoHeight?: number; width?: unknown; height?: unknown };

@@ -342,6 +342,9 @@ export class ScenePlayer {
     this.runtime?.setVideo(frames);
   }
 
+  /** How long the last full frame took and when the last frame was drawn (ms), and the full frame that is to come. */
+  private fullFrame = 0; private lastDraw = 0; private restTimer = 0;
+
   draw() {
     const runtime = this.runtime, canvas = this.canvas;
     if (!runtime || !canvas) return;
@@ -355,7 +358,16 @@ export class ScenePlayer {
         const context = canvas.getContext('2d')!;
         const image = context.createImageData(canvas.width, canvas.height); image.data.set(output);
         context.putImageData(image, 0, 0);
-      } else runtime.render(t, this.valuesFor(runtime));
+      } else {
+        // Playing, or dragging through a film whose full frames take long: quick frames; the full one follows at rest.
+        clearTimeout(this.restTimer);
+        const now = performance.now(), dragging = !this.playing && this.fullFrame > 60 && now - this.lastDraw < 250;
+        runtime.setOutput(this.playing || dragging ? { playing: true } : undefined);
+        try { runtime.render(t, this.valuesFor(runtime)); } finally { runtime.setOutput(undefined); }
+        this.lastDraw = performance.now();
+        if (dragging) this.restTimer = window.setTimeout(() => { this.lastDraw = 0; this.draw(); }, 200);
+        else if (!this.playing) this.fullFrame = this.lastDraw - now;
+      }
       this.error = '';
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
@@ -416,5 +428,5 @@ export class ScenePlayer {
     this.seek(Math.min(Math.max(0, index), Math.ceil(this.duration * fps) - 1) / fps);
   }
   setLoop(loop: boolean) { this.loop = loop; this.notify(); }
-  dispose() { this.disposed = true; this.loadRequest++; this.pause(); this.runtime?.dispose(); for (const kept of this.kept.values()) kept.runtime.dispose(); this.kept.clear(); this.hidePoster(true); for (const frame of this.container.querySelectorAll('iframe.stage-frame')) frame.remove(); for (const video of this.videos.values()) video.remove(); this.videos.clear(); this.audio.dispose(); this.listeners.clear(); }
+  dispose() { this.disposed = true; clearTimeout(this.restTimer); this.loadRequest++; this.pause(); this.runtime?.dispose(); for (const kept of this.kept.values()) kept.runtime.dispose(); this.kept.clear(); this.hidePoster(true); for (const frame of this.container.querySelectorAll('iframe.stage-frame')) frame.remove(); for (const video of this.videos.values()) video.remove(); this.videos.clear(); this.audio.dispose(); this.listeners.clear(); }
 }

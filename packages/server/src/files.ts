@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { clipMadeFrom, withFonts } from './clip-fonts.js';
-import { motionGaps, splitFrames, type MotionGap } from './clip-frames.js';
+import { soundOf, splitFrames } from './clip-frames.js';
 import { PROJECT_STATE_DIR, retryWhileLocked } from '@mografy/render/fs-util';
 
 export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
@@ -68,16 +68,30 @@ export async function saveAsset(root: string, name: string, data: Buffer) {
  * The same content keeps its existing file; another file of the same name gets -2, -3….
  * A file with several Frames gives a clip for each, in their order. `missing`: fonts that could not be fetched.
  */
-export interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number }[]; gaps: MotionGap[]; missing: string[] }
-export async function saveClips(root: string, name: string, data: Buffer): Promise<SavedClips> {
+export interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number; /** Its sound, saved in assets/. */ sound?: { file: string; start: number; volume: number } }[]; missing: string[]; /** The film's length now, when it was made longer. */ length?: number }
+/** The film's length as written in the empty stage an imported animation gets (CLI, motion-file.ts). */
+export const FILM_LENGTH = /^(const duration = )([\d.]+)/m;
+/** Make an imported film longer by `by` seconds. Any other scene is the person's own and stays as it is. */
+async function growFilm(root: string, by: number) {
+  const file = join(root, 'scenes', 'main.ts'), scene = await readFile(file, 'utf8').catch(() => ''), now = FILM_LENGTH.exec(scene);
+  if (!now || !scene.startsWith('// An empty stage: the Mografy Motion animation')) return false;
+  await atomicWrite(file, scene.replace(FILM_LENGTH, `$1${Number(Math.min(3600, Number(now[2]) + by).toFixed(4))}`));
+  return true;
+}
+/** `place`: where the clips go, in seconds, and the film's length there; an imported film is made long enough for them. */
+export async function saveClips(root: string, name: string, data: Buffer, place?: { at: number; length: number }): Promise<SavedClips> {
   const base = name.split(/[\\/]/).pop()!.normalize('NFC').replace(/\.mografy$/i, '').replace(/[^\p{L}\p{N}._\- ]+/gu, '-').replace(/\s+/g, '-').replace(/^[.-]+/, '') || 'clip';
   let doc: { motion?: unknown; format?: unknown; layers?: unknown };
   try { doc = JSON.parse(data.toString('utf8')) as typeof doc; } catch { throw new Error('This is not a .mografy file (it is not JSON)'); }
   const isMotion = (!!doc && typeof doc.motion === 'object' && doc.motion !== null) || ((doc?.format === 'mografy-motion' || doc?.format === 'mografy-app-motion') && Array.isArray(doc.layers));
   if (!isMotion) throw new Error('This .mografy file holds no Mografy Motion animation');
   const missing = new Set<string>(), clips: SavedClips['clips'] = [];
-  for (const { name: frame, width, height, seconds, data: own } of splitFrames(data)) clips.push({ path: await saveOne(root, base, own, missing), name: frame, width, height, seconds });
-  return { clips, gaps: motionGaps(data), missing: [...missing] };
+  for (const { name: frame, width, height, seconds, data: own } of splitFrames(data)) {
+    const sound = soundOf(own);
+    clips.push({ path: await saveOne(root, base, own, missing), name: frame, width, height, seconds, ...(sound ? { sound: { file: await saveAsset(root, sound.name, sound.data), start: sound.start, volume: sound.volume } } : {}) });
+  }
+  const over = place ? place.at + clips.reduce((sum, c) => sum + c.seconds, 0) - place.length : 0;
+  return { clips, missing: [...missing], ...(place && over > 1e-3 && await growFilm(root, over) ? { length: Number((place.length + over).toFixed(4)) } : {}) };
 }
 async function saveOne(root: string, base: string, data: Buffer, missing: Set<string>) {
   let kept: Buffer | undefined;

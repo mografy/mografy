@@ -87,9 +87,9 @@ test('a project of the same name that is somebody\'s own is left alone', async (
 
 test('music in the file goes to the music row of a new film', async () => {
   const { dir } = await importMotion(await save('Song.mografy', animation('#ff0000', 3, { audio: { src: `data:audio/mpeg;base64,${Buffer.from('mp3').toString('base64')}`, name: 'song.mp3', volume: 0.5 } })));
-  assert.equal(await readFile(join(dir, 'assets/music.mp3'), 'utf8'), 'mp3');
+  assert.equal(await readFile(join(dir, 'assets/song.mp3'), 'utf8'), 'mp3');
   const { audio } = validateSceneProject(await json(join(dir, 'mografy.json')));
-  assert.deepEqual([audio?.path, audio?.gain], ['assets/music.mp3', 0.5]);
+  assert.deepEqual([audio?.path, audio?.gain], ['assets/song.mp3', 0.5]);
 });
 
 test('behind a transparent animation the stage is white', async () => {
@@ -97,10 +97,16 @@ test('behind a transparent animation the stage is white', async () => {
   assert.match(await readFile(join(dir, 'scenes/main.ts'), 'utf8'), /background: '#ffffff'/);
 });
 
-test('what a film does not draw is said', async () => {
-  const layer = { id: 'a', name: '海報', kind: 'rect', base: { x: 0, y: 0, w: 9, h: 9 }, shaders: [{ id: 'grain' }] };
-  const { note } = await importMotion(await save('Gaps.mografy', animation('#111111', 3, { layers: [layer], motionBlur: true })));
-  assert.match(note!, /Shader effects.*海報[^]*Motion blur/);
+test('sounds that begin later, or belong to one of several Frames, are pieces of the sound row', async () => {
+  const audio = (text: string, start?: number) => ({ audio: { src: `data:audio/wav;base64,${Buffer.from(text).toString('base64')}`, name: `${text}.wav`, volume: .8, ...(start ? { start } : {}) } });
+  const late = await importMotion(await save('Late.mografy', animation('#ff0000', 3, audio('tone', .5))));
+  assert.deepEqual((await json(join(late.dir, 'scenes/timeline.json'))).audio, [{ id: 'au1', file: 'assets/tone.wav', from: 0, to: 2.5, start: .5, volume: .8, track: 'a1' }]);
+  assert.equal((await json(join(late.dir, 'mografy.json'))).audio, undefined);
+  assert.doesNotMatch((await build(late.dir)).code, /data:audio/);
+  const two = await importMotion(await save('Two.mografy', animation('#ff0000', 3, { ...audio('one'), frame: 'f1', frames: [{ id: 'f1', name: 'A' }, { id: 'f2', name: 'B', ...animation('#00ff00', 2, audio('two', 1)).motion }] })));
+  assert.deepEqual((await json(join(two.dir, 'scenes/timeline.json'))).audio.map((a: { file: string; start: number; to: number }) => [a.file, a.start, a.to]), [['assets/one.wav', 0, 3], ['assets/two.wav', 4, 1]]);
+  const again = await importMotion(await save('Late.mografy', animation('#ff0000', 3, audio('other', .5))));
+  assert.match(again.note!, /The sound of Late is another one/);
 });
 
 test('every Frame of a file is a clip, and each keeps its own clip when the file comes again', async () => {

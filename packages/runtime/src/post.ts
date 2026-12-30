@@ -238,6 +238,8 @@ export function renderOutputFrame(runtime: SceneRuntime, canvas: HTMLCanvasEleme
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const acc = accumulatorFor(canvas, settings.mixing);
   const read = (t: number) => { runtime.render(Math.min(t, runtime.meta.duration), params); return ctx.getImageData(0, 0, canvas.width, canvas.height).data; };
-  for (const run of frameSamples(outputSampleTimes(k, settings), read, canvas.width, settings.adaptiveSamples)) for (let r = 0; r < run.repeat; r++) acc.add(run.data);
+  runtime.setOutput({ time: k / settings.fps, fps: settings.fps });
+  try { for (const run of frameSamples(outputSampleTimes(k, settings), read, canvas.width, settings.adaptiveSamples)) for (let r = 0; r < run.repeat; r++) acc.add(run.data); }
+  finally { runtime.setOutput(undefined); }
   return finishFrame(acc, { glow: settings.glow, grain: settings.grain, seed, frame: k, dither: settings.dither });
 }

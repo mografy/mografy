@@ -297,16 +297,21 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   // A built-in component dragged from the left rail becomes one part of the film (an unlisted layer), from where it was dropped.
   // A .mografy file (dropped here, or picked from the names column's menu) becomes a clip.
   const filePicker = useRef<HTMLInputElement>(null);
-  const placeFile = (file: File, time: number) => {
+  const latest = useRef(editor); latest.current = editor;
+  const placeFiles = async (files: File[], time: number) => {
     const meta = snapshot.scene?.meta; if (!state || !meta) { editor.flash(t.clipLayersOnly, true); return; }
-    void placeMotionFile(editor, snapshot.projectDir, file, { width: meta.width, height: meta.height, duration, fps: meta.fps }, time)
-      .then(({ name, gaps, fonts, late }) => {
-        const notes = [
-          ...gaps.map(g => (g.what === 'shaders' ? t.clipNoShaders : t.clipNoBlur)(g.names.slice(0, 3).join(', '))),
-          ...(fonts.length ? [t.clipNoFont(fonts.join(', '))] : []), ...(late.length ? [t.clipLate(late.join(', '))] : []),
-        ];
-        editor.flash([t.railComponentAdded(name), ...notes].join(' '), notes.length > 0);
-      }, (error: Error) => editor.flash(t.railComponentFailed(error.message), true));
+    const names: string[] = [], fonts = new Set<string>(), late: string[] = [];
+    // At the film's last moment means after it.
+    let start = time >= duration - Math.max(1.5 / meta.fps, 8 / (area.current?.clientWidth || Infinity) * duration) ? duration : time, length = duration;
+    try {
+      for (const file of files) {
+        const placed = await placeMotionFile(() => latest.current, snapshot.projectDir, file, { width: meta.width, height: meta.height, duration: length, fps: meta.fps }, start);
+        names.push(placed.name); late.push(...placed.late); for (const font of placed.fonts) fonts.add(font);
+        length = placed.length; start = Math.min(placed.end, length);
+      }
+    } catch (error) { editor.flash(t.railComponentFailed((error as Error).message), true); return; }
+    const notes = [...(fonts.size ? [t.clipNoFont([...fonts].join(', '))] : []), ...(late.length ? [t.clipLate(late.join(', '))] : [])];
+    editor.flash([t.railComponentAdded(names.join(', ')), ...notes].join(' '), notes.length > 0);
   };
   const dropProps = {
     onDragOver: (e: React.DragEvent) => { const types = [...e.dataTransfer.types]; if (!types.includes(COMPONENT_DRAG) && !types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; },
@@ -314,8 +319,8 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       const files = [...e.dataTransfer.files];
       if (files.length) {
         e.preventDefault();
-        const file = files.find(f => /\.mografy$/i.test(f.name));
-        if (file) placeFile(file, area.current ? at(e.clientX) : view.t); else editor.flash(t.clipFilesOnly, true);
+        const motion = files.filter(f => /\.mografy$/i.test(f.name));
+        if (motion.length) void placeFiles(motion, area.current ? at(e.clientX) : view.t); else editor.flash(t.clipFilesOnly, true);
         return;
       }
       const component = e.dataTransfer.getData(COMPONENT_DRAG); if (!component) return;
@@ -461,7 +466,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     </div>
     </div>
     {layered ? null : <div className="timeline-foot"><span>{t.noLayersHint}</span></div>}
-    <input ref={filePicker} type="file" accept=".mografy" hidden aria-label={t.clipAdd} onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) placeFile(file, view.t); }} />
+    <input ref={filePicker} type="file" accept=".mografy" hidden aria-label={t.clipAdd} onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void placeFiles([file], view.t); }} />
     {/* The names column's own menu (right-click its empty space): what the toolbar row used to hold. */}
     {addMenu ? <div ref={fitMenu} className="layer-menu add-track-menu" role="menu" aria-label={t.timeline} style={{ left: Math.min(addMenu.x, innerWidth - 276), top: Math.min(addMenu.y, innerHeight - 320) }}>
       <button role="menuitem" disabled={!layered} onClick={() => { filePicker.current?.click(); setAddMenu(null); }}>{t.clipAdd}</button>

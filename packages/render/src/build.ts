@@ -123,6 +123,16 @@ async function timelineClips(file: string, overrides: Map<string, string>, root:
   }
 }
 
+/** A clip's own sound is on the film's sound row (or its music): the scene does not carry it a second time. */
+function withoutSound(text: string): string {
+  if (!text.includes('"audio"')) return text;
+  try {
+    const file = JSON.parse(text) as { motion?: Record<string, unknown>; audio?: unknown };
+    delete (file.motion ?? file).audio;
+    return JSON.stringify(file);
+  } catch { return text; /* esbuild reports it as JSON */ }
+}
+
 /** Shots an older project kept in mografy.json (the former Present mode's guess), used when the scene marks none. */
 function legacyShots(project: SceneProject): unknown[] {
   const shots = (project.slides as { shots?: unknown } | undefined)?.shots;
@@ -177,7 +187,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
       b.onLoad({ filter: /\.mografy$/ }, async args => {
         if (!inside(args.path)) return { errors: [{ text: `Outside project: ${args.path}` }] };
         sources.push(relative(root, args.path).split('\\').join('/'));
-        return { contents: overrideFiles.get(args.path) ?? await readFile(args.path, 'utf8'), loader: 'json' };
+        return { contents: withoutSound(overrideFiles.get(args.path) ?? await readFile(args.path, 'utf8')), loader: 'json' };
       });
       // Data files a scene imports, such as the timeline editor's scenes/timeline.json; submitted text wins over disk.
       b.onLoad({ filter: /\.json$/ }, async args => {
@@ -211,7 +221,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     ...clips.map((c, i) => `import clip${i} from ${JSON.stringify(resolve(root, c.file))};`),
     `const clips = [${clips.map((c, i) => `motionClip(clip${i}, ${JSON.stringify({ start: c.start, x: c.x, y: c.y, w: c.w, h: c.h, loop: c.loop, hidden: c.hidden })})`).join(', ')}];`,
     'const setupClips = async ctx => { for (const c of clips) await c.setup(ctx); };',
-    'const drawClips = (ctx, time) => { const native = ctx.canvas.canvas.getContext(\'2d\'); for (const c of clips) c.draw(native, time); };',
+    'const drawClips = (ctx, time) => { const native = ctx.canvas.canvas.getContext(\'2d\'); for (const c of clips) c.draw(native, time, ctx.output); };',
   ] : ['const drawClips = () => {};', 'const setupClips = async () => {};'];
   // Parts: built-in components placed on the film, one layer each, drawn over the scene (under Motion clips).
   const parts = motion || !hasTimeline ? [] : await timelineParts(timelineFile, overrideFiles, root);

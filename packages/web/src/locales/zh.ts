@@ -178,7 +178,6 @@ export const zh = {
   wsProjectsEmpty: '沒有專案', wsExamplesEmpty: '沒有範例', wsTemplatesEmpty: '沒有模板', wsTemplateUse: '在終端機執行，用這個模板開一個新專案：',
   wsShowcaseEmpty: '沒有 Showcase 影片', welcomeHint: '點擊左側的元件或專案，就會在這裡打開', welcomeWorkspace: '工作區',
   clipAdd: '加入 Mografy Motion 動畫…', clipFilesOnly: '這裡只能放 Mografy Motion 的 .mografy 檔。',
-  clipNoShaders: (names: string) => `還不會畫著色特效：${names}。`, clipNoBlur: (names: string) => `還不會畫動態模糊${names ? `：${names}` : ''}。`,
   clipNoFont: (names: string) => `拿不到字型 ${names}，文字會用別的字型顯示。`, clipLate: (names: string) => `影片太短，放不下 ${names}。先把影片加長，再加入一次。`,
   clipsTrack: '動畫片段', clipRemove: '移除片段', clipShow: '顯示片段', clipHide: '隱藏片段', clipDrag: '拖曳可移動開始時間，右鍵可移除', clipLayersOnly: '這支影片還沒有圖層，無法放片段。請 AI 先用 timeline() 宣告圖層。',
   // W5: the right panel's direct controls and the collapsed strip.

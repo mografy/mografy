@@ -17,12 +17,13 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 ### Added
 
 - **`npx mografy open <link>` opens an animation straight from Mografy Motion.** Copy the command in Motion (Export, Open Source) and paste it in the terminal or to Claude Code: the animation becomes a film in your workspace, also when the terminal is in another folder. Sending it again replaces that clip only. A link works once, for 10 minutes.
-- **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays.
+- **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays. A film made this way grows when an animation is added at its end or runs past it.
 - **Every Frame of a Motion file comes along.** Each is a clip of its own, one after the other; opening a newer file updates each Frame's clip and adds new Frames at the end.
+- **Sound in a Motion file goes on the film's own sound rows**, at the same moment as in Motion, where it can be moved, cut and turned down.
 
 ### Changed
 
-- **Motion clips are drawn by Mografy Motion's own renderer (WebAssembly)**, so they look as they do in Motion. Animations with film layers or subtracted shapes still use the older renderer. Shader effects and motion blur set in Motion are not drawn yet; the import says so.
+- **Motion clips are drawn by Mografy Motion's own renderer (WebAssembly)**, so they look as they do in Motion. That includes shader effects, motion blur, film layers and subtracted shapes. While playing, very heavy effects are drawn smaller to keep up; the paused picture and the export are always full size.
 - Every Motion clip has a row of its own on the timeline.
 - **Fonts come along on import**: the letters a Motion file uses are fetched from Google Fonts once and kept in the project, so the editor and the export look the same, also offline.
 

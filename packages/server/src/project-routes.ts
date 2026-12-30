@@ -63,9 +63,11 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
       response.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' }); response.end(jpg); return;
     }
     case 'POST /clips': {
-      // A .mografy file for the timeline's clip track. Returns a clip for each of its Frames.
+      // A .mografy file for the timeline's clip track, `at` a second of a film `length` long. Returns a clip for each of its Frames.
       const name = url.searchParams.get('name') ?? '';
-      const saved = await project.saveClips(name, await rawBody(request, 50 * 1024 * 1024)).catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
+      const at = Number(url.searchParams.get('at') ?? NaN), length = Number(url.searchParams.get('length') ?? NaN);
+      const place = at >= 0 && at <= length && length <= 3600 ? { at, length } : undefined;
+      const saved = await project.saveClips(name, await rawBody(request, 50 * 1024 * 1024), place).catch(error => { throw error instanceof ApiError ? error : new ApiError(400, 'INVALID', error instanceof Error ? error.message : String(error)); });
       return json(response, 200, saved);
     }
     case 'PUT /timeline': {

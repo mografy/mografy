@@ -9,7 +9,7 @@ import { paintColor } from './model/paint.ts';
 import { loopTime, sampleTimeline } from './model/timeline.ts';
 import type { MotionDoc } from './model/types.ts';
 import { drawFrame, prepareAssets, type Assets } from './render/canvas.ts';
-import { coreCanDraw, openCore, type CoreDrawing } from './core/draw.ts';
+import { openCore, type CoreDrawing } from './core/draw.ts';
 import { loadFontFor } from './model/fonts.ts';
 import { setFilmHost, type FilmHost, type FilmRequest } from './render/films.ts';
 import type { FilmSource } from './model/types.ts';
@@ -43,8 +43,8 @@ class LocalFilms implements FilmHost {
     return { canvas, rt, drawn: '' };
   }
   /** Loads every film of a document and gets it ready to draw (setup). */
-  async open(doc: MotionDoc) {
-    await Promise.all(Object.values(doc.films ?? {}).map(async f => { if (!this.stages.has(f)) this.stages.set(f, await this.stage(f, 1)); }));
+  async open(doc: MotionDoc, wide?: Map<string, number>) {
+    await Promise.all(Object.entries(doc.films ?? {}).map(async ([id, f]) => { if (!this.stages.has(f)) this.stages.set(f, await this.stage(f, (wide?.get(id) ?? f.width) / f.width)); }));
   }
   async fonts(doc: MotionDoc) {
     const jobs: Promise<unknown>[] = [];
@@ -142,53 +142,69 @@ export function motionScene(doc: MotionDoc, o: MotionSceneOptions = {}): SceneMo
 /** A Motion animation placed inside a film: where it sits (output fractions) and when it starts. */
 export interface ClipPlacement { start: number; x: number; y: number; w: number; h: number; loop?: boolean; hidden?: boolean }
 
+/** The part of the runtime's frame a clip reads: the output frame being made, or that the film is playing. */
+type Output = FrameContext['output'];
+/** How large a clip is drawn while it plays, when its full size takes too long. */
+const PLAY_SIZES = [1, .75, .5, .35, .25];
+// Taken before a frame may not read the clock: only how large a playing clip is drawn hangs on it, never an export.
+const clock = performance.now.bind(performance);
+
 /**
  * A .mografy animation drawn over a Mografy film (timeline clips). It renders on its own canvas at the size of its
  * box and is drawn onto the film, so its glass, blur and shadows stay inside it. Motion's own core draws it, from the
- * file as it is; only a file with something the core lacks (coreCanDraw) goes through the older Canvas renderer.
+ * file as it is. In a video it is drawn once per output frame, with the motion blur set in Motion: the film's own
+ * samples would blur it a second time.
  */
 export function motionClip(raw: unknown, place: ClipPlacement) {
-  const doc = readMotion(raw);
-  const baked = doc.mode === 'keyframes' ? undefined : bake(doc, doc.timeline.fps || 60);
-  const length = Math.max(1 / 60, motionDuration(doc));
-  let assets: Assets = new Map();
-  let surface: { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D } | null = null;
-  let core: CoreDrawing | null = null;
+  const doc = readMotion(raw), length = Math.max(1 / 60, motionDuration(doc));
+  let core: CoreDrawing | null = null, size = -1, slow = 0, quick = 0;
+  const box = (W: number, H: number) => {
+    const bw = place.w * W, bh = place.h * H, k = Math.min(bw / doc.width, bh / doc.height);
+    // Whole pixels, on whole pixels: anything between them would soften the picture. A box that differs from the Frame's
+    // shape by a hair is filled.
+    const side = (own: number, all: number) => Math.max(1, Math.round(all - own < 1.5 ? all : own));
+    const w = side(doc.width * k, bw), h = side(doc.height * k, bh);
+    return { w, h, x: Math.round(place.x * W + (bw - w) / 2), y: Math.round(place.y * H + (bh - h) / 2) };
+  };
   return {
     doc, length,
     async setup(ctx: SetupContext) {
-      if (coreCanDraw(raw)) {
-        core = await openCore(raw, { image: async src => (/^(data:|blob:)/i.test(src) ? createImageBitmap(await decode(src)) : ctx.loadImage(src)), font: loadFontFor });
-        return;
-      }
-      await openFilms(doc); assets = await prepareAssets(doc, { fonts: true, image: path => ctx.loadImage(path) });
+      const films = localFilms ??= new LocalFilms(), k = ctx.renderScale ?? 1;
+      core = await openCore(raw, {
+        image: async src => (/^(data:|blob:)/i.test(src) ? decode(src) : ctx.loadImage(src)), font: loadFontFor,
+        openFilms: (d, wide) => films.open(d as unknown as MotionDoc, wide), film: r => films.frame(r) as ReturnType<NonNullable<Parameters<typeof openCore>[1]['film']>>,
+      }, box(ctx.width * k, ctx.height * k).w);
     },
     /** Draws the clip at film time `time` onto the film's native context (device pixels). */
-    draw(native: CanvasRenderingContext2D, time: number) {
-      if (place.hidden) return;
-      const local = time - place.start;
+    draw(native: CanvasRenderingContext2D, time: number, output?: Output) {
+      if (place.hidden || !core) return;
+      const local = (output?.time ?? time) - place.start;
       if (local < 0 || (!place.loop && local > length)) return;
-      const W = native.canvas.width, H = native.canvas.height;
-      const bw = place.w * W, bh = place.h * H, k = Math.min(bw / doc.width, bh / doc.height);
-      const w = Math.max(1, Math.round(doc.width * k)), h = Math.max(1, Math.round(doc.height * k));
-      const x = place.x * W + (bw - w) / 2, y = place.y * H + (bh - h) / 2;
+      const { w, h, x, y } = box(native.canvas.width, native.canvas.height);
       // Played once it stops just before its end: a looping animation is back at its first frame there.
       const t = place.loop ? local % length : Math.min(local, length - 1e-4);
-      if (core) { lay(native, core.draw(loopTime(doc.timeline, t), w, h), x, y); return; }
-      if (!surface || surface.canvas.width !== w || surface.canvas.height !== h) {
-        const canvas = new OffscreenCanvas(w, h);
-        surface = { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true })! };
-      }
-      drawFrame(surface.ctx, doc, motionFrameAt(doc, t, baked), assets, k, doc.background === 'transparent' ? null : doc.background, undefined, { reuse: true });
-      lay(native, surface.canvas, x, y);
+      if (!output?.playing) { lay(native, core.draw(t, w, h, { fps: output?.fps }), x, y, w, h); return; }
+      const paint = (s: number) => { const began = clock(); core!.draw(t, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), { playing: true }); return clock() - began; };
+      /** The largest size that is quick enough, when a frame at `s` took `ms`. */
+      const fits = (ms: number, s: number) => { const i = PLAY_SIZES.findIndex(k => ms * (k / s) ** 2 <= 20); return i < 0 ? PLAY_SIZES.length - 1 : i; };
+      // Nothing known yet: a small frame first tells how long a full one would take.
+      if (size < 0) size = fits(paint(PLAY_SIZES.at(-1)!), PLAY_SIZES.at(-1)!);
+      const s = PLAY_SIZES[size]!, ms = paint(s);
+      lay(native, core.last, x, y, w, h);
+      // Smaller after two slow frames in a row, or at once after a very slow one. Larger again only after a while, or
+      // the picture would flicker between two sizes.
+      slow = ms > 60 ? 2 : ms > 20 ? slow + 1 : 0;
+      quick = size && ms * (PLAY_SIZES[size - 1]! / s) ** 2 < 8 ? quick + 1 : 0;
+      if (slow > 1) { size = Math.max(size, fits(ms, s)); slow = 0; }
+      else if (quick > 45) { size--; quick = 0; }
     },
   };
 }
 /** Puts a finished picture on the film, in device pixels. */
-function lay(native: CanvasRenderingContext2D, picture: OffscreenCanvas, x: number, y: number) {
+function lay(native: CanvasRenderingContext2D, picture: OffscreenCanvas, x: number, y: number, w: number, h: number) {
   native.save();
   native.setTransform(1, 0, 0, 1, 0, 0);
-  native.drawImage(picture, x, y);
+  if (picture.width === w && picture.height === h) native.drawImage(picture, x, y); else native.drawImage(picture, x, y, w, h);
   native.restore();
 }
 /** A picture inside the file. An <img> also reads SVG, which createImageBitmap does not read from a blob. */

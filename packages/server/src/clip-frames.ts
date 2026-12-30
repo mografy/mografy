@@ -1,16 +1,14 @@
 // A Mografy Motion file can hold several Frames. The open one lies at the top of the file, the others under `frames`
 // (the open one's place in that list is only its name). On a film's timeline each Frame is a clip of its own, so each
-// becomes a file of its own here; and what a film does not draw is found, to be said.
-interface Layer { name?: string; hidden?: boolean; shaders?: { off?: boolean }[]; motionBlur?: unknown }
+// becomes a file of its own here.
+interface Layer { name?: string; hidden?: boolean; }
 interface Body {
-  name?: string; width?: number; height?: number; layers?: Layer[]; timeline?: { duration?: number; loop?: string }; motionBlur?: unknown;
+  name?: string; width?: number; height?: number; layers?: Layer[]; timeline?: { duration?: number; loop?: string };
   frames?: (Partial<Body> & { id: string; name?: string })[]; frame?: string; links?: unknown; audio?: unknown; films?: unknown; [key: string]: unknown;
 }
 export interface MotionFile { motion?: Body; layers?: Layer[]; embed?: Record<string, unknown>; name?: string; [key: string]: unknown }
 
 export interface MotionFrame { id: string; name: string; data: Buffer; width: number; height: number; seconds: number }
-/** Something in the file that a film shows differently: `what`, and the layers or Frames it is about. */
-export interface MotionGap { what: 'shaders' | 'motionBlur'; names: string[] }
 
 /** What belongs to the whole file, not to the Frame that happens to be open. */
 const WHOLE = new Set(['frames', 'frame', 'format', 'version', 'v', 'springs', 'styles', 'films', 'tokens']);
@@ -37,13 +35,20 @@ export function frameOf(clip: Buffer): string {
   try { const file = JSON.parse(clip.toString('utf8')) as MotionFile; return ((file.motion ?? file) as Body).frame ?? ''; } catch { return ''; }
 }
 
-export function motionGaps(data: Buffer): MotionGap[] {
-  const file = JSON.parse(data.toString('utf8')) as MotionFile, body = (file.motion ?? file) as Body;
-  const layers = [body, ...(body.frames ?? [])].flatMap(b => b.layers ?? []).filter(l => !l.hidden);
-  const shaders = [...new Set(layers.filter(l => Array.isArray(l.shaders) && l.shaders.some(s => !s?.off)).map(l => l.name || '…'))];
-  const blurred = [...new Set(layers.filter(l => l.motionBlur).map(l => l.name || '…'))];
-  return [
-    ...(shaders.length ? [{ what: 'shaders' as const, names: shaders }] : []),
-    ...(blurred.length || [body, ...(body.frames ?? [])].some(b => b.motionBlur) ? [{ what: 'motionBlur' as const, names: blurred }] : []),
-  ];
+/** The sound a Frame plays: the file, the moment of its timeline it begins at, and how loud it is. */
+export interface MotionSound { name: string; data: Buffer; start: number; volume: number }
+const SOUNDS: Record<string, string> = { mpeg: 'mp3', mp3: 'mp3', wav: 'wav', 'x-wav': 'wav', wave: 'wav', mp4: 'm4a', 'x-m4a': 'm4a', m4a: 'm4a', aac: 'aac', ogg: 'ogg', flac: 'flac', 'x-flac': 'flac' };
+export function soundOf(frame: Buffer): MotionSound | undefined {
+  const file = JSON.parse(frame.toString('utf8')) as MotionFile, a = ((file.motion ?? file) as Body).audio as { src?: string; name?: string; start?: number; volume?: number } | undefined;
+  const m = /^data:audio\/([\w.+-]+)[^,]*;base64,(.+)$/s.exec(a?.src ?? ''), ext = m && SOUNDS[m[1]!.toLowerCase()];
+  if (!m || !ext) return undefined;
+  return { name: `${(a!.name ?? '').replace(/\.\w{2,4}$/, '').trim() || 'music'}.${ext}`, data: Buffer.from(m[2]!, 'base64'), start: Math.max(0, Number(a!.start) || 0), volume: Math.min(1, Math.max(0, a!.volume ?? 1)) };
+}
+/** That sound as a piece of the film's sound row, for a clip that starts at `at` and lasts `seconds`. Undefined when it would begin after the clip. */
+export function soundPiece(taken: readonly { id: string }[], file: string, sound: Pick<MotionSound, 'start' | 'volume'>, at: number, seconds: number) {
+  const round = (n: number) => Number(n.toFixed(4)), length = seconds - sound.start;
+  if (length <= 0) return undefined;
+  let n = 1;
+  while (taken.some(t => t.id === `au${n}`)) n++;
+  return { id: `au${n}`, file, from: 0, to: round(length), start: round(at + sound.start), volume: sound.volume, track: 'a1' };
 }

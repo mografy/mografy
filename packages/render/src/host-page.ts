@@ -127,16 +127,19 @@ class OutputPipeline {
     const done = new Promise<ArrayBuffer>((resolve, reject) => this.replies[i]!.push({ resolve, reject }));
     runtime.setVideo(videoFrames.get(k));
     const finish = () => worker.postMessage({ type: 'finish', settings: { glow: settings.glow, grain: settings.grain, seed: spec.seed, frame: k, dither: settings.dither } });
-    const mixed = spec.canvas === 'gpu' && GpuMixer.fits(settings.samples) ? this.mixed(k, settings) : undefined;
-    if (mixed) {
-      worker.postMessage({ type: 'mixed', width, height, space, ...mixed }, [mixed.data]);
-      finish();
-      return done;
-    }
-    const read = (t: number) => { runtime.render(Math.min(t, runtime.meta.duration)); return ctx.getImageData(0, 0, width, height).data; };
-    for (const { data, repeat } of frameSamples(outputSampleTimes(k, settings), read, width, settings.adaptiveSamples)) {
-      worker.postMessage({ type: 'add', width, height, space, data: data.buffer, repeat }, [data.buffer]);
-    }
+    runtime.setOutput({ time: k / settings.fps, fps: settings.fps });
+    try {
+      const mixed = spec.canvas === 'gpu' && GpuMixer.fits(settings.samples) ? this.mixed(k, settings) : undefined;
+      if (mixed) {
+        worker.postMessage({ type: 'mixed', width, height, space, ...mixed }, [mixed.data]);
+        finish();
+        return done;
+      }
+      const read = (t: number) => { runtime.render(Math.min(t, runtime.meta.duration)); return ctx.getImageData(0, 0, width, height).data; };
+      for (const { data, repeat } of frameSamples(outputSampleTimes(k, settings), read, width, settings.adaptiveSamples)) {
+        worker.postMessage({ type: 'add', width, height, space, data: data.buffer, repeat }, [data.buffer]);
+      }
+    } finally { runtime.setOutput(undefined); }
     finish();
     return done;
   }
@@ -218,6 +221,8 @@ const host = {
     const { runtime, canvas } = need(), d = runtime.meta.duration, ctx = canvas.getContext('2d')!;
     const times = Array.from({ length: 24 }, (_, i) => Math.min(d, Number((d * (i + .5) / 24).toFixed(3))));
     const measured: { time: number; ms: number; filters: number }[] = [];
+    // As the player shows them: a Motion clip that is slow to draw is drawn smaller there.
+    runtime.setOutput({ playing: true });
     const began = performance.now();
     for (const time of times) {
       const t0 = performance.now();
@@ -229,7 +234,7 @@ const host = {
     let created = 0;
     const repeat = measured.slice(0, 3);
     scope.OffscreenCanvas = class extends Native { constructor(w: number, h: number) { super(w, h); created++; } };
-    try { for (const m of repeat) runtime.render(m.time); } finally { scope.OffscreenCanvas = Native; }
+    try { for (const m of repeat) runtime.render(m.time); } finally { scope.OffscreenCanvas = Native; runtime.setOutput(undefined); }
     const ms = measured.map(m => m.ms).sort((a, b) => a - b), round = (n: number) => Math.round(n * 10) / 10;
     const worst = measured.reduce((a, b) => b.filters > a.filters ? b : a, measured[0]!);
     return {

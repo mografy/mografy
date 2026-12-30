@@ -17,3 +17,8 @@ test('each Frame of a file becomes a clip after the one before; what starts afte
   assert.deepEqual(late, ['C']);
   assert.equal(clipsFor([], [frame('', 4)], 'Shop', film, 0).clips[0]!.name, 'Shop');
 });
+
+test('the sound of a Frame is placed with its clip', () => {
+  const frame = { path: 'clips/a.mografy', name: 'A', width: 1920, height: 1080, seconds: 3, sound: { file: 'assets/tone.wav', start: .5, volume: .8 } };
+  assert.deepEqual(clipsFor([], [frame], 'A', film, 2, [{ id: 'au1', file: 'assets/x.wav', from: 0, to: 1, start: 0, volume: 1, track: 'a1' }]).audio, [{ id: 'au2', file: 'assets/tone.wav', from: 0, to: 2.5, start: 2.5, volume: .8, track: 'a1' }]);
+});
