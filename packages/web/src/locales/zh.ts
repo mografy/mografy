@@ -182,7 +182,7 @@ export const zh = {
   dvTitle: '交付', dvHelp: '把動畫放進網頁', dvHeading: '交付：放進網頁', dvPreparing: '正在準備檔案…', dvPreview: '在網頁上的樣子',
   dvStep1: '下載檔案', dvStep1Note: (file: string) => `把 ${file} 放進你的網頁資料夾，跟網頁檔放在一起。`, dvDownload: (size: string) => `下載（${size}）`,
   dvStep2: '貼上程式碼', dvStep2Note: '貼在網頁裡要放動畫的地方。', dvNoPage: '還沒有網頁？', dvNoPageNote: '這個資料夾裡已經有做好的網頁，整個資料夾上傳就能上線：', dvOpenPage: '打開網頁看看', dvRetry: '再試一次',
-  dvNotes: { music: '網頁版沒有聲音。需要配樂時，請匯出 MP4。', effects: '光暈和顆粒只會出現在匯出的影片，網頁版沒有。', heavy: '檔案比較大，手機要等一下才會出現。' },
+  dvNotes: { older: '動畫的程式目前有錯，這是上一個正常的版本。', music: '網頁版沒有聲音。需要配樂時，請匯出 MP4。', effects: '光暈和顆粒只會出現在匯出的影片，網頁版沒有。', heavy: '檔案比較大，手機要等一下才會出現。' },
   // W5: the right panel's direct controls and the collapsed strip.
   xTabFilm: '影片', xTabShot: '鏡頭', xTabMore: '進階', xNoShots: '這部片沒有分鏡。',
   xFilm: '整部影片',

@@ -1,5 +1,5 @@
 // Hand-off to a web page: the film playing in a small browser, its file to download and the two lines to paste.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
@@ -29,16 +29,18 @@ export function DeliverDialog({ session, version, projectDir, onClose }: { sessi
     setMade(null); setError('');
     deliver.current().then(result => { if (mine === request.current) setMade(result); }, e => { if (mine === request.current) setError(e instanceof Error ? e.message : String(e)); });
   }, []);
-  useEffect(() => { dialog.current?.showModal(); return () => { request.current++; }; }, []);
+  // Closed before it leaves the page, so the focus goes back to the button that opened it.
+  useLayoutEffect(() => { const box = dialog.current; box?.showModal(); return () => { request.current++; box?.close(); }; }, []);
   useEffect(prepare, [prepare, version, projectDir]);
   const url = (file: string) => apiPath(`files/${made!.path}/${file}`);
   return <dialog ref={dialog} className="export-dialog dv-dialog" aria-labelledby="deliver-title" onCancel={e => { e.preventDefault(); onClose(); }}
     onClick={e => { if (e.target !== e.currentTarget) return; const r = e.currentTarget.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose(); }}>
     <header className="export-header"><h2 id="deliver-title">{t.dvHeading}</h2><button type="button" className="icon-button" aria-label={t.close} title={t.close} onClick={onClose}><XIcon size={19} /></button></header>
     <div className="dv-body">
+      {/* Only to look at: a click or Tab into the page would take Escape away from the dialog. */}
       <figure className="dv-page">
         <div className="dv-bar" aria-hidden="true"><i /><i /><i /><span>{made ? made.files.page : ''}</span></div>
-        <div className="dv-view">{made ? <iframe title={t.dvPreview} src={url(made.files.page)} /> : <p role="status">{error ? '' : t.dvPreparing}</p>}</div>
+        <div className="dv-view">{made ? <iframe title={t.dvPreview} tabIndex={-1} src={url(made.files.page)} /> : <p role="status">{error ? '' : t.dvPreparing}</p>}</div>
       </figure>
       <div className="dv-steps">
         {error ? <div className="dv-error" role="alert"><p>{error}</p><button type="button" onClick={prepare}>{t.dvRetry}</button></div> : <>

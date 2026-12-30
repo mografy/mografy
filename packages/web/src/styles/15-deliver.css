@@ -6,7 +6,7 @@
 .dv-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
 .dv-bar span { margin-left: 8px; padding: 2px 12px; border-radius: 7px; background: var(--ui); color: var(--muted); font-size: 11.5px; min-height: 20px; }
 .dv-view { flex: 1; display: grid; }
-.dv-view iframe { width: 100%; height: 100%; border: 0; }
+.dv-view iframe { pointer-events: none; width: 100%; height: 100%; border: 0; }
 .dv-view p { place-self: center; margin: 0; color: var(--muted); font-size: 13px; }
 .dv-steps { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .dv-steps h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; font-size: 14.5px; font-weight: 600; }

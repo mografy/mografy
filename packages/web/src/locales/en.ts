@@ -193,5 +193,5 @@ export const en: Dict = {
   dvTitle: 'Hand off', dvHelp: 'Put the animation on a web page', dvHeading: 'Hand off to a web page', dvPreparing: 'Preparing the files…', dvPreview: 'On a web page',
   dvStep1: 'Download the file', dvStep1Note: (file: string) => `Put ${file} in your site’s folder, next to the page.`, dvDownload: (size: string) => `Download (${size})`,
   dvStep2: 'Paste the code', dvStep2Note: 'Paste it where the animation should be.', dvNoPage: 'No page yet?', dvNoPageNote: 'This folder already has a finished page. Upload the whole folder to publish it:', dvOpenPage: 'Open the page', dvRetry: 'Try again',
-  dvNotes: { music: 'The page has no sound. Export MP4 when you need the music.', effects: 'Glow and grain appear only in exported videos, not on the page.', heavy: 'The file is large, so a phone takes a moment to show it.' },
+  dvNotes: { older: 'The film has an error right now, so this is its last working version.', music: 'The page has no sound. Export MP4 when you need the music.', effects: 'Glow and grain appear only in exported videos, not on the page.', heavy: 'The file is large, so a phone takes a moment to show it.' },
 };

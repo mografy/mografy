@@ -110,7 +110,12 @@ function filmElement() {
       if (this.film || !this.isConnected) return;
       const { list, waiting } = films(), name = this.getAttribute('name');
       const film = name ? list.get(name) : list.values().next().value;
-      if (!film) { waiting.add(this.retry); return; }
+      if (!film) {
+        waiting.add(this.retry);
+        // Its script may still be on the way; say so only when the page is done and the film never came.
+        setTimeout(() => { if (waiting.has(this.retry)) console.warn(`<mografy-film name="${name}">: no film of that name on this page. Its script brings: ${[...list.keys()].join(', ')}`); }, 5000);
+        return;
+      }
       waiting.delete(this.retry);
       this.film = film;
       const { width, height, background, title } = film.data;

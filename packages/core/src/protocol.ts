@@ -94,8 +94,8 @@ export interface ProjectList {
   templates?: TemplateSummary[] | undefined;
 }
 
-/** What a film loses on a web page, for the person to read. */
-export type DeliveryNote = 'music' | 'effects' | 'heavy';
+/** What a film loses on a web page, for the person to read; `older`: the scene has an error now, so this is its last working version. */
+export type DeliveryNote = 'older' | 'music' | 'effects' | 'heavy';
 /** `mografy deliver`: the film as files for a web page. */
 export interface DeliveryResult {
   /** The film's name in the tag, and its script's file name without `.js`. */

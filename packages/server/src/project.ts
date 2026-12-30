@@ -464,10 +464,11 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
    */
   deliver(): Promise<DeliveryResult> {
     if (this.closed) return Promise.reject(new ApiError(503, 'CLOSED', 'Server is closing'));
-    const { project, build } = this.current();
+    const { project, build } = this.current(), older = !!this.error;
     const task = (async () => {
       const { script, page, ...made } = await deliverFilm(this.dir, structuredClone(project), build)
         .catch(error => { throw new ApiError(422, 'DELIVER', describe(error)); });
+      if (older) made.notes.unshift('older');
       const path = `renders/${made.name}-web`, folder = join(this.dir, 'renders', `${made.name}-web`), files = { script: `${made.name}.js`, page: 'index.html' };
       await this.run(async () => { await atomicWrite(join(folder, files.script), script); await atomicWrite(join(folder, files.page), page); });
       return { ...made, folder, path, files, size: Buffer.byteLength(script), gzip: gzipSync(script).length };

@@ -7,6 +7,7 @@ import { Project, findServer } from '@mografy/server';
 import { displayPath, requireProject } from '../paths.js';
 
 const NOTES: Record<DeliveryNote, string> = {
+  older: 'The film has an error right now, so this is its last working version. Fix it and deliver again.',
   music: 'The page plays the film without sound: its music and sound clips are left out. Export MP4 for a version with sound.',
   effects: 'Glow, grain and motion blur belong to exported videos; the page shows the film as the player does.',
   heavy: 'The script is large, so a phone will wait for it. Smaller pictures or models make it lighter; an MP4 is the other way.',

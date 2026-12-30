@@ -517,6 +517,9 @@ test('hand off: the film plays on a page in the dialog, with its file and the tw
   await waitFor(() => film.evaluate(e => (e as unknown as { currentTime: number }).currentTime > .2), 'the film plays');
   const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('link', { name: /^Download/ }).click()]);
   assert.equal(download.suggestedFilename(), 'first.js');
+  // The page in the dialog never takes the keyboard, so Escape always closes, and the focus goes back to the button.
+  await dialog.locator('.dv-view').click();
   await page.keyboard.press('Escape');
   assert.equal(await dialog.count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Hand off');
 });

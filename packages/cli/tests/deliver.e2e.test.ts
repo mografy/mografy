@@ -49,11 +49,12 @@ before(async () => {
 after(async () => { await browser?.close(); await rm(home, { recursive: true, force: true }); });
 
 test('the letters a film needs, from its code and data', () => {
-  const letters = filmCharacters(['var a = "\\u4ECA\\u5929 \\u{1F9CB} \\uD83D\\uDE00é"']);
-  for (const ch of ['今', '天', '🧋', '😀', 'é', 'É', '7', '，']) assert.ok(letters.includes(ch), ch);
+  const letters = filmCharacters(['var a = "\\u4ECA\\u5929 \\u{1F9CB} \\uD83D\\uDE00é \\xF1 o\\u0308"']);
+  for (const ch of ['今', '天', '🧋', '😀', 'é', 'É', 'ñ', 'ö', '7', '，']) assert.ok(letters.includes(ch), ch);
   assert.ok(!letters.includes('買'));
   assert.equal(unicodeRange('abcz今'), 'U+61-63,U+7a,U+4eca');
-  assert.equal(deliveryName('/w/My Film 2'), 'my-film-2'); assert.equal(deliveryName('/w/珍珠奶茶'), 'animation');
+  assert.equal(deliveryName('/w/My Film 2'), 'my-film-2'); assert.equal(deliveryName('/w/Café'), 'cafe');
+  assert.match(deliveryName('/w/珍珠奶茶'), /^animation-[0-9a-f]{4}$/); assert.notEqual(deliveryName('/w/珍珠奶茶'), deliveryName('/w/夏日特賣')); assert.match(deliveryName('/w/夏日 sale'), /^sale-[0-9a-f]{4}$/);
 });
 
 test('one small script and a page, with only what the film loads', async () => {
@@ -119,5 +120,16 @@ test('a film with video clips on its timeline is refused with the way out', asyn
   try {
     await writeFile(join(dir, 'scenes/timeline.json'), JSON.stringify({ video: [{ id: 'v', file: 'assets/a.mp4', start: 0, from: 0, to: 1 }] }));
     await assert.rejects(project.deliver(), /video clips[\s\S]*--preset share/);
+  } finally { await project.close(); }
+});
+
+test('while the scene has an error, the last working version is made and the person is told', async () => {
+  const dir = await film('mended', '#204060');
+  const project = await Project.open(dir); project.watch();
+  try {
+    assert.ok(!(await project.deliver()).notes.includes('older'));
+    await writeFile(join(dir, 'scenes/main.ts'), 'export const meta = ;');
+    for (let i = 0; i < 100 && !project.snapshot().error; i++) await new Promise(done => setTimeout(done, 100));
+    assert.equal((await project.deliver()).notes[0], 'older');
   } finally { await project.close(); }
 });

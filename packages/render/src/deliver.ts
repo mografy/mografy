@@ -1,5 +1,6 @@
 // Deliver a film to a web page: one script that holds the film, its letters and its pictures, and plays it with
 // <mografy-film>. A classic script, so the page also works when it is opened from disk by double-clicking.
+import { createHash } from 'node:crypto';
 import { basename, extname, join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -18,9 +19,15 @@ const FONT = /\.(ttf|otf|woff2?)$/i, TEXT = /\.(json|txt|csv|tsv|md|srt|vtt|svg)
 /** Above this a phone waits noticeably for the film. */
 const HEAVY = 4 * 1024 * 1024;
 
-/** A name that is safe in a URL, a file name and an attribute. */
+/**
+ * A name that is safe in a URL, a file name and an attribute. Letters it cannot keep (a Chinese title) leave a short code
+ * behind, so two such films still have names of their own and can share a page.
+ */
 export function deliveryName(projectDir: string) {
-  return basename(projectDir).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'animation';
+  const title = basename(projectDir).normalize('NFKD').toLowerCase();
+  const plain = title.replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (plain && !/[^\x00-\x7f]/.test(title.replace(/[^\p{L}\p{N}]/gu, ''))) return plain;
+  return `${plain || 'animation'}-${createHash('sha256').update(title).digest('hex').slice(0, 4)}`;
 }
 export const deliveryCode = (name: string) => `<script src="${name}.js" defer></script>\n<mografy-film name="${name}"></mografy-film>`;
 
@@ -30,12 +37,13 @@ const ALWAYS = Array.from({ length: 0x7f - 0x20 }, (_, i) => String.fromCharCode
 export function filmCharacters(texts: readonly string[]) {
   const seen = new Set(ALWAYS);
   for (const text of texts) {
-    // esbuild writes everything outside ASCII as \uXXXX.
-    const plain = text.replace(/\\u\{([\da-f]{1,6})\}|((?:\\u[\da-f]{4})+)/gi, (all, code: string | undefined, run: string | undefined) => {
+    // esbuild writes everything outside ASCII as \uXXXX, and accented Latin letters as \xXX.
+    const plain = text.replace(/\\x([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).replace(/\\u\{([\da-f]{1,6})\}|((?:\\u[\da-f]{4})+)/gi, (all, code: string | undefined, run: string | undefined) => {
       if (code) { const n = parseInt(code, 16); return n <= 0x10ffff ? String.fromCodePoint(n) : all; }
       return run!.replace(/\\u([\da-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
     });
-    for (const ch of plain) {
+    // A letter and its accent written as two characters are drawn with the one glyph a font has for both.
+    for (const ch of plain + plain.normalize('NFC')) {
       const n = ch.codePointAt(0)!;
       if (n < 0x20 || n >= 0xd800 && n < 0xe000 || seen.has(ch)) continue;
       seen.add(ch);
