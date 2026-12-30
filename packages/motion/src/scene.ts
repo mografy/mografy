@@ -246,9 +246,6 @@ export interface FilmFont { family: string; path: string; weight?: number | unde
 /** A shot's .mografy animation as pictures the size of the film; an edit shows without a new build. */
 function shotPicture(first: unknown, fonts: readonly FilmFont[]) {
   let raw = first, doc = readMotion(raw), core: CoreDrawing | undefined, play: ReturnType<typeof player>, scale = 1;
-  /** A family the page has already (the film's own fonts) is not asked for again. */
-  const font = (family: string | undefined, weight: number, text: string) =>
-    [...document.fonts].some(f => f.family.replace(/["']/g, '') === family) ? Promise.resolve() : loadFontFor(family, weight, text);
   /** A film is drawn at the output's own scale, as in its shot: pixel filters would look different at another. */
   const widest = (film: string, width: number) => Math.min(width, Math.round((doc.films?.[film]?.width ?? width) * Math.max(1, scale)));
   return {
@@ -257,7 +254,9 @@ function shotPicture(first: unknown, fonts: readonly FilmFont[]) {
       const films = localFilms ??= new LocalFilms(); scale = page.renderScale ?? 1;
       const bytes = await Promise.all(fonts.map(async f => ({ family: f.family, weight: f.weight ?? 400, bytes: new Uint8Array(await (await fetch(page.asset(f.path))).arrayBuffer()) })));
       core = await openCore(raw, {
-        image: async src => (/^(data:|blob:)/i.test(src) ? decode(src) : page.loadImage(src)), font, fonts: bytes,
+        image: async src => (/^(data:|blob:)/i.test(src) ? decode(src) : page.loadImage(src)),
+        // Only the film's own fonts: other letters use the device's, the same in the editor and in a video.
+        fonts: bytes,
         openFilms: (_, wide) => films.open(doc, new Map([...wide].map(([film, width]) => [film, widest(film, width)]))),
         film: r => { const source = doc.films?.[r.film]; return source ? films.frame({ ...r, source, width: widest(r.film, r.width) }) as OffscreenCanvas | null : null; },
       }, page.width * scale);
