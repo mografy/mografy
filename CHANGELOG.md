@@ -14,7 +14,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ## Mografy Triangulum v0.2.0 — 2026-12-30
 
-Shots can now be edited as layers and keyframes, beside the editor as it was.
+Shots can now be edited as layers and keyframes, and animations made in Mografy Motion open as films. The editor and its shots work as before.
 
 ### Added
 
@@ -27,8 +27,6 @@ Shots can now be edited as layers and keyframes, beside the editor as it was.
 - **Add layers and Three.js models.** Text, rectangles, ellipses and stars, and six ready-made models (can, bottle, bouquet, gift, phone, star) that turn with keyframes.
 - **3D is a layer too.** Three.js, pictures, glass and pixel filters stay one layer drawn by the film's code; it can be moved, scaled, turned and faded between the other layers.
 - **A shot can go to Mografy Motion.** The panel's download button gives it as a `.mografy` file. Both draw with the same Rust core.
-
-- **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays.
 
 ### Changed
 
