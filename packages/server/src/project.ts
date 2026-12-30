@@ -4,9 +4,9 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, joins, blinks, pointerProblems, contrastProblems, straightCuts, launchGates, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
+import { keyframeFile, KEYFRAMES_FILE, shotSpans, outputFrameCount, projectPatchSchema, timelineEditsSchema, reconcileParams, resolveParams, sceneRuntimeKey, smoothness, holdMotion, crossings, deadTime, joins, blinks, pointerProblems, contrastProblems, straightCuts, launchGates, normalizeKeyframes, normalizeTimeline, validateSceneProject, manifestOf } from '@mografy/core';
 import type { ExportRequest, GateReport, TimelineEdits, ParameterIssue, ParameterValues, ProjectPatch, SceneError, SceneInfo, SceneProject, Smoothness, Snapshot, ServerEvent } from '@mografy/core';
-import { buildScene, renderReview, SceneHost, TIMELINE_FILE } from '@mografy/render';
+import { buildScene, renderReview, SceneHost, shotKeyframes, TIMELINE_FILE } from '@mografy/render';
 import type { SharedBrowsers } from '@mografy/render';
 import type { Cell, SceneBuild } from '@mografy/render';
 import { atomicWrite, queueProjectWrite, readJson, saveAsset, saveClips, sha256, sourcePath } from './files.js';
@@ -93,7 +93,7 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
   snapshot(): Snapshot {
     return structuredClone({
       sequence: this.sequence, url: this.url, projectDir: this.dir, revision: sha256(this.raw),
-      project: this.project, scene: this.scene, error: this.error, issues: this.issues,
+      project: this.project, scene: this.scene, keyframes: (this.scene && this.builds.get(this.scene.version)?.keyframes) ?? null, error: this.error, issues: this.issues,
       state: this.state, render: this.jobs.status, thumbnail: this.thumbnail, thumbnailWanted: !!this.scene && this.thumbMissing === `${this.scene.version} ${sha256(this.raw)}`, builtIn: isBuiltIn(this.dir), mcp: mcpTarget(this.dir), welcome: this.welcome,
     });
   }
@@ -122,10 +122,11 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
   }
 
   /** Compile and trial-render in Chromium. Nothing is published or written here. */
-  private async prepare(project: SceneProject, overrides?: Record<string, string>, opening = false) {
+  private async prepare(project: SceneProject, overrides?: Record<string, string>, opening = false, sameLook = false) {
     const build = await buildScene(this.dir, project, overrides);
     const key = sceneRuntimeKey(build.version, project);
-    const known = this.preparedKey === key ? this.scene : undefined;
+    // An edit inside a keyframe version changes no code: the film describes itself as before, and is tried out later.
+    const known = this.preparedKey === key || (sameLook && this.scene?.look === build.look) ? this.scene ?? undefined : undefined;
     // Opening a project used to trial-render the unchanged build again in headless Chromium, whose WebGL is software
     // (SwiftShader): 3D films took many seconds to switch to. A build that already passed keeps its result on disk;
     // any source or settings change gives a new key, so edits are always trial-rendered.
@@ -302,6 +303,44 @@ export class Project extends EventEmitter<{ event: [ServerEvent] }> {
       const { changed } = await this.commit(project, prepared, 'update');
       this.publish(changed ? 'scene' : 'project', clientId);
       return { version: this.scene!.version, changed };
+    });
+  }
+
+  /**
+   * Make the keyframe version of a shot from the film's code as it is now, and play it. The film itself is not
+   * touched: turning the keyframe version off (`playKeyframes`) shows it exactly as before.
+   */
+  async makeKeyframes(shot: string, clientId?: string) {
+    const { project, scene } = this.current(), span = shotSpans(scene.meta).find(s => s.id === shot);
+    if (!span) throw new ApiError(404, 'NO_SHOT', `This film has no ${shot}.`);
+    const made = await shotKeyframes(this.host, project, shot, span.title || project.name).catch(error => { throw new ApiError(422, 'KEYFRAMES', describe(error)); });
+    await this.writeKeyframes(list => ({ on: true, shots: [...new Set([...list.shots, shot])] }), { [keyframeFile(shot)]: made.text }, clientId);
+    return { shot, layers: made.layers, keys: made.keys, kept: made.kept };
+  }
+  /** Save an edited keyframe version. */
+  saveKeyframes(shot: string, text: string, clientId?: string) {
+    if (!this.snapshot().keyframes?.shots.includes(shot)) return Promise.reject(new ApiError(409, 'NO_KEYFRAMES', `${shot} has no keyframe version yet.`));
+    return this.writeKeyframes(list => list, { [keyframeFile(shot)]: text }, clientId);
+  }
+  /** Which version the player, checks and exports show. */
+  playKeyframes(on: boolean, clientId?: string) { return this.writeKeyframes(list => ({ ...list, on }), {}, clientId); }
+
+  private writeKeyframes(change: (list: { on: boolean; shots: string[] }) => { on: boolean; shots: string[] }, docs: Record<string, string>, clientId?: string) {
+    return this.run(async () => {
+      const list = normalizeKeyframes(await readJson(join(this.dir, KEYFRAMES_FILE)));
+      const files = { ...docs, [KEYFRAMES_FILE]: JSON.stringify(change(list), null, 2) + '\n' };
+      const { raw, project } = await this.readManifest().catch(error => { throw new ApiError(422, 'MANIFEST', describe(error)); });
+      this.raw = raw;
+      const prepared = await this.prepare(project, files, false, true).catch(error => { throw new ApiError(422, 'SCENE_ERROR', describe(error)); });
+      for (const [path, text] of Object.entries(files)) {
+        const file = join(this.dir, path);
+        if (await readFile(file, 'utf8').catch(() => undefined) !== text) await atomicWrite(file, text);
+      }
+      const known = this.preparedKey === prepared.key;
+      const { changed } = await this.commit(project, prepared, 'update');
+      this.publish(changed ? 'scene' : 'project', clientId);
+      if (!known) this.verifyLater(prepared.build, project, prepared.key);
+      return { version: this.scene!.version };
     });
   }
 

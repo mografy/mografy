@@ -209,7 +209,7 @@
 .surround.zoomed { overflow: auto; place-items: safe center; }
 .surround.zoomed .stage { cursor: grab; flex: none; }
 .surround.zoomed .stage:active { cursor: grabbing; }
-.stage-grip { position: absolute; z-index: 2; width: 16px; height: 16px; opacity: 0; transition: opacity .12s; touch-action: none; border: 0 solid var(--signal); }
+.stage-grip { position: absolute; z-index: 3; width: 16px; height: 16px; opacity: 0; transition: opacity .12s; touch-action: none; border: 0 solid var(--signal); }
 .stage:hover .stage-grip, .stage-grip:active { opacity: 1; }
 .stage-grip.nw { left: -3px; top: -3px; border-width: 3px 0 0 3px; cursor: nwse-resize; }
 .stage-grip.ne { right: -3px; top: -3px; border-width: 3px 3px 0 0; cursor: nesw-resize; }

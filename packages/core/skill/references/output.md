@@ -16,6 +16,8 @@ MP4, WebM and MOV exports have landscape 1280 × 720 / 1920 × 1080 and portrait
 
 ## Export
 
+An export follows the version the film is playing: with `"on": true` in `scenes/keyframes.json`, shots that have a keyframe version are exported from it ([layers.md](layers.md#the-keyframes-panel)).
+
 Export with `npx mografy export [project] --format mp4|webm|mov|lottie|svga`, or `--preset share|high|fast|master`: `share` is H.264 for any player, `high` H.265 10-bit in software (what the default, `encoding: auto`, does off the Mac; on a Mac the default is the hardware encoder), `fast` the hardware H.265 encoder (VideoToolbox, NVENC, Quick Sync, AMF; software fallback), `master` ProRes 422 HQ in a MOV for editing. Ask which when the destination is unclear: a website, Firefox or an unknown Windows PC needs `share`. The command prints capture and encoding or packaging progress and writes the finished file under `renders/`. Press Ctrl+C to cancel a CLI export. When `npx mografy dev` is running, player exports also print progress in that terminal and can be stopped with `npx mografy export [project] --cancel`. Batch export: `npx mografy export <project> <project>...` or `npx mografy export --all [folder]` (default: the projects folder; `_`-prefixed folders skipped) exports each in turn with the same options, skips past failures and prints a summary; in the player, **Batch** next to **Export** opens the same as a dialog (format, encoder, resolution Own/720p/1080p by shorter side, frame rate, Use less memory). Export only when the user asks for a file.
 
 ## Export details

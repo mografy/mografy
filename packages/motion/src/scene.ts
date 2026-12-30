@@ -18,33 +18,63 @@ import type { FilmSource } from './model/types.ts';
 // A document exported from a Mografy film carries that film's compiled scene (`films`). In Mografy the scene runs
 // right here, next to this one, as any project's scene does: each film draws on a canvas of its own, at exactly the
 // time the frame asks for, so motion blur samples, review sheets and exports see the real film.
-interface FilmModule { scene: SceneModule; createSceneRuntime(canvas: HTMLCanvasElement | OffscreenCanvas, scene: SceneModule, options: Record<string, unknown>): Promise<{ meta: { duration: number }; renderScale: number; render(time: number, values?: unknown, only?: { layers: string[]; background?: boolean }): void; dispose(): void }> }
-interface FilmStage { canvas: HTMLCanvasElement | OffscreenCanvas; rt: Awaited<ReturnType<FilmModule['createSceneRuntime']>>; drawn: string; upgrading?: boolean }
+interface FilmModule { scene: SceneModule & { /** The film the shot is from, and a moment of its shot `i` in it (see buildScene). */ wholeFilm?: SceneModule; shotTime?: (i: number, time: number) => number }; createSceneRuntime(canvas: HTMLCanvasElement | OffscreenCanvas, scene: SceneModule, options: Record<string, unknown>): Promise<{ meta: { duration: number }; renderScale: number; render(time: number, values?: unknown, only?: { layers: string[]; background?: boolean }): void; dispose(): void }> }
+interface FilmStage { mod: FilmModule; canvas: HTMLCanvasElement | OffscreenCanvas; rt: Awaited<ReturnType<FilmModule['createSceneRuntime']>>; drawn: string; upgrading?: boolean }
 class LocalFilms implements FilmHost {
-  private mods = new Map<FilmSource, Promise<FilmModule>>();
-  private stages = new Map<FilmSource, FilmStage>();
+  private mods = new Map<string, Promise<FilmModule>>();
+  private stages = new Map<string, FilmStage>();
+  /**
+   * The shots of one film carry the same code after the line with their number: they share one stage, because a page may
+   * only hold about 16 3D contexts and the browser throws away the oldest.
+   */
+  private keys = new Map<FilmSource, { key: string; code: string; shot: number }>();
+  private keyOf(f: FilmSource) {
+    let k = this.keys.get(f);
+    if (!k) {
+      const shot = /^const MOGRAFY_SHOT = (\d+);\n/.exec(f.code), code = shot ? f.code.slice(shot[0].length) : f.code;
+      const { name: _n, duration: _d, layers: _l, code: _c, assets, ...look } = f;
+      const parts = [code, JSON.stringify(look), ...Object.entries(assets ?? {}).flat()];
+      this.keys.set(f, k = { key: parts.join('\0'), code: f.code, shot: shot ? Number(shot[1]) : -1 });
+    }
+    return k;
+  }
   private faces = new Map<string, Promise<unknown>>();
   private mod(f: FilmSource) {
-    let m = this.mods.get(f);
+    const { key } = this.keyOf(f);
+    let m = this.mods.get(key);
     if (!m) {
       const url = URL.createObjectURL(new Blob([f.code], { type: 'text/javascript' }));
       m = import(/* @vite-ignore */ url) as Promise<FilmModule>;
-      this.mods.set(f, m);
+      this.mods.set(key, m);
     }
     return m;
   }
+  private scripts = new Map<string, string>();
+  private script(url: string) {
+    let made = this.scripts.get(url);
+    if (!made) { made = URL.createObjectURL(new Blob([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'text/javascript' })); this.scripts.set(url, made); }
+    return made;
+  }
   private async stage(f: FilmSource, scale: number): Promise<FilmStage> {
     const mod = await this.mod(f);
+    // The editor's page lets a film import a script (Three.js) from its own memory, not from a data: address.
+    const assetUrls = Object.fromEntries(Object.entries(f.assets ?? {}).map(([path, url]) => [path, /^data:text\/javascript;base64,/.test(url) ? this.script(url) : url]));
     const canvas = typeof OffscreenCanvas !== 'undefined' && typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
-    const rt = await mod.createSceneRuntime(canvas, mod.scene, {
-      seed: f.seed, params: f.params ?? {}, fonts: f.fonts ?? [], assetUrls: f.assets ?? {}, colors: f.colors,
+    const rt = await mod.createSceneRuntime(canvas, mod.scene.wholeFilm ?? mod.scene, {
+      seed: f.seed, params: f.params ?? {}, fonts: f.fonts ?? [], assetUrls, colors: f.colors,
       aspectRatio: f.aspectRatio, audio: f.beat, renderScale: Math.min(4, Math.max(0.25, scale)), guard: false,
     });
-    return { canvas, rt, drawn: '' };
+    return { mod, canvas, rt, drawn: '' };
   }
+  private opening = new Map<string, Promise<void>>();
   /** Loads every film of a document and gets it ready to draw (setup). */
   async open(doc: MotionDoc, wide?: Map<string, number>) {
-    await Promise.all(Object.entries(doc.films ?? {}).map(async ([id, f]) => { if (!this.stages.has(f)) this.stages.set(f, await this.stage(f, (wide?.get(id) ?? f.width) / f.width)); }));
+    await Promise.all(Object.entries(doc.films ?? {}).map(([id, f]) => {
+      const { key } = this.keyOf(f);
+      let job = this.opening.get(key);
+      if (!job) { job = this.stage(f, (wide?.get(id) ?? f.width) / f.width).then(st => { this.stages.set(key, st); }); this.opening.set(key, job); job.catch(() => this.opening.delete(key)); }
+      return job;
+    }));
   }
   async fonts(doc: MotionDoc) {
     const jobs: Promise<unknown>[] = [];
@@ -63,17 +93,18 @@ class LocalFilms implements FilmHost {
     await Promise.all(jobs);
   }
   frame(req: FilmRequest) {
-    const st = this.stages.get(req.source);
+    const { key: film, shot } = this.keyOf(req.source), st = this.stages.get(film);
     if (!st) return null;
     // A larger output than the stage was made for (a 4K export): a sharper stage replaces it once it is ready.
     const want = Math.min(4, req.width / req.source.width);
     if (want > st.rt.renderScale * 1.05 && !st.upgrading) {
       st.upgrading = true;
-      void this.stage(req.source, want).then(next => { const old = this.stages.get(req.source); this.stages.set(req.source, next); try { old?.rt.dispose(); } catch { /* already gone */ } }).catch(() => { /* keep the smaller one */ });
+      void this.stage(req.source, want).then(next => { const old = this.stages.get(film); this.stages.set(film, next); try { old?.rt.dispose(); } catch { /* already gone */ } }).catch(() => { /* keep the smaller one */ });
     }
-    const key = `${req.layers ? req.layers.join(',') : '*'}|${req.background ? 1 : 0}|${req.time}`;
+    const inShot = st.mod.scene.shotTime, time = inShot && shot >= 0 ? inShot(shot, Math.min(req.source.duration, Math.max(0, req.time))) : req.time;
+    const key = `${req.layers ? req.layers.join(',') : '*'}|${req.background ? 1 : 0}|${time}`;
     if (st.drawn !== key) {
-      st.rt.render(Math.min(st.rt.meta.duration, Math.max(0, req.time)), undefined, req.layers ? { layers: req.layers, background: req.background } : undefined);
+      st.rt.render(Math.min(st.rt.meta.duration, Math.max(0, time)), undefined, req.layers ? { layers: req.layers, background: req.background } : undefined);
       st.drawn = key;
     }
     return st.canvas as CanvasImageSource;
@@ -149,6 +180,26 @@ const PLAY_SIZES = [1, .75, .5, .35, .25];
 // Taken before a frame may not read the clock: only how large a playing clip is drawn hangs on it, never an export.
 const clock = performance.now.bind(performance);
 
+/** Draws an animation while it plays: smaller when its full size takes too long. */
+function player(core: CoreDrawing) {
+  let size = -1, slow = 0, quick = 0;
+  return (t: number, w: number, h: number) => {
+    const paint = (s: number) => { const began = clock(); core.draw(t, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), { playing: true }); return clock() - began; };
+    /** The largest size that is quick enough, when a frame at `s` took `ms`. */
+    const fits = (ms: number, s: number) => { const i = PLAY_SIZES.findIndex(k => ms * (k / s) ** 2 <= 20); return i < 0 ? PLAY_SIZES.length - 1 : i; };
+    // Nothing known yet: a small frame first tells how long a full one would take.
+    if (size < 0) size = fits(paint(PLAY_SIZES.at(-1)!), PLAY_SIZES.at(-1)!);
+    const s = PLAY_SIZES[size]!, ms = paint(s);
+    // Smaller after two slow frames in a row, or at once after a very slow one. Larger again only after a while, or
+    // the picture would flicker between two sizes.
+    slow = ms > 60 ? 2 : ms > 20 ? slow + 1 : 0;
+    quick = size && ms * (PLAY_SIZES[size - 1]! / s) ** 2 < 8 ? quick + 1 : 0;
+    if (slow > 1) { size = Math.max(size, fits(ms, s)); slow = 0; }
+    else if (quick > 45) { size--; quick = 0; }
+    return core.last;
+  };
+}
+
 /**
  * A .mografy animation drawn over a Mografy film (timeline clips). It renders on its own canvas at the size of its
  * box and is drawn onto the film, so its glass, blur and shadows stay inside it. Motion's own core draws it, from the
@@ -157,7 +208,7 @@ const clock = performance.now.bind(performance);
  */
 export function motionClip(raw: unknown, place: ClipPlacement) {
   const doc = readMotion(raw), length = Math.max(1 / 60, motionDuration(doc));
-  let core: CoreDrawing | null = null, size = -1, slow = 0, quick = 0;
+  let core: CoreDrawing | null = null, play: ReturnType<typeof player>;
   const box = (W: number, H: number) => {
     const bw = place.w * W, bh = place.h * H, k = Math.min(bw / doc.width, bh / doc.height);
     // Whole pixels, on whole pixels: anything between them would soften the picture. A box that differs from the Frame's
@@ -174,6 +225,7 @@ export function motionClip(raw: unknown, place: ClipPlacement) {
         image: async src => (/^(data:|blob:)/i.test(src) ? decode(src) : ctx.loadImage(src)), font: loadFontFor,
         openFilms: (d, wide) => films.open(d as unknown as MotionDoc, wide), film: r => films.frame(r) as ReturnType<NonNullable<Parameters<typeof openCore>[1]['film']>>,
       }, box(ctx.width * k, ctx.height * k).w);
+      play = player(core);
     },
     /** Draws the clip at film time `time` onto the film's native context (device pixels). */
     draw(native: CanvasRenderingContext2D, time: number, output?: Output) {
@@ -183,20 +235,79 @@ export function motionClip(raw: unknown, place: ClipPlacement) {
       const { w, h, x, y } = box(native.canvas.width, native.canvas.height);
       // Played once it stops just before its end: a looping animation is back at its first frame there.
       const t = place.loop ? local % length : Math.min(local, length - 1e-4);
-      if (!output?.playing) { lay(native, core.draw(t, w, h, { fps: output?.fps }), x, y, w, h); return; }
-      const paint = (s: number) => { const began = clock(); core!.draw(t, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), { playing: true }); return clock() - began; };
-      /** The largest size that is quick enough, when a frame at `s` took `ms`. */
-      const fits = (ms: number, s: number) => { const i = PLAY_SIZES.findIndex(k => ms * (k / s) ** 2 <= 20); return i < 0 ? PLAY_SIZES.length - 1 : i; };
-      // Nothing known yet: a small frame first tells how long a full one would take.
-      if (size < 0) size = fits(paint(PLAY_SIZES.at(-1)!), PLAY_SIZES.at(-1)!);
-      const s = PLAY_SIZES[size]!, ms = paint(s);
-      lay(native, core.last, x, y, w, h);
-      // Smaller after two slow frames in a row, or at once after a very slow one. Larger again only after a while, or
-      // the picture would flicker between two sizes.
-      slow = ms > 60 ? 2 : ms > 20 ? slow + 1 : 0;
-      quick = size && ms * (PLAY_SIZES[size - 1]! / s) ** 2 < 8 ? quick + 1 : 0;
-      if (slow > 1) { size = Math.max(size, fits(ms, s)); slow = 0; }
-      else if (quick > 45) { size--; quick = 0; }
+      lay(native, output?.playing ? play(t, w, h) : core.draw(t, w, h, { fps: output?.fps }), x, y, w, h);
+    },
+  };
+}
+
+/** A font of the film, for the core: a project file. */
+export interface FilmFont { family: string; path: string; weight?: number | undefined }
+
+/** A shot's .mografy animation as pictures the size of the film; an edit shows without a new build. */
+function shotPicture(first: unknown, fonts: readonly FilmFont[]) {
+  let raw = first, doc = readMotion(raw), core: CoreDrawing | undefined, play: ReturnType<typeof player>, scale = 1;
+  /** A family the page has already (the film's own fonts) is not asked for again. */
+  const font = (family: string | undefined, weight: number, text: string) =>
+    [...document.fonts].some(f => f.family.replace(/["']/g, '') === family) ? Promise.resolve() : loadFontFor(family, weight, text);
+  /** A film is drawn at the output's own scale, as in its shot: pixel filters would look different at another. */
+  const widest = (film: string, width: number) => Math.min(width, Math.round((doc.films?.[film]?.width ?? width) * Math.max(1, scale)));
+  return {
+    get raw() { return raw; }, get length() { return Math.max(1 / 60, motionDuration(doc)); },
+    async setup(page: SetupContext) {
+      const films = localFilms ??= new LocalFilms(); scale = page.renderScale ?? 1;
+      const bytes = await Promise.all(fonts.map(async f => ({ family: f.family, weight: f.weight ?? 400, bytes: new Uint8Array(await (await fetch(page.asset(f.path))).arrayBuffer()) })));
+      core = await openCore(raw, {
+        image: async src => (/^(data:|blob:)/i.test(src) ? decode(src) : page.loadImage(src)), font, fonts: bytes,
+        openFilms: (_, wide) => films.open(doc, new Map([...wide].map(([film, width]) => [film, widest(film, width)]))),
+        film: r => { const source = doc.films?.[r.film]; return source ? films.frame({ ...r, source, width: widest(r.film, r.width) }) as OffscreenCanvas | null : null; },
+      }, page.width * scale);
+      play = player(core);
+    },
+    async update(next: unknown) {
+      const films = doc.films;
+      raw = next; doc = readMotion(next);
+      // The same compiled film stays open: an edit of a layer must not set it up again.
+      for (const id in doc.films) if (films?.[id]?.code === doc.films[id]!.code) doc.films[id] = films[id]!;
+      await core!.update(raw);
+    },
+    // Never with the core's own motion blur: in a video the film's samples blur the shot, as they blur its code.
+    at: (t: number, w: number, h: number, playing: boolean) => playing ? play(t, w, h) : core!.draw(t, w, h, { playing: true }),
+  };
+}
+
+/** Which shots of a film have a keyframe version, by shot id, and whether the film plays them. */
+export interface KeyframeState { on: boolean; docs: Record<string, unknown> }
+
+/**
+ * The keyframe version of a film's shots (scenes/keyframes.json): each a .mografy animation as long as its shot, drawn
+ * in place of the shot while `on`. The film's own code stays as it is and draws every other shot.
+ */
+export function keyframeShots(state: KeyframeState, fonts: readonly FilmFont[] = []) {
+  const shots = new Map<string, ReturnType<typeof shotPicture>>();
+  let on = state.on, ctx: SetupContext | undefined, last: Promise<unknown> = Promise.resolve();
+  const put = async (id: string, raw: unknown) => {
+    const known = shots.get(id);
+    if (known) { if (known.raw !== raw) await known.update(raw); return; }
+    const picture = shotPicture(raw, fonts);
+    await picture.setup(ctx!); shots.set(id, picture);
+  };
+  return {
+    async setup(page: SetupContext) { ctx = page; for (const [id, raw] of Object.entries(state.docs)) await put(id, raw); },
+    /** The editor's live state: shows an edit without a new build. Resolves when the next frame draws it. */
+    set(next: Partial<KeyframeState>) {
+      if (next.on !== undefined) on = next.on;
+      const job = last.then(async () => { for (const [id, raw] of Object.entries(next.docs ?? {})) await put(id, raw); });
+      last = job.catch(() => {});
+      return job;
+    },
+    /** Draws shot `id` at `progress` (0–1 of its length) and says so; false when the film's code draws it. */
+    draw(film: FrameContext, id: string | undefined, progress: number) {
+      const picture = on && id ? shots.get(id) : undefined;
+      if (!picture) return false;
+      const native = film.canvas.canvas.getContext('2d') as CanvasRenderingContext2D;
+      // Through the current transform, so a shot's enter and exit motion (drawShot) apply to it too.
+      native.drawImage(picture.at(Math.min(Math.max(0, progress) * picture.length, picture.length - 1e-4), native.canvas.width, native.canvas.height, !!film.output?.playing), 0, 0, film.width, film.height);
+      return true;
     },
   };
 }

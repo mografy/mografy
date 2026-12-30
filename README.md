@@ -92,6 +92,7 @@ Every film is a project in `projects/`: the agent creates one when you ask, or r
 | **Projects** (left) | Search, recent projects, built-in components; `P` hides it |
 | **Preview** | Play, step frames (arrows) or beats (⇧ arrows), loop (`L`), safe-area guides (`G`), zoom, full screen (`F`) |
 | **Timeline** | One row per layer. Drag a layer to move it, drag its ends to trim it; right-click to rename, duplicate, hide, lock, change motions. Changes snap to beats, the playhead and other layers (hold ⌘ to turn snapping off), and undo works. |
+| **Keyframes** (left rail) | Turns the shot under the playhead into layers and keyframes: pick a layer in the picture or on the timeline, drag it, change its values in the cards under the picture or in the code beside it, move its keyframes and set the speed between them. Add text, shapes and Three.js models. *Back to the original* plays the film as its code draws it again; both versions stay, and an export follows the one the film is playing. |
 | **Inspector** (right) | The selected layer, subtitles, the scene's colours and controls, effects (glow, grain) and audio |
 | **Export / Batch** | Export the open film, or queue several films at once |
 
@@ -202,7 +203,7 @@ codex mcp add mografy -- npx mografy mcp
 ```text
 my-film/
   mografy.json        scene entry, aspect ratio, colours, fonts, audio, render and review settings
-  scenes/             the film's code; timeline.json holds your timeline edits
+  scenes/             the film's code; timeline.json holds your timeline edits, keyframes/ the keyframe versions of shots
   style.md            the film's design and motion decisions (optional)
   assets/             images, fonts and audio
   storyboards/        plans and visual boards

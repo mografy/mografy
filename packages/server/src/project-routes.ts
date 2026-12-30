@@ -2,13 +2,24 @@ import { projectPaths } from '@mografy/render/fs-util';
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { projectFile } from '@mografy/render';
-import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, gatesRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, timelineRequestSchema, partRequestSchema } from '@mografy/core';
+import { modelFilm, projectFile } from '@mografy/render';
+import { KEYFRAME_MODELS } from '@mografy/core';
+import type { KeyframeModel } from '@mografy/core';
+import { installation } from './installation.js';
+import { apiPath, PROJECT_HEADER, cancelRenderRequestSchema, exportRequestSchema, keyframesModelSchema, keyframesRequestSchema, keyframesSwitchSchema, gatesRequestSchema, playheadRequestSchema, projectPatchEnvelopeSchema, seekRequestSchema, sheetRequestSchema, sourceRequestSchema, timelineRequestSchema, partRequestSchema } from '@mografy/core';
 import { ApiError, Project } from './project.js';
 import { body, json, num, rawBody, sendFile } from './http-io.js';
 import { sheetPlan } from './sheet-plan.js';
 import { clipPeaks, clipThumbs, listVideos, prepareVideoUpload } from './videos.js';
 import { addComponentFiles, listAssets } from './rail.js';
+
+/** Building a model takes a moment (Three.js goes into it), and it is the same for every project. */
+const models = new Map<KeyframeModel, ReturnType<typeof modelFilm>>();
+function keyframeModel(model: KeyframeModel) {
+  let film = models.get(model);
+  if (!film) { film = modelFilm(join(installation.root, 'extras', 'three', 'models'), model, KEYFRAME_MODELS[model]); models.set(model, film); film.catch(() => models.delete(model)); }
+  return film;
+}
 
 export async function handleProjectRequest(project: Project, request: IncomingMessage, response: ServerResponse, url: URL, route: string) {
   const expected = request.headers[PROJECT_HEADER];
@@ -74,6 +85,11 @@ export async function handleProjectRequest(project: Project, request: IncomingMe
       const { edits, clientId } = await body(request, timelineRequestSchema);
       return json(response, 200, await project.updateTimeline(edits, clientId));
     }
+    // The keyframe version of a shot: made from the film's code, saved as it is edited, played or not.
+    case 'POST /keyframes': { const { shot, clientId } = await body(request, keyframesRequestSchema); return json(response, 200, await project.makeKeyframes(shot, clientId)); }
+    case 'PATCH /keyframes': { const { on, clientId } = await body(request, keyframesSwitchSchema); return json(response, 200, await project.playKeyframes(on, clientId)); }
+    case 'POST /keyframes/model': return json(response, 200, await keyframeModel((await body(request, keyframesModelSchema)).model));
+    case 'POST /keyframes/save': return json(response, 200, await project.saveKeyframes(url.searchParams.get('shot') ?? '', (await rawBody(request, 60 * 1024 * 1024)).toString('utf8'), url.searchParams.get('client') ?? undefined));
     case 'GET /source': return json(response, 200, await project.readSource());
     case 'POST /source': {
       const { files } = await body(request, sourceRequestSchema);

@@ -11,6 +11,8 @@ import { useSettings } from './settings.js';
 import { ignoreKey, useKeydown } from './shortcuts.js';
 import type { T } from './i18n.js';
 import type { TimelineEditor } from './useTimeline.js';
+import type { Keyframes } from './useKeyframes.js';
+import { keyframeRows } from './KeyframeRows.js';
 import { snap, snapTargets } from './timeline-edit.js';
 import type { SnapTarget, TimelineState } from './timeline-edit.js';
 import { PanelHandle, usePanelWidth } from './PanelResize.js';
@@ -118,7 +120,7 @@ const fitMenu = (el: HTMLDivElement | null) => {
   if (r.bottom > innerHeight - 8) el.style.top = `${Math.max(8, innerHeight - 8 - r.height)}px`;
 };
 
-export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions, rows }: { rows: number; view: PlayerView; snapshot: Snapshot; audio: AudioTrack | undefined; onSeek(t: number): void; editor: TimelineEditor; onTransitions(list: Transition[]): Promise<void> }) {
+export function Timeline({ view, snapshot, audio, onSeek, editor, keyframes, onTransitions, rows }: { rows: number; keyframes: Keyframes; view: PlayerView; snapshot: Snapshot; audio: AudioTrack | undefined; onSeek(t: number): void; editor: TimelineEditor; onTransitions(list: Transition[]): Promise<void> }) {
   const t = useT(), settings = useSettings();
   const project = snapshot.project!, duration = view.duration || snapshot.scene?.meta.duration || 1;
   const [zoom, setZoom] = useState(1);
@@ -210,6 +212,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (keysOpen && (e.key === 'Escape' || e.key === '?')) { e.preventDefault(); setKeysOpen(false); return; }
     if (ignoreKey(e)) return;
     const mod = e.metaKey || e.ctrlKey;
+    if (!layered && !(mod && e.code === 'KeyZ')) return;
     if (mod && e.code === 'KeyZ') { e.preventDefault(); const done = e.shiftKey ? editor.redo() : editor.undo(); editor.flash(done ? (e.shiftKey ? t.toastRedo : t.toastUndo) : t.toastNothing); return; }
     if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) { e.preventDefault(); setKeysOpen(v => !v); return; }
     // Esc closes a menu first, then lets go of the selection.
@@ -221,7 +224,7 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
     if (editor.media && !mod && !e.altKey && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); mediaAct.remove(editor.media.kind, editor.media.id); return; }
     // T: type a subtitle into the shot at the playhead, in the right panel.
     if (!mod && !e.altKey && e.code === 'KeyT') { e.preventDefault(); editor.request('caption', view.t); return; }
-  }, { enabled: layered });
+  }, { enabled: layered || keyframes.active });
   const startSpan = (e: ReactPointerEvent<HTMLElement>, index: number, mode: 'move' | 'in' | 'out') => {
     if (e.button !== 0) return;
     e.stopPropagation(); editor.selectTransition(index);
@@ -379,7 +382,14 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
       </div>,
     };
   };
+  // Kept between frames: hundreds of keyframes must not be laid out again for every frame that plays.
+  const seekNow = useRef(onSeek); seekNow.current = onSeek;
+  const keyRows = useMemo<Row[]>(() => keyframes.active ? keyframeRows({ keyframes, t, zh: settings.lang === 'zh', pct, secondsPerPx, onSeek: time => seekNow.current(time) }) : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [keyframes.active, keyframes.doc, keyframes.span, keyframes.layer, keyframes.keys, keyframes.open, duration, t, settings.lang]);
   const rowList: Row[] = [];
+  // The Keyframes panel is open: the shot's animated layers and their keyframes come first.
+  rowList.push(...keyRows);
   rowList.push(...motionClipRow());
   rowList.push(...videoClips.map(c => mediaRow('video', c)), ...sounds.map(c => mediaRow('audio', c)));
   if (project.audio) rowList.push({ name: <li key="music" className="music" title={project.audio.path}><span><i />{basename(project.audio.path)}</span></li>, lane: <div key="music" className="tl-row music-lane">{musicLane()}</div> });

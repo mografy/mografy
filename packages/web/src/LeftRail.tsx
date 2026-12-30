@@ -1,4 +1,4 @@
-// The left icon rail (L2): a 64px column of four tabs — media, music, components, projects — whose panel
+// The left icon rail (L2): a column of five tabs — media, music, components, projects, keyframes — whose panel
 // opens beside it; the same icon, the top bar's panel button or ⌘B closes it. The media tab lists the project's media to look at and listen to;
 // media reaches the film through the AI (timeline_edit), not by import or drag here.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { ImagesSquareIcon } from '@phosphor-icons/react/dist/csr/ImagesSquare';
 import { MusicNotesIcon } from '@phosphor-icons/react/dist/csr/MusicNotes';
 import { ShapesIcon } from '@phosphor-icons/react/dist/csr/Shapes';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
+import { DiamondIcon } from '@phosphor-icons/react/dist/csr/Diamond';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause';
 import { useT } from './i18n.js';
@@ -24,7 +25,7 @@ import { COMPONENT_DRAG, placeComponent } from './parts.js';
 
 export interface AssetItem { path: string; kind: 'video' | 'image' | 'audio'; size: number; duration?: number; width?: number; height?: number; used: boolean }
 const ICONS: Record<RailTab, ReactNode> = {
-  media: <ImagesSquareIcon size={22} />, music: <MusicNotesIcon size={22} />, components: <ShapesIcon size={22} />, projects: <FolderSimpleIcon size={22} />,
+  media: <ImagesSquareIcon size={22} />, music: <MusicNotesIcon size={22} />, components: <ShapesIcon size={22} />, projects: <FolderSimpleIcon size={22} />, keyframes: <DiamondIcon size={22} />,
 };
 const seconds = (s?: number) => s === undefined ? '' : s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${s.toFixed(1)}s`;
 const fileUrl = (path: string) => apiPath(`files/${path.split('/').map(encodeURIComponent).join('/')}`);
@@ -37,9 +38,11 @@ function useAssets(dir: string | undefined, key: string) {
   return { assets, refresh };
 }
 
-export function LeftRail({ settings, onSettings, snapshot, session, editor, time, sound, current, welcome, refreshKey }: {
+export function LeftRail({ settings, onSettings, snapshot, session, editor, time, sound, current, welcome, refreshKey, keyframes, keyframesOn }: {
   settings: Settings; onSettings(next: Settings): void; snapshot: Snapshot | null; session: Session; editor: TimelineEditor;
   onSeek(t: number): void; time: () => number; sound: string; current: string | undefined; welcome: boolean; refreshKey: string;
+  /** The Keyframes panel, and whether the film plays its keyframes (a dot on the icon, as the panel may be closed). */
+  keyframes: ReactNode; keyframesOn: boolean;
 }) {
   const t = useT();
   const tabs = RAIL_TABS;
@@ -57,11 +60,12 @@ export function LeftRail({ settings, onSettings, snapshot, session, editor, time
   return <div className={`left-rail ${open ? 'open' : ''}`}>
     <nav className="rail-icons" aria-label={t.railToggle}>
       {tabs.map((k, i) => <button key={k} type="button" className={open && tab === k ? 'on' : ''} aria-pressed={open && tab === k} aria-label={t.railTabs[k]} aria-keyshortcuts={`Alt+${i + 1}`} onClick={() => pick(k)} data-rail={k}>
-        {ICONS[k]}<span className="rail-tip" role="tooltip">{t.railTabs[k]}<kbd>⌥{i + 1}</kbd></span>
+        {ICONS[k]}{k === 'keyframes' && keyframesOn ? <i className="rail-dot" /> : null}<span className="rail-tip" role="tooltip">{t.railTabs[k]}<kbd>⌥{i + 1}</kbd></span>
       </button>)}
     </nav>
     {open ? <section className="rail-panel" aria-label={t.railTabs[tab]} data-tab={tab}>
       {tab === 'projects' ? <ProjectsTab current={current} welcome={welcome} refreshKey={refreshKey} />
+        : tab === 'keyframes' ? keyframes
         : <><header><h2>{t.railTabs[tab]}</h2></header>
           <div className="rail-body">
             {tab === 'media' ? <MediaTab snapshot={snapshot} />

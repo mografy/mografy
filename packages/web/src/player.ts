@@ -182,6 +182,7 @@ export class ScenePlayer {
     if (this.playing) this.restartClock();
     this.error = '';
     this.draw();
+    void this.applyKeys();
     if (this.resumeAfterError && !this.error) { this.resumeAfterError = false; this.play(); }
     this.notify();
   }
@@ -225,6 +226,28 @@ export class ScenePlayer {
     catch { return null; }
     finally { this.draw(); }
     return new Promise(done => small.toBlob(done, 'image/png'));
+  }
+
+  /** The keyframe versions as the editor has them now (saved a moment later), and whether they play. */
+  private keys: { dir: string; on?: boolean | undefined; docs: Record<string, unknown> } | null = null;
+  private keysBusy = false;
+  private keysAgain = false;
+  setKeyframes(dir: string, next: { on?: boolean; docs?: Record<string, unknown> }) {
+    const known = this.keys?.dir === dir ? this.keys : { dir, docs: {} };
+    this.keys = { ...known, ...(next.on === undefined ? {} : { on: next.on }), docs: { ...known.docs, ...next.docs } };
+    void this.applyKeys();
+  }
+  /** Hands them to the scene on screen, one at a time: while one is being taken in, only the latest waits. */
+  private async applyKeys() {
+    if (this.keysBusy) { this.keysAgain = true; return; }
+    const { keys, current } = this;
+    const live = (current?.stage.scene as { keyframes?: { set(next: { on?: boolean; docs?: Record<string, unknown> }): Promise<void> } } | undefined)?.keyframes;
+    if (!keys || !live || current?.dir !== keys.dir) return;
+    this.keysBusy = true;
+    try { await live.set({ ...(keys.on === undefined ? {} : { on: keys.on }), docs: keys.docs }); if (!this.playing && !this.disposed) this.draw(); }
+    catch (error) { this.error = error instanceof Error ? error.message : String(error); this.notify(); }
+    this.keysBusy = false;
+    if (this.keysAgain) { this.keysAgain = false; void this.applyKeys(); }
   }
 
   /** The editor's subtitles and style, drawn in place of the build's own so an edit shows at once; undefined: the build's. */

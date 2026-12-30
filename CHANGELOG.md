@@ -12,7 +12,9 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
-## Unreleased
+## Mografy Triangulum v0.2.0 — 2026-12-30
+
+Shots can now be edited as layers and keyframes, beside the editor as it was.
 
 ### Added
 
@@ -20,6 +22,13 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays. A film made this way grows when an animation is added at its end or runs past it.
 - **Every Frame of a Motion file comes along.** Each is a clip of its own, one after the other; opening a newer file updates each Frame's clip and adds new Frames at the end.
 - **Sound in a Motion file goes on the film's own sound rows**, at the same moment as in Motion, where it can be moved, cut and turned down.
+- **Keyframes in the left rail.** *Turn into keyframes* makes a shot into layers and keyframes, usually in a few seconds. Pick a layer in the picture or on the timeline, drag it, change its text, position, size, colour or opacity, drag its keyframes on the timeline and choose the speed between them. Undo works throughout. The film's code is never changed: go back to the original at any time, and exports follow the version the film is playing.
+- **The shot as code, beside the picture.** Every layer and keyframe is also written as code. Change either side and the other follows; a mistake is marked where it is and leaves the picture as it was. Show the code, the picture, or both.
+- **Add layers and Three.js models.** Text, rectangles, ellipses and stars, and six ready-made models (can, bottle, bouquet, gift, phone, star) that turn with keyframes.
+- **3D is a layer too.** Three.js, pictures, glass and pixel filters stay one layer drawn by the film's code; it can be moved, scaled, turned and faded between the other layers.
+- **A shot can go to Mografy Motion.** The panel's download button gives it as a `.mografy` file. Both draw with the same Rust core.
+
+- **A Mografy Motion file becomes a film you can go on editing.** `npx mografy dev <file.mografy>` makes an ordinary project with the animation as the first clip on its timeline. Add more Motion animations by dropping `.mografy` files on the timeline (or right-click the track names), then subtitles and music. Opening a newer file of the same name replaces that clip only; everything else in the film stays.
 
 ### Changed
 

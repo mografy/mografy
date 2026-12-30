@@ -42,6 +42,8 @@ export interface Snapshot {
   revision: string;
   project: SceneProject | null;
   scene: SceneInfo | null;
+  /** The shots with a keyframe version and whether the film plays them (scenes/keyframes.json); null: none yet. */
+  keyframes: { on: boolean; shots: string[] } | null;
   /** Latest failed build; the player keeps showing `scene` meanwhile. */
   error: SceneError | null;
   /** Saved values dropped by the latest scene update. */

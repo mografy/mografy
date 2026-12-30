@@ -24,7 +24,7 @@ export interface Settings {
   railTab: RailTab;
   railOpen: boolean;
 }
-export const RAIL_TABS = ['media', 'music', 'components', 'projects'] as const;
+export const RAIL_TABS = ['media', 'music', 'components', 'projects', 'keyframes'] as const;
 export type RailTab = typeof RAIL_TABS[number];
 export const DEFAULT_SETTINGS: Omit<Settings, 'lang'> = { snapping: true, follow: true, density: 'standard', textScale: 1, timeFormat: 'timecode', loop: true, beats: true, reduceMotion: false, railTab: 'projects', railOpen: true };
 export const TEXT_SCALES = [0.9, 1, 1.1, 1.25] as const;

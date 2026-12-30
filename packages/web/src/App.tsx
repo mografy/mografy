@@ -18,6 +18,8 @@ import type { Settings } from './settings.js';
 import { SettingsPanel } from './SettingsPanel.js';
 import { PanelHandle, usePanelWidth } from './PanelResize.js';
 import { useTimeline } from './useTimeline.js';
+import { useKeyframes } from './useKeyframes.js';
+import { KeyframePanel } from './KeyframePanel.js';
 import type { CSSProperties } from 'react';
 import { Spotlight } from './Spotlight.js';
 import { readLocal, writeLocal } from './storage.js';
@@ -55,6 +57,10 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   // Each project opens with the viewer's loop preference.
   useEffect(() => { scene.player?.setLoop(settings.loop); }, [scene.player, projectDir, settings.loop]);
   const timeline = useTimeline(snapshot, session);
+  // Narrow screens have no left rail, so nothing to edit keyframes with; the film still plays them.
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 961px)').matches);
+  useEffect(() => { const query = matchMedia('(min-width: 961px)'), change = () => setWide(query.matches); query.addEventListener('change', change); return () => query.removeEventListener('change', change); }, []);
+  const keyframes = useKeyframes(snapshot, session, scene.player, timeline, wide && settings.railOpen && settings.railTab === 'keyframes');
   // The editor's subtitles draw live in the player: a subtitle or style change shows at once, without a new build.
   const liveCaptions = timeline.state?.edits.captions, liveStyle = timeline.state?.edits.captionStyle, hasTimeline = !!timeline.state;
   useEffect(() => { scene.player?.setCaptions(hasTimeline ? { captions: liveCaptions, style: liveStyle } : undefined); }, [scene.player, hasTimeline, liveCaptions, liveStyle]);
@@ -68,8 +74,12 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
   useEffect(() => { writeLocal('mografy.panel.right.collapsed', panelFolded ? '1' : '0'); }, [panelFolded]);
   useKeydown(e => {
     if (ignoreKey(e) || !(e.metaKey || e.ctrlKey) || !e.altKey || e.shiftKey || e.code !== 'KeyB') return;
-    e.preventDefault(); setPanelFolded(v => !v);
+    e.preventDefault(); fold(v => !v);
   }, { enabled: !settingsOpen });
+  // Beside the Keyframes panel's code the right panel starts folded; opening it there changes nothing elsewhere.
+  const [benchFolded, setBenchFolded] = useState(true), folded = keyframes.active ? benchFolded : panelFolded;
+  const latestFold = useRef(keyframes.active); latestFold.current = keyframes.active;
+  const fold = useCallback((next: boolean | ((v: boolean) => boolean)) => (latestFold.current ? setBenchFolded : setPanelFolded)(next), []);
   const toggleGuides = useCallback(() => setGuides(value => !value), []);
   // The left icon rail is always there; the projects toggle (top bar, P) opens and closes its panel.
   const showProjects = settings.railOpen;
@@ -78,6 +88,8 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
     const { settings: s, onSettings: save } = latest.current;
     save({ ...s, railOpen: !s.railOpen });
   }, []);
+  // A control of the scene does nothing to a shot that plays its keyframes: say what to do.
+  const onParam: typeof parameters.onChange = (id, value) => { parameters.onChange(id, value); if (keyframes.on && keyframes.made) timeline.flash(t.kfParamHint); };
   const viewport = useViewport(stage, snapshot?.scene?.meta.width, false, scene.player, view.playing);
   const seekBy = usePlayerShortcuts(scene.player, snapshot?.project?.audio, toggleGuides, toggleProjects, viewport, !settingsOpen);
   const [exportPanel, dispatchExport] = useReducer(exportPanelReducer, INITIAL_EXPORT_PANEL);
@@ -95,20 +107,21 @@ function Editor({ settings, onSettings }: { settings: Settings; onSettings(next:
     <TopBar session={session} view={view} showProjects={showProjects} onToggleProjects={toggleProjects} onExport={showExport} onBatch={showBatch} onSettings={() => setSettingsOpen(true)} />
     <Notices snapshot={snapshot} stopped={scene.error || playerError || ''} />
 
-    <main className="workspace with-projects with-rail" style={{ '--left-w': `${settings.railOpen ? 64 + 250 : 64}px`, '--right-w': panelFolded ? '44px' : `${rightPanel.width}px` } as CSSProperties}>
-      {panelFolded ? null : <PanelHandle side="right" panel={rightPanel} label={t.resizeInspector} />}
+    <main className="workspace with-projects with-rail" style={{ '--left-w': `${settings.railOpen ? 64 + 250 : 64}px`, '--right-w': folded ? '44px' : `${rightPanel.width}px` } as CSSProperties}>
+      {folded ? null : <PanelHandle side="right" panel={rightPanel} label={t.resizeInspector} />}
       <LeftRail settings={settings} onSettings={onSettings} snapshot={snapshot} session={session} editor={timeline} onSeek={seekTo} time={() => scene.player?.t ?? 0} sound={view.sound}
-        current={projectDir} welcome={welcome} refreshKey={projectsKey} />
+        current={projectDir} welcome={welcome} refreshKey={projectsKey} keyframesOn={keyframes.on}
+        keyframes={<KeyframePanel keyframes={keyframes} player={scene.player} name={snapshot?.project?.name ?? 'film'} ready={!welcome && !!snapshot?.scene} onSeek={seekTo} />} />
       <Playback player={scene.player} snapshot={snapshot} stage={stage} guides={guides} onGuides={toggleGuides} viewport={viewport}
         seekBy={seekBy} toast={parameters.error || scene.message} reportPlayhead={session.reportPlayhead}
-        editor={timeline} onTransitions={transitions => session.patchProject({ review: { transitions } })} />
+        editor={timeline} keyframes={keyframes} onTransitions={transitions => session.patchProject({ review: { transitions } })} />
 
-      <Inspector snapshot={snapshot} session={session} values={parameters.values} onParam={parameters.onChange} onReset={parameters.onReset}
+      <Inspector snapshot={snapshot} session={session} values={parameters.values} onParam={onParam} onReset={parameters.onReset}
         effects={effects.values} previewEffects={effects.preview} playing={view.playing} sound={view.sound}
         savingEffects={effects.saving} effectsError={effects.error}
         onEffects={effects.onChange} onEffectsPreview={effects.onPreview}
         editor={timeline} player={scene.player} onSeek={seekTo}
-        collapsed={panelFolded} onCollapse={setPanelFolded} />
+        collapsed={folded} onCollapse={fold} />
       {/* Over the stage and inspector, which stay mounted so the first project opens without a reload. */}
       {welcome ? <Welcome /> : null}
     </main>

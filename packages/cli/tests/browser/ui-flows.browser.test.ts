@@ -507,3 +507,48 @@ test('export dialog opens and changes format', { timeout: 90_000 }, async () => 
   await modal.waitFor({ state: 'hidden' });
   assert.equal(await f.banner(), 0);
 });
+
+test('the Keyframes panel in the left rail: a shot becomes layers that can be moved, undone and turned off again', { timeout: 150_000 }, async () => {
+  const f = fixture!, { page } = f, dir = await openLayered(f), file = join(dir, 'scenes/keyframes/shot-1.mografy');
+  const on = async () => JSON.parse(await readFile(join(dir, 'scenes/keyframes.json'), 'utf8').catch(() => '{}')).on;
+  assert.equal(await page.locator('.keyframe-panel').count(), 0, 'nothing of it shows until it is opened');
+  await page.locator('[data-rail="keyframes"]').click();
+  await page.locator('.kf-start').waitFor();
+  assert.equal(await on(), undefined, 'opening the panel changes nothing');
+  await page.locator('.kf-start').click();
+  await page.locator('.kf-row').first().waitFor({ timeout: 60_000 });
+  await page.locator('.inspector').waitFor(); // the editor's own panel stays
+  assert.equal(await on(), true);
+  const made = await readFile(file, 'utf8');
+  await page.locator('.track-area').focus(); await page.keyboard.press('Home');
+  await page.locator('.kf-row .kf-layer-name').first().click();
+  const x = page.locator('.kf-value[data-prop=x] input').first(); await x.fill('33'); await x.press('Enter');
+  await waitFor(async () => await readFile(file, 'utf8') !== made, 'the change is saved');
+  await page.locator('.track-area').focus(); await page.keyboard.press('ControlOrMeta+z');
+  await waitFor(async () => JSON.stringify(JSON.parse(await readFile(file, 'utf8')).motion.layers) === JSON.stringify(JSON.parse(made).motion.layers), 'undo gives the layers back');
+  assert.ok(await page.locator('.kf-lane .kf-key').count() > 0, 'keyframes on the timeline');
+  // A star, changed in the code beside the picture; a mistake there is said and leaves the layers as they are.
+  await page.locator('.kf-add button', { hasText: 'Star' }).first().click();
+  await page.locator('.kf-code-layer', { hasText: "star('Star'" }).waitFor();
+  await page.locator('.kf-code-layer', { hasText: 'inner: 0.5,' }).click(); await page.keyboard.press('End'); await page.keyboard.press('End'); await page.keyboard.type(' rotation: keys([0, 0], [1, 90]),');
+  await waitFor(async () => await page.locator('.kf-lane.current[data-layer] .kf-key').count() === 2, 'keyframes typed in the code are on the timeline');
+  await page.keyboard.type(' oops'); await page.locator('.kf-problem').waitFor();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+  await page.locator('.kf-problem').waitFor({ state: 'detached' });
+  await page.locator('[data-model=can]').click();
+  await page.locator('.kf-value[data-prop=filmTime]').waitFor({ timeout: 30_000 });
+  await waitFor(async () => (await readFile(file, 'utf8')).includes('"model-can"'), 'the model is saved with the shot');
+  await page.locator('.kf-remove').click();
+  await waitFor(async () => !(await readFile(file, 'utf8')).includes('"model-can"'), 'and goes with its layer');
+  // Another panel: the editing goes away, the film still plays its keyframes and the icon says so.
+  await page.locator('[data-rail="media"]').click();
+  await page.locator('.kf-lane').first().waitFor({ state: 'detached' });
+  assert.equal(await on(), true); assert.equal(await page.locator('.rail-dot').count(), 1);
+  await page.locator('[data-rail="keyframes"]').click();
+  await page.locator('.kf-row').first().waitFor();
+  await page.getByRole('button', { name: 'Back to the original' }).click();
+  await waitFor(async () => await on() === false, 'the film plays its shots again');
+  assert.equal(await page.locator('.kf-code, .kf-cards, .kf-lane, .rail-dot').count(), 0);
+  assert.equal(await readFile(join(dir, 'scenes/main.ts'), 'utf8'), SCENE, 'the film\'s code is untouched');
+  assert.equal(await f.banner(), 0);
+});

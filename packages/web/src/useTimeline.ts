@@ -94,14 +94,13 @@ export function useTimeline(snapshot: Snapshot | null, session: Session) {
     });
   }, [save]);
   const undo = useCallback(() => {
-    if (!state) return false;
-    const previous = history.current.undo(state); if (!previous) return false;
+    // A film without layers of its own has no timeline state, but the changes recorded from elsewhere still undo.
+    const previous = history.current.undo(state ?? { layers: [], edits: {} }); if (!previous) return false;
     if (!('edits' in previous)) return true;
     setLocal({ dir, state: previous }); save(previous.edits); return true;
   }, [state, dir, save]);
   const redo = useCallback(() => {
-    if (!state) return false;
-    const next = history.current.redo(state); if (!next) return false;
+    const next = history.current.redo(state ?? { layers: [], edits: {} }); if (!next) return false;
     if (!('edits' in next)) return true;
     setLocal({ dir, state: next }); save(next.edits); return true;
   }, [state, dir, save]);

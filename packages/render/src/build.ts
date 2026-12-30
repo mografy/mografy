@@ -6,21 +6,27 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, stop } from 'esbuild';
 import type { BuildOptions, Plugin } from 'esbuild';
-import { checkSceneSource, clipSchema, extraForImport, normalizeTimeline, PART_DIR } from '@mografy/core';
-import type { Part } from '@mografy/core';
+import { checkSceneSource, clipSchema, extraForImport, keyframeFile, KEYFRAMES_FILE, normalizeKeyframes, normalizeTimeline, PART_DIR } from '@mografy/core';
+import type { Keyframes, Part } from '@mografy/core';
 import type { Clip, SceneProject } from '@mografy/core';
 
 /** Where a build keeps the timeline's subtitles: a global set on the bundle's first line, read by the timeline file. */
-const CAPTIONS = 'mografy.captions', CAPTION_SLOT = '/* mografy:captions */';
+const CAPTIONS = 'mografy.captions', KEYFRAMES = 'mografy.keyframes', CAPTION_SLOT = '/* mografy:captions */';
+
+/** The number (from 0) of the shot a shot's own build draws, declared on its first line. */
+export const SHOT_INDEX = 'MOGRAFY_SHOT';
 
 export interface SceneBuild {
   /** Covers the compiled code (scene + imported modules) and every asset file. */
   version: string;
   /** The timeline file's subtitles as written (not validated), for the motion check. */
   subtitles?: { captions?: unknown; captionStyle?: unknown } | undefined;
+  /** The shots that have a keyframe version, and whether the film plays them. */
+  keyframes?: Keyframes | undefined;
   /**
-   * The version without the editor's subtitles (timeline `captions` and `captionStyle`): two builds that differ only
-   * in subtitles share it, so the player keeps the loaded scene and draws the new subtitles itself.
+   * The version without the editor's subtitles (timeline `captions` and `captionStyle`) and without what the keyframe
+   * versions of its shots hold: two builds that differ only in those share it, so the player keeps the loaded scene
+   * and draws the new subtitles and keyframes itself.
    */
   look: string;
   code: string;
@@ -133,6 +139,28 @@ function withoutSound(text: string): string {
   } catch { return text; /* esbuild reports it as JSON */ }
 }
 
+/** The keyframe versions of the film's shots, checked; a file named in the list must exist. */
+async function keyframeDocs(root: string, overrides: Map<string, string>, sources: string[]) {
+  const read = (path: string) => { const file = resolve(root, path); return overrides.has(file) ? Promise.resolve(overrides.get(file)!) : readFile(file, 'utf8'); };
+  const text = await read(KEYFRAMES_FILE).catch(() => undefined);
+  if (text === undefined) return undefined;
+  let list;
+  try { list = normalizeKeyframes(JSON.parse(text)); } catch { throw new SceneBuildError(`${KEYFRAMES_FILE} is not valid JSON`); }
+  sources.push(KEYFRAMES_FILE);
+  const docs: Record<string, unknown> = {};
+  for (const shot of list.shots) {
+    const path = keyframeFile(shot), doc = await read(path).catch(() => { throw new SceneBuildError(`Missing keyframes: ${path} (make them again from the editor's keyframes tab)`); });
+    let file: { motion?: { layers?: { kind?: string }[]; films?: unknown } };
+    try { file = JSON.parse(doc) as typeof file; } catch { throw new SceneBuildError(`${path} is not valid JSON`); }
+    if (!Array.isArray(file?.motion?.layers)) throw new SceneBuildError(`${path} holds no layers`);
+    // The shot's own code travels in the file; the film only needs it for the layers that code still draws.
+    if (!file.motion.layers.some(l => l.kind === 'film')) delete file.motion.films;
+    docs[shot] = file;
+    sources.push(path);
+  }
+  return list.shots.length ? { on: list.on, docs } : undefined;
+}
+
 /** Shots an older project kept in mografy.json (the former Present mode's guess), used when the scene marks none. */
 function legacyShots(project: SceneProject): unknown[] {
   const shots = (project.slides as { shots?: unknown } | undefined)?.shots;
@@ -141,9 +169,10 @@ function legacyShots(project: SceneProject): unknown[] {
 
 /**
  * `overrides` maps project-relative paths to source text, so submitted code is
- * compiled and validated before anything is written to disk.
+ * compiled and validated before anything is written to disk. `shot` (an index) builds that shot alone, as the film's
+ * code draws it: a film as long as the shot, without what the editor laid over it. Its keyframe version is made from it.
  */
-export async function buildScene(projectDir: string, project: SceneProject, overrides: Record<string, string> = {}): Promise<SceneBuild> {
+export async function buildScene(projectDir: string, project: SceneProject, overrides: Record<string, string> = {}, { shot }: { shot?: string } = {}): Promise<SceneBuild> {
   const root = await realpath(projectDir);
   const inside = (file: string) => { const local = relative(root, file); return !!local && !local.startsWith('..') && !isAbsolute(local) && !EXCLUDED.has(local.split(/[\\/]/)[0]!); };
   const overrideFiles = new Map(Object.entries(overrides).map(([path, text]) => [resolve(root, path), text]));
@@ -246,7 +275,29 @@ export async function buildScene(projectDir: string, project: SceneProject, over
     'const withParts = m => m.layers ? { ...m, layers: { ...m.layers, layers: [...parts.meta.layers, ...m.layers.layers] } } : { ...m, layers: parts.meta };',
     'const setupParts = async ctx => { for (const m of Object.values(partModules)) if (m.setup) await m.setup(ctx); };',
   ] : ['const drawParts = () => {};', 'const withParts = m => m;', 'const setupParts = async () => {};'];
-  const wrapper = motion ? [
+  const keyframes = motion || shot !== undefined ? undefined : await keyframeDocs(root, overrideFiles, sources);
+  const keyLines = keyframes ? [
+    `import { keyframeShots } from '@mografy/motion/scene';`,
+    // Exported for the player, which draws the editor's changes at once.
+    `export const keyframes = keyframeShots(globalThis[Symbol.for(${JSON.stringify(KEYFRAMES)})], ${JSON.stringify(project.fonts.map(f => ({ family: f.family, path: f.path, weight: f.weight })))});`,
+  ] : [];
+  const wrapper = shot !== undefined ? [
+    `import * as scene from ${JSON.stringify(entry)};`,
+    hasTimeline ? `import edits from ${JSON.stringify(timelineFile)};` : 'const edits = {};',
+    `import { shotEnds } from '@mografy/runtime';`,
+    `export * from ${JSON.stringify(entry)};`,
+    `const { shots: own, layers, loop, choices, reasoning, pace, ...base } = scene.meta;`,
+    `const shots = layers ? own ? shotEnds(own, edits.shots) : [] : own ?? ${JSON.stringify(legacyShots(project))};`,
+    // The shot's number stands on the first line and nowhere else: every shot of a film has the same code after it, so a
+    // player with many of them loads it once and draws them all from `wholeFilm` (one 3D context, not one per shot).
+    `const span = i => ({ start: i ? shots[i - 1].end : 0, end: Math.min(shots[i]?.end ?? scene.meta.duration, scene.meta.duration) });`,
+    `const { start, end } = span(${SHOT_INDEX});`,
+    'export const wholeFilm = { ...scene, meta: { ...base, duration: scene.meta.duration, ...(layers ? { layers } : {}) } };',
+    'export const shotTime = (i, time) => { const s = span(i); return Math.max(0, Math.min(s.start + time, s.end - 1e-6)); };',
+    'const inside = layers?.layers.filter(l => l.in < end && l.out > start).map(l => ({ ...l, in: Math.max(0, l.in - start), out: Math.min(end, l.out) - start }));',
+    'export const meta = { ...base, duration: end - start, ...(inside?.length ? { layers: { ...layers, layers: inside } } : {}) };',
+    `export const renderFrame = (ctx, time, params) => scene.renderFrame(ctx, shotTime(${SHOT_INDEX}, time), params);`,
+  ].join('\n') : motion ? [
     // The document is mografy.json itself: Motion's renderer draws it, Google fonts of text layers load in setup.
     `import { motionScene, readMotion } from '@mografy/motion/scene';`,
     `const scene = motionScene(readMotion(${JSON.stringify({ version: 1, name: project.name, motion })}), { fonts: true });`,
@@ -254,20 +305,26 @@ export async function buildScene(projectDir: string, project: SceneProject, over
   ].join('\n') : [
     `import * as scene from ${JSON.stringify(entry)};`,
     hasTimeline ? `import edits from ${JSON.stringify(timelineFile)};` : 'const edits = {};',
-    `import { shotSequence, drawShot, shotEnds, drawCaptions } from '@mografy/runtime';`,
+    `import { shotSequence, drawShot, shotEnds, drawCaptions${keyframes ? ', shotSpans' : ''} } from '@mografy/runtime';`,
     `export * from ${JSON.stringify(entry)};`,
     `const shots = scene.meta.layers ? [] : scene.meta.shots ?? ${JSON.stringify(legacyShots(project))};`,
     `const seq = shotSequence(shots, scene.meta.duration, edits, { file: ${JSON.stringify(TIMELINE_FILE)} });`,
     ...clipLines,
     ...partLines,
+    ...keyLines,
     // A scene with its own layers keeps them where they are; the editor's shot markers only move meta.shots.
     'export const meta = withParts(seq ? { ...scene.meta, duration: seq.duration, shots: seq.shots, layers: seq.layers } : scene.meta.shots ? { ...scene.meta, shots: shotEnds(scene.meta.shots, edits.shots) } : scene.meta);',
-    ...(clips.length || parts.length ? ['export async function setup(ctx) { if (scene.setup) await scene.setup(ctx); await setupParts(ctx); await setupClips(ctx); }'] : []),
+    ...(clips.length || parts.length || keyframes ? [`export async function setup(ctx) { if (scene.setup) await scene.setup(ctx); await setupParts(ctx); await setupClips(ctx);${keyframes ? ' await keyframes.setup(ctx);' : ''} }`] : []),
+    ...(keyframes ? [
+      'const spans = shotSpans(meta);',
+      'const spanAt = time => spans.find(s => time < s.end) ?? spans.at(-1);',
+      'const drawKeys = (ctx, id, start, end, time) => keyframes.draw(ctx, id, (time - start) / (end - start));',
+    ] : ['const spanAt = () => ({}), drawKeys = () => false;']),
     'export function renderFrame(ctx, time, params) {',
-    '  if (!seq) { scene.renderFrame(ctx, time, params); drawParts(ctx, time); drawClips(ctx, time); drawCaptions(ctx, edits.captions, edits.captionStyle, time); return; }',
+    '  if (!seq) { const s = spanAt(time); if (!drawKeys(ctx, s.id, s.start, s.end, time)) scene.renderFrame(ctx, time, params); drawParts(ctx, time); drawClips(ctx, time); drawCaptions(ctx, edits.captions, edits.captionStyle, time); return; }',
     '  const f = seq.at(time);',
     '  if (!f) { ctx.canvas.fillStyle = scene.meta.background; ctx.canvas.fillRect(0, 0, ctx.width, ctx.height); drawParts(ctx, time); drawClips(ctx, time); drawCaptions(ctx, edits.captions, edits.captionStyle, time); return; }',
-    '  drawShot(ctx, scene.meta.background, f.look, () => scene.renderFrame(ctx, f.sceneTime, params));',
+    '  drawShot(ctx, scene.meta.background, f.look, () => { if (!drawKeys(ctx, f.layer.base, f.layer.in, f.layer.out, time)) scene.renderFrame(ctx, f.sceneTime, params); });',
     '  drawParts(ctx, time);',
     '  drawClips(ctx, time);',
     // Subtitles from the editor's subtitle row go over everything, in the film's one caption style.
@@ -280,7 +337,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
       entryPoints: ['mografy:entry'], bundle: true, format: 'esm', platform: 'browser', target: 'es2022',
       write: false, logLevel: 'silent', plugins: [guard], sourcemap: 'inline', sourcesContent: false,
       // One line kept for the subtitles (see CAPTIONS), so they never shift the source map.
-      banner: { js: CAPTION_SLOT },
+      banner: { js: shot === undefined ? CAPTION_SLOT : `const ${SHOT_INDEX} = ${Number(shot.slice(5)) - 1};` },
       absWorkingDir: root,
     } satisfies BuildOptions;
     const result = await build(options).catch(async (error: unknown) => {
@@ -302,7 +359,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
   if (problems.length) throw new SceneBuildError('The scene uses something that breaks time-based rendering', problems);
   const assets = await hashAssets(root, project);
   const look = createHash('sha256').update(code).update(assets).digest('hex').slice(0, 16);
-  code = code.replace(CAPTION_SLOT, `globalThis[Symbol.for(${JSON.stringify(CAPTIONS)})] = ${JSON.stringify(captionData ?? {})};`);
+  code = code.replace(CAPTION_SLOT, () => `globalThis[Symbol.for(${JSON.stringify(CAPTIONS)})] = ${JSON.stringify(captionData ?? {})};${keyframes ? ` globalThis[Symbol.for(${JSON.stringify(KEYFRAMES)})] = ${JSON.stringify(keyframes)};` : ''}`);
   const version = createHash('sha256').update(code).update(assets).digest('hex').slice(0, 16);
-  return { version, look, code, sources: [...new Set(sources)].sort(), subtitles: captionData ?? {} };
+  return { version, look, code, sources: [...new Set(sources)].sort(), subtitles: captionData ?? {}, ...(keyframes ? { keyframes: { on: keyframes.on, shots: Object.keys(keyframes.docs) } } : {}) };
 }
