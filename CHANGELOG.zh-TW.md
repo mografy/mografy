@@ -20,8 +20,14 @@ npx mografy@latest init
 
 ### 變更
 
-- **Motion 片段改用 Mografy Motion 自己的繪圖核心（WebAssembly）**，畫面和 Motion 一致。含影片圖層或減去形狀的動畫仍用舊的畫法，著色特效還不會畫。
+- **Motion 片段改用 Mografy Motion 自己的繪圖核心（WebAssembly）**，畫面和 Motion 一致。含影片圖層或減去形狀的動畫仍用舊的畫法，著色特效和在 Motion 設定的動態模糊還不會畫，一個檔案也只會用打開中的那個 Frame；匯入時會說明。
 - 每個 Motion 片段在時間軸上各有一列。
+- **匯入時會帶上字型**：從 Google Fonts 下載一次檔案用到的字，存進專案，編輯器和輸出的畫面就會一樣，離線也是。
+
+### 修正
+
+- 在 Mografy Motion 會循環的小動畫，在影片裡也會一直循環，不再只播一次。
+- 讀不到的圖片會略過，不會讓整支影片停下來。
 
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 

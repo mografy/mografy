@@ -2,6 +2,7 @@
 // websites uses, so an animation placed in a film looks as it does in Motion.
 import { Player, initSync } from './glue.ts';
 import { CORE_WASM } from './wasm.ts';
+import { writeOutPieces } from '../model/pieces.ts';
 
 interface Text { content: string; font?: string; weight?: number; size: number; align?: string; lineHeight?: number; spacing?: number }
 interface CoreLayer { id: string; kind: string; hidden?: boolean; op?: string; src?: string; text?: Text; fillImage?: { src: string }; base: Record<string, number | string> }
@@ -34,7 +35,7 @@ const SYSTEM = 'system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Micros
 
 export async function openCore(raw: unknown, hooks: CoreHooks): Promise<CoreDrawing> {
   memory ??= (initSync({ module: bytesOf(CORE_WASM) }) as { memory: WebAssembly.Memory }).memory;
-  const { embed, ...file } = structuredClone(raw) as { embed?: Embed; motion?: Body };
+  const { embed, ...file } = structuredClone(writeOutPieces(raw)) as { embed?: Embed; motion?: Body };
   const body = bodyOf(file), real = (s: string) => (s.startsWith('asset:') ? embed?.assets?.[s.slice(6)] ?? '' : s);
   const core = new Player(JSON.stringify(file)) as unknown as Core;
   for (const f of embed?.fonts ?? []) if (f.src.startsWith('data:')) core.font(f.family, f.weight, bytesOf(f.src.slice(f.src.indexOf(',') + 1)));
@@ -46,8 +47,9 @@ export async function openCore(raw: unknown, hooks: CoreHooks): Promise<CoreDraw
   for (const l of body.layers) {
     for (const [key, src] of [[l.id, l.kind === 'image' ? l.src : undefined], [`${l.id}:fill`, l.fillImage?.src]] as const) {
       if (!src) continue;
-      const image = await hooks.image(real(src));
-      put(key, image, image.width, image.height);
+      // A picture that cannot be read is left out, as in Motion's player; the rest still plays.
+      const image = await hooks.image(real(src)).catch(() => null);
+      if (image) put(key, image, image.width, image.height);
     }
   }
   // Letters the file's fonts do not have (or a file without fonts): the browser writes that layer, as Motion's player does.

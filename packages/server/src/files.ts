@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { clipMadeFrom, withFonts } from './clip-fonts.js';
 import { PROJECT_STATE_DIR, retryWhileLocked } from '@mografy/render/fs-util';
 
 export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
@@ -71,11 +72,12 @@ export async function saveClip(root: string, name: string, data: Buffer) {
   try { doc = JSON.parse(data.toString('utf8')) as typeof doc; } catch { throw new Error('This is not a .mografy file (it is not JSON)'); }
   const isMotion = (!!doc && typeof doc.motion === 'object' && doc.motion !== null) || ((doc?.format === 'mografy-motion' || doc?.format === 'mografy-app-motion') && Array.isArray(doc.layers));
   if (!isMotion) throw new Error('This .mografy file holds no Mografy Motion animation');
+  let kept: Buffer | undefined;
   for (let i = 1; i < 1000; i++) {
     const file = `${base}${i === 1 ? '' : `-${i}`}.mografy`, path = join(root, 'clips', file);
     const existing = await readFile(path).catch(() => undefined);
-    if (existing && sha256(existing) === sha256(data)) return `clips/${file}`;
-    if (!existing) { await atomicWrite(path, data); return `clips/${file}`; }
+    if (existing && clipMadeFrom(existing, data)) return `clips/${file}`;
+    if (!existing) { kept ??= (await withFonts(data)).data; await atomicWrite(path, kept); return `clips/${file}`; }
   }
   throw new Error('Too many clips with that name');
 }

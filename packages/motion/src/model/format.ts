@@ -7,6 +7,7 @@
 // the new shape the next time they are saved.
 import { compactDoc, normalizeDoc } from './doc.ts';
 import type { MotionDoc } from './types.ts';
+import { writeOutPieces } from './pieces.ts';
 import { autoGlow, FILM_LOOK } from './look.ts';
 
 const FILM_GLOW = FILM_LOOK.glow;
@@ -25,7 +26,8 @@ export const isLegacyMotion = (raw: unknown): boolean => {
 export const isMotionFile = (raw: unknown): raw is MotionFile => !!raw && typeof raw === 'object' && typeof (raw as { motion?: unknown }).motion === 'object' && (raw as { motion?: unknown }).motion !== null;
 
 /** Any .mografy file (new or legacy) as the document Motion edits. */
-export function readMotion(raw: unknown): MotionDoc {
+export function readMotion(file: unknown): MotionDoc {
+  const raw = writeOutPieces(file);
   if (!isMotionFile(raw)) return normalizeDoc(raw);
   const { motion, name, version: _version, ...project } = raw;
   const { v: _v, ...body } = motion;

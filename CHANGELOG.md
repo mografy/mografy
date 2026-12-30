@@ -20,8 +20,14 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 
 ### Changed
 
-- **Motion clips are drawn by Mografy Motion's own renderer (WebAssembly)**, so they look as they do in Motion. Animations with film layers or subtracted shapes still use the older renderer. Shader effects are not drawn yet.
+- **Motion clips are drawn by Mografy Motion's own renderer (WebAssembly)**, so they look as they do in Motion. Animations with film layers or subtracted shapes still use the older renderer. Shader effects and motion blur set in Motion are not drawn yet, and only the open Frame of a file is used; the import says so.
 - Every Motion clip has a row of its own on the timeline.
+- **Fonts come along on import**: the letters a Motion file uses are fetched from Google Fonts once and kept in the project, so the editor and the export look the same, also offline.
+
+### Fixed
+
+- Small animations that loop in Mografy Motion keep looping in a film instead of playing once.
+- A picture that cannot be read is left out instead of stopping the whole film.
 
 ## Mografy Triangulum v0.1.9 — 2026-12-25
 

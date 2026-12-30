@@ -145,7 +145,6 @@ function addSheet(key: string, href: string): Promise<void> {
 /** Makes the family usable. Resolves when its CSS is in (or failed); glyph files load on use. */
 export async function ensureFont(family?: string): Promise<void> {
   if (!family || typeof document === 'undefined') return;
-  await loadWorkspaceFonts();
   const f = findFont(family);
   if (f && f.source !== 'google') return;
   return addSheet(family, fontCssUrl(family));

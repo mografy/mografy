@@ -97,6 +97,12 @@ test('behind a transparent animation the stage is white', async () => {
   assert.match(await readFile(join(dir, 'scenes/main.ts'), 'utf8'), /background: '#ffffff'/);
 });
 
+test('what a film does not draw is said', async () => {
+  const layer = { id: 'a', name: '海報', kind: 'rect', base: { x: 0, y: 0, w: 9, h: 9 }, shaders: [{ id: 'grain' }] };
+  const { note } = await importMotion(await save('Gaps.mografy', animation('#111111', 3, { layers: [layer], motionBlur: true, frames: [{ id: '1' }, { id: '2' }] })));
+  assert.match(note!, /Shader effects.*海報[^]*Motion blur[^]*2 Frames/);
+});
+
 test('other files are refused before anything is written', async () => {
   const file = join(sandbox, 'Broken.mografy');
   await writeFile(file, 'not json');
@@ -104,4 +110,10 @@ test('other files are refused before anything is written', async () => {
   await writeFile(file, '{"version":1}');
   await assert.rejects(importMotion(file), /not a Mografy Motion file/);
   assert.equal(existsSync(join(sandbox, 'projects', 'Broken')), false);
+  await assert.rejects(importMotion(await save('Wide.mografy', animation('#111111', 3, { width: 9000 }))), /9000×1920; a film can be 2 to 7680/);
+  assert.equal(existsSync(join(sandbox, 'projects', 'Wide')), false);
+});
+
+test('a name Windows keeps for itself is not used for the folder', async () => {
+  assert.equal((await importMotion(await save('CON.mografy', animation('#111111')))).dir, join(sandbox, 'projects', 'motion-CON'));
 });
