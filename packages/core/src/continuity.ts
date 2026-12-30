@@ -80,8 +80,9 @@ export function joins(frames: MotionFrames, shots: readonly { end: number }[] = 
       light = Math.max(light, Math.abs(l.mean - look(f - 1).mean)); const g = from(f - 2, f); carried = Math.min(carried, g.share); way.push({ x: g.x / 2, y: g.y / 2 });
     }
     const faults: JoinFault[] = [];
+    // Judged as it is told: a share shown as 10 % passes a limit of 10 %.
     if (left < CONTINUITY.thin && solid < CONTINUITY.empty) faults.push('empty');
-    else if (left < CONTINUITY.sparse && carried < CONTINUITY.lost) faults.push('unrelated');
+    else if (left < CONTINUITY.sparse && round(carried) < CONTINUITY.lost) faults.push('unrelated');
     if (light > CONTINUITY.light) faults.push('flash');
     const mean = (a: { x: number; y: number }[]) => ({ x: a.reduce((s, v) => s + v.x, 0) / a.length / W / step, y: a.reduce((s, v) => s + v.y, 0) / a.length / W / step });
     const mid = Math.max(1, Math.min(way.length - 3, c - lo)), a = mean(way.slice(Math.max(0, mid - 5), mid)), b = mean(way.slice(mid + 2, mid + 7)), la = Math.hypot(a.x, a.y), lb = Math.hypot(b.x, b.y);

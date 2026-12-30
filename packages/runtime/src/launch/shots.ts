@@ -519,7 +519,7 @@ function pointing(list: readonly Timed[], hot: (n: number, t: number) => Hot) {
   function near(n: number) { const a = hot(n - 1, list[n - 1]!.at).size, b = hot(n, list[n]!.at).size; return Math.max(a, b) / Math.min(a, b) < 1.4; }
   /** A fingertip on a phone does not travel: it is put down on the control, presses and is lifted. */
   function finger(n: number) { return !!list[n]!.act.touch && list[n]!.act.kind !== 'drop'; }
-  const start = list.map((_, n) => finger(n) ? list[n]!.at - DOWN : direct(n) ? last(n - 1) : n ? Math.max(from(n), last(n - 1) + OFF + .02) : from(n)), end = list.map((_, n) => finger(n) ? list[n]!.at + UP : n + 1 < list.length && direct(n + 1) ? last(n) : last(n) + OFF);
+  const start = list.map((_, n) => finger(n) ? list[n]!.at - DOWN : direct(n) ? last(n - 1) : n ? Math.max(from(n), (finger(n - 1) ? list[n - 1]!.at + UP : last(n - 1) + OFF) + .02) : from(n)), end = list.map((_, n) => finger(n) ? list[n]!.at + UP : n + 1 < list.length && direct(n + 1) ? last(n) : last(n) + OFF);
   /** Along a shallow bow, which is how a hand moves. */
   const bow = (a: { x: number; y: number }, b: { x: number; y: number }, k: number) => { const d = Math.sin(Math.PI * k) * .09; return { x: lerp(a.x, b.x, k) - (b.y - a.y) * d, y: lerp(a.y, b.y, k) + (b.x - a.x) * d }; };
   return (t: number) => {
@@ -527,7 +527,7 @@ function pointing(list: readonly Timed[], hot: (n: number, t: number) => Hot) {
     if (finger(n)) { const size = hot(n, Math.min(t, T)).size, alpha = at(t, T - DOWN, T - DOWN + .12) * (1 - at(t, T + UP - .16, T + UP)); return { shot: list[n]!.shot, x: q.x, y: q.y, held: false, press: dip(t, T), size, alpha, shape: 'dot' as const, over: 0 }; }
     // Its size follows the camera only while it rests on the control: on the way in and out it keeps the size it lands and leaves with.
     let size = hot(n, Math.min(Math.max(t, there(n)), T)).size;
-    if (t < there(n)) { const near = hot(n, there(n)), a = direct(n) ? hot(n - 1, start[n]!) : act.kind === 'drop' ? { x: near.x + 560, y: 1560 } : act.side ? { x: 2090, y: 640 } : { x: near.x + 440, y: 1260 }; const k = tween(t, start[n]!, there(n), direct(n) ? ease.inOutCubic : ease.outCubic), j = k * k; /* it heads for where the control will be, not after it while it still flies in */ p = bow(a, { x: lerp(near.x, q.x, j), y: lerp(near.y, q.y, j) }, k); if (direct(n) && !!list[n - 1]!.act.touch === !!act.touch) size = lerp(hot(n - 1, list[n - 1]!.at).size, size, k); }
+    if (t < there(n)) { const near = hot(n, there(n)), a = direct(n) ? hot(n - 1, start[n]!) : act.kind === 'drop' ? { x: near.x + 560, y: 1560 } : act.side ? { x: 2090, y: 640 } : { x: near.x + 440, y: 1260 }; const k = tween(t, start[n]!, there(n), direct(n) || there(n) - start[n]! < .4 ? ease.inOutCubic : ease.outCubic), j = k * k; /* it heads for where the control will be, not after it while it still flies in */ p = bow(a, { x: lerp(near.x, q.x, j), y: lerp(near.y, q.y, j) }, k); if (direct(n) && !!list[n - 1]!.act.touch === !!act.touch) size = lerp(hot(n - 1, list[n - 1]!.at).size, size, k); }
     else if (t > last(n)) { const a = hot(n, last(n)); p = bow(a, act.side ? { x: 2110, y: a.y + 120 } : { x: a.x + 260, y: 1300 }, tween(t, last(n), end[n]!, ease.inQuad)); }
     // It turns into a hand as it comes over the control, over the last stretch of the way in, not on one frame.
     const over = act.kind === 'click' && q.w > 0 && q.h > 0 ? clamp(Math.min(1 - Math.abs(p.x - q.x) / q.w, 1 - Math.abs(p.y - q.y) / q.h) / .4) : 0;

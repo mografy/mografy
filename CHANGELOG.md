@@ -21,6 +21,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 ### Fixed
 
 - **Films look the same in Safari**, in the player and on a web page: text centred with `middle` no longer sits too low, and `ctx.filter`, `ctx.blur` and blurred gradient text work.
+- Launch films: the pointer comes in from outside the frame also right after a fingertip pressed something, instead of standing there all at once.
 - Films with p5.js no longer ask a CDN for a file while they load. For a project you already have, run `npx mografy add p5 <project>` again.
 
 ## Mografy Triangulum v0.1.9 — 2026-12-25
