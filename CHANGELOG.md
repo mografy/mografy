@@ -21,6 +21,7 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 ### Fixed
 
 - In a clip from Mografy Motion that starts between round numbers (at 1.3 s, say), a layer that switches on or off could do so one frame late.
+- The README and the editor's shortcut list still described moving and trimming layers on the timeline, which left the editor in v0.1.6. They now say what the editor does.
 
 Opening animations from Mografy Motion (`mografy open`, `.mografy` files) and handing a film off to a web page work as in v0.2.0.
 

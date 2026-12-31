@@ -21,6 +21,7 @@ npx mografy@latest init
 ### 修正
 
 - Mografy Motion 的片段如果從 1.3 秒這類時間點開始，裡面瞬間出現或消失的圖層有時會晚一格。
+- README 和編輯器的快捷鍵說明，還寫著可以在時間軸上移動和修剪圖層，但這個功能在 v0.1.6 就拿掉了。現在改成編輯器真正能做的事。
 
 打開 Mografy Motion 的動畫（`mografy open`、`.mografy` 檔）和把影片交付到網頁，都和 v0.2.0 一樣。
 
