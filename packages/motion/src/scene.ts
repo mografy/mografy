@@ -1,6 +1,7 @@
 // A Motion document as a Mografy scene. The Mografy player, `mografy check`, review sheets and every video export
 // run it like any scene module, and Motion's own MP4 export runs it through the same runtime, so a .mografy file
 // looks the same, with the same motion blur, glow and grain, wherever it plays.
+import { PlaySize } from './play-size.js';
 import type { FrameContext, SceneModule, SetupContext } from '@mografy/runtime';
 import { parseColor } from './model/color.ts';
 import { bake } from './model/bake.ts';
@@ -144,8 +145,6 @@ export interface ClipPlacement { start: number; x: number; y: number; w: number;
 
 /** The part of the runtime's frame a clip reads: the output frame being made, or that the film is playing. */
 type Output = FrameContext['output'];
-/** How large a clip is drawn while it plays, when its full size takes too long. */
-const PLAY_SIZES = [1, .75, .5, .35, .25];
 // Taken before a frame may not read the clock: only how large a playing clip is drawn hangs on it, never an export.
 const clock = performance.now.bind(performance);
 
@@ -157,7 +156,8 @@ const clock = performance.now.bind(performance);
  */
 export function motionClip(raw: unknown, place: ClipPlacement, three?: unknown) {
   const doc = readMotion(raw), length = Math.max(1 / 60, motionDuration(doc));
-  let core: CoreDrawing | null = null, size = -1, slow = 0, quick = 0;
+  let core: CoreDrawing | null = null;
+  const play = new PlaySize();
   const box = (W: number, H: number) => {
     const bw = place.w * W, bh = place.h * H, k = Math.min(bw / doc.width, bh / doc.height);
     // Whole pixels, on whole pixels: anything between them would soften the picture. A box that differs from the Frame's
@@ -186,18 +186,10 @@ export function motionClip(raw: unknown, place: ClipPlacement, three?: unknown) 
       const t = place.loop ? local % length : Math.min(local, length - 1e-4);
       if (!output?.playing) { lay(native, core.draw(t, w, h, { fps: output?.fps }), x, y, w, h); return; }
       const paint = (s: number) => { const began = clock(); core!.draw(t, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), { playing: true }); return clock() - began; };
-      /** The largest size that is quick enough, when a frame at `s` took `ms`. */
-      const fits = (ms: number, s: number) => { const i = PLAY_SIZES.findIndex(k => ms * (k / s) ** 2 <= 20); return i < 0 ? PLAY_SIZES.length - 1 : i; };
-      // Nothing known yet: a small frame first tells how long a full one would take.
-      if (size < 0) size = fits(paint(PLAY_SIZES.at(-1)!), PLAY_SIZES.at(-1)!);
-      const s = PLAY_SIZES[size]!, ms = paint(s);
+      if (!play.known) play.begin(paint);
+      const ms = paint(play.size);
       lay(native, core.last, x, y, w, h);
-      // Smaller after two slow frames in a row, or at once after a very slow one. Larger again only after a while, or
-      // the picture would flicker between two sizes.
-      slow = ms > 60 ? 2 : ms > 20 ? slow + 1 : 0;
-      quick = size && ms * (PLAY_SIZES[size - 1]! / s) ** 2 < 8 ? quick + 1 : 0;
-      if (slow > 1) { size = Math.max(size, fits(ms, s)); slow = 0; }
-      else if (quick > 45) { size--; quick = 0; }
+      play.took(ms);
     },
   };
 }

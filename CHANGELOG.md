@@ -19,6 +19,10 @@ In a Git checkout of this repository, `npx mografy update --check` shows what wo
 - **3D layers from Mografy Motion.** An animation with a 3D model (bouquet, can, bottle, gift box, phone or star) now opens with the model in it: its inks, light, shadow, words and turning are those of Motion, in the player, in every export and on a web page. Before, a plain box stood in its place. A film without a 3D layer does not get larger.
 - **A word when something cannot be shown.** If a file was made with a newer Mografy Motion and has a model or a kind of layer this version does not know, its layers are named when you open it, when you drop it on the timeline and in `mografy check`.
 
+### Fixed
+
+- **A Motion animation no longer stays coarse while it plays.** The player makes the picture smaller when a frame takes too long, but it guessed the full size to be slower than it is and hardly ever went back. It now tries a larger size after a moment, so one with 3D or effects plays sharp when the computer can keep up.
+
 ## Mografy Triangulum v0.2.1 — 2026-12-31
 
 ### Removed
