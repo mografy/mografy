@@ -26,8 +26,8 @@ Everything runs on your computer. A film is a folder of plain files you own: a s
 
 ## What you get
 
-- **A local editor.** Play a film, drag, trim, duplicate, hide, lock and reorder its layers, and give each one an enter and exit motion. ⌘K searches projects, layers and commands.
-- **Every film is editable.** A film that marks its shots gets one layer per shot automatically, with no change to its code. Films the agent writes with `timeline()` get one layer per part, such as a title, a card or a logo.
+- **A local editor.** Play a film, drag the cuts between its shots, write subtitles, set colours, effects and music, and place Mografy Motion animations on the timeline. ⌘K searches projects, shots and commands.
+- **Every film is editable.** You time the shots in the editor, with no change to the film's code. What is inside a shot, such as a title, a card or a logo, you change by asking the agent.
 - **Launch films with a method.** Twelve reference blueprints, from 15 to 67 seconds, show the agent how a good launch film is paced shot by shot, and checks stop an export that jumps, stalls or is hard to read.
 - **A look that stays the same.** Your agent writes the film's colours, type and motion rules to the project's `style.md` and reads it before every change. To change a colour or a rule, tell the agent.
 - **An MCP server.** `npx mografy mcp` lets any MCP client check, preview, review and export your films.
@@ -91,11 +91,11 @@ Every film is a project in `projects/`: the agent creates one when you ask, or r
 | --- | --- |
 | **Projects** (left) | Search, recent projects, built-in components; `P` hides it |
 | **Preview** | Play, step frames (arrows) or beats (⇧ arrows), loop (`L`), safe-area guides (`G`), zoom, full screen (`F`) |
-| **Timeline** | One row per layer. Drag a layer to move it, drag its ends to trim it; right-click to rename, duplicate, hide, lock, change motions. Changes snap to beats, the playhead and other layers (hold ⌘ to turn snapping off), and undo works. |
-| **Inspector** (right) | The selected layer, subtitles, the scene's colours and controls, effects (glow, grain) and audio |
+| **Timeline** | The film's shots, with their transitions, video, sound and music. Drag the cut between two shots to change their length; it snaps to beats and the playhead (hold ⌘ to turn snapping off). Drop a `.mografy` file to add a Motion animation; drag it to change when it starts, right-click to hide or remove it. Undo works. |
+| **Inspector** (right) | The selected shot, subtitles, the scene's colours and controls, effects (glow, grain) and audio |
 | **Export / Batch** | Export the open film, or queue several films at once |
 
-Your timeline edits are saved to `scenes/timeline.json`. The scene code itself is never changed, so the agent can keep working on the film and your edits stay. If you want to move an element inside a shot on its own, for example a title, ask the agent to give the film layers.
+Your timeline edits are saved to `scenes/timeline.json`. The scene code itself is never changed, so the agent can keep working on the film and your edits stay. If you want to change an element inside a shot, for example when a title comes in, ask the agent.
 
 ## The Skill
 
