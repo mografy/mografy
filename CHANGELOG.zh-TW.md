@@ -12,18 +12,12 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
-## Mografy Triangulum v0.2.2 — 尚未發布
+## Mografy Triangulum v0.2.1 — 2026-12-31
 
 ### 新增
 
 - **Mografy Motion 的 3D 圖層。** 動畫裡有 3D 模型（花束、罐子、瓶子、禮物盒、手機、星星）時，現在會一起打開。油墨、燈光、影子、文字和轉動都和 Motion 一樣，播放、各種匯出和網頁上都看得到。以前那個位置只有一個色塊。沒有 3D 圖層的影片不會變大。
 - **有東西無法顯示時會告訴你。** 如果檔案是用較新的 Mografy Motion 製作，裡面有這個版本不認得的模型或圖層，打開檔案、拖到時間軸，以及執行 `mografy check` 時，都會列出是哪些圖層。
-
-### 修正
-
-- **播放 Motion 動畫時，畫面不會再一直模糊。** 播放器覺得太慢時會把畫面縮小來畫，但它高估了完整尺寸需要的時間，縮小後幾乎不會恢復。現在會很快試著放大，只要電腦跟得上，有 3D 或特效的動畫也會清楚播放。
-
-## Mografy Triangulum v0.2.1 — 2026-12-31
 
 ### 移除
 
@@ -31,6 +25,7 @@ npx mografy@latest init
 
 ### 修正
 
+- **播放 Motion 動畫時，畫面不會再一直模糊。** 播放器覺得太慢時會把畫面縮小來畫，但它高估了完整尺寸需要的時間，縮小後幾乎不會恢復。現在會很快試著放大，只要電腦跟得上，有 3D 或特效的動畫也會清楚播放。
 - Mografy Motion 的片段如果從 1.3 秒這類時間點開始，裡面瞬間出現或消失的圖層有時會晚一格。
 - README 和編輯器的快捷鍵說明，還寫著可以在時間軸上移動和修剪圖層，但這個功能在 v0.1.6 就拿掉了。現在改成編輯器真正能做的事。
 
