@@ -12,6 +12,13 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Mografy Triangulum v0.2.2 — unreleased
+
+### Added
+
+- **3D layers from Mografy Motion.** An animation with a 3D model (bouquet, can, bottle, gift box, phone or star) now opens with the model in it: its inks, light, shadow, words and turning are those of Motion, in the player, in every export and on a web page. Before, a plain box stood in its place. A film without a 3D layer does not get larger.
+- **A word when something cannot be shown.** If a file was made with a newer Mografy Motion and has a model or a kind of layer this version does not know, its layers are named when you open it, when you drop it on the timeline and in `mografy check`.
+
 ## Mografy Triangulum v0.2.1 — 2026-12-31
 
 ### Removed

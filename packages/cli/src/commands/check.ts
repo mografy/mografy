@@ -5,6 +5,7 @@ import { frameCostReport, gateLines, launchGates, launchIssues, playbackIssues, 
 import type { FrameCost, SceneInfo, SceneMeta, Smoothness, Snapshot } from '@mografy/core';
 import { Project, findServer } from '@mografy/server';
 import { displayPath, requireProject } from '../paths.js';
+import { clipNotes } from '../motion-file.js';
 import { exists } from '../util.js';
 
 export async function checkProject(dir: string, motion = false) {
@@ -14,6 +15,7 @@ export async function checkProject(dir: string, motion = false) {
   // Every film keeps its design decisions in style.md, so later sessions keep its look (the Skill writes it).
   const component = dir.split(sep).includes('.components');
   const hasStyle = component || await exists(join(dir, 'style.md'));
+  const notes = await clipNotes(dir);
   let seen: SceneMeta | undefined;
   const passed = (snapshot: Snapshot & { cost?: FrameCost | undefined }) => {
     if (!snapshot.scene || snapshot.error) throw new Error(snapshot.error?.message ?? 'The scene did not publish.');
@@ -40,6 +42,7 @@ export async function checkProject(dir: string, motion = false) {
       const { summary, warnings } = frameCostReport(snapshot.cost);
       console.log(`${warnings.length ? '!' : '✓'} ${summary}${warnings.map(w => `\n! ${w}`).join('')}`);
     }
+    for (const n of notes) console.log(`! ${n}`);
     if (!hasStyle && !motion) console.log('! No style.md: write the film\'s idea, design system and motion decisions to style.md (see the Skill\'s taste.md), so later changes keep this look.');
   };
   // A running player already owns this project: ask it, so the check uses its queue and Chromium

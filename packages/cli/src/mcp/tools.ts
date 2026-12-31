@@ -11,6 +11,7 @@ import {
 import type { ExportRequest, Snapshot, TimelineContext } from '@mografy/core';
 import { videoDuration } from '@mografy/render';
 import { createInLibrary, findServer, importAsset, installation, listProjects } from '@mografy/server';
+import { clipNotes } from '../motion-file.js';
 import { switchActive } from '../commands/dev.js';
 import type { CheckResult, Hosts } from './hosts.js';
 import type { CallContext, Content, ToolResult } from './rpc.js';
@@ -263,6 +264,7 @@ export function tools(hosts: Hosts): Tool[] {
         const hasStyle = component || await exists(join(dir, 'style.md'));
         return hosts.with(dir, async host => {
           const { lines, warnings } = checkLines(await host.check(), hasStyle, component);
+          warnings.push(...await clipNotes(dir));
           let motion;
           if (args.motion === true) {
             const result = await host.motion();

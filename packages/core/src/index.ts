@@ -1,6 +1,7 @@
 // The public API of @mografy/core. Each area lives in its own module.
 export * from './scene-meta.js';
 export * from './timeline-schema.js';
+export * from './motion-layers.js';
 export * from './timeline-edit.js';
 export * from './export-settings.js';
 export * from './project-schema.js';

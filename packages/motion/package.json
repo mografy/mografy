@@ -21,6 +21,10 @@
     "./scene": {
       "types": "./dist/scene.d.ts",
       "import": "./dist/scene.js"
+    },
+    "./three": {
+      "types": "./dist/core/three.d.ts",
+      "import": "./dist/core/three.js"
     }
   },
   "files": [

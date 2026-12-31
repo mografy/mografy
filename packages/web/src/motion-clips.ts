@@ -1,11 +1,12 @@
 // Mografy Motion animations placed on the film: the file is copied into clips/, then the timeline file gets a clip.
 import type { AudioClip, Clip } from '@mografy/core';
+import { newerLayers, type NewerLayer } from '@mografy/core/browser';
 import { uploadApi } from './api.js';
 import type { TimelineEditor } from './useTimeline.js';
 
 interface MotionSize { name?: string; width?: number; height?: number }
 interface SavedClips { clips: { path: string; name: string; width: number; height: number; seconds: number; sound?: { file: string; start: number; volume: number; seconds?: number } }[]; missing: string[]; length?: number }
-export interface PlacedMotion { name: string; /** Fonts that could not be fetched. */ fonts: string[]; /** Frames that start after the film's end, so they are not placed. */ late: string[]; /** Where the last clip ends, and the film's length now. */ end: number; length: number }
+export interface PlacedMotion { name: string; /** Layers a newer Motion made. */ newer: NewerLayer[]; /** Fonts that could not be fetched. */ fonts: string[]; /** Frames that start after the film's end, so they are not placed. */ late: string[]; /** Where the last clip ends, and the film's length now. */ end: number; length: number }
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
 
 /** A new clip at `at`: the whole animation, as large as fits the film without changing its shape, in the middle. */
@@ -40,7 +41,7 @@ export function clipsFor(taken: readonly Clip[], saved: SavedClips['clips'], tit
 export async function placeMotionFile(editor: () => TimelineEditor, projectDir: string | undefined, file: File, film: { width: number; height: number; duration: number; fps: number }, at: number): Promise<PlacedMotion> {
   const saved = await uploadApi<SavedClips>(`clips?name=${encodeURIComponent(file.name)}&at=${at}&length=${film.duration}`, file, undefined, projectDir);
   const grown = { ...film, duration: saved.length ?? film.duration };
-  const { name = '' } = JSON.parse(await file.text()) as MotionSize;
+  const motion = JSON.parse(await file.text()) as MotionSize, { name = '' } = motion;
   let late: string[] = [], shown = name;
   // Fetching fonts takes seconds: the film may have been edited since.
   editor().commit(s => {
@@ -49,5 +50,5 @@ export async function placeMotionFile(editor: () => TimelineEditor, projectDir: 
     shown = made.clips.map(c => c.name ?? c.file).join(', ');
     return { ...s, edits: { ...s.edits, clips: [...s.edits.clips ?? [], ...made.clips], ...(made.audio.length ? { audio: [...s.edits.audio ?? [], ...made.audio] } : {}) } };
   });
-  return { name: shown, fonts: saved.missing, late, end: at + saved.clips.reduce((sum, c) => sum + c.seconds, 0), length: grown.duration };
+  return { name: shown, fonts: saved.missing, newer: newerLayers(motion), late, end: at + saved.clips.reduce((sum, c) => sum + c.seconds, 0), length: grown.duration };
 }

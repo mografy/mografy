@@ -9,7 +9,7 @@ import { paintColor } from './model/paint.ts';
 import { loopTime, sampleTimeline } from './model/timeline.ts';
 import type { MotionDoc } from './model/types.ts';
 import { drawFrame, prepareAssets, type Assets } from './render/canvas.ts';
-import { openCore, type CoreDrawing } from './core/draw.ts';
+import { openCore, type CoreDrawing, type ThreeModule } from './core/draw.ts';
 import { loadFontFor } from './model/fonts.ts';
 import { setFilmHost, type FilmHost, type FilmRequest } from './render/films.ts';
 import type { FilmSource } from './model/types.ts';
@@ -153,9 +153,9 @@ const clock = performance.now.bind(performance);
  * A .mografy animation drawn over a Mografy film (timeline clips). It renders on its own canvas at the size of its
  * box and is drawn onto the film, so its glass, blur and shadows stay inside it. Motion's own core draws it, from the
  * file as it is. In a video it is drawn once per output frame, with the motion blur set in Motion: the film's own
- * samples would blur it a second time.
+ * samples would blur it a second time. `three`: the module `@mografy/motion/three`, for a file with a 3D layer.
  */
-export function motionClip(raw: unknown, place: ClipPlacement) {
+export function motionClip(raw: unknown, place: ClipPlacement, three?: unknown) {
   const doc = readMotion(raw), length = Math.max(1 / 60, motionDuration(doc));
   let core: CoreDrawing | null = null, size = -1, slow = 0, quick = 0;
   const box = (W: number, H: number) => {
@@ -173,7 +173,7 @@ export function motionClip(raw: unknown, place: ClipPlacement) {
       core = await openCore(raw, {
         image: async src => (/^(data:|blob:)/i.test(src) ? decode(src) : ctx.loadImage(src)), font: loadFontFor,
         openFilms: (d, wide) => films.open(d as unknown as MotionDoc, wide), film: r => films.frame(r) as ReturnType<NonNullable<Parameters<typeof openCore>[1]['film']>>,
-      }, box(ctx.width * k, ctx.height * k).w);
+      }, box(ctx.width * k, ctx.height * k).w, three as ThreeModule | undefined);
     },
     /** Draws the clip at film time `time` onto the film's native context (device pixels). */
     draw(native: CanvasRenderingContext2D, time: number, output?: Output) {

@@ -300,17 +300,17 @@ export function Timeline({ view, snapshot, audio, onSeek, editor, onTransitions,
   const latest = useRef(editor); latest.current = editor;
   const placeFiles = async (files: File[], time: number) => {
     const meta = snapshot.scene?.meta; if (!state || !meta) { editor.flash(t.clipLayersOnly, true); return; }
-    const names: string[] = [], fonts = new Set<string>(), late: string[] = [];
+    const names: string[] = [], fonts = new Set<string>(), late: string[] = [], gone = new Set<string>(), other = new Set<string>();
     // At the film's last moment means after it.
     let start = time >= duration - Math.max(1.5 / meta.fps, 8 / (area.current?.clientWidth || Infinity) * duration) ? duration : time, length = duration;
     try {
       for (const file of files) {
         const placed = await placeMotionFile(() => latest.current, snapshot.projectDir, file, { width: meta.width, height: meta.height, duration: length, fps: meta.fps }, start);
-        names.push(placed.name); late.push(...placed.late); for (const font of placed.fonts) fonts.add(font);
+        names.push(placed.name); late.push(...placed.late); for (const l of placed.newer) (l.shown ? other : gone).add(l.name); for (const font of placed.fonts) fonts.add(font);
         length = placed.length; start = Math.min(placed.end, length);
       }
     } catch (error) { editor.flash(t.railComponentFailed((error as Error).message), true); return; }
-    const notes = [...(fonts.size ? [t.clipNoFont([...fonts].join(', '))] : []), ...(late.length ? [t.clipLate(late.join(', '))] : [])];
+    const notes = [...(fonts.size ? [t.clipNoFont([...fonts].join(', '))] : []), ...(late.length ? [t.clipLate(late.join(', '))] : []), ...(gone.size ? [t.clipGone([...gone].join(', '))] : []), ...(other.size ? [t.clipNewer([...other].join(', '))] : [])];
     editor.flash([t.railComponentAdded(names.join(', ')), ...notes].join(' '), notes.length > 0);
   };
   const dropProps = {

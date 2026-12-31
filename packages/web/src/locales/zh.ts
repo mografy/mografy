@@ -178,7 +178,7 @@ export const zh = {
   wsProjectsEmpty: '沒有專案', wsExamplesEmpty: '沒有範例', wsTemplatesEmpty: '沒有模板', wsTemplateUse: '在終端機執行，用這個模板開一個新專案：',
   wsShowcaseEmpty: '沒有 Showcase 影片', welcomeHint: '點擊左側的元件或專案，就會在這裡打開', welcomeWorkspace: '工作區',
   clipAdd: '加入 Mografy Motion 動畫…', clipFilesOnly: '這裡只能放 Mografy Motion 的 .mografy 檔。',
-  clipNoFont: (names: string) => `拿不到字型 ${names}，文字會用別的字型顯示。`, clipLate: (names: string) => `影片太短，放不下 ${names}。先把影片加長，再加入一次。`,
+  clipNoFont: (names: string) => `拿不到字型 ${names}，文字會用別的字型顯示。`, clipLate: (names: string) => `影片太短，放不下 ${names}。先把影片加長，再加入一次。`, clipGone: (names: string) => `沒有顯示：${names}。這個版本的 Mografy 還沒有這個 3D 模型，請更新 Mografy。`, clipNewer: (names: string) => `用較新的 Mografy Motion 製作，看起來可能不同：${names}。請更新 Mografy。`,
   clipsTrack: '動畫片段', clipRemove: '移除片段', clipShow: '顯示片段', clipHide: '隱藏片段', clipDrag: '拖曳可移動開始時間，右鍵可移除', clipLayersOnly: '這支影片還沒有圖層，無法放片段。請 AI 先用 timeline() 宣告圖層。',
   // Hand-off to a web page.
   dvTitle: '交付', dvHelp: '把動畫放進網頁', dvHeading: '交付：放進網頁', dvPreparing: '正在準備檔案…', dvPreview: '在網頁上的樣子',

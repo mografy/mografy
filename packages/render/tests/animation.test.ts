@@ -265,3 +265,38 @@ test('a keyframe of a Motion clip is reached on its own frame, also when the cli
   const [before, on] = await host.withPage(build, scene, { params: {} }, async page => [await page.png({ kind: 'raw', t: 86 / 30, label: '' }, plain), await page.png({ kind: 'raw', t: 2.9, label: '' }, plain)]);
   assert.notDeepEqual(Buffer.from(on!), Buffer.from(before!), 'the box is there at 2.9 s');
 });
+
+test('3D layers of a Motion clip are drawn, each clip with its own, and only then does a film carry Three.js', { timeout: 60_000 }, async () => {
+  const base = { x: 40, y: 0, w: 100, h: 180, rotation: 0, scale: 1, opacity: 1, radius: 0, fill: '#ff0000', stroke: 'transparent', strokeWidth: 0, turn: 0, pitch: 9, near: 100 };
+  const look = (one: string, two: string) => ({ kind: 'riso', one, two, paper: '#ffffff', dots: false, coarse: 1, slip: 0 });
+  // Two clips whose layers have the same id: a yellow gift box on the left, a blue one on the right.
+  const clip = (model: string, one: string, two: string) => JSON.stringify({ version: 1, name: 'A', motion: {
+    v: 4, width: 180, height: 180, background: 'transparent', mode: 'keyframes', timeline: { duration: 2, fps: 30, loop: 'once', tracks: { m: { turn: [{ t: 0, v: 0, ease: 'linear' }, { t: 2, v: 90, ease: 'linear' }] } } },
+    layers: [{ id: 'm', name: 'Model', kind: '3d', base, three: { v: 1, model, mv: 1, values: {}, look: look(one, two), lights: [{ az: -30, el: 45, power: 2.7, color: '#ffffff' }], room: .62, shadow: false } }],
+  } });
+  const scene = { ...project, scene: 'scenes/clip.js' }, files = (left: string, right: string) => ({
+    'scenes/clip.js': "export const meta = { width: 360, height: 180, duration: 2, fps: 30, background: '#ffffff' };\nexport const params = {};\nexport function renderFrame() {}\n",
+    'scenes/timeline.json': JSON.stringify({ clips: [{ id: 'a', file: 'assets/a.mografy', start: 0, x: 0, y: 0, w: .5, h: 1 }, { id: 'b', file: 'assets/b.mografy', start: 0, x: .5, y: 0, w: .5, h: 1 }] }),
+    'assets/a.mografy': left, 'assets/b.mografy': right,
+  });
+  /** The mean colour of what is drawn at the middle of each half. */
+  const middles = async (left: string, right: string, t: number) => {
+    const build = await buildScene(dir, scene, files(left, right)), page = await host.open(build, scene, {});
+    try {
+      const px = await page.raw(t), w = px.length / 4 / 180, at = (x0: number) => { const sum = [0, 0, 0]; for (let y = 95; y < 125; y++) for (let x = x0 - 15; x < x0 + 15; x++) for (let c = 0; c < 3; c++) sum[c]! += px[(y * w + Math.round(x * w / 360)) * 4 + c]! / 900; return sum; };
+      return { build, px: Buffer.from(px), left: at(90), right: at(270) };
+    } finally { await page.close(); }
+  };
+  const yellow = clip('gift', '#fff03c', '#fff03c'), blue = clip('gift', '#0068b7', '#0068b7');
+  const both = await middles(yellow, blue, 1);
+  assert.ok(both.left[0]! > 200 && both.left[2]! < 190, `yellow on the left: ${both.left}`);
+  assert.ok(both.right[0]! < 150 && both.right[2]! > 150, `blue on the right: ${both.right}`);
+  assert.ok((await middles(yellow, blue, 1)).px.equals(both.px), 'the same picture every time');
+  assert.ok(!(await middles(yellow, blue, 0)).px.equals(both.px), 'it turns');
+  // A model of a newer Motion leaves its place empty, not a filled box.
+  const none = await middles(clip('teapot', '#fff03c', '#fff03c'), blue, 1);
+  assert.deepEqual(none.left.map(Math.round), [255, 255, 255]);
+  const flat = JSON.stringify({ version: 1, name: 'A', motion: { v: 4, width: 180, height: 180, background: '#ffffff', mode: 'keyframes', layers: [{ id: 'm', name: 'Box', kind: 'rect', base }], timeline: { duration: 2, fps: 30, loop: 'once', tracks: {} } } });
+  const plain = await buildScene(dir, scene, files(flat, flat));
+  assert.ok(both.build.code.length - plain.code.length > 400_000 && !plain.code.includes('WebGLRenderer'));
+});

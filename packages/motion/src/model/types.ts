@@ -6,7 +6,7 @@
 import type { ArrowHead } from './arrows.ts';
 import type { DocStyle } from './styles.ts';
 
-export type LayerKind = 'rect' | 'ellipse' | 'polygon' | 'star' | 'path' | 'text' | 'image' | 'group' | 'film';
+export type LayerKind = 'rect' | 'ellipse' | 'polygon' | 'star' | 'path' | 'text' | 'image' | 'group' | 'film' | '3d';
 
 /**
  * Animatable props. x/y is the top-left of the box; rotation and scale pivot on the box centre.

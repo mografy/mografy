@@ -6,7 +6,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, stop } from 'esbuild';
 import type { BuildOptions, Plugin } from 'esbuild';
-import { checkSceneSource, clipSchema, extraForImport, normalizeTimeline, PART_DIR } from '@mografy/core';
+import { checkSceneSource, clipSchema, extraForImport, hasThreeLayer, normalizeTimeline, PART_DIR } from '@mografy/core';
 import type { Part } from '@mografy/core';
 import type { Clip, SceneProject } from '@mografy/core';
 
@@ -47,6 +47,8 @@ export function missingExtraHint(error: string, root: string, cwd = process.cwd(
 const runtimeHelpers = fileURLToPath(import.meta.resolve('@mografy/runtime/scene'));
 /** A Mografy Motion animation (mografy.json `motion`) is drawn by @mografy/motion's scene; its files are Mografy's code. */
 const motionEntry = fileURLToPath(import.meta.resolve('@mografy/motion/scene'));
+/** Three.js and Motion's models: only in a film with a 3D layer. */
+const motionThree = fileURLToPath(import.meta.resolve('@mografy/motion/three'));
 /** The timeline file's segments, video and tracks; the runtime reads them with it. A module without imports. */
 const coreTimeline = fileURLToPath(import.meta.resolve('@mografy/core/timeline'));
 const motionDir = dirname(dirname(motionEntry));
@@ -106,14 +108,15 @@ async function timelineParts(file: string, overrides: Map<string, string>, root:
   }
   return parts;
 }
-async function timelineClips(file: string, overrides: Map<string, string>, root: string): Promise<Clip[]> {
+async function timelineClips(file: string, overrides: Map<string, string>, root: string): Promise<(Clip & { three: boolean })[]> {
   try {
     const raw = JSON.parse(overrides.get(file) ?? await readFile(file, 'utf8')) as { clips?: unknown };
-    const out: Clip[] = [];
+    const out: (Clip & { three: boolean })[] = [];
     const list = Array.isArray(raw.clips) ? raw.clips.flatMap(c => { const r = clipSchema.safeParse(c); return r.success && !r.data.file.includes('..') ? [r.data] : []; }) : [];
     for (const c of list.slice(0, 32)) {
       const abs = resolve(root, c.file);
-      if (overrides.has(abs) || await stat(abs).then(x => x.isFile(), () => false)) out.push(c);
+      const text = overrides.get(abs) ?? await readFile(abs, 'utf8').catch(() => null);
+      if (text !== null) out.push({ ...c, three: hasThreeLayer(text) });
       else throw new SceneBuildError(`Missing clip: ${c.file}`);
     }
     return out;
@@ -158,6 +161,7 @@ export async function buildScene(projectDir: string, project: SceneProject, over
       b.onResolve({ filter: /.*/ }, args => {
         if (args.kind === 'entry-point') return undefined;
         if (args.path === '@mografy/motion/scene') return { path: motionEntry };
+        if (args.path === '@mografy/motion/three') return { path: motionThree };
         if (args.importer && isMotion(args.importer) && args.path.startsWith('.')) return undefined;
         if (args.path === '@mografy/runtime' || args.path === '@mografy/runtime/math') return { path: runtimeHelpers };
         if (args.path === '@mografy/runtime/launch') return { path: launchEntry };
@@ -218,8 +222,9 @@ export async function buildScene(projectDir: string, project: SceneProject, over
   const clips = motion || !hasTimeline ? [] : await timelineClips(timelineFile, overrideFiles, root);
   const clipLines = clips.length ? [
     `import { motionClip } from '@mografy/motion/scene';`,
+    ...(clips.some(c => c.three) ? [`import * as three from '@mografy/motion/three';`] : []),
     ...clips.map((c, i) => `import clip${i} from ${JSON.stringify(resolve(root, c.file))};`),
-    `const clips = [${clips.map((c, i) => `motionClip(clip${i}, ${JSON.stringify({ start: c.start, x: c.x, y: c.y, w: c.w, h: c.h, loop: c.loop, hidden: c.hidden })})`).join(', ')}];`,
+    `const clips = [${clips.map((c, i) => `motionClip(clip${i}, ${JSON.stringify({ start: c.start, x: c.x, y: c.y, w: c.w, h: c.h, loop: c.loop, hidden: c.hidden })}${c.three ? ', three' : ''})`).join(', ')}];`,
     'const setupClips = async ctx => { for (const c of clips) await c.setup(ctx); };',
     'const drawClips = (ctx, time) => { const native = ctx.canvas.canvas.getContext(\'2d\'); for (const c of clips) c.draw(native, time, ctx.output); };',
   ] : ['const drawClips = () => {};', 'const setupClips = async () => {};'];

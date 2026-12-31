@@ -1,6 +1,6 @@
 // Draws a .mografy file with Mografy Motion's own core (Rust, compiled to WebAssembly), the one its video export is
 // compared with, so an animation placed in a film looks as it does in Motion: effects, blur, camera and film layers too.
-import { Clip as ClipModule, load } from './glue.ts';
+import { Clip as ClipModule, load, setThree } from './glue.ts';
 import { CORE_WASM } from './wasm.ts';
 import { parseColor } from '../model/color.ts';
 import { paintColor } from '../model/paint.ts';
@@ -17,6 +17,8 @@ interface Clip {
   films(t: number, scale?: number): { layer: string; request: FilmRequest | null }[]; film(layer: string, w: number, h: number, rgba: Uint8Array): boolean;
   draw(t: number, w: number, h: number, how?: { fps?: number; blur?: boolean }): Uint8ClampedArray<ArrayBuffer>;
 }
+/** Three.js and the models (core/three.ts), brought along only by a film that has a 3D layer. */
+export interface ThreeModule { threePainter: unknown; threeReady(doc: object): Promise<void>; /** Whose layers are drawn next. */ threeFor(doc: object): boolean }
 interface Embed { fonts?: { family: string; weight: number; src: string }[]; assets?: Record<string, string> }
 type Picture = CanvasImageSource & { width: number; height: number };
 export interface CoreHooks {
@@ -51,7 +53,7 @@ const pixels = (from: CanvasImageSource, w: number, h: number) => {
 };
 
 /** `size`: how wide the clip will be drawn, for the films in it. */
-export async function openCore(raw: unknown, hooks: CoreHooks, size?: number): Promise<CoreDrawing> {
+export async function openCore(raw: unknown, hooks: CoreHooks, size?: number, three?: ThreeModule): Promise<CoreDrawing> {
   await start();
   const { embed, ...file } = raw as { embed?: Embed };
   const clip = new ClipModule(embed?.assets ? writeOut(file, embed.assets) as object : file) as unknown as Clip;
@@ -68,6 +70,12 @@ export async function openCore(raw: unknown, hooks: CoreHooks, size?: number): P
   if (clip.letters(false)) {
     for (const f of fonts) if (!clip.covers(f.family, f.text)) await hooks.font?.(f.name, f.weight, f.text);
     clip.letters();
+  }
+  if (three) {
+    // The words on a model are drawn as its picture is made: their font has to be here by then.
+    for (const l of clip.doc.layers as { three?: { font?: unknown; values?: { words?: unknown } } }[]) if (typeof l.three?.font === 'string') await hooks.font?.(l.three.font, 900, String(l.three.values?.words ?? ''));
+    await three.threeReady(clip.doc);
+    setThree(three.threePainter);
   }
   if (films && hooks.openFilms) {
     const wide = new Map<string, number>(), scale = (size ?? clip.width) / clip.width;
@@ -91,6 +99,7 @@ export async function openCore(raw: unknown, hooks: CoreHooks, size?: number): P
         else clip.film(layer, 0, 0, new Uint8Array());
         shown.set(layer, want);
       }
+      three?.threeFor(clip.doc);
       c.putImageData(new ImageData(clip.draw(t, w, h, { ...(how.fps ? { fps: how.fps } : {}), blur: !how.playing }), w, h), 0, 0);
       // Whole pixels are seldom exactly the Frame's shape, and the core leaves the rest clear: a hair of the film would
       // show along an edge. The picture itself fills it.

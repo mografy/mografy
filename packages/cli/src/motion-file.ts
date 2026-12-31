@@ -6,6 +6,7 @@ import { existsSync, statSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { atomicWrite, clipMadeFrom, createProject, FILM_LENGTH as LENGTH, frameOf, keepSound, libraryDir, queueProjectWrite, saveAsset, soundOf, soundPiece, splitFrames, withFonts, type MotionFrame } from '@mografy/server';
+import { newerNotes } from '@mografy/core';
 import { motionDuration, paintColor, parseColor, readMotion, type MotionDoc } from '@mografy/motion';
 
 export const isMotionFileArg = (arg: string) => /\.mografy$/i.test(arg) && existsSync(arg) && statSync(arg).isFile();
@@ -76,6 +77,7 @@ export async function importMotion(file: string): Promise<MotionImport> {
   // A film's own limits (sceneMeta): said here, before anything is written.
   for (const { doc } of parts) if (![doc.width, doc.height].every(n => n >= 2 && n <= 7680)) throw new Error(`${file} is ${Math.round(doc.width)}×${Math.round(doc.height)}; a film can be 2 to 7680 pixels a side. Make the Frame smaller in Mografy Motion first.`);
   if (parts.length > MOST_CLIPS) { notes.push(`A film holds ${MOST_CLIPS} clips; the last ${parts.length - MOST_CLIPS} Frames were left out.`); parts = parts.slice(0, MOST_CLIPS); }
+  notes.push(...newerNotes(JSON.parse(data.toString('utf8'))));
   const name = slug(file), clip = `clips/${name}.mografy`, first = parts[0]!;
 
   // A folder of this name that is not this file's film (somebody's own project) is left alone.
@@ -112,6 +114,13 @@ export async function importMotion(file: string): Promise<MotionImport> {
     await writeJson(join(dir, 'mografy.json'), { ...manifest, audio: { path, bpm: 120, gain: music.volume } });
   }
   return { dir, result: 'created', ...(notes.length ? { note: notes.join('\n') } : {}) };
+}
+
+/** What the film's Motion clips ask for that this version cannot show (newerNotes), for `check`. */
+export async function clipNotes(dir: string): Promise<string[]> {
+  const timeline = await readJson(join(dir, TIMELINE)).catch(() => null) as TimelineFile | null, clips = Array.isArray(timeline?.clips) ? timeline.clips : [];
+  const files = [...new Set(clips.map(c => c.file).filter(f => typeof f === 'string' && !f.includes('..')))];
+  return [...new Set((await Promise.all(files.map(f => readJson(join(dir, f)).then(newerNotes, () => [])))).flat())];
 }
 
 const soundKey = (frame: Buffer) => { const s = soundOf(frame); return s ? `${s.data.length}|${s.data.toString('base64').slice(0, 4000)}` : ''; };
