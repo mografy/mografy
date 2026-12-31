@@ -31,7 +31,7 @@ Everything runs on your computer. A film is a folder of plain files you own: a s
 - **Launch films with a method.** Twelve reference blueprints, from 15 to 67 seconds, show the agent how a good launch film is paced shot by shot, and checks stop an export that jumps, stalls or is hard to read.
 - **A look that stays the same.** Your agent writes the film's colours, type and motion rules to the project's `style.md` and reads it before every change. To change a colour or a rule, tell the agent.
 - **An MCP server.** `npx mografy mcp` lets any MCP client check, preview, review and export your films.
-- **Install with npm.** `npx mografy@latest init` downloads about 18 MB (12 MB of it Mografy itself), with no Git and no global install. FFmpeg and, on a computer without Chrome or Edge, a Chromium shell download the first time they are needed.
+- **Install with npm.** `npx mografy@latest init` downloads about 21 MB (13 MB of it Mografy itself), with no Git and no global install. FFmpeg and, on a computer without Chrome or Edge, a Chromium shell download the first time they are needed.
 
 What changed in each release is in the [changelog](CHANGELOG.md).
 
@@ -92,7 +92,6 @@ Every film is a project in `projects/`: the agent creates one when you ask, or r
 | **Projects** (left) | Search, recent projects, built-in components; `P` hides it |
 | **Preview** | Play, step frames (arrows) or beats (⇧ arrows), loop (`L`), safe-area guides (`G`), zoom, full screen (`F`) |
 | **Timeline** | One row per layer. Drag a layer to move it, drag its ends to trim it; right-click to rename, duplicate, hide, lock, change motions. Changes snap to beats, the playhead and other layers (hold ⌘ to turn snapping off), and undo works. |
-| **Keyframes** (left rail) | Turns the shot under the playhead into layers and keyframes: pick a layer in the picture or on the timeline, drag it, change its values in the cards under the picture or in the code beside it, move its keyframes and set the speed between them. Add text, shapes and Three.js models. *Back to the original* plays the film as its code draws it again; both versions stay, and an export follows the one the film is playing. |
 | **Inspector** (right) | The selected layer, subtitles, the scene's colours and controls, effects (glow, grain) and audio |
 | **Export / Batch** | Export the open film, or queue several films at once |
 
@@ -203,7 +202,7 @@ codex mcp add mografy -- npx mografy mcp
 ```text
 my-film/
   mografy.json        scene entry, aspect ratio, colours, fonts, audio, render and review settings
-  scenes/             the film's code; timeline.json holds your timeline edits, keyframes/ the keyframe versions of shots
+  scenes/             the film's code; timeline.json holds your timeline edits
   style.md            the film's design and motion decisions (optional)
   assets/             images, fonts and audio
   storyboards/        plans and visual boards

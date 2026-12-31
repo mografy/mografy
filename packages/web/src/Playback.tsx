@@ -15,17 +15,12 @@ import type { ScenePlayer, PlayerView } from './player.js';
 import { usePlayerView } from './usePlayerView.js';
 import { useT } from './i18n.js';
 import type { TimelineEditor } from './useTimeline.js';
-import type { Keyframes } from './useKeyframes.js';
-import { KeyframeStage } from './KeyframeStage.js';
-import { KeyframeValues } from './KeyframeValues.js';
-import { CodePane } from './CodePane.js';
 import { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
 import { useSettings } from './settings.js';
 import type { Settings } from './settings.js';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { readLocal, writeLocal } from './storage.js';
 
-const VIEWS = ['code', 'split', 'stage'] as const;
 const ICONS = {
   play: 'M7 4.5v15l12.5-7.5z', pause: 'M7.5 5v14M16.5 5v14', prev: 'M17 5.5L9 12l8 6.5M7 5v14', next: 'M7 5.5L15 12l-8 6.5M17 5v14',
   start: 'M18 5.5L10 12l8 6.5M6 5v14', end: 'M6 5.5L14 12l-8 6.5M18 5v14',
@@ -62,26 +57,23 @@ function ZoomControl({ viewport }: { viewport: Viewport }) {
   </div>;
 }
 
-export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, toast, reportPlayhead, viewport, editor, keyframes, onTransitions }: {
+export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, toast, reportPlayhead, viewport, editor, onTransitions }: {
   player: ScenePlayer | null; snapshot: Snapshot | null; stage: RefObject<HTMLDivElement | null>;
   guides: boolean; onGuides(): void; seekBy(dir: number, coarse: boolean): void; toast: string;
   reportPlayhead(t: number): void; viewport: Viewport;
-  editor: TimelineEditor; keyframes: Keyframes;
+  editor: TimelineEditor;
   onTransitions(list: NonNullable<Snapshot['project']>['review']['transitions']): Promise<void>;
 }) {
   const t = useT(), settings = useSettings();
   // Timeline height, in layer rows, remembered per browser; dragged from the line between the picture and the transport.
   const [rows, setRows] = useState(() => Number(readLocal('mografy.timeline.rows')) || 8.5);
-  // The Keyframes workbench has its own height: the picture, the code and the cards share the rest.
-  const [benchRows, setBenchRows] = useState(() => Number(readLocal('mografy.keyframes.rows')) || 6.5);
-  useEffect(() => { writeLocal('mografy.keyframes.rows', String(benchRows)); }, [benchRows]);
   const [resizing, setResizing] = useState(false);
   const resize = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setResizing(true);
     document.body.classList.add('row-resizing');
-    const y0 = e.clientY, start = keyframes.active ? benchRows : rows, change = keyframes.active ? setBenchRows : setRows, rowPx = 40;
-    const move = (ev: PointerEvent) => change(Math.min(24, Math.max(3, start - (ev.clientY - y0) / rowPx)));
+    const y0 = e.clientY, start = rows, rowPx = 40;
+    const move = (ev: PointerEvent) => setRows(Math.min(24, Math.max(3, start - (ev.clientY - y0) / rowPx)));
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setResizing(false); document.body.classList.remove('row-resizing'); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
@@ -96,32 +88,20 @@ export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, to
       if (!view.playing || performance.now() - last > 1000) { last = performance.now(); report.current(view.t); }
     });
   }, [player]);
-  // The Keyframes panel's workbench: the shot's code, its picture, or both side by side, remembered per browser.
-  const [layout, setLayout] = useState<typeof VIEWS[number]>(() => VIEWS.find(v => v === readLocal('mografy.keyframes.view')) ?? 'split');
-  useEffect(() => { writeLocal('mografy.keyframes.view', layout); }, [layout]);
-  const bench = keyframes.active && keyframes.doc && !fullscreen ? keyframes.doc : null, title = keyframes.span?.title || snapshot?.project?.name || '';
   return (
       <section ref={viewport.viewer} className={`viewer ${fullscreen ? 'fullscreen' : ''} ${idle ? 'idle' : ''}`}>
-        <div className={`viewer-work ${bench ? `bench view-${layout}` : ''}`}>
-        {bench ? <header key="bar" className="kf-bench-bar"><h2 title={title}>{title}</h2><div role="group" aria-label={t.kfView}>{VIEWS.map(v => <button type="button" key={v} aria-pressed={layout === v} onClick={() => setLayout(v)}>{t.kfViews[v]}</button>)}</div></header> : null}
-        {bench && layout !== 'stage' ? <CodePane key={`code-${snapshot?.projectDir}-${keyframes.shot}`} k={keyframes} doc={bench} title={title} onSeek={time => { player?.pause(); player?.seek(time); }} /> : null}
-        <div key="picture" className="viewer-picture">
         <div ref={viewport.surround} className={`surround ${typeof zoom === 'number' ? 'zoomed' : ''}`}>
           <div className={`stage ${meta && meta.height > meta.width ? 'portrait' : ''}`} ref={stage} style={{ aspectRatio: meta ? `${meta.width} / ${meta.height}` : '16 / 9', '--scene-bg': meta?.background ?? '#000', '--aspect': meta ? meta.width / meta.height : 16 / 9, ...(typeof zoom === 'number' && meta ? { width: Math.round(meta.width * zoom) } : {}) } as CSSProperties} onPointerDown={viewport.onStagePointerDown} onClick={() => { if (!viewport.clickWasDrag()) player?.toggle(); }} data-testid="stage" data-version={view.version ?? ''} data-time={view.t.toFixed(4)}>
-            {keyframes.active && keyframes.doc && !fullscreen ? <KeyframeStage keyframes={keyframes} view={view} player={player} /> : null}
             {guides ? <div className="guides" aria-hidden="true"><i className="action" /><i className="title" /><i className="cross" /></div> : null}
             {fullscreen || !meta ? null : (['nw', 'ne', 'sw', 'se'] as const).map(corner => <i key={corner} className={`stage-grip ${corner}`} title={t.resizeStage} onPointerDown={viewport.onGripPointerDown} onClick={viewport.stopClick} />)}
           </div>
           {toast ? <div className="toast" role="status">{toast}</div> : null}
           {!snapshot?.scene && !snapshot?.error ? <div className="placeholder">{t.pbCompiling}</div> : null}
         </div>
-        {bench ? <KeyframeValues k={keyframes} doc={bench} player={player} /> : null}
-        </div>
-        </div>
 
         <div className="viewer-dock" ref={viewport.dock}>
         <div className="transport">
-          <div className={`tl-resize ${resizing ? 'active' : ''}`} role="separator" aria-orientation="horizontal" aria-label={t.timelineHeight} title={t.timelineHeight} onPointerDown={resize} onDoubleClick={() => keyframes.active ? setBenchRows(6.5) : setRows(8.5)} />
+          <div className={`tl-resize ${resizing ? 'active' : ''}`} role="separator" aria-orientation="horizontal" aria-label={t.timelineHeight} title={t.timelineHeight} onPointerDown={resize} onDoubleClick={() => setRows(8.5)} />
           <div className="buttons">
             <button aria-label={t.goStart} title={`${t.goStart} (Home)`} onClick={() => { player?.pause(); player?.seek(0); }}><Icon name="start" /></button>
             <button aria-label={t.prevFrame} title={`${t.prevFrame} (←)`} onClick={() => seekBy(-1, false)}><Icon name="prev" /></button>
@@ -148,7 +128,7 @@ export function Playback({ player, snapshot, stage, guides, onGuides, seekBy, to
             <button className={`transport-toggle ${fullscreen ? 'on' : ''}`} aria-label={fullscreen ? t.exitFullscreen : t.fullscreen} aria-pressed={fullscreen} title={fullscreen ? t.exitFullscreen : t.fullscreen} onClick={viewport.toggleFullscreen}>{fullscreen ? <CornersInIcon size={20} /> : <CornersOutIcon size={20} />}</button>
           </div>
         </div>
-        {snapshot?.project && !fullscreen ? <Timeline rows={keyframes.active ? benchRows : rows} view={view} snapshot={snapshot} audio={player?.audio} onSeek={time => { player?.pause(); player?.seek(time); }} editor={editor} keyframes={keyframes} onTransitions={onTransitions} /> : null}
+        {snapshot?.project && !fullscreen ? <Timeline rows={rows} view={view} snapshot={snapshot} audio={player?.audio} onSeek={time => { player?.pause(); player?.seek(time); }} editor={editor} onTransitions={onTransitions} /> : null}
         </div>
       </section>
   );

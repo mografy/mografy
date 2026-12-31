@@ -12,6 +12,18 @@ npx mografy@latest init
 
 In a Git checkout of this repository, `npx mografy update --check` shows what would change and `npx mografy update` updates the checkout. Older checkouts without `update`: stop the player, run `git pull --ff-only` and `pnpm install` once, then reopen with `npx mografy dev`.
 
+## Mografy Triangulum v0.2.1 — 2026-12-31
+
+### Removed
+
+- **The Keyframes panel**, added in v0.2.0, with its code view, its ready-made Three.js models and the `.mografy` download of a shot. Films play and export their own shots again, also where a shot had been turned into keyframes. The files of those versions stay in `scenes/keyframes/`; Mografy no longer reads them.
+
+### Fixed
+
+- In a clip from Mografy Motion that starts between round numbers (at 1.3 s, say), a layer that switches on or off could do so one frame late.
+
+Opening animations from Mografy Motion (`mografy open`, `.mografy` files) and handing a film off to a web page work as in v0.2.0.
+
 ## Mografy Triangulum v0.2.0 — 2026-12-30
 
 Shots can now be edited as layers and keyframes, animations made in Mografy Motion open as films, and a film can go on a web page. The editor and its shots work as before.

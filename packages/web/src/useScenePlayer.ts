@@ -9,7 +9,6 @@ import type { Session } from './session.js';
 export function useScenePlayer(stage: RefObject<HTMLDivElement | null>, snapshot: Snapshot | null, values: ParameterValues, seek: Session['seek']) {
   const [player, setPlayer] = useState<ScenePlayer | null>(null);
   const [error, setError] = useState(''), [message, setMessage] = useState('');
-  const shownLook = useRef<string | undefined>(undefined);
   const started = useRef<string | undefined>(undefined);
   const messageTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
@@ -38,9 +37,7 @@ export function useScenePlayer(stage: RefObject<HTMLDivElement | null>, snapshot
       setError('');
       // A project opens paused; it plays only when asked.
       if (started.current !== dir) started.current = dir;
-      // A save that leaves the picture's code alone (keyframes, subtitles) is not a new version to announce.
-      const sameLook = !!look && shownLook.current === look; shownLook.current = look;
-      if (previous && previous !== version && !sameLook) {
+      if (previous && previous !== version) {
         setMessage(version.slice(0, 7));
         clearTimeout(messageTimer.current);
         messageTimer.current = setTimeout(() => setMessage(''), 2600);

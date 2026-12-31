@@ -6,7 +6,7 @@ import { createDrawing } from './draw.js';
 import type { DrawingApi } from './draw.js';
 import { FILM_FRAME, type FilmFrame } from './film.js';
 import { addFont, countFrame, evenCanvas } from './safari.js';
-import { SOLO, VIDEO } from './timeline.js';
+import { VIDEO } from './timeline.js';
 import { COLOR_PROPS, colorSwap, swappedGradient, type ColorSwaps } from './colors.js';
 
 export interface SetupContext {
@@ -55,15 +55,9 @@ export interface SceneModule {
   setup?(ctx: SetupContext): void | Promise<void>;
   renderFrame(ctx: FrameContext, time: number, params: Readonly<ParameterValues>): void;
 }
-export interface SoloLayers { /** Layer ids; also `mografy:pixels` or `mografy:span` (see DRAWS). */ layers: readonly string[]; background?: boolean | undefined }
 export interface SceneRuntime {
   meta: SceneMeta; definitions: ParameterDefinitions; renderScale: number;
-  /**
-   * `only`: draw just these timeline layers (ids from `meta.layers`), on a clear canvas unless `background` asks for
-   * the usual background fill. Mografy Motion draws the layers of a packed film this way; the player and exports
-   * never pass it.
-   */
-  render(time: number, values?: ParameterValues, only?: SoloLayers): void;
+  render(time: number, values?: ParameterValues): void;
   /** Replace the project's colour swaps; the next render draws with them. */
   setColors(swaps: ColorSwaps | undefined): void;
   /**
@@ -111,18 +105,6 @@ export interface RuntimeOptions {
   colors?: ColorSwaps | undefined;
 }
 
-/**
- * Drawings without an outline to follow: pictures, pixels, filters, cut-outs, patterns. When a shot becomes layers and
- * keyframes, its code goes on drawing those; `render` with the layer id `mografy:pixels` draws only them, and with
- * `mografy:span` everything from the first to the last of them (beside the real layer ids, if any). The recorder in
- * @mografy/motion (convert/record.ts) names the same drawings.
- */
-const DRAWS = new Set(['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'drawImage', 'putImageData', 'clearRect']);
-const hasNoOutline = (c: CanvasRenderingContext2D, key: string) => key === 'drawImage' || key === 'putImageData' || key === 'clearRect' || (!!c.filter && c.filter !== 'none')
-  || /^(source-(in|out|atop)|destination-|copy|xor)/.test(c.globalCompositeOperation)
-  || (/^fill/.test(key) && typeof c.fillStyle !== 'string' && !('addColorStop' in c.fillStyle)) || (/^stroke/.test(key) && typeof c.strokeStyle !== 'string' && !('addColorStop' in c.strokeStyle));
-const PIXELS = 'mografy:pixels', SPAN = 'mografy:span';
-
 const EFFECT_PROPS = new Set(['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']);
 /** Every px length in a CSS filter (blur, drop-shadow offsets/radius) is a device length. */
 export function scaleFilter(value: string, factor: number) {
@@ -163,10 +145,10 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
     const width = meta.width * factor, height = meta.height * factor, swap = colorSwap(options.colors);
     return {
       meta: runtime.meta, definitions: runtime.definitions, renderScale: runtime.renderScale,
-      render(time, values, only) {
-        runtime.render(time, values, only);
+      render(time, values) {
+        runtime.render(time, values);
         ctx.reset();
-        if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, size.width, size.height); }
+        ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, size.width, size.height);
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(source, (size.width - width) / 2, (size.height - height) / 2, width, height);
       },
@@ -224,21 +206,9 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
     getTransform() { return inverse.multiply(ctx.getTransform()); },
     reset() { ctx.reset(); ctx.setTransform(base); },
   };
-  // Which drawings go through (see DRAWS): all, those without an outline, none while they are counted, or the span.
-  const gate = { mode: 'all' as 'all' | 'pixels' | 'count' | 'span', at: 0, first: -1, last: -1 };
-  const passes = (key: string) => {
-    if (gate.mode === 'all') return true;
-    const at = gate.at++;
-    if (gate.mode === 'span') return gate.first >= 0 && at >= gate.first && at <= gate.last;
-    const pixels = hasNoOutline(ctx, key) && ctx.globalAlpha > 0;
-    if (gate.mode === 'pixels') return pixels;
-    if (pixels) { if (gate.first < 0) gate.first = at; gate.last = at; }
-    return false;
-  };
   const logical = new Proxy(ctx, {
     get(target, key) {
       if (key === FILM_FRAME) return film;
-      if (gate.mode !== 'all' && DRAWS.has(String(key))) return (...args: unknown[]) => { if (passes(String(key))) (Reflect.get(target, key, target) as (...a: unknown[]) => void).apply(target, args); };
       if (typeof key === 'string' && key in overrides) return overrides[key];
       const gradient = swappedGradient(target, key, swap);
       if (gradient) return gradient;
@@ -274,7 +244,7 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       const cx = meta.width / 2, cy = meta.height / 2;
       const gradient = ctx.createRadialGradient(cx, cy, Math.min(meta.width, meta.height) * inner, cx, cy, Math.hypot(meta.width, meta.height) / 2);
       gradient.addColorStop(0, 'rgba(0,0,0,0)'); gradient.addColorStop(1, `rgba(0,0,0,${Math.min(1, Math.max(0, strength))})`);
-      ctx.fillStyle = gradient; if (passes('fillRect')) ctx.fillRect(0, 0, meta.width, meta.height); ctx.restore();
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, meta.width, meta.height); ctx.restore();
     },
   };
 
@@ -296,15 +266,15 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
   let disposed = false;
   return {
     meta, definitions, renderScale: scale,
-    render(time, values = options.params ?? {}, only) {
+    render(time, values = options.params ?? {}) {
       if (disposed) throw new Error('Runtime disposed');
       if (!Number.isFinite(time) || time < 0 || time > meta.duration) throw new Error(`Time outside scene: ${time}`);
       const resolved = resolveParams(definitions, values);
       // reset() also discards clip regions and unbalanced save stacks from the previous call.
       countFrame();
       ctx.reset(); ctx.setTransform(base);
-      if (!only || only.background) { ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height); }
-      const below = only ? [] : videos.filter(v => !v.above), above = only ? [] : videos.filter(v => v.above);
+      ctx.fillStyle = swap.apply(meta.background); ctx.fillRect(0, 0, meta.width, meta.height);
+      const below = videos.filter(v => !v.above), above = videos.filter(v => v.above);
       // Without timeline layers the video sits under the whole scene; with them, timeline.ts draws it just before
       // the first layer that is not under v1 (or, when none draws, after the scene).
       const hook = { under, pending: below.length > 0 && !!meta.layers, draw() { if (!this.pending) return; this.pending = false; for (const v of below) drawVideo(v); } };
@@ -314,19 +284,11 @@ export async function createSceneRuntime(element: HTMLCanvasElement, scene: Scen
       const { Math: math, Date: date, performance: perf } = win;
       const saved = guard ? { random: math.random, now: date.now, perf: perf.now } : undefined;
       if (saved) { math.random = blocked('Math.random'); date.now = blocked('Date.now'); perf.now = blocked('performance.now'); }
-      const solo = win as unknown as Record<symbol, ReadonlySet<string> | undefined>;
-      const part = only?.layers.find(id => id === PIXELS || id === SPAN), shown = only?.layers.filter(id => id !== part);
-      if (shown && (shown.length || !part)) solo[SOLO] = new Set(shown);
-      const clear = () => { ctx.reset(); ctx.setTransform(base); };
       const hooks = win as unknown as Record<symbol, typeof hook | undefined>;
       if (hook.pending) hooks[VIDEO] = hook;
       let result: unknown;
-      try {
-        if (part === SPAN) { Object.assign(gate, { mode: 'count', at: 0, first: -1, last: -1 }); scene.renderFrame(frame, time, resolved); clear(); }
-        if (part) Object.assign(gate, { mode: part === SPAN ? 'span' : 'pixels', at: 0 });
-        result = scene.renderFrame(frame, time, resolved);
-      }
-      finally { gate.mode = 'all'; delete solo[SOLO]; delete hooks[VIDEO]; if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
+      try { result = scene.renderFrame(frame, time, resolved); }
+      finally { delete hooks[VIDEO]; if (saved) { math.random = saved.random; date.now = saved.now; perf.now = saved.perf; } }
       hook.draw();
       for (const v of above) drawVideo(v);
       if (result instanceof Promise) throw new Error('renderFrame must be synchronous');

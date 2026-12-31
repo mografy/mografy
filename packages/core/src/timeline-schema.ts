@@ -435,28 +435,3 @@ export function layersByShot(layers: readonly { id: string; name?: string | unde
   }
   return out;
 }
-
-/** The shots as they play now, with the id their keyframe version is kept under (scenes/keyframes.json). */
-export interface ShotSpan { id: string; start: number; end: number; title?: string | undefined }
-/**
- * A film without its own layers plays its shots as layers (`shot-1`, `shot-2` …), which keep their id when they are
- * moved; elsewhere a shot is known by its place. A film without shots is one shot.
- */
-export function shotSpans(meta: { duration: number; shots?: readonly { end: number; title?: string | undefined }[] | undefined; layers?: { sequence?: boolean | undefined; layers: readonly { base: string; name: string; in: number; out: number; hidden: boolean }[] } | undefined }): ShotSpan[] {
-  if (meta.layers?.sequence) return meta.layers.layers.filter(l => !l.hidden && /^shot-\d+$/.test(l.base)).sort((a, b) => a.in - b.in).map(l => ({ id: l.base, start: l.in, end: l.out, title: l.name }));
-  if (!meta.shots?.length) return [{ id: 'shot-1', start: 0, end: meta.duration }];
-  return meta.shots.map((s, i) => ({ id: `shot-${i + 1}`, start: i ? meta.shots![i - 1]!.end : 0, end: s.end, title: s.title }));
-}
-
-/** `scenes/keyframes.json`: which shots have a keyframe version (scenes/keyframes/<shot>.mografy), and whether the film plays them. */
-export const KEYFRAMES_FILE = 'scenes/keyframes.json';
-export const keyframeFile = (shot: string) => `scenes/keyframes/${shot}.mografy`;
-export interface Keyframes { on: boolean; shots: string[] }
-export function normalizeKeyframes(input: unknown): Keyframes {
-  const raw = isRecord(input) ? input : {};
-  return { on: raw.on === true, shots: Array.isArray(raw.shots) ? [...new Set(raw.shots.filter((v): v is string => typeof v === 'string' && /^shot-\d{1,3}$/.test(v)))].slice(0, 200) : [] };
-}
-
-/** The Three.js models the Keyframes panel can add, and their names as layers (files of extras/three/models). */
-export const KEYFRAME_MODELS = { can: 'Can', bottle: 'Bottle', bouquet: 'Bouquet', gift: 'Gift', phone: 'Phone', star: '3D star' } as const;
-export type KeyframeModel = keyof typeof KEYFRAME_MODELS;

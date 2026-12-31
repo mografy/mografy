@@ -191,20 +191,3 @@ test('the player sends the thumbnail of the version it shows; a stale or broken 
   while (!project.snapshot().thumbnailWanted && Date.now() < deadline) await new Promise(r => setTimeout(r, 20));
   assert.equal(project.snapshot().thumbnailWanted, true);
 });
-
-test('a shot gets a keyframe version beside the film; saving and switching never touch the scene', { timeout: 90_000 }, async t => {
-  const { dir, project } = await fixture(t), read = (path: string) => readFile(join(dir, path), 'utf8');
-  await assert.rejects(project.saveKeyframes('shot-1', '{}'), /no keyframe version yet/);
-  await assert.rejects(project.makeKeyframes('shot-9'), /no shot-9/);
-  const made = await project.makeKeyframes('shot-1');
-  assert.equal(made.shot, 'shot-1'); assert.ok(made.layers > 0);
-  assert.deepEqual(project.snapshot().keyframes, { on: true, shots: ['shot-1'] });
-  const text = await read('scenes/keyframes/shot-1.mografy');
-  await assert.rejects(project.saveKeyframes('shot-1', '{'), /not valid JSON/);
-  assert.equal(await read('scenes/keyframes/shot-1.mografy'), text, 'a broken save writes nothing');
-  await project.saveKeyframes('shot-1', text.replace('"name":"Test"', '"name":"Mine"'));
-  assert.match(await read('scenes/keyframes/shot-1.mografy'), /"name":"Mine"/);
-  await project.playKeyframes(false);
-  assert.deepEqual(JSON.parse(await read('scenes/keyframes.json')), { on: false, shots: ['shot-1'] });
-  assert.equal(await read('scenes/main.ts'), source);
-});

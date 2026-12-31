@@ -2,7 +2,7 @@
 
 Read this when the person asks you to adjust a part of the film (retime, hide, copy, rename, lock or reorder a title, a card, a background), changes colours, or when the project has `scenes/timeline.json` or `colors`.
 
-The editor shows shots (with their subtitles), the clips you place and the music. It shows no layers of the scene: a person who wants a part changed asks you, and you change the scene. The editor writes only its own changes (shot ends, subtitles; layer edits and colour swaps only in files from older editors) to `scenes/timeline.json` and `mografy.json` `colors`; the server compiles and trial-renders them like any edit, so the player, review sheets and exports agree.
+The editor shows shots (with their subtitles), the clips you place and the music. It shows no layers: a person who wants a part changed asks you, and you change the scene. The editor writes only its own changes (shot ends, subtitles; layer edits and colour swaps only in files from older editors) to `scenes/timeline.json` and `mografy.json` `colors`; the server compiles and trial-renders them like any edit, so the player, review sheets and exports agree.
 
 ## Layers are optional
 
@@ -53,17 +53,6 @@ To layer an existing film: name the parts the person wants to adjust, give each 
 - Transitions are drawn by the scene and listed in `review.transitions`; `timeline_read` lists them, `timeline_edit` cannot change them. Change the scene.
 - A component the person adds from the editor's 元件 rail is a part: listed in `timeline.json` `parts`, its module in `scenes/parts/`, drawn over the scene. Leave it alone unless asked; `part_delete` removes it (ask first). To make it the film's own, rebuild the motion in the scene, then delete the part.
 - Older files may hold `segments`; the field is ignored.
-
-## The Keyframes panel
-
-The Keyframes panel (關鍵影格) in the editor's left rail turns a shot into layers and keyframes the person edits by hand: on the timeline, in the picture, in the cards under it, or in the code beside it (a view of the file, not a file of its own). They can also add text, shapes and six ready-made Three.js models there. Both versions stay: `scenes/keyframes.json` `{ "on": true, "shots": ["shot-1"] }` says which shots have one and whether the film plays them; each is a Mografy Motion file, `scenes/keyframes/<shot>.mografy`. A shot without one plays from the scene.
-
-- **While `on` is true, a change to the scene does not show in a shot that has a keyframe version**; `check`, `review`, `render_frame` and `export` follow it too. Read `scenes/keyframes.json` before you change a film. When the change is in such a shot, say so and let the person choose: press 換回原本的鏡頭 (Back to the original), or 再轉一次 (Remake), which makes the layers again from the new code and drops their edits to that shot.
-- Never edit, delete or remake a keyframe version yourself unless the person asks. Asked to change one value, change that layer's `base` or its keys in `motion.timeline.tracks` (`{ t, v, ease }`, seconds from the start of the shot) and leave the rest.
-- Pictures, 3D (Three.js), pixel filters and glass cannot become shapes: they stay one layer named `… (code)`, drawn by the shot's code, which moves, scales, turns and fades as a whole.
-- A model added in the panel is a film layer whose `film.id` starts with `model-`; its `filmTime` is its turn (60 = front, 1 second = 30°).
-- Values from `params` and `colors` are fixed at the moment the shot is turned; changing them later needs 再轉一次.
-- The panel's download button gives the shot as a `.mografy` file for Mografy Motion.
 
 ## Edits are the person's
 

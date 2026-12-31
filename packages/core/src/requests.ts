@@ -1,6 +1,4 @@
 // HTTP request contracts reuse project schemas without applying defaults to omitted patch fields.
-import { KEYFRAME_MODELS } from './timeline-schema.js';
-import type { KeyframeModel } from './timeline-schema.js';
 import { z } from 'zod';
 import { exportFormatSchema, exportSizeSchema, renderOverridesSchema } from './export-settings.js';
 import { audioSchema, colorSwapsSchema, reviewSchema, sceneProjectSchema } from './project-schema.js';
@@ -45,13 +43,6 @@ export const partRequestSchema = z.strictObject({ component: z.string().regex(/^
 export const newProjectRequestSchema = z.strictObject({ name: z.string().trim().min(1).max(80), aspectRatio: aspectRatioSchema.optional() });
 export const sourceRequestSchema = z.strictObject({ files: z.record(z.string(), z.string().max(1_000_000)).refine(files => Object.keys(files).length > 0, 'No files submitted') });
 export const timelineRequestSchema = z.strictObject({ edits: timelineEditsSchema, clientId });
-const shotId = z.string().regex(/^shot-\d{1,3}$/);
-/** Make the keyframe version of a shot (again: from the film's code as it is now, replacing what was edited). */
-export const keyframesRequestSchema = z.strictObject({ shot: shotId, clientId });
-/** A Three.js model for a keyframe version, as a film. */
-export const keyframesModelSchema = z.strictObject({ model: z.enum(Object.keys(KEYFRAME_MODELS) as [KeyframeModel, ...KeyframeModel[]]) });
-/** Which version of the film plays and exports: its own code, or the keyframe version of the shots that have one. */
-export const keyframesSwitchSchema = z.strictObject({ on: z.boolean(), clientId });
 export const playheadRequestSchema = z.strictObject({ playhead: time, clientId });
 export const seekRequestSchema = z.strictObject({ t: time, clientId });
 /** The frame rate to check a launch film at; the project's own when left out. */

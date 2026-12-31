@@ -5,7 +5,7 @@ description: Make, edit, review and export Mografy Canvas animations (projects w
 
 # Mografy
 
-Mografy films are TypeScript scene modules drawn on a Canvas as a pure function of time, previewed in the Mografy player and exported to video, Lottie or SVGA. The person shapes a film by talking to you; the editor shows shots (with their subtitles), the clips you place and the music, never the scene's layers. The Keyframes panel in its left rail holds a second version of a shot, made of layers and keyframes the person edits by hand ([layers.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/layers.md#the-keyframes-panel)).
+Mografy films are TypeScript scene modules drawn on a Canvas as a pure function of time, previewed in the Mografy player and exported to video, Lottie or SVGA. The person shapes a film by talking to you; the editor shows shots (with their subtitles), the clips you place and the music, never layers.
 
 **Read once, remember.** Read each reference the route table names once per conversation and keep it in mind; never re-read it, and read nothing the job does not name. When a detail slips, fetch only its section (`read_guide` with `section`). The film's memory is the **Status** at the top of `storyboards/storyboard.md` ([film.md](https://github.com/mografy/mografy/blob/main/.agents/skills/mografy/references/film.md#4-status-and-stylemd-where-the-work-is-remembered)): update it at each confirm and after each build step; after a context reset read it and `style.md` first.
 
@@ -49,7 +49,7 @@ Tools: the `mografy` command, or the Mografy MCP tools when connected ([mcp.md](
 
 ## Never
 
-- Put animation in `mografy.json`, or write `scenes/timeline.json` or `colors` by hand (`timeline_edit` only), or touch `scenes/keyframes.json` and `scenes/keyframes/` unasked; rename or remove a layer id that has edits.
+- Put animation in `mografy.json`, or write `scenes/timeline.json` or `colors` by hand (`timeline_edit` only); rename or remove a layer id that has edits.
 - Read a clock, keep state between frames, use unseeded randomness, GSAP, SVG scene layers or resvg.
 - Set `ctx.filter` around many draws or create a canvas per frame; use `blurLayer`, `blurText`, `bloom`, `layer`, `buffer`.
 - Bring in media, extras, components or files the film does not use; delete a person's asset without asking.

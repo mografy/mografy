@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFile, cp, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -240,4 +240,28 @@ export const params = {}; export function renderFrame(ctx) { ctx.canvas.fillStyl
   assert.notEqual(c.look, a.look, 'a scene change changes the look');
   const pixels = async (build: typeof a) => { const page = await host.open(build, project, {}); try { return await page.raw(1); } finally { await page.close(); } };
   assert.notDeepEqual(await pixels(a), await pixels(b), 'each build draws its own subtitles');
+});
+
+test('keyframe versions left by v0.2.0 are not read: the film keeps its own shots and the files stay', async () => {
+  const own = await buildScene(dir, project), list = join(dir, 'scenes/keyframes.json'), doc = join(dir, 'scenes/keyframes/shot-1.mografy');
+  await mkdir(join(dir, 'scenes/keyframes'), { recursive: true });
+  await writeFile(list, JSON.stringify({ on: true, shots: ['shot-1'] })); await writeFile(doc, '{ "motion": { "layers": [] } }');
+  const build = await buildScene(dir, project);
+  assert.equal(build.code, own.code); assert.equal(build.version, own.version);
+  assert.equal(await readFile(doc, 'utf8'), '{ "motion": { "layers": [] } }'); assert.equal(JSON.parse(await readFile(list, 'utf8')).on, true);
+});
+
+test('a keyframe of a Motion clip is reached on its own frame, also when the clip starts between round numbers', async () => {
+  // 2.9 s less 1.3 s is 1.5999999999999999, a hair before the keyframe at 1.6 s.
+  const base = { x: 0, y: 0, w: 320, h: 180, rotation: 0, scale: 1, opacity: 1, radius: 0, fill: '#ff0000', stroke: 'transparent', strokeWidth: 0 };
+  const motion = { v: 4, width: 320, height: 180, background: '#ffffff', mode: 'keyframes', layers: [{ id: 'box', name: 'Box', kind: 'rect', base }], timeline: { duration: 2, fps: 30, loop: 'once', tracks: { box: { opacity: [{ t: 0, v: 0, ease: 'hold' }, { t: 1.6, v: 1, ease: 'linear' }] } } } };
+  const scene = { ...project, scene: 'scenes/clip.js' };
+  const build = await buildScene(dir, scene, {
+    'scenes/clip.js': "export const meta = { width: 320, height: 180, duration: 4, fps: 30, background: '#ffffff' };\nexport const params = {};\nexport function renderFrame() {}\n",
+    'scenes/timeline.json': JSON.stringify({ clips: [{ id: 'a', file: 'assets/a.mografy', start: 1.3, x: 0, y: 0, w: 1, h: 1 }] }),
+    'assets/a.mografy': JSON.stringify({ version: 1, name: 'A', motion }),
+  });
+  const plain = { ...project.render, grain: 0, glow: 0, dither: false };
+  const [before, on] = await host.withPage(build, scene, { params: {} }, async page => [await page.png({ kind: 'raw', t: 86 / 30, label: '' }, plain), await page.png({ kind: 'raw', t: 2.9, label: '' }, plain)]);
+  assert.notDeepEqual(Buffer.from(on!), Buffer.from(before!), 'the box is there at 2.9 s');
 });

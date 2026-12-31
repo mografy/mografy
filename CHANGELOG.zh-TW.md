@@ -12,6 +12,18 @@ npx mografy@latest init
 
 在這個 repository 的 Git checkout 裡，`npx mografy update --check` 會列出會更新什麼，`npx mografy update` 會更新 checkout。還沒有 `update` 指令的舊 checkout：先停止播放器，執行一次 `git pull --ff-only` 與 `pnpm install`，再用 `npx mografy dev` 重新開啟。
 
+## Mografy Triangulum v0.2.1 — 2026-12-31
+
+### 移除
+
+- **「關鍵影格」面板**（v0.2.0 加入），包含它的程式檢視、現成的 Three.js 模型，以及把鏡頭下載成 `.mografy` 檔。影片會播放和匯出原本的鏡頭，轉成關鍵影格的鏡頭也一樣。之前產生的檔案會留在 `scenes/keyframes/`，Mografy 不會再讀取。
+
+### 修正
+
+- Mografy Motion 的片段如果從 1.3 秒這類時間點開始，裡面瞬間出現或消失的圖層有時會晚一格。
+
+打開 Mografy Motion 的動畫（`mografy open`、`.mografy` 檔）和把影片交付到網頁，都和 v0.2.0 一樣。
+
 ## Mografy Triangulum v0.2.0 — 2026-12-30
 
 鏡頭現在可以用圖層和關鍵影格編輯，Mografy Motion 做的動畫能打開成影片，影片也能直接放上網頁。原本的編輯器和鏡頭都照舊。

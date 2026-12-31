@@ -18,10 +18,6 @@
       "types": "./dist/render/*.d.ts",
       "import": "./dist/render/*.js"
     },
-    "./convert/*.ts": {
-      "types": "./dist/convert/*.d.ts",
-      "import": "./dist/convert/*.js"
-    },
     "./scene": {
       "types": "./dist/scene.d.ts",
       "import": "./dist/scene.js"
