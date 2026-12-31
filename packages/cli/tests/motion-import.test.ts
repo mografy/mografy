@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScene } from '@mografy/render';
 import { validateSceneProject } from '@mografy/core';
-import { importMotion } from '../src/motion-file.js';
+import { clipNotes, importMotion } from '../src/motion-file.js';
 
 let sandbox: string, before_: string | undefined;
 before(async () => { before_ = process.env.MOGRAFY_HOME; sandbox = await realpath(await mkdtemp(join(tmpdir(), 'mografy-import-'))); process.env.MOGRAFY_HOME = join(sandbox, 'projects'); });
@@ -159,4 +159,14 @@ test('other files are refused before anything is written', async () => {
 
 test('a name Windows keeps for itself is not used for the folder', async () => {
   assert.equal((await importMotion(await save('CON.mografy', animation('#111111')))).dir, join(sandbox, 'projects', 'motion-CON'));
+});
+
+test('a 3D layer comes along with what draws it, and one this version cannot draw is named', async () => {
+  const layer = (name: string, model: string) => ({ id: name, name, kind: '3d', base: { x: 0, y: 0, w: 300, h: 300, fill: '#ffffff' }, three: { v: 1, model, mv: 1, values: {}, look: { kind: 'riso' }, lights: [], room: .6, shadow: true } });
+  const film = (...layers: object[]) => { const a = animation('#ff0000'); return { ...a, motion: { ...a.motion, layers: [...a.motion.layers, ...layers] } }; };
+  const known = await importMotion(await save('Can.mografy', film(layer('Can', 'can'))));
+  assert.equal(known.note, undefined); assert.deepEqual(await clipNotes(known.dir), []);
+  assert.match((await build(known.dir)).code, /WebGLRenderer/);
+  const newer = await importMotion(await save('Pot.mografy', film(layer('Can', 'can'), layer('Pot', 'teapot'))));
+  assert.match(newer.note!, /^Not shown: "Pot"\./); assert.deepEqual(await clipNotes(newer.dir), [newer.note]);
 });
